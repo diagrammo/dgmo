@@ -1,5 +1,5 @@
 import { mix } from '../palettes/color-utils';
-import { createLabelPlacement } from '../label-layout';
+import { createLabelPlacement, segmentRectOverlap } from '../label-layout';
 import type { LabelRect, PointCircle, Leader } from '../label-layout';
 import { measureLegendText } from '../utils/legend-constants';
 import type { GeoPath } from 'd3-geo';
@@ -229,6 +229,28 @@ export function placeRegionLabels(args: {
     markers,
     lines: legSegments,
   });
+  // A callout leader must not run over a POI (#2451): through its dot, or
+  // through the room beside the dot its own label hugs (the padded obstacle
+  // box, since POI labels place after this pass). The one exemption is a box
+  // the leader STARTS in — a centroid inside a POI's label room — where only
+  // the dot itself is tested, or no leader could ever leave that region.
+  const leaderHitsPoi = ([x0, y0, x1, y1]: Leader): boolean =>
+    pois.some((p, i) => {
+      const dot: LabelRect = {
+        x: p.cx - p.r - 1,
+        y: p.cy - p.r - 1,
+        w: 2 * (p.r + 1),
+        h: 2 * (p.r + 1),
+      };
+      if (segmentRectOverlap(x0, y0, x1, y1, dot)) return true;
+      const box = poiObstacles[i]!;
+      const startsInside =
+        x0 >= box.x &&
+        x0 <= box.x + box.w &&
+        y0 >= box.y &&
+        y0 <= box.y + box.h;
+      return !startsInside && segmentRectOverlap(x0, y0, x1, y1, box);
+    });
   // ── Short-hop callout into adjacent empty space ────────────────────────
   // A valued region whose name won't fit in place (even abbreviated) may nudge
   // its full name+value chip a SHORT hop into the open space right next to it —
@@ -384,6 +406,7 @@ export function placeRegionLabels(args: {
       const leader: Leader = [cx, cy, innerX, innerY];
       if (placement.leaderCrosses(leader)) continue;
       if (placement.leaderHitsPlaced(leader)) continue;
+      if (leaderHitsPoi(leader)) continue;
       // Prefer the MOST OPEN spot; fall back to the shortest leader only when
       // two candidates are about equally open (e.g. several open-water spots
       // that all saturate the clearance cap). This is what redirects a label
@@ -462,8 +485,20 @@ export function placeRegionLabels(args: {
         }
         return -1;
       };
-      // Centroid first; the ring of in-shape offsets is tried only after the
-      // leader fails below, so every map whose leader already worked keeps it.
+      // Centroid first, then the ring of in-shape offsets valued regions use,
+      // and only then a leader (#2451): a name that fits inside its own shape
+      // is labelled there, clear of the POI or route that blocks the centroid
+      // (Texas under Austin), before any callout is considered.
+      const ring: Array<[number, number]> = [
+        [0, 0.26],
+        [0, -0.26],
+        [0.26, 0],
+        [-0.26, 0],
+        [0.22, 0.22],
+        [-0.22, 0.22],
+        [0.22, -0.22],
+        [-0.22, -0.22],
+      ];
       const centroidFont = bestFontAt(c[0], c[1]);
       const commitInShape = (ax: number, ay: number, f: number): void => {
         const rect = regionLabelRect(ax, ay, name, undefined, f);
@@ -472,8 +507,23 @@ export function placeRegionLabels(args: {
         labeledRegionIds.add(r.id);
         regionLabelGuards.push({ label: labels[labels.length - 1]!, rect });
       };
+      let ringAt: [number, number, number] | undefined;
+      if (centroidFont < SUBJECT_MIN_PROMINENCE) {
+        for (const [ox, oy] of ring) {
+          const px = c[0] + boxW * ox;
+          const py = c[1] + boxH * oy;
+          if (fillAt(px, py) !== r.fill) continue;
+          const f = bestFontAt(px, py);
+          if (f >= SUBJECT_MIN_PROMINENCE) {
+            ringAt = [px, py, f];
+            break;
+          }
+        }
+      }
       if (centroidFont >= SUBJECT_MIN_PROMINENCE) {
         commitInShape(c[0], c[1], centroidFont);
+      } else if (ringAt) {
+        commitInShape(ringAt[0], ringAt[1], ringAt[2]);
       } else {
         // The shape can't host a prominent name (Chile's ribbon) → leader the
         // name into the open space beside it at a PROMINENT size, pushed well
@@ -512,32 +562,9 @@ export function placeRegionLabels(args: {
             lineNumber: r.lineNumber,
           });
           labeledRegionIds.add(r.id);
-        } else {
-          // No leader clears the routes (#2389: North Carolina's only reach to
-          // open water crossed a route leg). Rather than drop a subject, slide
-          // its name along the in-shape offsets valued regions use, off
-          // whatever route or POI blocks the centroid.
-          const ring: Array<[number, number]> = [
-            [0, 0.26],
-            [0, -0.26],
-            [0.26, 0],
-            [-0.26, 0],
-            [0.22, 0.22],
-            [-0.22, 0.22],
-            [0.22, -0.22],
-            [-0.22, -0.22],
-          ];
-          for (const [ox, oy] of ring) {
-            const px = c[0] + boxW * ox;
-            const py = c[1] + boxH * oy;
-            if (fillAt(px, py) !== r.fill) continue;
-            const f = bestFontAt(px, py);
-            if (f >= SUBJECT_MIN_PROMINENCE) {
-              commitInShape(px, py, f);
-              break;
-            }
-          }
         }
+        // No in-shape seat and no leader that clears every route and POI: the
+        // subject goes unlabelled — shading, legend and hover carry it.
       }
       continue;
     }
