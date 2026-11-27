@@ -37,7 +37,18 @@ Texas s: Live
 poi 41.0 -72.6 as buoy label: Buoy
 `;
 
-const POI_NAMES = new Set(['Austin', 'Seattle', 'Buoy']);
+// A city on (or right beside) the centroid of a state that needs a callout:
+// every leader starts under the Hartford dot, so the dot must not rule them
+// all out — Connecticut keeps its callout.
+const SRC_HARTFORD = `map Sound
+tag Stage as s
+  Live green
+Connecticut s: Live
+Texas s: Live
+poi Hartford
+`;
+
+const POI_NAMES = new Set(['Austin', 'Seattle', 'Buoy', 'Hartford']);
 
 const SIZES: Array<[number, number]> = [
   [600, 400],
@@ -127,6 +138,20 @@ describe('map region labels vs POIs (#2451)', () => {
       expect(
         r.labels.find((l) => l.text === 'Connecticut')?.leader
       ).toBeDefined();
+    }
+  );
+
+  it.each([
+    [800, 600],
+    [1000, 650],
+    [1220, 716],
+  ])(
+    'a POI on the centroid does not cost the region its callout at %ix%i',
+    async (w, h) => {
+      const r = await layout(w, h, SRC_HARTFORD);
+      const ct = r.labels.find((l) => l.text === 'Connecticut');
+      expect(ct, 'Connecticut keeps its label').toBeDefined();
+      expect(ct!.hidden).toBeFalsy();
     }
   );
 });

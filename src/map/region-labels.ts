@@ -232,8 +232,9 @@ export function placeRegionLabels(args: {
   // A callout leader must not run over a POI (#2451): through its dot, or
   // through the room beside the dot its own label hugs (the padded obstacle
   // box, since POI labels place after this pass). The one exemption is a box
-  // the leader STARTS in — a centroid inside a POI's label room — where only
-  // the dot itself is tested, or no leader could ever leave that region.
+  // the leader STARTS in — a centroid under a POI's dot or inside its label
+  // room — which every direction leaves through, so testing it would leave
+  // that region with no leader at all (a city on a small state's centroid).
   const leaderHitsPoi = ([x0, y0, x1, y1]: Leader): boolean =>
     pois.some((p, i) => {
       const dot: LabelRect = {
@@ -242,14 +243,12 @@ export function placeRegionLabels(args: {
         w: 2 * (p.r + 1),
         h: 2 * (p.r + 1),
       };
-      if (segmentRectOverlap(x0, y0, x1, y1, dot)) return true;
+      const startsIn = (b: LabelRect): boolean =>
+        x0 >= b.x && x0 <= b.x + b.w && y0 >= b.y && y0 <= b.y + b.h;
+      if (!startsIn(dot) && segmentRectOverlap(x0, y0, x1, y1, dot))
+        return true;
       const box = poiObstacles[i]!;
-      const startsInside =
-        x0 >= box.x &&
-        x0 <= box.x + box.w &&
-        y0 >= box.y &&
-        y0 <= box.y + box.h;
-      return !startsInside && segmentRectOverlap(x0, y0, x1, y1, box);
+      return !startsIn(box) && segmentRectOverlap(x0, y0, x1, y1, box);
     });
   // ── Short-hop callout into adjacent empty space ────────────────────────
   // A valued region whose name won't fit in place (even abbreviated) may nudge
@@ -441,7 +440,7 @@ export function placeRegionLabels(args: {
     // A SUBJECT is a user-referenced region (the thing the map is ABOUT —
     // `regionById` holds only `resolved.regions`, so an auto-added
     // poiFrameContainer is NOT a subject). A subject must read prominently and
-    // NEVER drop: a thin ribbon (Chile) whose centroid sits on a sliver doesn't
+    // drops only when no seat is left: a thin ribbon (Chile) whose centroid sits on a sliver doesn't
     // stamp a cramped name there — it leaders into the open space beside it.
     const isSubject = regionById.has(r.id);
     // Both horizontal extremes of `text` (centred at ax,ay, base font) land on
@@ -464,7 +463,8 @@ export function placeRegionLabels(args: {
     // the prominence floor, place it there in full contrast. If the shape is too
     // thin/small to host a prominent name even at the floor — a ribbon like Chile
     // whose centroid is a sliver — fall through to a leader that carries the
-    // full name into the open space beside it. A subject NEVER drops.
+    // full name into the open space beside it. A subject drops only when no
+    // in-shape seat and no clear leader remain.
     if (isSubject && valStr === undefined && r.label !== undefined) {
       const name = candidates[0]!; // subjects use the full name, never an abbrev
       // Largest font whose name sits wholly on the region's fill at (ax,ay)
