@@ -634,9 +634,9 @@ function parseStateRaw(content: string, palette?: PaletteColors): ParsedGraph {
     const segments = splitArrows(trimmed);
 
     if (segments.length === 1) {
-      // Single state reference, no arrows — this is the canonical definition
-      // and the only place §1.4 tag metadata attaches (tags describe STATES,
-      // not transitions).
+      // Single state reference, no arrows — this is the canonical definition.
+      // §1.4 tag metadata attaches here and on any state segment of a chain
+      // below (tags describe STATES, not transitions).
       // In-bounds by length check above.
       const withMeta = peelStateMeta(segments[0]!);
       const peeled = peelAlias(withMeta.text);
@@ -677,7 +677,10 @@ function parseStateRaw(content: string, palette?: PaletteColors): ParsedGraph {
         continue;
       }
 
-      const peeled = peelAlias(seg);
+      // Same-line tag metadata may ride on any state segment, declaration
+      // or reference (flowchart rule, #2498): peel it before the alias.
+      const withMeta = peelStateMeta(seg);
+      const peeled = peelAlias(withMeta.text);
       let ref = parseStateNodeRef(peeled.seg);
       if (!ref) {
         const aliasResolved = nameAliasMap.get(peeled.seg.trim());
@@ -701,7 +704,7 @@ function parseStateRaw(content: string, palette?: PaletteColors): ParsedGraph {
         ref = { ...ref, id: FINAL_PSEUDOSTATE_ID };
       }
 
-      const node = getOrCreateNode(ref, lineNumber);
+      const node = getOrCreateNode(ref, lineNumber, withMeta.meta);
       if (peeled.alias) nameAliasMap.set(peeled.alias, node.id);
 
       if (pendingArrow !== null) {

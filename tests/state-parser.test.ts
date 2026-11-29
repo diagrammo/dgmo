@@ -400,6 +400,53 @@ describe('parseState — tag groups', () => {
     expect(draft.metadata?.['phase']).toBe('Done');
   });
 
+  it('peels a tag on a transition source — the guide example (#2498)', () => {
+    const result = parseState(
+      [
+        'state Order Lifecycle',
+        '',
+        'tag Owner as o',
+        '  Warehouse blue',
+        '  Finance green',
+        '',
+        '[*] -> Placed',
+        'Placed o: Warehouse -picked-> Packed',
+        'Packed o: Warehouse -invoiced-> Billed',
+        'Billed o: Finance -> [*]',
+      ].join('\n')
+    );
+    expect(result.error).toBeNull();
+    expect(result.diagnostics).toEqual([]);
+    const states = result.nodes.filter((n) => n.shape === 'state');
+    expect(states.map((n) => n.label)).toEqual(['Placed', 'Packed', 'Billed']);
+    expect(states.map((n) => n.metadata?.['owner'])).toEqual([
+      'Warehouse',
+      'Warehouse',
+      'Finance',
+    ]);
+    expect(result.nodes.filter((n) => n.shape === 'pseudostate')).toHaveLength(
+      2
+    );
+  });
+
+  it('peels a tag on a transition target (#2498)', () => {
+    const result = parseState(
+      [
+        'state',
+        'tag Owner as o',
+        '  Warehouse',
+        '  Finance',
+        '',
+        'A -go-> B o: Finance',
+      ].join('\n')
+    );
+    expect(result.diagnostics).toEqual([]);
+    const b = result.nodes.find((n) => n.label === 'B')!;
+    expect(b.metadata?.['owner']).toBe('Finance');
+    expect(result.edges[0]!.label).toBe('go');
+    expect(result.nodes.map((n) => n.label)).toEqual(['A', 'B']);
+  });
+
   it('gives untagged states the group default (§1.3 first value)', () => {
     const result = parseState(
       withPhase('[*] -> Draft', 'Draft -> Review', 'Draft ph: Done')
