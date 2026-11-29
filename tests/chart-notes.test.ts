@@ -218,15 +218,21 @@ describe('note', () => {
     }
   });
 
-  it('draws a ring, a leader and the text on line, scatter and slope', async () => {
+  it('draws a ring, a leader and the text on scatter and slope; a dot on line', async () => {
     const cases = [
-      'line S\nQ1 4\nQ2 5\n  note Frankfurt opens\nQ3 3',
-      'scatter S\nA 1 2\nB 4 8\n  note Frankfurt opens\nC 6 3',
-    ];
-    for (const src of cases) {
+      [
+        'line S\nQ1 4\nQ2 5\n  note Frankfurt opens\nQ3 3',
+        'dgmo-chart-note-dot',
+      ],
+      [
+        'scatter S\nA 1 2\nB 4 8\n  note Frankfurt opens\nC 6 3',
+        'dgmo-chart-note-ring',
+      ],
+    ] as const;
+    for (const [src, mark] of cases) {
       const svg = await renderDataChartD3(src, 'light', palette);
       expect(noteCount(svg)).toBe(1);
-      expect(svg).toContain('dgmo-chart-note-ring');
+      expect(svg).toContain(mark);
       expect(svg).toContain('Frankfurt opens');
     }
     const slope = await renderForExport(
@@ -560,8 +566,16 @@ describe('note', () => {
         `class="dgmo-chart-note" data-line-number="${line}"[\\s\\S]*?<text x="([\\d.]+)" y="([\\d.]+)"`
       )
     )!;
-    const { w, h } = noteBlock(text);
-    return { x: Number(g[1]), y: Number(g[2]) - NOTE_FONT * 0.95, w, h };
+    // A line chart's note is a quiet callout (#2385): its block carries the
+    // leader's tick, which the text itself does not cover.
+    const callout = svg.includes('dgmo-chart-note-dot');
+    const { w, h } = callout ? noteBlock(text, 170, true) : noteBlock(text);
+    return {
+      x: Number(g[1]),
+      y: Number(g[2]) - NOTE_FONT * 0.95,
+      w: callout ? w - 8 : w,
+      h,
+    };
   }
 
   it('its text never crosses a marker line; the leader may (#2134)', async () => {
@@ -630,7 +644,12 @@ describe('note', () => {
       '1720 22 11 18',
       '  note Vane Hanged at Port Royal',
     ].join('\n');
-    const svg = await renderDataChartD3(src, 'light', palette);
+    // 560 wide: the quiet callout's bold text (#2385) is wider than the
+    // plain note this was written for, and at 480 no open spot holds it.
+    const svg = await renderDataChartD3(src, 'light', palette, {
+      width: 560,
+      height: 320,
+    });
     const box = noteBox(svg, 12, 'Hanged at Port Royal');
     const segs = [...svg.matchAll(/class="dgmo-series-line" d="M([^"]+)"/g)]
       .map((m) => m[1]!.split('L').map((p) => p.split(',').map(Number)))

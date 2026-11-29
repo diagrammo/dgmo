@@ -1356,7 +1356,7 @@ export function renderLine(
   // notes and point values then clear them where they land (#2137).
   settleBandLabels(svg);
 
-  // Notes (#2039): a ring on the point, the text in clear plot space. Point
+  // Notes (#2039): a dot on the point, the text in clear plot space. Point
   // values yield to them; they stay full strength under `highlight`.
   if (chart.notes?.length && !chart.noNotes) {
     const notes: PlacedNoteDatum[] = chart.notes.flatMap((n) => {
@@ -1370,10 +1370,13 @@ export function renderLine(
           text: n.text,
           color: n.color,
           lineNumber: n.lineNumber,
+          seriesColor: seriesColor(n.series),
         },
       ];
     });
     const noteOpts = {
+      // Point notes on a line chart are quiet callouts (#2385).
+      callout: true,
       plot: {
         left: m.left,
         top: m.top,

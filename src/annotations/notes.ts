@@ -3,7 +3,9 @@
 // ============================================================
 //
 // A ring on the datum and the note's text in empty plot space, joined by a
-// leader line. Each note tries spots around its datum that touch no placed
+// leader line. On a line chart the note is a quiet callout instead (#2385):
+// a small dot, a grey hairline leader ending in a tick, and a bold headline
+// over a muted description (`splitHeadline`). Each note tries spots around its datum that touch no placed
 // text, no data mark, no reference line and nothing outside the plot, and of
 // the clear ones takes the roomiest: open space beats a gap between lines,
 // with nearness and direction only breaking ties (#2134). The leader keeps
@@ -29,6 +31,7 @@ import {
   type PointCircle,
 } from '../label-layout';
 import type { PaletteColors } from '../palettes';
+import { mix } from '../palettes/color-utils';
 import {
   renderInlineText,
   stripInlineMarkdown,
@@ -88,6 +91,8 @@ export interface PlacedNoteDatum {
   readonly beyond?: 'above' | 'right';
   /** Widest the text runs before it wraps; NOTE_MAX_W when absent. */
   readonly wrap?: number;
+  /** The series' colour, for a quiet callout's dot (#2385). */
+  readonly seriesColor?: string;
 }
 
 /** Distances tried first past a bar's end: the caption, lifted a little. */
@@ -136,6 +141,31 @@ export interface DrawNotesOptions {
   readonly leaderObstacles?: readonly LabelRect[];
   readonly colors: { readonly text: string; readonly bg: string };
   readonly palette: PaletteColors;
+  /** Point notes draw as quiet callouts (#2385): a small filled dot, a grey
+   *  hairline leader ending in a tick, a bold headline over a muted
+   *  description. Bar captions are never callouts. */
+  readonly callout?: boolean;
+}
+
+/** A quiet callout's dot radius, before its halo. */
+const DOT_R = 3.5;
+/** The tick a callout's leader ends in, into the headline. */
+const TICK = 8;
+
+/** A callout's text split at its first `·`, else its first colon followed
+ *  by a space or the end. Text with neither is all headline (#2385). */
+export function splitHeadline(text: string): {
+  head: string;
+  desc: string | null;
+} {
+  const dot = text.indexOf('·');
+  const colon = text.search(/:(\s|$)/);
+  const at = dot >= 0 ? dot : colon;
+  if (at < 0) return { head: text.trim(), desc: null };
+  const head = text.slice(0, at).trim();
+  const desc = text.slice(at + 1).trim();
+  if (!head) return { head: desc, desc: null };
+  return { head, desc: desc || null };
 }
 
 /** Samples each polyline every few px, so a note's text keeps off the lines. */
@@ -194,12 +224,61 @@ function pad(r: LabelRect, d: number): LabelRect {
 /** Wraps a note's markdown text into lines and measures the block. */
 export function noteBlock(
   text: string,
-  maxW: number = NOTE_MAX_W
+  maxW: number = NOTE_MAX_W,
+  callout: boolean | 'inline' = false
 ): {
   lines: string[];
   w: number;
   h: number;
+  /** A callout's bold headline lines, first in `lines`; 0 otherwise. */
+  head: number;
+  /** A callout drawn on one row: `lines` is [headline, description]. */
+  inline?: boolean;
 } {
+  if (callout === 'inline') {
+    // Headline and description side by side on one row, unwrapped: the
+    // fallback for a callout with no room for two rows.
+    const { head, desc } = splitHeadline(text.replace(/\n/g, ' '));
+    const hw = measureText(stripInlineMarkdown(head), NOTE_FONT, {
+      bold: true,
+    });
+    if (desc === null)
+      return { lines: [head], w: hw + TICK, h: NOTE_LINE, head: 1 };
+    const w =
+      hw +
+      measureText(' ', NOTE_FONT) +
+      measureText(stripInlineMarkdown(desc), NOTE_FONT);
+    return {
+      lines: [head, desc],
+      w: w + TICK,
+      h: NOTE_LINE,
+      head: 1,
+      inline: true,
+    };
+  }
+  if (callout) {
+    // The box carries the leader's tick on whichever side the datum is.
+    const { head, desc } = splitHeadline(text);
+    const headLines = wrapTextToWidth(head, NOTE_FONT, maxW, { bold: true });
+    const bodyLines = (desc ?? '')
+      .split('\n')
+      .filter(() => desc !== null)
+      .flatMap((l) => wrapTextToWidth(l, NOTE_FONT, maxW));
+    const lines = [...headLines, ...bodyLines];
+    const w = Math.max(
+      1,
+      ...headLines.map((l) =>
+        measureText(stripInlineMarkdown(l), NOTE_FONT, { bold: true })
+      ),
+      ...bodyLines.map((l) => measureText(stripInlineMarkdown(l), NOTE_FONT))
+    );
+    return {
+      lines,
+      w: w + TICK,
+      h: lines.length * NOTE_LINE,
+      head: headLines.length,
+    };
+  }
   const lines = text
     .split('\n')
     .flatMap((l) => wrapTextToWidth(l, NOTE_FONT, maxW));
@@ -207,7 +286,30 @@ export function noteBlock(
     1,
     ...lines.map((l) => measureText(stripInlineMarkdown(l), NOTE_FONT))
   );
-  return { lines, w, h: lines.length * NOTE_LINE };
+  return { lines, w, h: lines.length * NOTE_LINE, head: 0 };
+}
+
+/** Where a callout's leader meets its box, and the tick it ends in: into
+ *  the headline from the side facing the datum, or, with the datum under
+ *  or over the text, the box's nearest point and no tick. */
+function calloutEnd(
+  n: PlacedNoteDatum,
+  b: LabelRect
+): { x: number; y: number; tick: [number, number] | null } {
+  const yh = b.y + NOTE_LINE / 2;
+  if (n.x <= b.x) return { x: b.x, y: yh, tick: [b.x, b.x + TICK - 3] };
+  if (n.x >= b.x + b.w)
+    return { x: b.x + b.w, y: yh, tick: [b.x + b.w, b.x + b.w - TICK + 3] };
+  return {
+    x: n.x,
+    y: Math.max(b.y, Math.min(n.y, b.y + b.h)),
+    tick: null,
+  };
+}
+
+/** A callout's text x: past the tick on the side it is drawn. */
+function calloutTextX(n: PlacedNoteDatum, b: LabelRect): number {
+  return n.x <= b.x ? b.x + TICK : n.x >= b.x + b.w ? b.x : b.x + TICK / 2;
 }
 
 /** The box for direction `dir` at distance `d` from the datum. */
@@ -312,7 +414,8 @@ function placeInOrder(
     const n = notes[i]!;
     // A bar's caption keeps its full width where that is clear and wraps to
     // the bar's own width only where it is not.
-    const full = noteBlock(n.text);
+    const callout = !!opts.callout && !n.beyond;
+    const full = noteBlock(n.text, NOTE_MAX_W, callout);
     const narrow =
       n.wrap && n.wrap < NOTE_MAX_W ? noteBlock(n.text, n.wrap) : full;
     // A noted neighbour close enough for the full-width text to meet its
@@ -336,12 +439,14 @@ function placeInOrder(
     );
     const beyond: [number, number] | null =
       n.beyond === 'above' ? [0, -1] : n.beyond === 'right' ? [1, 0] : null;
-    const spots = DISTANCES.flatMap((d) =>
-      DIRECTIONS.map((dir, k) => ({
-        box: boxAt(n, dir, d + n.r, w, h),
-        cost: d * FAR_COST + k * TURN_COST,
-      }))
-    );
+    const spotsFor = (w: number, h: number) =>
+      DISTANCES.flatMap((d) =>
+        DIRECTIONS.map((dir, k) => ({
+          box: boxAt(n, dir, d + n.r, w, h),
+          cost: d * FAR_COST + k * TURN_COST,
+        }))
+      );
+    const spots = spotsFor(w, h);
     const free = (b: LabelRect, gap: number) => {
       const p = pad(b, gap);
       return (
@@ -369,10 +474,14 @@ function placeInOrder(
     /** `all`: the leader crosses nothing. `notes`: it may cross the data
      *  and reference lines, but no leader, text, value label or ring, and the
      *  text keeps off every leader (#2385). `text`: the text alone is clear. */
-    const roomiest = (area: Bounds, leaderToo: 'all' | 'notes' | 'text') => {
+    const roomiest = (
+      area: Bounds,
+      leaderToo: 'all' | 'notes' | 'text',
+      from = spots
+    ) => {
       let best: LabelRect | undefined;
       let bestScore = -Infinity;
-      for (const s of spots) {
+      for (const s of from) {
         if (!clear(s.box, area)) continue;
         if (
           leaderToo !== 'text' &&
@@ -390,19 +499,23 @@ function placeInOrder(
     /** The leader from the datum to the box's nearest point, trimmed off
      *  the bar's end or the ring, or null when none is drawn. */
     const ringR = beyond ? 0 : n.r + RING_GAP;
+    /** Where the drawn leader starts: the ring's rim, or past a callout's
+     *  dot and halo. */
+    const startR = callout ? Math.max(n.r, DOT_R) + 1.5 : ringR;
     /** With `drawn`, a point note's leader as drawChartNotes draws it,
      *  from the ring's rim: what another note's leader or text must keep
      *  off. Two rings a few px apart otherwise let one leader slip past
      *  the trimmed start of the other and cross it as drawn (#2385). */
     const leaderTo = (b: LabelRect, drawn = false): Leader | null => {
-      const tx = Math.max(b.x, Math.min(n.x, b.x + b.w));
-      const ty = Math.max(b.y, Math.min(n.y, b.y + b.h));
+      const end = callout ? calloutEnd(n, b) : null;
+      const tx = end ? end.x : Math.max(b.x, Math.min(n.x, b.x + b.w));
+      const ty = end ? end.y : Math.max(b.y, Math.min(n.y, b.y + b.h));
       const len = Math.hypot(tx - n.x, ty - n.y);
       if (beyond ? len < CAPTION_NO_LEADER : len <= ringR + 2) return null;
       const ux = (tx - n.x) / len;
       const uy = (ty - n.y) / len;
       if (drawn && !beyond)
-        return [n.x + ux * ringR, n.y + uy * ringR, tx - ux * 2, ty - uy * 2];
+        return [n.x + ux * startR, n.y + uy * startR, tx - ux * 2, ty - uy * 2];
       const s0 = beyond ? 3 : ringR + LEADER_SKIP;
       if (len - 3 <= s0) return null;
       return [n.x + ux * s0, n.y + uy * s0, tx - ux * 3, ty - uy * 3];
@@ -528,6 +641,19 @@ function placeInOrder(
     const near = (area: Bounds) => (w: number, h: number) =>
       BEYOND_DISTANCES.flatMap((d) => captionsAt(d, area, w, h));
 
+    const inlineSpot = (): LabelRect | undefined => {
+      if (!callout) return undefined;
+      const one = noteBlock(n.text, NOTE_MAX_W, 'inline');
+      if (one.lines.length < 2) return undefined;
+      const from = spotsFor(one.w, one.h);
+      const b =
+        roomiest(opts.plot, 'all', from) ??
+        roomiest(opts.canvas, 'all', from) ??
+        roomiest(opts.plot, 'notes', from) ??
+        roomiest(opts.canvas, 'notes', from);
+      if (b) block = one;
+      return b;
+    };
     const box = beyond
       ? (tier(near(opts.plot), opts.plot) ??
         tier(sides, opts.plot) ??
@@ -556,6 +682,9 @@ function placeInOrder(
         roomiest(opts.canvas, 'all') ??
         roomiest(opts.plot, 'notes') ??
         roomiest(opts.canvas, 'notes') ??
+        // A callout with no clear spot stacked tries its headline and
+        // description on one line, before its leader may cross a note.
+        inlineSpot() ??
         (stranded.push(i),
         roomiest(opts.plot, 'text') ??
           roomiest(opts.canvas, 'text') ??
@@ -591,6 +720,10 @@ export function drawChartNotes(
       .append('g')
       .attr('class', 'dgmo-chart-note')
       .attr('data-line-number', n.lineNumber);
+    if (opts.callout && !beyond) {
+      drawCallout(g, n, box, blocks[i]!, opts);
+      return;
+    }
     if (!beyond)
       g.append('circle')
         .attr('class', 'dgmo-chart-note-ring')
@@ -618,22 +751,119 @@ export function drawChartNotes(
         .attr('stroke-width', 1);
     }
     lines.forEach((line, i) => {
-      const t = g
-        .append('text')
-        .attr('x', box.x)
-        .attr('y', box.y + NOTE_FONT * 0.95 + i * NOTE_LINE)
-        .attr('text-anchor', 'start')
-        .attr('fill', opts.colors.text)
-        .attr('font-size', NOTE_FONT)
-        .attr('font-family', FONT_FAMILY)
-        .attr('stroke', opts.colors.bg)
-        .attr('stroke-width', 3)
-        .attr('stroke-linejoin', 'round')
-        .attr('paint-order', 'stroke');
+      const t = noteText(
+        g,
+        box.x,
+        box.y + NOTE_FONT * 0.95 + i * NOTE_LINE,
+        opts.colors.text,
+        opts
+      );
       renderInlineText(t, line, opts.palette, NOTE_FONT);
     });
   });
   return [...boxes];
+}
+
+type NoteGroup = Selection<SVGGElement, unknown, null, undefined>;
+
+function noteText(
+  g: NoteGroup,
+  x: number,
+  y: number,
+  fill: string,
+  opts: DrawNotesOptions
+) {
+  return g
+    .append('text')
+    .attr('x', x)
+    .attr('y', y)
+    .attr('text-anchor', 'start')
+    .attr('fill', fill)
+    .attr('font-size', NOTE_FONT)
+    .attr('font-family', FONT_FAMILY)
+    .attr('stroke', opts.colors.bg)
+    .attr('stroke-width', 3)
+    .attr('stroke-linejoin', 'round')
+    .attr('paint-order', 'stroke');
+}
+
+/** A quiet callout (#2385): a small filled dot in the series colour with a
+ *  halo, a grey hairline leader ending in a short tick into the headline,
+ *  and the bold headline over a muted description. */
+function drawCallout(
+  g: NoteGroup,
+  n: PlacedNoteDatum,
+  box: LabelRect,
+  block: ReturnType<typeof noteBlock>,
+  opts: DrawNotesOptions
+): void {
+  const dotR = Math.max(n.r, DOT_R);
+  const grey = mix(opts.palette.textMuted, opts.colors.bg, 60);
+  g.append('circle')
+    .attr('class', 'dgmo-chart-note-dot')
+    .attr('cx', n.x)
+    .attr('cy', n.y)
+    .attr('r', dotR)
+    .attr('fill', n.color ?? n.seriesColor ?? opts.colors.text)
+    .attr('stroke', opts.colors.bg)
+    .attr('stroke-width', 1.5);
+  const end = calloutEnd(n, box);
+  const len = Math.hypot(end.x - n.x, end.y - n.y);
+  const startR = dotR + 1.5;
+  if (len > startR + 2) {
+    const ux = (end.x - n.x) / len;
+    const uy = (end.y - n.y) / len;
+    // With a tick the leader meets it on the box's edge; without one it
+    // stops just short of the text.
+    const back = end.tick ? 0 : 2;
+    g.append('line')
+      .attr('class', 'dgmo-chart-note-leader')
+      .attr('x1', n.x + ux * startR)
+      .attr('y1', n.y + uy * startR)
+      .attr('x2', end.x - ux * back)
+      .attr('y2', end.y - uy * back)
+      .attr('stroke', grey)
+      .attr('stroke-width', 0.75);
+    if (end.tick)
+      g.append('line')
+        .attr('class', 'dgmo-chart-note-tick')
+        .attr('x1', end.tick[0])
+        .attr('y1', end.y)
+        .attr('x2', end.tick[1])
+        .attr('y2', end.y)
+        .attr('stroke', grey)
+        .attr('stroke-width', 0.75);
+  }
+  const x = calloutTextX(n, box);
+  const baseline = box.y + NOTE_FONT * 0.95;
+  if (block.inline) {
+    const [head, desc] = block.lines as [string, string];
+    const h = noteText(g, x, baseline, opts.colors.text, opts)
+      .attr('class', 'dgmo-chart-note-head')
+      .attr('font-weight', 'bold');
+    renderInlineText(h, head, opts.palette, NOTE_FONT);
+    const dx =
+      measureText(stripInlineMarkdown(head), NOTE_FONT, { bold: true }) +
+      measureText(' ', NOTE_FONT);
+    const d = noteText(g, x + dx, baseline, opts.palette.textMuted, opts).attr(
+      'class',
+      'dgmo-chart-note-desc'
+    );
+    renderInlineText(d, desc, opts.palette, NOTE_FONT);
+    return;
+  }
+  block.lines.forEach((line, i) => {
+    const head = i < block.head;
+    const t = noteText(
+      g,
+      x,
+      box.y + NOTE_FONT * 0.95 + i * NOTE_LINE,
+      head ? opts.colors.text : opts.palette.textMuted,
+      opts
+    ).attr('class', head ? 'dgmo-chart-note-head' : 'dgmo-chart-note-desc');
+    if (head) t.attr('font-weight', 'bold');
+    renderInlineText(t, line, opts.palette, NOTE_FONT);
+  });
 }
 
 function clamp(r: LabelRect, b: Bounds): LabelRect {
