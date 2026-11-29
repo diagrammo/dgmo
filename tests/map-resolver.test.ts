@@ -1,6 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { parseMap } from '../src/map/parser';
-import { resolveMap, isSubNationalUsExtent } from '../src/map/resolver';
+import {
+  resolveMap,
+  isSubNationalUsExtent,
+  regionNamed,
+} from '../src/map/resolver';
 import { featureBbox, featureBboxPrimary } from '../src/map/geo';
 import { loadMapData } from '../src/map/load-data';
 import type { MapData } from '../src/map/resolved-types';
@@ -1065,5 +1069,57 @@ describe('loadMapData — real committed assets (AC19)', () => {
       const r = resolveMap(parseMap(`map\n${name} heat: 5`), data);
       expect(r.regions[0]?.iso, name).toBe('US');
     }
+  });
+});
+
+// #2530 — a user wrote `poi Maryland` and read "not in the gazetteer" as "we
+// don't know Maryland". The name is known, as an area: say so, and offer both fixes.
+describe('poi naming a country or US state (E_MAP_POI_IS_REGION)', () => {
+  const regionError = async (src: string) => {
+    const data = await loadMapData();
+    const r = resolveMap(parseMap(src), data);
+    expect(
+      r.diagnostics.find((d) => d.code === 'E_MAP_UNKNOWN_PLACE')
+    ).toBeUndefined();
+    return r.diagnostics.find((d) => d.code === 'E_MAP_POI_IS_REGION');
+  };
+
+  it('a US state names itself and its largest city', async () => {
+    const e = await regionError('map\npoi Maryland\npoi London');
+    expect(e?.severity).toBe('error');
+    expect(e!.message).toMatch(/"Maryland" is a US state, not a point/);
+    expect(e!.message).toMatch(/write `Maryland` on its own line/);
+    expect(e!.message).toMatch(/`poi Baltimore`/);
+  });
+
+  it('a country names itself and its largest city', async () => {
+    const e = await regionError('map\npoi Japan');
+    expect(e!.message).toMatch(/is a country/);
+    expect(e!.message).toMatch(/`poi Tokyo`/);
+  });
+
+  it('a name that is both a country and a state offers no city', async () => {
+    const e = await regionError('map\npoi Georgia US');
+    // `Georgia US` is a scope, so it may resolve to a city; a bare Georgia
+    // with no city of that name is the region case.
+    const bare = await regionError('map\npoi Georgia');
+    for (const d of [e, bare].filter(Boolean)) {
+      expect(d!.message).not.toMatch(/name a city/);
+    }
+    expect(bare!.message).toMatch(/a country and a US state/);
+  });
+
+  it('a real city is untouched', async () => {
+    const e = await regionError('map\npoi Baltimore');
+    expect(e).toBeUndefined();
+  });
+
+  it('regionNamed answers the CLI search', async () => {
+    const data = await loadMapData();
+    expect(regionNamed('maryland', data)).toEqual({
+      kind: 'a US state',
+      city: 'Baltimore',
+    });
+    expect(regionNamed('Paris', data)).toBeNull();
   });
 });

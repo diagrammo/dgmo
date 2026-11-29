@@ -64,6 +64,7 @@ import {
 } from './cli-shared-skill';
 import { searchMapLocations } from './map/completion';
 import { loadMapData } from './map/load-data';
+import { regionNamed } from './map/resolver';
 
 // Derived from the palette registry so new palettes are auto-included.
 const PALETTES = getAvailablePalettes().map((p) => p.id);
@@ -506,8 +507,19 @@ async function runMapSearchCommand(args: string[]): Promise<void> {
     return;
   }
   if (!results.length) {
+    const region = regionNamed(query, data);
+    if (region) {
+      console.log(
+        `"${query}" is ${region.kind}, not a point — a poi takes a city, an airport code or coordinates.\n` +
+          `To shade it, write \`${query}\` on its own line in a map, without \`poi\`.` +
+          (region.city
+            ? `\nTo pin a place in it, name a city: \`poi ${region.city}\`.`
+            : '')
+      );
+      return;
+    }
     console.log(
-      `No cities or airports match "${query}". Use coordinates: poi Name as <lat,lng>`
+      `No cities or airports match "${query}". Use coordinates: poi <lat> <lon> as <alias>`
     );
     return;
   }

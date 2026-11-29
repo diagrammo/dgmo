@@ -60,6 +60,20 @@ export const MAP_DX = {
     hint: 'The POI name is not in the gazetteer — check spelling or use coordinates.',
     example: 'map\npoi Nowheresville',
   },
+  POI_IS_REGION: {
+    // Runtime severity: 'error' (matches E_ prefix). A `poi` named a country or
+    // US state: the name is known, but as an area to shade, not a point (#2530).
+    // `kind` is "a US state" / "a country"; `city` (the region's most populous
+    // gazetteer city) is interpolated only when one exists.
+    code: 'E_MAP_POI_IS_REGION',
+    severity: 'error',
+    chartType: 'map',
+    title: 'A region is not a point',
+    message: (p) =>
+      `"${p.name ?? ''}" is ${p.kind ?? 'a region'}, not a point — \`poi\` takes a city, an airport code or coordinates. To shade it, write \`${p.name ?? ''}\` on its own line, without \`poi\`.${p.city ? ` To pin a place in it, name a city: \`poi ${p.city}\`.` : ''}`,
+    hint: 'A country or US state is an area, not a point — write it on its own line to shade it, or pin a city in it.',
+    example: 'map\npoi Maryland',
+  },
   UNKNOWN_SUBDIVISION: {
     // Runtime severity: 'error' (matches E_ prefix). `hint` (a "did you mean?"
     // suggestion) is interpolated only when a near match exists.

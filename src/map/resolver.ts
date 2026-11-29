@@ -8,6 +8,7 @@ import type { DgmoError } from '../diagnostics';
 import { MAP_DX } from './diagnostics';
 import type { Writable } from '../utils/brand';
 import type { ParsedMap, PoiPos } from './types';
+import type { GazetteerEntry } from './data/types';
 import type {
   MapData,
   ResolvedMap,
@@ -510,6 +511,16 @@ export function resolveMap(parsed: ParsedMap, data: MapData): ResolvedMap {
       if (airIdx !== undefined) {
         const a = data.airports!.airports[airIdx];
         if (a) return { kind: 'ok', lat: a[0], lon: a[1], iso: a[2] };
+      }
+      // A country or US state name is known, but as an area, not a point —
+      // say so instead of "not in the gazetteer" (#2530). Checked before the
+      // 3-letter airport branch so `poi USA` names the country.
+      const asRegion = regionNamedBy(f, countryIndex, usStateIndex, data);
+      if (asRegion) {
+        diagnostics.push(
+          emit(MAP_DX.POI_IS_REGION, line, { name, ...asRegion })
+        );
+        return { kind: 'miss' };
       }
       // A 3-letter token that resolved to neither a city nor a bundled airport is
       // almost always an airport code the set doesn't cover — give the targeted
@@ -1231,6 +1242,62 @@ function clampContainerToCluster(
     [west, south],
     [east, north],
   ];
+}
+
+/** When a folded name is a country or US state rather than a city, say which
+ *  (`kind`) and name its most populous gazetteer city (`city`, omitted when the
+ *  name is both a country and a state). Null for any other name (#2530). */
+function regionNamedBy(
+  f: string,
+  countryIndex: Map<string, { id: string; name: string }>,
+  usStateIndex: Map<string, { id: string; name: string }>,
+  data: Pick<MapData, 'gazetteer'>
+): { kind: string; city?: string | undefined } | null {
+  const asState = usStateIndex.get(f);
+  const asCountry =
+    countryIndex.get(f) ??
+    (REGION_ALIASES[f] ? countryIndex.get(REGION_ALIASES[f]) : undefined);
+  if (asState && asCountry) return { kind: 'a country and a US state' };
+  if (asState)
+    return {
+      kind: 'a US state',
+      city: largestCityIn(data.gazetteer.cities, asState.id, undefined),
+    };
+  if (asCountry)
+    return {
+      kind: 'a country',
+      city: largestCityIn(data.gazetteer.cities, undefined, asCountry.id),
+    };
+  return null;
+}
+
+/** `regionNamedBy` for a caller holding only the map data — the CLI's
+ *  `map-search`, so a search for "Maryland" explains instead of finding nothing. */
+export function regionNamed(
+  name: string,
+  data: Pick<MapData, 'gazetteer' | 'worldCoarse' | 'usStates'>
+): { kind: string; city?: string | undefined } | null {
+  return regionNamedBy(
+    fold(name),
+    featureIndex(data.worldCoarse),
+    featureIndex(data.usStates),
+    data
+  );
+}
+
+/** The most populous gazetteer city in a US state (`US-MD`, matched on the
+ *  entry's subdivision) or a country (ISO alpha-2, matched on its country). */
+function largestCityIn(
+  cities: readonly GazetteerEntry[],
+  stateId: string | undefined,
+  countryId: string | undefined
+): string | undefined {
+  let best: GazetteerEntry | undefined;
+  for (const c of cities) {
+    const inIt = stateId ? c[5] === stateId : c[2] === countryId;
+    if (inIt && (!best || c[3] > best[3])) best = c;
+  }
+  return best?.[4];
 }
 
 function pad(e: GeoExtent, frac: number): GeoExtent {
