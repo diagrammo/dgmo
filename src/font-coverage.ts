@@ -213,11 +213,11 @@ export function emojiIn(text: string): string[] {
  * `text` with every emoji removed and the gap closed: `A 🏢 B` becomes `A B`.
  * A gap that held a space keeps exactly one, so words either side never merge.
  */
-function closeGaps(text: string): string {
-  EMOJI.lastIndex = 0;
-  if (!EMOJI.test(text)) return text;
+function closeGaps(text: string, pattern: RegExp = EMOJI): string {
+  pattern.lastIndex = 0;
+  if (!pattern.test(text)) return text;
   return text
-    .replace(EMOJI, '\0')
+    .replace(pattern, '\0')
     .replace(/[ \0]*\0[ \0]*/g, (gap) => (gap.includes(' ') ? ' ' : ''));
 }
 
@@ -247,15 +247,59 @@ export function stripEmoji(text: string): string {
  * SVG's default whitespace handling drops it at the label's ends.
  */
 export function stripEmojiFromSvg(svg: string): string {
+  return stripFromSvgText(svg, EMOJI);
+}
+
+/** Every match of the global `pattern` removed from the SVG's drawn text. */
+function stripFromSvgText(svg: string, pattern: RegExp): string {
   return svg.replace(
     /(<text\b[^>]*>)([\s\S]*?)(<\/text>)/g,
     (_, open: string, inner: string, close: string) =>
       open +
       inner.replace(
         /(^|>)([^<]+)/g,
-        (_m, lead: string, node: string) => lead + closeGaps(node)
+        (_m, lead: string, node: string) => lead + closeGaps(node, pattern)
       ) +
       close
+  );
+}
+
+/**
+ * An SVG with the given characters removed from its drawn text, gaps closed as
+ * for emoji. For symbols whose only fallback font would take over the whole
+ * label in resvg — see `labelTakeovers` in `svg-to-png.ts` (#2489). A
+ * character written as a numeric entity (`&#x23FB;`) is matched too.
+ */
+export function stripCharactersFromSvg(
+  svg: string,
+  characters: readonly string[]
+): string {
+  if (characters.length === 0) return svg;
+  const alternatives = characters.flatMap((char) => {
+    const cp = char.codePointAt(0) ?? 0;
+    return [
+      char.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
+      `&#x0*${cp.toString(16)};`,
+      `&#0*${cp};`,
+    ];
+  });
+  return stripFromSvgText(svg, new RegExp(alternatives.join('|'), 'giu'));
+}
+
+/**
+ * The warning for symbols left out of a PNG because no font here could draw
+ * them without turning the whole label into boxes, or `undefined` for none.
+ */
+export function symbolOmittedWarning(
+  characters: readonly string[]
+): string | undefined {
+  if (characters.length === 0) return undefined;
+  const sample = characters.slice(0, 6).join('');
+  const more = characters.length > 6 ? ` +${characters.length - 6} more` : '';
+  return (
+    `Symbols are left out of PNG output (${sample}${more}): the bundled Inter font lacks them, ` +
+    `and the only font on this machine that has them would redraw the whole label in another ` +
+    `font, or as boxes. Export to .svg to keep them.`
   );
 }
 

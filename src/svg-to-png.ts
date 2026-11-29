@@ -15,6 +15,8 @@ import {
   fontPortabilityWarning,
   emojiOmittedWarning,
   stripEmojiFromSvg,
+  stripCharactersFromSvg,
+  symbolOmittedWarning,
   type FontCoverage,
 } from './font-coverage';
 
@@ -56,12 +58,7 @@ export function rasterize(
   background: string | undefined,
   scale: number
 ): RenderedImage {
-  // Emoji are dropped before resvg sees them — see stripEmojiFromSvg (#1423).
-  // SVG output never comes through here, so it keeps them.
-  const omitted = emojiOmittedWarning(textFromSvg(svg));
-  if (omitted) console.error(`Warning: ${omitted}`);
-  const raster = omitted ? stripEmojiFromSvg(svg) : svg;
-  warnOnUncoveredGlyphs(raster);
+  const raster = textForResvg(svg);
   const resvg = new Resvg(raster, {
     fitTo: { mode: 'zoom', value: scale },
     ...(background ? { background } : {}),
@@ -118,31 +115,121 @@ function resvgFontOptions() {
  * as in a PNG — resvg cannot draw colour glyphs as outlines.
  */
 export function outlineText(svg: string): string {
-  const omitted = emojiOmittedWarning(textFromSvg(svg));
-  if (omitted) console.error(`Warning: ${omitted}`);
-  const source = omitted ? stripEmojiFromSvg(svg) : svg;
-  warnOnUncoveredGlyphs(source);
-  return new Resvg(source, { font: resvgFontOptions() }).toString();
+  return new Resvg(textForResvg(svg), {
+    font: resvgFontOptions(),
+  }).toString();
 }
 
 /**
- * Warn when the diagram carries characters the bundled font cannot draw.
+ * The SVG with every character resvg would draw wrongly removed, warning for
+ * each kind. SVG output never comes through here, so it keeps them all.
  *
- * System fallback above means these usually DID render here, off a font this
- * machine happens to have. The warning is about the next machine — a CI
- * container with no CJK font draws nothing and reports success.
+ * - Emoji: resvg cannot draw a colour emoji font (#1423).
+ * - Symbols Inter lacks whose fallback would take over the whole label (#2489).
+ *
+ * Then the portability warning for what is left.
  */
-function warnOnUncoveredGlyphs(svg: string): void {
-  let coverage: FontCoverage;
-  try {
-    coverage = JSON.parse(
-      readFileSync(BUNDLED_COVERAGE, 'utf-8')
-    ) as FontCoverage;
-  } catch {
-    return; // no manifest (a partial install) is not worth a warning of its own
-  }
+function textForResvg(svg: string): string {
+  const omitted = emojiOmittedWarning(textFromSvg(svg));
+  if (omitted) console.error(`Warning: ${omitted}`);
+  let raster = omitted ? stripEmojiFromSvg(svg) : svg;
+
+  const coverage = bundledCoverage();
+  if (!coverage) return raster; // no manifest (a partial install): nothing to compare against
+
+  const symbols = uncoveredCharacters(textFromSvg(raster), coverage)
+    .filter((run) => run.script === 'other')
+    .flatMap((run) => [...run.characters]);
+  const takeovers = labelTakeovers(symbols);
+  const dropped = symbolOmittedWarning(takeovers);
+  if (dropped) console.error(`Warning: ${dropped}`);
+  raster = stripCharactersFromSvg(raster, takeovers);
+
   const warning = fontPortabilityWarning(
-    uncoveredCharacters(textFromSvg(svg), coverage)
+    uncoveredCharacters(textFromSvg(raster), coverage)
   );
   if (warning) console.error(`Warning: ${warning}`);
+  return raster;
+}
+
+function bundledCoverage(): FontCoverage | undefined {
+  try {
+    return JSON.parse(readFileSync(BUNDLED_COVERAGE, 'utf-8')) as FontCoverage;
+  } catch {
+    return undefined;
+  }
+}
+
+const PROBE_TEXT = 'HHHH ';
+const PROBE_ROW = 32;
+const PROBE_BASELINE = 22;
+const PROBE_WIDTH = 160;
+
+/**
+ * Which of `characters` would make resvg redraw a whole label in another font.
+ *
+ * 🔴 resvg 2.6.2 falls back per character only while the fallback font lacks
+ * some character of the text. When ONE fallback font covers every character —
+ * the symbol and the Latin around it — resvg reshapes the whole text in that
+ * font. On macOS the first font with ⏻ (U+23FB) is LastResort, which maps
+ * every codepoint to a box, so `⏻ Server startup` drew as sixteen boxes
+ * (#2489). Other such fonts draw the label in a serif, or drop its Latin.
+ *
+ * Which font resvg picks depends on the machine, so this asks resvg: it
+ * rasterises `HHHH ` alone and `HHHH ` + each character, once, and reports a
+ * character when its `HHHH` pixels differ from the plain ones. Only symbols
+ * are asked about: a CJK fallback that takes a label over draws it in a real
+ * CJK face, which is correct, and those runs can hold thousands of characters.
+ */
+export function labelTakeovers(characters: readonly string[]): string[] {
+  const unique = [...new Set(characters)];
+  if (unique.length === 0) return [];
+  const rows = ['', ...unique];
+  const text = rows
+    .map(
+      (char, i) =>
+        `<text x="0" y="${i * PROBE_ROW + PROBE_BASELINE}" font-size="16" ` +
+        `font-family="${DEFAULT_FONT_NAME}">${PROBE_TEXT}${escapeXml(char)}</text>`
+    )
+    .join('');
+  const image = new Resvg(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${PROBE_WIDTH}" ` +
+      `height="${rows.length * PROBE_ROW}">${text}</svg>`,
+    { font: resvgFontOptions() }
+  ).render();
+  const { pixels, width } = image;
+  const rowBytes = width * 4;
+  const band = (i: number) =>
+    pixels.subarray(i * PROBE_ROW * rowBytes, (i + 1) * PROBE_ROW * rowBytes);
+
+  // The plain text's ink ends before the space; compare only up to there, so
+  // a symbol drawn per character after the space never counts.
+  const plain = band(0);
+  let inkEnd = 0;
+  for (let i = 3; i < plain.length; i += 4) {
+    if (plain[i] !== 0) inkEnd = Math.max(inkEnd, ((i - 3) / 4) % width);
+  }
+  const columns = (inkEnd + 1) * 4;
+
+  return unique.filter((_, k) => {
+    const probe = band(k + 1);
+    for (let y = 0; y < PROBE_ROW; y++) {
+      const start = y * rowBytes;
+      if (
+        !probe
+          .subarray(start, start + columns)
+          .equals(plain.subarray(start, start + columns))
+      ) {
+        return true;
+      }
+    }
+    return false;
+  });
+}
+
+function escapeXml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
 }
