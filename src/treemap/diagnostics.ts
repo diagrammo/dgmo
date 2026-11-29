@@ -62,18 +62,6 @@ export const TREEMAP_DX = {
     hint: 'Grouping separators must split the digits into even groups — `1,240,000` or `1_240_000`. Anything else must be written plainly, e.g. `1240000`.',
     example: 'treemap T\nA\n  Cluster 1,24,000',
   },
-  BRANCH_VALUE_IGNORED: {
-    code: 'W_TREEMAP_BRANCH_VALUE_IGNORED',
-    severity: 'warning',
-    chartType: 'treemap',
-    title: 'Branch value ignored',
-    message: (p) =>
-      `"${
-        (p.label as string) ?? 'Operations'
-      }" is a branch — its trailing number is ignored; the size is the auto-sum of its children`,
-    hint: "Remove the trailing number from a branch — a parent's size is the sum of its children.",
-    example: 'treemap T\nOperations 999\n  Cloud 110\n  Support 70',
-  },
   LAYOUT_CONFLICT: {
     code: 'E_TREEMAP_LAYOUT_CONFLICT',
     severity: 'error',

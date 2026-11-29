@@ -5015,7 +5015,7 @@ Operations t: Ops
 
 - **Indentation** sets the hierarchy (same model as mindmap / org).
 - A **bare trailing number** on a leaf is its size (`Platform 320`) — the funnel/sankey idiom (§1.5). No thousands commas (`1_000` is fine).
-- **Parents auto-sum** their descendants; a trailing number on a branch line is ignored with a warning (auto-sum always wins).
+- **Parents auto-sum** their descendants; a trailing number on a branch line stays part of its name (`Level 0`), never a size.
 - To keep a label that genuinely ends in a digit, **quote it** (`"Region 5"`); unquoted `Region 5` parses as label `Region`, value `5`.
 
 ### Color modes

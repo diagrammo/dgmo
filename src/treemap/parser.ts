@@ -5,7 +5,8 @@
 // Structure mirrors the mindmap parser (indent-stack hierarchy + §1.4 unified
 // metadata via splitNameAndMeta). Treemap-specific bits:
 //   - node SIZE is the bare trailing number on a leaf (§1.5 funnel/sankey idiom);
-//     parents auto-sum, so a trailing number on a branch is ignored with a warn.
+//     parents auto-sum, so a number on a parent line stays part of its name
+//     (`Level 0`, `Region 2`) — no warning.
 //   - `heat:` per-node metric + `heat <Label> [low] [high]` ramp directive.
 //   - `depth N`, `no-value|no-percent|no-headers|no-legend`.
 
@@ -135,6 +136,9 @@ function parseTreemapRaw(
   // Nodes whose trailing token looked numeric but failed to parse — reported
   // in the value-resolution post-pass, once leaf vs branch is known.
   const badValueTokens = new Map<TreemapNode, string>();
+  // Label with its peeled trailing number put back — used if the node turns
+  // out to be a branch, whose number never carries meaning (#2502).
+  const unpeeledLabels = new Map<TreemapNode, string>();
 
   let currentTagGroup: Writable<TagGroup> | null = null;
   const aliasMap = new Map<string, string>();
@@ -281,7 +285,8 @@ function parseTreemapRaw(
       ++nodeCounter,
       aliasMap,
       result.diagnostics,
-      badValueTokens
+      badValueTokens,
+      unpeeledLabels
     );
     if (node.heat !== undefined) result.hasHeat = true;
     attachNode(node, indent, indentStack, result);
@@ -305,14 +310,11 @@ function parseTreemapRaw(
     const node = n as Writable<TreemapNode>;
     const isBranch = node.children.length > 0;
     if (isBranch) {
-      if (node.value !== undefined) {
-        result.diagnostics.push(
-          emit(TREEMAP_DX.BRANCH_VALUE_IGNORED, node.lineNumber, {
-            label: node.label,
-          })
-        );
-        delete node.value;
-      }
+      // A branch's size is the auto-sum of its children, so a trailing
+      // number on its line is part of its name, not a size.
+      const unpeeled = unpeeledLabels.get(n);
+      if (unpeeled !== undefined) node.label = unpeeled;
+      delete node.value;
     } else if (node.value === undefined) {
       const bad = badValueTokens.get(n);
       result.diagnostics.push(
@@ -552,7 +554,8 @@ function parseNodeLine(
   counter: number,
   aliasMap: Map<string, string>,
   diagnostics: DgmoError[],
-  badValueTokens: Map<TreemapNode, string>
+  badValueTokens: Map<TreemapNode, string>,
+  unpeeledLabels: Map<TreemapNode, string>
 ): Writable<TreemapNode> {
   const registry = withTagAliases(TREEMAP_REGISTRY, new Set(aliasMap.keys()));
   const split = splitNameAndMeta(
@@ -589,6 +592,7 @@ function parseNodeLine(
   let label: string;
   let value: number | undefined;
   let badValueToken: string | undefined;
+  let unpeeledLabel: string | undefined;
 
   if (isFullyQuoted(rawName)) {
     label = stripQuotes(rawName);
@@ -611,11 +615,13 @@ function parseNodeLine(
       if (Number.isFinite(parsed)) {
         value = parsed;
         label = peeled;
+        unpeeledLabel = `${peeled} ${token}`;
       } else if (hasSeparators) {
         // Number-like but malformed — peel it anyway so the diagnostic can name
         // the label and the offending token separately.
         label = peeled;
         badValueToken = token;
+        unpeeledLabel = `${peeled} ${token}`;
       } else {
         label = rawName;
       }
@@ -634,6 +640,7 @@ function parseNodeLine(
     lineNumber,
   };
   if (badValueToken !== undefined) badValueTokens.set(node, badValueToken);
+  if (unpeeledLabel !== undefined) unpeeledLabels.set(node, unpeeledLabel);
   return node;
 }
 

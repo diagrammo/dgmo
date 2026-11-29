@@ -64,14 +64,37 @@ describe('parseTreemap — value resolution & auto-sum (AC2)', () => {
     expect(platform.value).toBe(320);
   });
 
-  it('auto-sums a branch and ignores its trailing number (AC2b)', () => {
+  it('auto-sums a branch and keeps its trailing number in the name (AC2b, #2502)', () => {
     const r = parseTreemap(
       'treemap T\nOperations 999\n  Cloud 110\n  Support 70'
     );
-    const ops = findNode(r.roots, 'Operations')!;
+    const ops = findNode(r.roots, 'Operations 999')!;
     expect(ops.value).toBeUndefined();
-    expect(codes(r)).toContain('W_TREEMAP_BRANCH_VALUE_IGNORED');
+    expect(r.diagnostics).toEqual([]);
     expect(sumValue(ops)).toBe(180);
+  });
+
+  it('keeps a digit-ending branch label like "Level 0" with no warning (#2502)', () => {
+    const r = parseTreemap(
+      'treemap T\nLevel 0\n  Level 1\n    Leaf A 10\n    Leaf B 5'
+    );
+    expect(r.diagnostics).toEqual([]);
+    expect(r.roots[0]!.label).toBe('Level 0');
+    expect(r.roots[0]!.children[0]!.label).toBe('Level 1');
+    expect(r.roots[0]!.value).toBeUndefined();
+    expect(findNode(r.roots, 'Leaf A')!.value).toBe(10);
+  });
+
+  it('still peels a leaf size, and a quoted leaf name keeps its digit (#2502)', () => {
+    const r = parseTreemap('treemap T\nRoot\n  Leaf 5\n  "Region 2" 400');
+    expect(findNode(r.roots, 'Leaf')!.value).toBe(5);
+    expect(findNode(r.roots, 'Region 2')!.value).toBe(400);
+  });
+
+  it('keeps a grouped number on a branch line in its name (#2502)', () => {
+    const r = parseTreemap('treemap T\nSales 1,240\n  A 1');
+    expect(r.roots[0]!.label).toBe('Sales 1,240');
+    expect(r.diagnostics).toEqual([]);
   });
 
   it('supports underscore digit separators', () => {
@@ -604,7 +627,7 @@ describe('layoutTreemapSunburst — geometry (AC2/AC3)', () => {
 });
 
 describe('treemap diagnostics — mode-neutral wording (AC11)', () => {
-  it('negative-leaf / valueless-leaf / branch-value codes still fire with reworded messages', () => {
+  it('negative-leaf / valueless-leaf codes still fire with reworded messages', () => {
     const neg = parseTreemap('treemap T\nsunburst\n\nA\n  Bad -5');
     expect(codes(neg)).toContain('E_TREEMAP_NEGATIVE_VALUE');
 
@@ -614,13 +637,6 @@ describe('treemap diagnostics — mode-neutral wording (AC11)', () => {
     )!;
     expect(leafMsg.message).toContain('zero size');
     expect(leafMsg.message).not.toContain('area');
-
-    const branch = parseTreemap('treemap T\nsunburst\n\nOps 999\n  Cloud 110');
-    const branchMsg = branch.diagnostics.find(
-      (d) => d.code === 'W_TREEMAP_BRANCH_VALUE_IGNORED'
-    )!;
-    expect(branchMsg.message).toContain('the size is the auto-sum');
-    expect(branchMsg.message).not.toContain('area');
   });
 });
 
