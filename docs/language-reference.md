@@ -1242,12 +1242,7 @@ flowchart [Title]
 
 ### 4.4 Groups
 
-```
-[GroupName]
-  [Child nodes...]
-```
-
-Bracket syntax only.
+Flowcharts have no groups. `[Name]` is always a Process node (see Node Shapes above). To draw boxes inside a frame, use boxes-and-lines or swimlane.
 
 ### 4.5 Inline Chains
 
