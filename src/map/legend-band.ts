@@ -81,9 +81,13 @@ export function mapLegendConfig(
 }
 
 /** Y of the legend's top edge — mirrors `legendY` in renderer.ts. */
-export function mapLegendTop(hasTitle: boolean, hasSubtitle: boolean): number {
+export function mapLegendTop(
+  hasTitle: boolean,
+  hasSubtitle: boolean,
+  titleExtra = 0
+): number {
   return (
-    (hasTitle ? TITLE_Y + TITLE_FONT_SIZE : 0) +
+    (hasTitle ? TITLE_Y + TITLE_FONT_SIZE + titleExtra : 0) +
     (hasSubtitle ? TITLE_FONT_SIZE : 0) +
     LEGEND_TOP_GAP
   );
@@ -99,6 +103,8 @@ export function mapLegendBand(
     mode: LegendMode;
     hasTitle: boolean;
     hasSubtitle: boolean;
+    /** Height a wrapped title takes below its one-line band (#2453). */
+    titleExtra?: number;
   }
 ): number {
   if (!legend) return 0;
@@ -109,7 +115,9 @@ export function mapLegendBand(
   const { height } = computeLegendLayout(config, state, opts.width);
   if (height <= 0) return 0;
   return (
-    mapLegendTop(opts.hasTitle, opts.hasSubtitle) + height + LEGEND_BOTTOM_GAP
+    mapLegendTop(opts.hasTitle, opts.hasSubtitle, opts.titleExtra) +
+    height +
+    LEGEND_BOTTOM_GAP
   );
 }
 
@@ -124,6 +132,8 @@ export function mapLegendBox(
     mode: LegendMode;
     hasTitle: boolean;
     hasSubtitle: boolean;
+    /** Height a wrapped title takes below its one-line band (#2453). */
+    titleExtra?: number;
   }
 ): { x: number; y: number; width: number; height: number } | null {
   if (!legend) return null;
@@ -135,7 +145,7 @@ export function mapLegendBox(
   if (height <= 0 || width <= 0) return null;
   return {
     x: (opts.width - width) / 2,
-    y: mapLegendTop(opts.hasTitle, opts.hasSubtitle),
+    y: mapLegendTop(opts.hasTitle, opts.hasSubtitle, opts.titleExtra),
     width,
     height,
   };

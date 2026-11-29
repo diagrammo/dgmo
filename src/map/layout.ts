@@ -34,7 +34,18 @@ import {
 import type { LabelRect, PointCircle } from '../label-layout';
 import { measureLegendText } from '../utils/legend-constants';
 import { compactNumber } from '../utils/number-format';
-import { TITLE_FONT_SIZE, TITLE_Y } from '../utils/title-constants';
+import {
+  TITLE_FONT_SIZE,
+  TITLE_LINE_HEIGHT,
+  TITLE_Y,
+} from '../utils/title-constants';
+import {
+  fitMapLabel,
+  fitMapSubtitle,
+  fitMapTitle,
+  mapLabelMaxWidth,
+} from './label-fit';
+import { SUBTITLE_LINE_HEIGHT } from '../utils/chart-frame';
 import type { LegendMode } from '../utils/legend-types';
 import { mapLegendBand, mapLegendBox } from './legend-band';
 import type { MapLayoutLegend } from './types';
@@ -445,6 +456,8 @@ export interface MapLayoutLeg {
    *  (§24B.6). Omitted when the leg carries no tag. */
   readonly tags?: Readonly<Record<string, string>>;
   readonly label?: string;
+  /** The author's whole leg label when `label` was cut to fit (#2453). */
+  readonly labelFull?: string;
   /** The leg's numeric weight (the `width:` metadata) when present and positive.
    *  Drives {@link width}, but kept here verbatim so the renderer can surface it
    *  on hover (a `<title>` tooltip) — the width alone is lossy. */
@@ -495,6 +508,9 @@ export interface PlacedLabel {
    *  the renderer stacks these as centred tspans instead of `text`; `text` keeps
    *  the single-string form for hit-testing/measurement. Absent ⇒ single line. */
   readonly lines?: readonly string[];
+  /** The author's whole label when `text` was cut to fit (#2453); the renderer
+   *  stamps it as `data-full-text`. Absent ⇒ drawn in full. */
+  readonly fullText?: string;
   /** Hover-only label: emitted invisible (opacity 0 + `data-poi-hidden`) in the
    *  preview and revealed on POI/label hover; OMITTED entirely from static
    *  export. Set when a POI cluster can't place its labels cleanly (see the
@@ -581,7 +597,12 @@ export interface MapLayout {
   readonly height: number;
   readonly background: string;
   readonly title: string | null;
+  /** The title's drawn lines (#2453): `[title]` when it fits, else wrapped to
+   *  two and cut with `…`. Empty when there is no title. */
+  readonly titleLines?: readonly string[];
   readonly subtitle?: string;
+  /** The subtitle's drawn lines, by the title's rule (#2453). */
+  readonly subtitleLines?: readonly string[];
   readonly regions: readonly MapLayoutRegion[];
   /** Major river centerlines, drawn over land/lakes and under POIs/edges. */
   readonly rivers: readonly MapLayoutRiver[];
@@ -2072,12 +2093,24 @@ export function layoutMap(
   // `no-title` suppresses the banner entirely — drop it from layout so the title
   // reserves no top band and the renderer's `if (layout.title)` skips it.
   const shownTitle = resolved.directives.noTitle ? null : resolved.title;
+  // A title wider than the canvas wraps (#2453); every band below it moves
+  // down by the extra lines.
+  const titleLines = shownTitle ? fitMapTitle(shownTitle, width) : [];
+  const titleExtra = Math.max(0, titleLines.length - 1) * TITLE_LINE_HEIGHT;
+  const subtitleLines =
+    resolved.subtitle !== undefined
+      ? fitMapSubtitle(resolved.subtitle, width)
+      : [];
+  // The whole banner's growth: the title's extra lines and the subtitle's.
+  const bannerExtra =
+    titleExtra + Math.max(0, subtitleLines.length - 1) * SUBTITLE_LINE_HEIGHT;
   const TITLE_GAP = 16;
   let topPad = FIT_PAD;
   if (shownTitle && resolved.pois.length > 0) {
     const bannerBottom =
       (resolved.subtitle ? TITLE_Y + TITLE_FONT_SIZE : TITLE_Y) +
-      TITLE_FONT_SIZE / 2;
+      TITLE_FONT_SIZE / 2 +
+      bannerExtra;
     topPad = Math.max(FIT_PAD, bannerBottom + TITLE_GAP);
   }
   // Reserve a band for the top-center legend so the projected land starts BELOW
@@ -2090,6 +2123,7 @@ export function layoutMap(
     mode: opts.legendMode ?? 'preview',
     hasTitle: Boolean(shownTitle),
     hasSubtitle: Boolean(resolved.subtitle),
+    titleExtra: bannerExtra,
   });
   if (legendBand > topPad) topPad = legendBand;
   // The title and legend are foreground overlays in the top band. Capture their
@@ -2103,17 +2137,15 @@ export function layoutMap(
     const lines = resolved.subtitle ? 2 : 1;
     const tw =
       Math.max(
-        measureLegendText(shownTitle, TITLE_FONT_SIZE),
-        resolved.subtitle
-          ? measureLegendText(resolved.subtitle, TITLE_FONT_SIZE)
-          : 0
+        ...titleLines.map((l) => measureLegendText(l, TITLE_FONT_SIZE)),
+        ...subtitleLines.map((l) => measureLegendText(l, TITLE_FONT_SIZE))
       ) +
       2 * TITLE_FONT_SIZE; // breathing room around the centred banner
     topReserved.push({
       x: width / 2 - tw / 2,
       y: TITLE_Y - TITLE_FONT_SIZE,
       w: tw,
-      h: TITLE_FONT_SIZE * (lines + 0.5),
+      h: TITLE_FONT_SIZE * (lines + 0.5) + bannerExtra,
     });
   }
   const legendBox = mapLegendBox(legend, {
@@ -2121,6 +2153,7 @@ export function layoutMap(
     mode: opts.legendMode ?? 'preview',
     hasTitle: Boolean(shownTitle),
     hasSubtitle: Boolean(resolved.subtitle),
+    titleExtra: bannerExtra,
   });
   if (legendBox)
     topReserved.push({
@@ -3423,9 +3456,16 @@ export function layoutMap(
       .filter((p) => p.clusterId === undefined && !notedPois.has(p.id))
       .sort((a, b) => a.lineNumber - b.lineNumber || (a.id < b.id ? -1 : 1));
     const poiById = new Map(resolved.pois.map((q) => [q.id, q]));
+    // A label wider than the cap is cut (#2453): every placement path below
+    // lays a POI label out as one line, so a cut is the only fit it has.
+    const poiLabelMax = mapLabelMaxWidth(width);
+    const cutPoiLabels = new Map<string, string>();
     const labelText = (p: MapLayoutPoi): string => {
       const src = poiById.get(p.id);
-      return src?.label ?? src?.name ?? p.id;
+      const full = src?.label ?? src?.name ?? p.id;
+      const shown = fitMapLabel(full, FONT, poiLabelMax);
+      if (shown !== full) cutPoiLabels.set(p.id, full);
+      return shown;
     };
     const poiLabH = FONT * 1.25;
     const labelInfo = (p: MapLayoutPoi): { text: string; w: number } => {
@@ -3918,6 +3958,13 @@ export function layoutMap(
         });
       }
     }
+    // A cut POI label carries the author's whole text (#2453).
+    if (cutPoiLabels.size > 0)
+      for (let i = 0; i < labels.length; i++) {
+        const l = labels[i]!;
+        const full = l.poiId !== undefined ? cutPoiLabels.get(l.poiId) : null;
+        if (full && full !== l.text) labels[i] = { ...l, fullText: full };
+      }
   }
 
   // Region/orientation labels yield to POI labels (the subject). A region label
@@ -4202,7 +4249,11 @@ export function layoutMap(
     height,
     background: water,
     title: shownTitle,
-    ...(resolved.subtitle !== undefined && { subtitle: resolved.subtitle }),
+    titleLines,
+    ...(resolved.subtitle !== undefined && {
+      subtitle: resolved.subtitle,
+      subtitleLines,
+    }),
     regions,
     rivers,
     relief,

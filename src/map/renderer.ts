@@ -9,11 +9,11 @@ import { FONT_FAMILY } from '../fonts';
 import {
   TITLE_FONT_SIZE,
   TITLE_FONT_WEIGHT,
-  TITLE_SIDE_PAD,
+  TITLE_LINE_HEIGHT,
   TITLE_Y,
 } from '../utils/title-constants';
 import { mix } from '../palettes/color-utils';
-import { fitWrapped, measureText } from '../utils/text-measure';
+import { measureText } from '../utils/text-measure';
 import {
   footerOnly,
   growChartFrame,
@@ -23,7 +23,8 @@ import {
 import { renderClockCards } from './clock-card';
 import { renderIntegratedLegend } from '../utils/legend-integration';
 import type { LegendConfig } from '../utils/legend-types';
-import { mapLegendConfig, mapLegendGroups } from './legend-band';
+import { mapLegendConfig, mapLegendGroups, mapLegendTop } from './legend-band';
+import { FULL_TEXT_ATTR, isCutShort } from '../utils/full-text';
 import type { PaletteColors } from '../palettes/types';
 import type { D3ExportDimensions } from '../utils/d3-types';
 import type { MapData, ResolvedMap } from './resolved-types';
@@ -717,7 +718,9 @@ function drawMap(
     if (leg.value !== undefined) {
       p.attr('data-value', leg.value);
       p.append('title').text(
-        leg.label !== undefined ? `${leg.label}: ${leg.value}` : `${leg.value}`
+        leg.label !== undefined
+          ? `${leg.labelFull ?? leg.label}: ${leg.value}`
+          : `${leg.value}`
       );
     }
     if (arrowTri) {
@@ -758,6 +761,7 @@ function drawMap(
         leg.labelHalo ?? true,
         LABEL_FONT - 1
       );
+      if (leg.labelFull !== undefined) lt.attr(FULL_TEXT_ATTR, leg.labelFull);
       wireSync(lt, leg.lineNumber);
     }
   });
@@ -936,6 +940,7 @@ function drawMap(
       lab.lines,
       lab.valueLine
     );
+    if (lab.fullText !== undefined) t.attr(FULL_TEXT_ATTR, lab.fullText);
     // POI labels are spotlightable: tag with the POI id and make the text the
     // hover target (the app dims the other dots/labels on enter).
     if (lab.poiId !== undefined) {
@@ -1034,12 +1039,20 @@ function drawMap(
     );
   }
 
+  // Height a wrapped title takes below its one-line band (#2453).
+  const titleExtra =
+    Math.max(0, (layout.titleLines?.length ?? 1) - 1) * TITLE_LINE_HEIGHT;
+  const bannerExtra =
+    titleExtra +
+    Math.max(0, (layout.subtitleLines?.length ?? 1) - 1) * SUBTITLE_LINE_HEIGHT;
+
   // ── Legend (categorical via renderLegendD3 + ramp/size/weight blocks; AR1) ──
   if (layout.legend) {
-    const legendY =
-      (layout.title ? TITLE_Y + TITLE_FONT_SIZE : 0) +
-      (layout.subtitle ? TITLE_FONT_SIZE : 0) +
-      8;
+    const legendY = mapLegendTop(
+      Boolean(layout.title),
+      Boolean(layout.subtitle),
+      bannerExtra
+    );
     const legendG = svg
       .append('g')
       .attr('class', 'dgmo-map-legend')
@@ -1070,7 +1083,10 @@ function drawMap(
   // Soft bg halo so the banner stays legible over busy land/water (the muted
   // subtitle otherwise washes out on mid-toned palettes like nord).
   if (layout.title) {
-    svg
+    const lines = layout.titleLines?.length
+      ? layout.titleLines
+      : [layout.title];
+    const titleEl = svg
       .append('text')
       .attr('class', 'dgmo-map-title')
       .attr('x', width / 2)
@@ -1083,24 +1099,30 @@ function drawMap(
       .attr('stroke', palette.bg)
       .attr('stroke-width', 4)
       .attr('stroke-linejoin', 'round')
-      .attr('stroke-opacity', 0.7)
-      .text(layout.title);
+      .attr('stroke-opacity', 0.7);
+    // One line stays a bare text node (byte-identical); a wrapped title
+    // stacks tspans down from the first baseline (#2453).
+    if (lines.length === 1) titleEl.text(lines[0]!);
+    else
+      lines.forEach((line, i) => {
+        titleEl
+          .append('tspan')
+          .attr('x', width / 2)
+          .attr('dy', i === 0 ? 0 : TITLE_LINE_HEIGHT)
+          .text(line);
+      });
+    if (isCutShort(lines, [layout.title]))
+      titleEl.attr(FULL_TEXT_ATTR, layout.title);
   }
   // The chart frame's subtitle (#1827), in the frame's type and place, fitted
   // to the one line the layout reserves for it.
   if (layout.subtitle) {
     const subtitleY = layout.title
-      ? TITLE_Y + SUBTITLE_LINE_HEIGHT + 2
+      ? TITLE_Y + titleExtra + SUBTITLE_LINE_HEIGHT + 2
       : TITLE_Y;
-    const subtitleText =
-      fitWrapped(
-        layout.subtitle,
-        Math.max(0, width - 2 * TITLE_SIDE_PAD),
-        SUBTITLE_FONT_SIZE,
-        SUBTITLE_FONT_SIZE,
-        1,
-        { bold: false }
-      ).lines[0] ?? layout.subtitle;
+    const subtitleLines = layout.subtitleLines?.length
+      ? layout.subtitleLines
+      : [layout.subtitle];
     const subtitleLine = resolved.frame?.subtitleLineNumber;
     const subtitleEl = svg
       .append('text')
@@ -1114,9 +1136,19 @@ function drawMap(
       .attr('stroke', palette.bg)
       .attr('stroke-width', 3)
       .attr('stroke-linejoin', 'round')
-      .attr('stroke-opacity', 0.7)
-      .text(subtitleText);
+      .attr('stroke-opacity', 0.7);
+    if (subtitleLines.length === 1) subtitleEl.text(subtitleLines[0]!);
+    else
+      subtitleLines.forEach((line, i) => {
+        subtitleEl
+          .append('tspan')
+          .attr('x', width / 2)
+          .attr('dy', i === 0 ? 0 : SUBTITLE_LINE_HEIGHT)
+          .text(line);
+      });
     if (subtitleLine) subtitleEl.attr('data-line-number', subtitleLine);
+    if (isCutShort(subtitleLines, [layout.subtitle]))
+      subtitleEl.attr(FULL_TEXT_ATTR, layout.subtitle);
   }
 
   // Stepped-down notes (#2215): a numbered disc at each element and the key

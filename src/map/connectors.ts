@@ -6,6 +6,23 @@ import type { ResolvedMap, ResolvedEdge } from './resolved-types';
 import type { OnFillStyle } from './edge-labels';
 // Type-only, so the cycle with layout.ts is erased at build time.
 import type { MapLayoutLeg } from './layout';
+import { fitMapLabel, mapLabelMaxWidth } from './label-fit';
+
+/** The size a leg label is drawn at — the renderer's LABEL_FONT - 1. */
+const LEG_LABEL_FONT = 10;
+
+/** A leg label cut to the label cap (#2453), keeping the whole text when cut. */
+function legLabel(
+  label: string,
+  canvasWidth: number
+): { label: string; labelFull?: string } {
+  const shown = fitMapLabel(
+    label,
+    LEG_LABEL_FONT,
+    mapLabelMaxWidth(canvasWidth)
+  );
+  return shown === label ? { label } : { label: shown, labelFull: label };
+}
 
 /** A POI as this module sees it: a screen position and a rim radius. */
 export interface ScreenPoi {
@@ -389,7 +406,7 @@ export function buildConnectorLegs(args: {
         ...(Object.keys(legTags).length > 0 && { tags: legTags }),
         lineNumber: leg.lineNumber,
         ...(leg.label !== undefined && {
-          label: leg.label,
+          ...legLabel(leg.label, width),
           labelX: bow.labelX,
           labelY: bow.labelY,
           labelColor: routeLabelStyle!.color,
@@ -462,7 +479,7 @@ export function buildConnectorLegs(args: {
         ...(Object.keys(edgeTags).length > 0 && { tags: edgeTags }),
         lineNumber: e.lineNumber,
         ...(e.label !== undefined && {
-          label: e.label,
+          ...legLabel(e.label, width),
           labelX: bow.labelX,
           labelY: bow.labelY,
           labelColor: edgeLabelStyle!.color,

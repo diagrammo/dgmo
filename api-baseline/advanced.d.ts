@@ -7686,6 +7686,8 @@ interface MapLayoutLeg {
      *  (§24B.6). Omitted when the leg carries no tag. */
     readonly tags?: Readonly<Record<string, string>>;
     readonly label?: string;
+    /** The author's whole leg label when `label` was cut to fit (#2453). */
+    readonly labelFull?: string;
     /** The leg's numeric weight (the `width:` metadata) when present and positive.
      *  Drives {@link width}, but kept here verbatim so the renderer can surface it
      *  on hover (a `<title>` tooltip) — the width alone is lossy. */
@@ -7740,6 +7742,9 @@ interface PlacedLabel {
      *  the renderer stacks these as centred tspans instead of `text`; `text` keeps
      *  the single-string form for hit-testing/measurement. Absent ⇒ single line. */
     readonly lines?: readonly string[];
+    /** The author's whole label when `text` was cut to fit (#2453); the renderer
+     *  stamps it as `data-full-text`. Absent ⇒ drawn in full. */
+    readonly fullText?: string;
     /** Hover-only label: emitted invisible (opacity 0 + `data-poi-hidden`) in the
      *  preview and revealed on POI/label hover; OMITTED entirely from static
      *  export. Set when a POI cluster can't place its labels cleanly (see the
@@ -7818,7 +7823,12 @@ interface MapLayout {
     readonly height: number;
     readonly background: string;
     readonly title: string | null;
+    /** The title's drawn lines (#2453): `[title]` when it fits, else wrapped to
+     *  two and cut with `…`. Empty when there is no title. */
+    readonly titleLines?: readonly string[];
     readonly subtitle?: string;
+    /** The subtitle's drawn lines, by the title's rule (#2453). */
+    readonly subtitleLines?: readonly string[];
     readonly regions: readonly MapLayoutRegion[];
     /** Major river centerlines, drawn over land/lakes and under POIs/edges. */
     readonly rivers: readonly MapLayoutRiver[];
