@@ -1,3 +1,4 @@
+import { rewriteMathText } from './math-text';
 import { renderForExport } from './d3';
 import { NOTE_TICK_DX } from './annotations/note-ticks';
 import { renderDataChartD3 } from './charts-d3';
@@ -284,8 +285,11 @@ export async function render(
   // rest of this function only ever sees the source with that line commented.
   // So is a `highlight` line on a type that cannot read it (#2040): commented
   // out here, its warning carried with the palette's so every branch keeps it.
+  // `$…$` math becomes plain Unicode first, so every chart type and every
+  // text — labels, notes, descriptions — reads it the same (#2527).
+  const math = rewriteMathText(source);
   const palette = extractPaletteDirective(
-    applyHighlightOverride(source, options?.highlight)
+    applyHighlightOverride(math.content, options?.highlight)
   );
   const lifted = liftUnsupportedHighlight(
     palette.content,
@@ -305,6 +309,7 @@ export async function render(
     ...palette,
     content: sized.content,
     diagnostics: [
+      ...math.diagnostics,
       ...palette.diagnostics,
       ...lifted.diagnostics,
       ...sized.diagnostics,

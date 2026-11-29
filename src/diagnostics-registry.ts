@@ -168,6 +168,16 @@ export const UNIVERSAL_DIAGNOSTICS: DiagnosticSpec[] = [
     example: 'pie Share\nApples 30\nPears 70',
   },
   {
+    code: 'W_MATH_UNSUPPORTED',
+    severity: 'warning',
+    chartType: null,
+    title: 'Math drawn as typed',
+    message: (p) =>
+      `"${String(p.span ?? '$\\frac{1}{2}$')}" is drawn as typed — it has no plain-text form.`,
+    hint: 'Math in $…$ is plain text: superscripts (x^2), subscripts (x_2) and symbols (\\times, \\alpha, \\le). Rewrite the span with those, or type the Unicode characters directly.',
+    example: 'mindmap Ideas\n\nHalf\n  $\\frac{1}{2}$',
+  },
+  {
     code: 'W_PALETTE_UNKNOWN',
     severity: 'warning',
     chartType: null,

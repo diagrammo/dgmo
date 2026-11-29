@@ -43,6 +43,46 @@ declare function resolveCanvasSize(directive: Pick<CanvasSizeDirective, 'size' |
 };
 
 /**
+ * `$…$` math in any text, rewritten to plain Unicode before anything parses
+ * the source (diagrammo/diagrammo#2527).
+ *
+ * `$O(10^4)$` becomes `O(10⁴)`, `$x_2 \times y$` becomes `x₂ × y`. The result
+ * is ordinary text, so every chart type — labels, notes, descriptions, titles —
+ * measures, wraps, exports and rasterises it with no renderer change.
+ *
+ * It is NOT LaTeX. A span holding anything with no plain-text form (`\frac`,
+ * a `q` superscript, a glyph the bundled Inter lacks) is left exactly as typed
+ * and warned about, never half-converted.
+ *
+ * A span is recognised by the Pandoc rule, so money is not math:
+ * - the opening `$` is not followed by a space, and the closing `$` is not
+ *   preceded by one;
+ * - the closing `$` is not followed by a digit (`$5 to $10` is not a span);
+ * - `$$`, and a `$` escaped as `\$`, never delimit;
+ * - one line only;
+ * - the span holds a math token — `^`, `_` or a `\command` — or is a bare
+ *   one- or two-character variable (`$v$`). `$PATH:$` is left alone.
+ * `//` comment lines are not touched.
+ *
+ * Line numbers are preserved: no newline is ever added or removed. Columns
+ * after a rewritten span on the same line move left.
+ *
+ * 🔴 Every character in the tables below must be in the bundled font, or a PNG
+ * on a machine without a fallback font draws nothing. `tests/math-text.test.ts`
+ * checks each against `fonts/coverage.json`.
+ */
+
+interface MathRewrite {
+    content: string;
+    diagnostics: DgmoError[];
+}
+/**
+ * Rewrites every `$…$` span in `content`. A file with no `$` comes back the
+ * same string with no diagnostics. Running it twice is the same as once.
+ */
+declare function rewriteMathText(content: string): MathRewrite;
+
+/**
  * Make an SVG produced by `@diagrammo/dgmo`'s static `render()` suitable for
  * responsive inline embedding in any host (Obsidian, remark/markdown, web
  * pages):
@@ -414,5 +454,5 @@ interface DecodedDiagramUrl {
  */
 declare function decodeDiagramUrl(url: string): DecodedDiagramUrl | null;
 
-export { CompactViewState, D3_DATA_CHART_TYPES, DgmoError, DiagnosticSpec, EXPORT_FIT_PAD, MapDataSource, PaletteConfig, Theme, applyCollapsedMarker, applyCollapsedMarkerAtLine, applyGroupHeaderCollapsedMarkerAtLine, applyIndentedGroupCollapsedMarkerAtLine, applyNoteCollapsedMarkerAtLine, attachDataChartInteractions, decodeDiagramUrl, defaultEmbedBackground, encodeDiagramUrl, extractCanvasSizeDirective, fitSvgToContent, getDiagnosticSpec, getEmbedSvgViewBox, listDiagnosticCodes, measureSvgContent, mountD3DataChart, normalizeSvgForEmbed, render, resolveCanvasSize, sanitizeSvgInPlace, supportsD3DataChart };
-export type { CanvasSizeDirective, ContentMeasurement, DataChartInteractionOpts, DecodedDiagramUrl, EncodeDiagramUrlOptions, FitSvgToContentOptions, MountD3Opts, MountedD3Chart, NormalizeSvgForEmbedOptions, RenderOptions, RenderResult };
+export { CompactViewState, D3_DATA_CHART_TYPES, DgmoError, DiagnosticSpec, EXPORT_FIT_PAD, MapDataSource, PaletteConfig, Theme, applyCollapsedMarker, applyCollapsedMarkerAtLine, applyGroupHeaderCollapsedMarkerAtLine, applyIndentedGroupCollapsedMarkerAtLine, applyNoteCollapsedMarkerAtLine, attachDataChartInteractions, decodeDiagramUrl, defaultEmbedBackground, encodeDiagramUrl, extractCanvasSizeDirective, fitSvgToContent, getDiagnosticSpec, getEmbedSvgViewBox, listDiagnosticCodes, measureSvgContent, mountD3DataChart, normalizeSvgForEmbed, render, resolveCanvasSize, rewriteMathText, sanitizeSvgInPlace, supportsD3DataChart };
+export type { CanvasSizeDirective, ContentMeasurement, DataChartInteractionOpts, DecodedDiagramUrl, EncodeDiagramUrlOptions, FitSvgToContentOptions, MathRewrite, MountD3Opts, MountedD3Chart, NormalizeSvgForEmbedOptions, RenderOptions, RenderResult };

@@ -205,6 +205,8 @@ export {
   resolveCanvasSize,
 } from './canvas-size-directive';
 export type { CanvasSizeDirective } from './canvas-size-directive';
+export { rewriteMathText } from './math-text';
+export type { MathRewrite } from './math-text';
 
 // ============================================================
 // formatDgmoError(err)

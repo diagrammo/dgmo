@@ -640,6 +640,14 @@ Gunners 25
 - On `wordcloud`, `size <min> <max>` stays the word-size range; only the `WxH` form is a canvas.
 - The exact-size chart types above still apply; others size from content.
 
+### 1.16 Math in Text — `$…$`
+
+Any text on any chart type — labels, notes, descriptions, titles — may hold `$…$` math. It becomes plain Unicode before parsing: `$O(10^4)$` → `O(10⁴)`, `$\log_2 n$` → `log₂ n`, `$a \times b$` → `a × b`, `$\alpha \le \beta$` → `α ≤ β`, `$90^\circ$` → `90°`.
+
+- Supported: `^x` / `^{…}` superscript (digits, `+ - = ( )`, lowercase letters but `q`), `_x` / `_{…}` subscript (digits, `+ - = ( )`, `aehijklmnoprstuvx`), Greek letters, `\times \cdot \div \pm \le \ge \ne \approx \infty \sum \int \sqrt \partial \to \Rightarrow \ldots`, and `\log \sin \max`-style names.
+- A span opens on a `$` not followed by a space and closes on a `$` not preceded by a space or followed by a digit, and must contain `^`, `_` or `\` or be a one- or two-character variable (`$v$` → `v`). So `$5 to $10` stays money. Operators get a space each side; `\Delta x` → `Δx` as in LaTeX.
+- NOT LaTeX: no `\frac`, matrices or layout. Such a span is drawn as typed with warning `W_MATH_UNSUPPORTED`. Typing the Unicode characters directly also works.
+
 ---
 
 ## 2. Universal Name Handling

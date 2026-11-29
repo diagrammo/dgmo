@@ -9,6 +9,7 @@
 // (@diagrammo/dgmo/advanced, ../src/d3 in tests, the desktop app) don't churn.
 // ============================================================
 
+import { rewriteMathText } from './math-text';
 import type { PaletteColors } from './palettes';
 import type { CompactViewState } from './sharing';
 import { EXPORT_HEIGHT, EXPORT_WIDTH } from './utils/d3-helpers';
@@ -161,6 +162,9 @@ export async function renderForExport(
   options?: RenderForExportOptions
 ): Promise<string> {
   const exportMode = options?.exportMode ?? false;
+  // `$…$` math is plain Unicode before any parser sees it (#2527); the app's
+  // export calls this directly, not `render()`.
+  content = rewriteMathText(content).content;
   const { parseDgmoChartType } = await import('./dgmo-router');
   const detectedType = parseDgmoChartType(content);
   // Data-chart types (bar/line/pie/scatter/sankey/…) render via the hand-built

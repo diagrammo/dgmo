@@ -5,6 +5,7 @@
 // parseVisualization is the no-explicit-type fallback parser in parseDgmo (not
 // part of the derived chartTypeParsers, which come from the registry).
 import { parseVisualization } from './visualizations/parse';
+import { rewriteMathText } from './math-text';
 // Detection lives in its own module so importing it costs no parser table —
 // see the header there (#638). Re-exported here because this has always been
 // its address for consumers and tests.
@@ -128,7 +129,9 @@ export function parseDgmo(content: string): {
   // and the MCP `validate_diagram` tool.
   // The `palette` line is every chart type's, so it is lifted out here rather
   // than taught to each parser — its warnings ride along with theirs.
-  const directive = extractPaletteDirective(content);
+  // `$…$` math too (#2527) — its warnings travel with the rest.
+  const math = rewriteMathText(content);
+  const directive = extractPaletteDirective(math.content);
   // So are `size` and `aspect`, the file's own canvas (#1966).
   const sized = extractCanvasSizeDirective(
     directive.content,
@@ -136,6 +139,7 @@ export function parseDgmo(content: string): {
   );
   const result = parseDgmoUndeduped(sized.content);
   result.diagnostics = [
+    ...math.diagnostics,
     ...directive.diagnostics,
     ...sized.diagnostics,
     ...result.diagnostics,
