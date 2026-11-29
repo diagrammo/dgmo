@@ -353,6 +353,33 @@ tag Team as t
       expect(evts[0].label).toBe('5 alarm fire');
     });
 
+    it('reads an era-suffixed year past four digits whole (#2499)', () => {
+      const evts = events(
+        'timeline\n10000 BCE Farming begins\n9500 BCE Gobekli Tepe'
+      );
+      expect(evts.map((e) => e.date)).toEqual(['-10000', '-9500']);
+      expect(evts[0].label).toBe('Farming begins');
+      expect(parseTimelineDate(evts[0].date)).toBeLessThan(
+        parseTimelineDate(evts[1].date)
+      );
+      expect(formatDateLabel('-10000')).toBe('10000 BCE');
+      expect(events('timeline\n12000 CE Far future')[0].date).toBe('12000');
+    });
+
+    it('warns on and drops a plain five-digit or minus-signed year (#2499)', () => {
+      for (const line of ['12000 Beyond', '-0500 BCE thing']) {
+        const r = parse(`timeline\n1900 Anchor\n${line}`);
+        expect(r.timelineEvents.map((e) => e.date)).toEqual(['1900']);
+        const token = line.split(' ')[0];
+        const w = r.diagnostics.filter(
+          (d) => d.severity === 'warning' && d.line === 3
+        );
+        expect(w).toHaveLength(1);
+        expect(w[0].message).toContain(`'${token}'`);
+        expect(w[0].message).toContain('era suffix');
+      }
+    });
+
     it('does not false-match a word starting with BC/CE', () => {
       const evts = events('timeline\n2020 BCElectronics launch');
       expect(evts[0].date).toBe('2020');

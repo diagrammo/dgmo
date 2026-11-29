@@ -124,10 +124,13 @@ export function scanMonthNameDates(
 }
 
 // ── Regexes (anchored at the front for prefix scanning) ──────
-const ERA_RE = /^(\d{1,4})(?:-(\d{2})(?:-(\d{2}))?)?\s+(BCE|BC|CE|AD)\b/i;
-const ISO_RE = /^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?/;
-const MONTH_D_RE = /^([A-Za-z]{3,9})\.?\s+(\d{1,2})(?:,?\s+(\d{4}))?/;
-const D_MONTH_RE = /^(\d{1,2})\s+([A-Za-z]{3,9})\.?(?:\s+(\d{4}))?/;
+// An era-suffixed year may run past four digits (`10000 BCE`, #2499). Every
+// other year capture is exactly four digits and refuses a longer digit run
+// (`(?!\d)`), so `12000` is rejected rather than read as `1200`.
+const ERA_RE = /^(\d{1,6})(?:-(\d{2})(?:-(\d{2}))?)?\s+(BCE|BC|CE|AD)\b/i;
+const ISO_RE = /^(\d{4})(?!\d)(?:-(\d{2})(?:-(\d{2}))?)?/;
+const MONTH_D_RE = /^([A-Za-z]{3,9})\.?\s+(\d{1,2})(?:,?\s+(\d{4})(?!\d))?/;
+const D_MONTH_RE = /^(\d{1,2})\s+([A-Za-z]{3,9})\.?(?:\s+(\d{4})(?!\d))?/;
 const SLASH_RE = /^(\d{1,2})[/-](\d{1,2})(?:[/-](\d{2,4}))?/;
 const TIME_RE = /^[T ](\d{1,2}):(\d{2})(?::(\d{2}))?/;
 

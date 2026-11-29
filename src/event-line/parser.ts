@@ -53,6 +53,7 @@ import {
 } from '../utils/reserved-key-registry';
 import {
   extractDatePrefix,
+  longOrNegativeYear,
   parseTimelineDate,
   type DatePrefixCtx,
 } from '../timeline/parser';
@@ -886,11 +887,20 @@ function parseEventHeader(
         })
       );
     }
-  } else if (!future && NON_ISO_DATE_RE.test(trimmed)) {
+  } else if (!future) {
     const firstToken = trimmed.split(/\s+/)[0]!;
-    diagnostics.push(
-      emit(EVENT_LINE_DX.BAD_DATE, lineNumber, { token: firstToken })
-    );
+    if (longOrNegativeYear(firstToken)) {
+      diagnostics.push(
+        emit(EVENT_LINE_DX.BAD_DATE, lineNumber, {
+          token: firstToken,
+          longYear: true,
+        })
+      );
+    } else if (NON_ISO_DATE_RE.test(trimmed)) {
+      diagnostics.push(
+        emit(EVENT_LINE_DX.BAD_DATE, lineNumber, { token: firstToken })
+      );
+    }
   }
 
   const registry = withTagAliases(

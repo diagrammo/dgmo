@@ -294,6 +294,17 @@ export function parseTimelineDate(s: string): number {
 
 // ── Event line parser ────────────────────────────────────────
 
+/**
+ * The warning for a leading token that is a year past four digits (`12000`)
+ * or a minus-signed year (`-0500`), or null for any other token. Neither has
+ * a plain form; an era suffix carries both (`12000 CE`, `500 BCE`). Shared by
+ * timeline and event-line (#2499).
+ */
+export function longOrNegativeYear(token: string): string | null {
+  if (!/^(?:\d{5,}|-\d+)(?:-\d{2}){0,2}$/.test(token)) return null;
+  return `Expected date format YYYY, YYYY-MM, or YYYY-MM-DD. Got '${token}'. Write a year past four digits or before year 1 with an era suffix, e.g. '12000 CE' or '500 BCE'.`;
+}
+
 export interface ParseEventResult {
   event: TimelineEvent | null;
   diagnostics: DgmoError[];
@@ -312,9 +323,16 @@ export function parseTimelineEventLine(
 
   const prefix = extractDatePrefix(line, dateCtx);
   if (!prefix) {
+    const firstToken = line.split(/\s/)[0]!;
+    // A year past four digits (`12000`) or written negative (`-0500`) has no
+    // plain form: only an era suffix carries it (#2499).
+    const longYear = longOrNegativeYear(firstToken);
+    if (longYear) {
+      diagnostics.push(makeDgmoError(lineNumber, longYear, 'warning'));
+      return { event: null, diagnostics };
+    }
     // Check if line starts with digits but doesn't match date format
     if (/^\d/.test(line)) {
-      const firstToken = line.split(/\s/)[0]!;
       if (!/^\d{4}(?:-\d{2}(?:-\d{2})?)?$/.test(firstToken)) {
         diagnostics.push(
           makeDgmoError(

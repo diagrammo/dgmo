@@ -242,6 +242,37 @@ date-order dmy
     expect(p.events[0]!.date).toBe('2026-04-07');
   });
 
+  it('reads an era-suffixed year past four digits whole (#2499)', () => {
+    const p = parseEventLine(`event-line X
+
+10000 BCE Farming begins
+9500 BCE Gobekli Tepe`);
+    expect(p.events.map((e) => e.date)).toEqual(['-10000', '-9500']);
+    expect(p.events[0]!.dateValue!).toBeLessThan(p.events[1]!.dateValue!);
+    expect(
+      p.diagnostics.filter((d) => d.code === 'E_EVENT_LINE_DATE_ORDER')
+    ).toHaveLength(0);
+  });
+
+  it('warns on a plain five-digit or minus-signed year instead of truncating it (#2499)', () => {
+    for (const line of ['12000 Beyond', '-0500 BCE thing']) {
+      const p = parseEventLine(`event-line X
+
+1900 Anchor
+${line}`);
+      const token = line.split(' ')[0]!;
+      const bad = p.diagnostics.filter(
+        (d) => d.code === 'E_EVENT_LINE_BAD_DATE' && d.line === 4
+      );
+      expect(bad).toHaveLength(1);
+      expect(bad[0]!.message).toContain(`'${token}'`);
+      expect(bad[0]!.message).toContain('era suffix');
+      expect(
+        p.events.filter((e) => e.date !== '1900').map((e) => e.date)
+      ).toEqual([null]);
+    }
+  });
+
   it('accepts a US slash date (month-first) and normalizes to ISO (BL-121)', () => {
     const p = parseEventLine(`event-line X
 

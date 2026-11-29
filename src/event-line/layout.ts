@@ -1279,7 +1279,7 @@ function describeGap(
   bValue: number
 ): string {
   const toUtc = (iso: string): number | null => {
-    const m = /^(\d{4})(?:-(\d{2}))?(?:-(\d{2}))?/.exec(iso);
+    const m = /^(\d{4})(?!\d)(?:-(\d{2}))?(?:-(\d{2}))?/.exec(iso);
     if (!m) return null;
     return Date.UTC(+m[1]!, (m[2] ? +m[2] : 1) - 1, m[3] ? +m[3] : 1);
   };

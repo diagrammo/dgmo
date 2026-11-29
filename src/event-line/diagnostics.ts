@@ -50,10 +50,14 @@ export const EVENT_LINE_DX = {
     title: 'Non-ISO date',
     // A `now` line whose value is not a date (`now {today}`, #2199) names the
     // fix instead: bare `now` already IS today.
+    // A year past four digits or minus-signed (`12000`, `-0500`, #2499) names
+    // the era suffix, the only form that carries it.
     message: (p) =>
       p.now
         ? `'${p.token ?? '{today}'}' is not a date. Write bare \`now\` to pin today's date — it moves as time passes.`
-        : `Use ISO dates (YYYY, YYYY-MM, or YYYY-MM-DD). Got '${p.token ?? '7/16/1969'}'.`,
+        : p.longYear
+          ? `Got '${p.token}'. Write a year past four digits or before year 1 with an era suffix, e.g. '12000 CE' or '500 BCE'.`
+          : `Use ISO dates (YYYY, YYYY-MM, or YYYY-MM-DD). Got '${p.token ?? '7/16/1969'}'.`,
     hint: 'Write dates as YYYY, YYYY-MM, or YYYY-MM-DD — slash and dot separators are not parsed.',
     example: `event-line X
 

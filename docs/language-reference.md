@@ -2630,7 +2630,7 @@ Events use **date-first syntax** — the date (or date range) leads, then the ev
 2024-01-15 10:00:45 Max-Q
 ```
 
-**BCE / ancient dates** (suffix `BCE`/`BC`; `CE`/`AD` are positive no-ops):
+**BCE / ancient dates** (suffix `BCE`/`BC`; `CE`/`AD` are positive no-ops; a suffixed year may run past four digits, e.g. `10000 BCE`):
 
 ```
 753 BCE Rome founded
