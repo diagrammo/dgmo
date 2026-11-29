@@ -468,6 +468,10 @@ export function calculateSchedule(parsed: ParsedGantt): ResolvedSchedule {
     }
   }
 
+  // ── Drop markers and eras outside the task range (#2493) ──
+
+  dropOutOfRange(result, diagnostics);
+
   // ── Warnings ────────────────────────────────────────────
 
   // Missing parallel warning: 2+ top-level groups without parallel wrapper (legacy only)
@@ -483,6 +487,48 @@ export function calculateSchedule(parsed: ParsedGantt): ResolvedSchedule {
   }
 
   return result;
+}
+
+// ── Out-of-range markers and eras ───────────────────────────
+
+/**
+ * Drop each marker outside the chart's date range, and each era that does
+ * not overlap it, with a warning naming it (#2493). Drawn, such an element
+ * lands far off the canvas, and resvg panics on it in PNG export. A date that
+ * does not parse is dropped the same way.
+ */
+function dropOutOfRange(
+  result: ResolvedSchedule,
+  diagnostics: DgmoError[]
+): void {
+  const lo = result.startDate.getTime();
+  const hi = result.endDate.getTime();
+  const range = `${formatDate(result.startDate)} to ${formatDate(result.endDate)}`;
+  const name = (label: string): string => (label ? ` "${label}"` : '');
+  const warn = (line: number, message: string): void => {
+    diagnostics.push(makeDgmoError(line, message, 'warning'));
+  };
+
+  result.markers = result.markers.filter((m) => {
+    const t = (m.at ?? parseGanttDate(m.date)).getTime();
+    if (t >= lo && t <= hi) return true;
+    warn(
+      m.lineNumber,
+      `marker${name(m.label)} on ${m.date || 'an invalid date'} is outside the tasks' dates (${range}), so it is not drawn.`
+    );
+    return false;
+  });
+
+  result.eras = result.eras.filter((e) => {
+    const s = (e.startAt ?? parseGanttDate(e.startDate)).getTime();
+    const end = (e.endAt ?? parseGanttDate(e.endDate)).getTime();
+    if (end >= lo && s <= hi) return true;
+    warn(
+      e.lineNumber,
+      `era${name(e.label)} (${e.startDate || '?'} -> ${e.endDate || '?'}) is outside the tasks' dates (${range}), so it is not drawn.`
+    );
+    return false;
+  });
 }
 
 // ── Era anchors ─────────────────────────────────────────────

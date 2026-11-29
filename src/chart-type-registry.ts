@@ -63,6 +63,7 @@ import { parseC4 } from './c4/parser';
 import { parseSitemap } from './sitemap/parser';
 import { parseInfra } from './infra/parser';
 import { parseGantt } from './gantt/parser';
+import { calculateSchedule } from './gantt/calculator';
 import { parsePert } from './pert/parser';
 import { parseMap } from './map/parser';
 import { parseBoxesAndLines } from './boxes-and-lines/parser';
@@ -125,7 +126,12 @@ const REGISTRY: Record<ChartTypeId, Omit<ChartTypeDescriptor, 'id'>> = {
   c4: { category: 'diagram', parse: parseC4 },
   sitemap: { category: 'diagram', parse: parseSitemap },
   infra: { category: 'diagram', parse: parseInfra },
-  gantt: { category: 'diagram', parse: parseGantt },
+  // Scheduling finds what parsing cannot — an unknown anchor name, a marker
+  // outside the tasks' dates (#2493) — so validation reports both.
+  gantt: {
+    category: 'diagram',
+    parse: (content) => calculateSchedule(parseGantt(content)),
+  },
   pert: { category: 'diagram', parse: parsePert },
   'boxes-and-lines': { category: 'diagram', parse: parseBoxesAndLines },
   whiteboard: { category: 'diagram', parse: parseWhiteboard },
