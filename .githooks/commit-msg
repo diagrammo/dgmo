@@ -1,0 +1,9 @@
+#!/bin/sh
+# Mark the commit with the Claude Code session that made it: `Session: <id>` (diagrammo/diagrammo#2523).
+# scripts/land-submit.sh in the workspace root refuses to send another session's commits from a
+# shared checkout, and this trailer is how it tells them apart. A trailer, not a git note,
+# because it survives rebase and cherry-pick. Nothing is added outside Claude Code, or when the
+# message already carries one (an amend, a cherry-pick).
+[ -n "${CLAUDE_CODE_SESSION_ID:-}" ] || exit 0
+grep -q '^Session: ' "$1" && exit 0
+git interpret-trailers --in-place --if-exists addIfDifferent --trailer "Session: $CLAUDE_CODE_SESSION_ID" "$1"
