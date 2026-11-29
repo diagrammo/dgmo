@@ -492,17 +492,24 @@ export function calculateSchedule(parsed: ParsedGantt): ResolvedSchedule {
 // ── Out-of-range markers and eras ───────────────────────────
 
 /**
- * Drop each marker outside the chart's date range, and each era that does
- * not overlap it, with a warning naming it (#2493). Drawn, such an element
- * lands far off the canvas, and resvg panics on it in PNG export. A date that
- * does not parse is dropped the same way.
+ * Drop each marker more than one chart span beyond the tasks' dates, and each
+ * era that does not overlap that widened range, with a warning naming it
+ * (#2493). The axis covers only the tasks (plus a 2% pad), so a nearby marker
+ * is drawn just past the edge, as the gallery's gantt fixtures do. Far enough
+ * right (about two canvas widths, measured 2026-11-29) resvg panics on the
+ * element in PNG export; one span keeps every kept element inside that. A date
+ * that does not parse is dropped the same way.
  */
 function dropOutOfRange(
   result: ResolvedSchedule,
   diagnostics: DgmoError[]
 ): void {
-  const lo = result.startDate.getTime();
-  const hi = result.endDate.getTime();
+  const start = result.startDate.getTime();
+  const end = result.endDate.getTime();
+  // One span either side; a zero-length chart still allows one day.
+  const margin = Math.max(end - start, 86400000);
+  const lo = start - margin;
+  const hi = end + margin;
   const range = `${formatDate(result.startDate)} to ${formatDate(result.endDate)}`;
   const name = (label: string): string => (label ? ` "${label}"` : '');
   const warn = (line: number, message: string): void => {
@@ -514,18 +521,18 @@ function dropOutOfRange(
     if (t >= lo && t <= hi) return true;
     warn(
       m.lineNumber,
-      `marker${name(m.label)} on ${m.date || 'an invalid date'} is outside the tasks' dates (${range}), so it is not drawn.`
+      `marker${name(m.label)} on ${m.date || 'an invalid date'} is further outside the tasks' dates (${range}) than the chart is long, so it is not drawn.`
     );
     return false;
   });
 
   result.eras = result.eras.filter((e) => {
-    const s = (e.startAt ?? parseGanttDate(e.startDate)).getTime();
-    const end = (e.endAt ?? parseGanttDate(e.endDate)).getTime();
-    if (end >= lo && s <= hi) return true;
+    const eStart = (e.startAt ?? parseGanttDate(e.startDate)).getTime();
+    const eEnd = (e.endAt ?? parseGanttDate(e.endDate)).getTime();
+    if (eEnd >= lo && eStart <= hi) return true;
     warn(
       e.lineNumber,
-      `era${name(e.label)} (${e.startDate || '?'} -> ${e.endDate || '?'}) is outside the tasks' dates (${range}), so it is not drawn.`
+      `era${name(e.label)} (${e.startDate || '?'} -> ${e.endDate || '?'}) is further outside the tasks' dates (${range}) than the chart is long, so it is not drawn.`
     );
     return false;
   });

@@ -1,5 +1,6 @@
-// A marker or era outside the tasks' dates is dropped with a warning (#2493).
-// Drawn, it landed ~35,000 px off the canvas and resvg panicked in PNG export.
+// A marker or era more than one chart span outside the tasks' dates is dropped
+// with a warning (#2493). Drawn, it landed far off the canvas and resvg panicked
+// in PNG export. Nearer ones are kept: the gallery fixtures draw one.
 import { describe, it, expect } from 'vitest';
 import { parseGantt } from '../src/gantt/parser';
 import { calculateSchedule } from '../src/gantt/calculator';
@@ -26,11 +27,31 @@ const warnings = (r: {
   r.diagnostics.filter((d) => d.severity === 'warning').map((d) => d.message);
 
 describe('gantt marker or era outside the task range (#2493)', () => {
+  // Build runs 2026-01-05 to 2026-01-10: a 5-day span, so the kept range is
+  // 2025-12-31 to 2026-01-15.
+  it('keeps a marker up to one span past either end', () => {
+    const r = schedule('marker 2026-01-15 After\nmarker 2025-12-31 Before');
+    expect(r.markers.map((m) => m.label)).toEqual(['After', 'Before']);
+    expect(warnings(r)).toEqual([]);
+  });
+
+  it('drops a marker just over one span past the end', () => {
+    const r = schedule('marker 2026-01-16 After');
+    expect(r.markers).toEqual([]);
+    expect(warnings(r)[0]).toMatch(/marker "After" on 2026-01-16/);
+  });
+
+  it('keeps an era past the tasks but within one span', () => {
+    const r = schedule('era 2026-01-12 -> 2026-01-20 Soon');
+    expect(r.eras.map((e) => e.label)).toEqual(['Soon']);
+    expect(warnings(r)).toEqual([]);
+  });
+
   it('drops a marker after the range, with a warning naming it', () => {
     const r = schedule('marker 2026-07-01 Review');
     expect(r.markers).toEqual([]);
     expect(warnings(r)).toEqual([
-      expect.stringMatching(/marker "Review" on 2026-07-01 is outside/),
+      expect.stringMatching(/marker "Review" on 2026-07-01 is further outside/),
     ]);
   });
 
