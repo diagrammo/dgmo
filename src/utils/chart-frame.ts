@@ -638,7 +638,8 @@ function mergePieces(pieces: Piece[]): InlineSpan[] {
 function layoutFootnote(
   source: readonly string[],
   maxWidth: number,
-  lineNumber: number
+  lineNumber: number,
+  className = 'chart-footnote'
 ): FrameLine[] {
   const out: FrameLine[] = [];
   let dy = 0;
@@ -660,7 +661,7 @@ function layoutFootnote(
         out.push({
           text: spans.map((s) => s.text).join(''),
           spans,
-          className: 'chart-footnote',
+          className,
           lineNumber,
           dy,
           ...(indent && { indent }),
@@ -671,6 +672,42 @@ function layoutFootnote(
     }
   }
   return out;
+}
+
+/** A body laid out by the footnote rules (§1.14): reflowed paragraphs,
+ *  bullets, inline markdown, wrapped to `maxWidth` at FOOTER_FONT_SIZE, each
+ *  line's baseline `dy` below the first. A facet chart's notes list uses it
+ *  for note bodies (#2491). */
+export type BodyLine = FrameLine;
+
+export function layoutBody(
+  source: readonly string[],
+  maxWidth: number,
+  lineNumber: number,
+  className: string
+): BodyLine[] {
+  return layoutFootnote(source, maxWidth, lineNumber, className);
+}
+
+/** Draws one `layoutBody` line, left-aligned, its first baseline at `y`. */
+export function drawBodyLine(
+  node: Element,
+  line: BodyLine,
+  x: number,
+  y: number,
+  fill: string,
+  linkFill: string
+): void {
+  drawLine(
+    node,
+    line,
+    x,
+    y + (line.dy ?? 0),
+    'start',
+    FOOTER_FONT_SIZE,
+    fill,
+    linkFill
+  );
 }
 
 /** The frame without its subtitle, for a chart that draws the subtitle itself. */

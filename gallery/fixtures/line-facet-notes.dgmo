@@ -1,0 +1,24 @@
+line Unemployment by region, with notes
+subtitle Share of the labour force, 2019–2024
+facet 4
+y-axis Percent
+
+series
+  North
+  South
+  East
+  West
+
+2019 4.1 6.2 3.8 5.0
+2020 7.9 9.4 6.1 8.8
+  note North Plant closures
+    Two **car plants** shut in the spring; most jobs came back by 2022.
+  note South Tourism stops
+2021 6.3 8.1 5.2 7.0
+  note East Retraining scheme
+2022 4.8 6.9 4.1 5.6
+2023 4.2 6.0 3.7 5.1
+  note West Port expansion opens
+2024 4.0 5.8 3.5 4.9
+
+footnote Source: regional labour survey (sample data).

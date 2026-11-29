@@ -26,6 +26,12 @@ import { buildValueAxis } from './value-axis';
 import { renderBar } from './bar';
 import { renderLine } from './line';
 import {
+  drawNotesList,
+  planNotesList,
+  splitNoteText,
+  type NoteTickItem,
+} from '../annotations/note-ticks';
+import {
   drawXAxisTitle,
   drawYAxisTitle,
   reserveHeader,
@@ -124,7 +130,9 @@ function panelChart(
   chart: ParsedChart,
   s: number,
   color: string,
-  range: [number, number] | null
+  range: [number, number] | null,
+  /** False when the grid draws the notes itself, as ticks and a list. */
+  withNotes = true
 ): ParsedChart {
   const rest: ParsedChart = { ...chart };
   // The grid draws these once, around every panel.
@@ -149,7 +157,7 @@ function panelChart(
   const { seriesNames, seriesNameLineNumbers, notes } = chart;
   const name = seriesNames?.[s] ?? `Series ${s + 1}`;
   const nameLine = seriesNameLineNumbers?.[s];
-  const own = notes
+  const own = (withNotes ? notes : undefined)
     ?.filter((n) => n.series === s)
     .map((n) => ({ ...n, series: 0 }));
   return {
@@ -225,15 +233,48 @@ export function renderFacet(
   const cols = facetColumns(seriesCount, width - left, chart.facetColumns);
   const rows = Math.ceil(seriesCount / cols);
   const cellW = (width - left - (cols - 1) * FACET_GAP) / cols;
+  // A line grid's notes are numbered ticks under each panel's axis, their
+  // text in one list under the grid, numbered across the chart in panel
+  // order, then left to right (#2491). A bar grid keeps its per-panel keys.
+  const tickItems: (NoteTickItem & { index: number; series: number })[] = [];
+  if (chart.type === 'line' && chart.notes?.length && !chart.noNotes) {
+    for (let s = 0; s < seriesCount; s++)
+      for (const n of chart.notes
+        .filter((n) => n.series === s)
+        .filter((n) => {
+          const d = chart.data[n.index];
+          return d !== undefined && Number.isFinite(valueOf(d, s));
+        })
+        .sort((a, b) => a.index - b.index)) {
+        const { head, body } = splitNoteText(n.text);
+        tickItems.push({
+          num: tickItems.length + 1,
+          color: n.color ?? colorOf(s),
+          lineNumber: n.lineNumber,
+          head,
+          body,
+          index: n.index,
+          series: s,
+        });
+      }
+  }
+  const ticks = chart.type === 'line' && chart.notes?.length && !chart.noNotes;
+  // The list is laid out first: the grid gives up its height, as it would
+  // to an axis title, so an exact canvas stays exact while the panels can.
+  const listPlan = tickItems.length
+    ? planNotesList(tickItems, width - left - 8)
+    : null;
+  const listH = listPlan?.h ?? 0;
   const cellH = Math.max(
     FACET_MIN_CELL_H,
-    (height - top - bottom - (rows - 1) * FACET_GAP) / rows
+    (height - top - bottom - listH - (rows - 1) * FACET_GAP) / rows
   );
   const plotH = cellH - FACET_HEAD_H;
   // Too many rows for the canvas: the drawing grows rather than squeezing a
   // panel past reading, and the frame lays out around the taller canvas.
-  const need = top + rows * cellH + (rows - 1) * FACET_GAP + bottom;
+  const need = top + rows * cellH + (rows - 1) * FACET_GAP + bottom + listH;
   const root = svg.node();
+  const rootH0 = Number(root?.getAttribute('height') ?? height);
   if (root && need > height) {
     const h = Number(root.getAttribute('height') ?? height) + need - height;
     root.setAttribute('height', String(Math.ceil(h)));
@@ -257,11 +298,14 @@ export function renderFacet(
     color: string,
     h: number
   ): void => {
-    const one = panelChart(chart, s, color, range);
+    const one = panelChart(chart, s, color, range, !ticks);
     const panel = {
       hideValueTicks: shared && col > 0 && !horiz,
       noteScope: `p${s}-`,
       keyBelow: true,
+      ...(ticks && {
+        noteTicks: tickItems.filter((t) => t.series === s),
+      }),
       ...(context && {
         context: context.filter((_, k) => k !== s),
       }),
@@ -357,4 +401,33 @@ export function renderFacet(
     top + gridH + FACET_AXIS_TITLE_ROOM - 6,
     textColor
   );
+
+  // The one notes list, under the grid and its axis title; the frame lays
+  // the chart `footnote` under it. Nothing is cut: the drawing grows.
+  if (listPlan && root) {
+    const listTop = top + gridH + bottom;
+    const plan = listPlan;
+    drawNotesList(
+      svg,
+      plan,
+      { x: left + 4, y: listTop },
+      { text: textColor, muted: palette.textMuted, bg: bgColor },
+      palette
+    );
+    // The body runs to `height` plus whatever the grid has grown by.
+    const rootH = Number(root.getAttribute('height') ?? height);
+    const bodyBottom = height + (rootH - rootH0);
+    const need = listTop + plan.h;
+    if (need > bodyBottom) {
+      const h = Math.ceil(rootH + need - bodyBottom);
+      root.setAttribute('height', String(h));
+      root.setAttribute(
+        'viewBox',
+        `0 0 ${root.getAttribute('width') ?? width} ${h}`
+      );
+    }
+    // For the notes-taller-than-the-chart warning (W_NOTES_TALLER_THAN_CHART).
+    root.setAttribute('data-notes-h', String(Math.round(plan.h)));
+    root.setAttribute('data-chart-h', String(Math.round(listTop)));
+  }
 }

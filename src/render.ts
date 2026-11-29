@@ -1,4 +1,5 @@
 import { renderForExport } from './d3';
+import { NOTE_TICK_DX } from './annotations/note-ticks';
 import { renderDataChartD3 } from './charts-d3';
 import { fitSvgToContent } from './utils/export-fit';
 import { injectHoverStyles } from './utils/hover-styles';
@@ -459,9 +460,26 @@ export async function render(
       ),
     ];
   };
+  /**
+   * Warn when a faceted line chart's notes list is taller than the chart it
+   * sits under (#2491). The grid stamps both heights on the root.
+   */
+  const withNotesListWarning = (ds: DgmoError[], svg: string): DgmoError[] => {
+    const notes = Number(/data-notes-h="([\d.]+)"/.exec(svg)?.[1]);
+    const chart = Number(/data-chart-h="([\d.]+)"/.exec(svg)?.[1]);
+    if (!(notes > 0) || !(chart > 0) || notes <= chart) return ds;
+    const spec = NOTE_TICK_DX.NOTES_TALLER_THAN_CHART;
+    return [
+      ...ds,
+      makeDgmoError(1, spec.message({ notes, chart }), 'warning', spec.code),
+    ];
+  };
   const withCanvasWarnings = (ds: DgmoError[], svg: string): DgmoError[] =>
-    withMinTypeWarning(
-      withCanvasHeightWarning(withCanvasWidthWarning(ds, svg), svg),
+    withNotesListWarning(
+      withMinTypeWarning(
+        withCanvasHeightWarning(withCanvasWidthWarning(ds, svg), svg),
+        svg
+      ),
       svg
     );
 

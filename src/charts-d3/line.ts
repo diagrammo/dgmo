@@ -112,6 +112,7 @@ import {
   CUT_MARK_LEN,
 } from './shared';
 import type { FacetPanel } from './facet-panel';
+import { drawNoteTicks, NOTE_TICK_BAND } from '../annotations/note-ticks';
 import { labelBox, placeLabels } from '../utils/place-labels';
 import { tabularText } from '../utils/tabular-figures';
 import { resolveColor } from '../colors';
@@ -452,7 +453,9 @@ export function renderLine(
     right: mRight,
     bottom: Math.max(
       64,
-      (labelPlan?.height ?? TICK_FONT + 10) + (chart.xlabel ? 40 : 18)
+      (labelPlan?.height ?? TICK_FONT + 10) +
+        (chart.xlabel ? 40 : 18) +
+        (panel?.noteTicks ? NOTE_TICK_BAND : 0)
     ),
     left: mLeft,
   };
@@ -1358,7 +1361,26 @@ export function renderLine(
 
   // Notes (#2039): a dot on the point, the text in clear plot space. Point
   // values yield to them; they stay full strength under `highlight`.
-  if (chart.notes?.length && !chart.noNotes) {
+  if (panel?.noteTicks) {
+    // A facet panel's notes are numbered ticks under its axis (#2491).
+    drawNoteTicks(
+      svg,
+      panel.noteTicks.map((t) => ({
+        ...t,
+        x: xOfRow(t.index),
+        y: has(yValue(t.index, 0)) ? yFor(0)(yValue(t.index, 0)) : NaN,
+      })),
+      {
+        plotTop: m.top,
+        axisY: m.top + plotH,
+        labelsBottom: m.top + plotH + (labelPlan?.height ?? TICK_FONT + 10) - 8,
+        left: m.left,
+        right: m.left + plotW,
+      },
+      { text: textColor, muted: palette.textMuted, bg: bgColor },
+      palette
+    );
+  } else if (chart.notes?.length && !chart.noNotes) {
     const notes: PlacedNoteDatum[] = chart.notes.flatMap((n) => {
       const v = yValue(n.index, n.series);
       if (!has(v) || boundSeries.has(n.series)) return [];

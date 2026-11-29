@@ -589,6 +589,22 @@ Havana 400
 - On a dual-axis `line`, annotations sit on the left axis.
 - **A `note` marks the row it sits under.** On a single series that is the whole address: the bar, the point, the scatter point. A row of several series (a multi-series `line`, a `stack` or `group` bar) says which one first: `note APAC Frankfurt opens`. On `slope` a row is a series, so the note starts with its period: `note 2025 Overtakes Go`. Quote a multi-word name. Lines indented under the note continue its text, with inline markdown.
 - **Every note is drawn.** Over a column it stands above the bar and its value, with room reserved over the plot; past a horizontal bar's end it stands to the right. On lines and points it takes clear space with a leader, and the side margin only when the plot has none. On `line` a note is a quiet callout: a small dot on the point, a grey hairline leader ending in a short tick, and a **bold headline** over a muted description. The text splits at its first `·`, else its first colon followed by a space (`v1.0 · public launch`, `Launch: beta opens`); text with neither is all headline. A callout with no room for two rows sets them on one. On `scatter` and `slope` a note keeps its ring and plain text. A point value under a note yields to it. Notes stay full strength under `highlight`. `no-notes` hides them all.
+- **On a faceted `line`, notes are ticks and one list** (#2491). No note touches a panel's plot: each is a small numbered square under its panel's x axis, joined to its date by a hairline. Numbers run across the chart, panel by panel, in the series colour. The text goes to one notes list under the grid, above the chart `footnote`; every panel is the same height, and the grid makes room for the list rather than growing past a requested size. The `note` line is the bold headline; lines indented under it are a body laid out like a `footnote` (reflowed, `•` bullets, bold, italic, code, links), drawn in full. Hovering a tick shows a dashed rule, a ring on the point and the note; a static export draws the same layout without the hover. A list taller than the chart warns `W_NOTES_TALLER_THAN_CHART`: shorten the notes or move the detail into the `footnote`.
+
+```dgmo
+line Download Size
+facet
+series
+  Library
+  App
+
+2026-02 1.5 10.5
+2026-03 6.0 10.5
+  note Library v0.2.11 · jsdom bundled in
+    Install size went from **1.6 MB** to 6.0 MB overnight.
+2026-04 1.9 10.6
+```
+
 - **A note that misses warns.** A note under something that is not a row, a multi-series note that names no series, and a slope note that names no period draw nothing. The old chart-level `note <datum> …` warns and shows the indented form.
 - Several of each are allowed. On any other chart type the directive is ignored with a warning.
 
