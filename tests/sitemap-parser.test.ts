@@ -764,6 +764,37 @@ describe('parseSitemap', () => {
   });
 });
 
+describe('sitemap node colors (#2500)', () => {
+  it('parses the guide example: root page, group and child colors', () => {
+    const result = parseSitemap(
+      'sitemap\nHome blue\n  [Admin Section red]\n    Dashboard green\n  About'
+    );
+    expect(result.diagnostics).toEqual([]);
+    expect(result.options).not.toHaveProperty('home');
+    expect(result.roots).toHaveLength(1);
+    const home = result.roots[0];
+    expect(home.label).toBe('Home');
+    expect(home.color).toMatch(/^#/);
+    const group = home.children[0];
+    expect(group.isContainer).toBe(true);
+    expect(group.label).toBe('Admin Section');
+    expect(group.color).toMatch(/^#/);
+    expect(group.color).not.toBe(home.color);
+    const dash = group.children[0];
+    expect(dash.label).toBe('Dashboard');
+    expect(dash.color).toMatch(/^#/);
+    expect(dash.metadata).not.toHaveProperty('color');
+    expect(home.children[1].label).toBe('About');
+  });
+
+  it('peels a group color before its alias', () => {
+    const result = parseSitemap('sitemap\nHome\n  [Admin as adm red]');
+    const group = result.roots[0].children[0];
+    expect(group.label).toBe('Admin');
+    expect(group.color).toMatch(/^#/);
+  });
+});
+
 describe('looksLikeSitemap', () => {
   it('returns true for sitemap-like content', () => {
     const content = [

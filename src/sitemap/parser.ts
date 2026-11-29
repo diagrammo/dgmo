@@ -46,6 +46,7 @@ import {
   peelTrailingCollapsedFlag,
 } from '../utils/parsing';
 import type { SitemapNode, ParsedSitemap } from './types';
+import { RECOGNIZED_COLOR_NAMES, resolveColorWithDiagnostic } from '../colors';
 import { tryStripDescriptionKeyword } from '../utils/description-helpers';
 
 // ============================================================
@@ -369,7 +370,12 @@ function parseSitemapRaw(
       }
 
       const optMatch = trimmed.match(OPTION_NOCOLON_RE);
-      if (optMatch) {
+      // `Home blue` is a page with a trailing colour (§1.5), not an option.
+      const lastToken = trimmed.split(/\s+/).pop() ?? '';
+      const endsInColor = (
+        RECOGNIZED_COLOR_NAMES as readonly string[]
+      ).includes(lastToken);
+      if (optMatch && !endsInColor) {
         // Capture groups 1 and 2 present by regex shape.
         const key = optMatch[1]!.trim().toLowerCase();
         options[key] = optMatch[2]!.trim();
@@ -432,7 +438,15 @@ function parseSitemapRaw(
     if (containerMatch) {
       // TD-18: peel optional `as <alias>` from container label.
       // Capture group 1 present by regex shape.
-      const rawLabel = containerMatch[1]!.trim();
+      // §1.5 cut order: a trailing colour (`[Admin red]`) peels first,
+      // then `as <alias>`.
+      const colorPeel = extractColor(
+        containerMatch[1]!.trim(),
+        palette,
+        result.diagnostics,
+        lineNumber
+      );
+      const rawLabel = colorPeel.label.trim();
       const asMatch = rawLabel.match(
         /^(.*?)(?<!\s)\s+as\s+([A-Za-z][A-Za-z0-9_]{0,11})\s*$/
       );
@@ -483,6 +497,7 @@ function parseSitemapRaw(
         parentId: null,
         isContainer: true,
         lineNumber,
+        ...(colorPeel.color !== undefined && { color: colorPeel.color }),
         ...(containerCollapsed !== undefined && {
           collapsed: containerCollapsed,
         }),
@@ -715,7 +730,16 @@ function parseNodeLabel(
     nameAliasMap?.declare(normalizeName(split.alias), id, lineNumber);
   nameAliasMap?.noteCanonical(id, lineNumber);
   const metadata: Record<string, string> = { ...split.meta };
-  if (split.color !== undefined) metadata['color'] = split.color;
+  // A trailing colour tints the card (node.color, hex) — never a chip.
+  const color =
+    split.color !== undefined && _diagnostics
+      ? resolveColorWithDiagnostic(
+          split.color,
+          lineNumber,
+          _diagnostics,
+          _palette
+        )
+      : undefined;
 
   // Extract description from pipe metadata into dedicated field
   let description: string[] | undefined;
@@ -732,6 +756,7 @@ function parseNodeLabel(
     id,
     label,
     metadata,
+    ...(color !== undefined && { color }),
     ...(collapsed !== undefined && { collapsed }),
     ...(description !== undefined && { description }),
     children: [],
