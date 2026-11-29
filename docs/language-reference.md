@@ -3684,7 +3684,7 @@ Pro -> Pro -> Pro 200
 - Declare a category once on a bare line, with an optional colour (`Free blue`); an undeclared one takes a palette colour. The same name in every column is the same category.
 - Categories sit in the same order in every column: declaration order, else first appearance.
 - A band keeps the colour of its first-column category (its cohort) through every column; node bars take their own category's colour.
-- A path whose length differs from the number of periods is an error (`E_SANKEY_PATH_LENGTH`), and so is a tree-form or `--` flow in the same chart (`E_SANKEY_MIXED_ROWS`).
+- A path whose length differs from the number of periods is an error (`E_SANKEY_PATH_LENGTH`), so is a path with a count of 0 (`E_SANKEY_PATH_ZERO`), and so is a tree-form or `--` flow in the same chart (`E_SANKEY_MIXED_ROWS`). A negative count is `E_VALUE_NEGATIVE`. When no row is left to draw, the chart also warns that no paths were found.
 
 ### 15.6 Funnel Charts
 

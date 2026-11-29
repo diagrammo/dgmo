@@ -73,6 +73,16 @@ export const ALLUVIAL_DX = {
     hint: 'Name two or more columns: period Q1 Q2.',
     example: 'sankey Plans\nperiod Q1\nFree 80',
   },
+  ZERO_PATH: {
+    code: 'E_SANKEY_PATH_ZERO',
+    severity: 'error',
+    chartType: 'sankey',
+    title: 'Path with a zero count',
+    message: (p) =>
+      `The path ${(p.label as string) ? `"${p.label as string}" ` : ''}has a count of 0, so it has no width and is not drawn.`,
+    hint: 'Give the path a count above 0, or remove the row.',
+    example: 'sankey Plans\nperiod Q1 Q2\nFree -> Pro 0',
+  },
   DUPLICATE_PERIOD: {
     code: 'W_SANKEY_DUPLICATE_PERIOD',
     severity: 'warning',
@@ -226,6 +236,16 @@ export function settleAlluvial(
         emit(ALLUVIAL_DX.PATH_LENGTH, r.lineNumber, {
           steps: r.steps.length,
           periods: periods.length,
+        })
+      );
+      continue;
+    }
+    // A zero count has no width: its nodes would have no box to leave from,
+    // so it is reported and dropped like any other rejected row (#2494).
+    if (r.value === 0) {
+      diagnostics.push(
+        emit(ALLUVIAL_DX.ZERO_PATH, r.lineNumber, {
+          label: r.steps.join(' -> '),
         })
       );
       continue;

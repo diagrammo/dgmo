@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { JSDOM } from 'jsdom';
 import { parseSankey } from '../src/data-chart-parser';
 import { renderForExport } from '../src/d3';
+import { render } from '../src/index';
 
 const SOURCE = `sankey Customers by plan
 
@@ -167,5 +168,44 @@ describe('sankey alluvial mode — render', () => {
       );
     for (const j of [0, 1, 2])
       expect(y(`node:${j}␟Free`)).toBeLessThan(y(`node:${j}␟Pro`));
+  });
+});
+
+// #2494: a zero-count path has no width, so its nodes got no box and the
+// band layout read `.out` off undefined. Every case must end in the row
+// errors, the no-paths warning when nothing is left, and the error card.
+describe('sankey alluvial mode — every row rejected for its value', () => {
+  const cases: [string, string, string[]][] = [
+    ['negative only', 'A -> B -> C -5\nA -> C -> B -1', ['E_VALUE_NEGATIVE']],
+    ['zero only', 'A -> B -> C 0\nA -> C -> B 0', ['E_SANKEY_PATH_ZERO']],
+    [
+      'negative and zero',
+      'A -> B -> C 0\nA -> C -> B -2',
+      ['E_SANKEY_PATH_ZERO', 'E_VALUE_NEGATIVE'],
+    ],
+  ];
+  for (const [name, rows, expected] of cases) {
+    it(`${name}: row errors, no-paths warning, error card`, async () => {
+      const src = `sankey T\nperiod Q1 Q2 Q3\n${rows}\n`;
+      const p = parseSankey(src);
+      const errs = p.diagnostics.filter((d) => d.severity === 'error');
+      expect(errs).toHaveLength(2);
+      expect(new Set(errs.map((d) => d.code))).toEqual(new Set(expected));
+      expect(
+        p.diagnostics.some(
+          (d) => d.severity === 'warning' && /No paths found/.test(d.message)
+        )
+      ).toBe(true);
+      const { svg } = await render(src);
+      expect(svg).toContain("Couldn't render this diagram");
+      await expect(renderForExport(src, 'light')).resolves.toBeTypeOf('string');
+    });
+  }
+
+  it('reports a zero path beside drawn ones instead of crashing', async () => {
+    const src = 'sankey T\nperiod Q1 Q2 Q3\nA -> B -> C 5\nX -> Y -> Z 0\n';
+    expect(codes(src)).toEqual(['E_SANKEY_PATH_ZERO']);
+    expect(parseSankey(src).alluvial?.paths).toHaveLength(1);
+    await expect(renderForExport(src, 'light')).resolves.toBeTypeOf('string');
   });
 });
