@@ -121,6 +121,74 @@ describe('boxes-and-lines parser', () => {
     });
   });
 
+  describe('arrow chains (#2496)', () => {
+    const legs = (src: string) =>
+      parseBoxesAndLines(`boxes-and-lines\n${src}`).edges.map((e) => [
+        e.source,
+        e.target,
+        e.label ?? null,
+        e.bidirectional,
+      ]);
+
+    it('splits A -> B -> C into two edges and three nodes', () => {
+      const result = parseBoxesAndLines('boxes-and-lines\nA -> B -> C');
+      expect(result.nodes.map((n) => n.label)).toEqual(['A', 'B', 'C']);
+      expect(legs('A -> B -> C')).toEqual([
+        ['A', 'B', null, false],
+        ['B', 'C', null, false],
+      ]);
+      expect(result.diagnostics).toEqual([]);
+    });
+
+    it('keeps each label on its own leg', () => {
+      expect(legs('A -x-> B -y-> C')).toEqual([
+        ['A', 'B', 'x', false],
+        ['B', 'C', 'y', false],
+      ]);
+      expect(legs('A -> B -calls api-> C')).toEqual([
+        ['A', 'B', null, false],
+        ['B', 'C', 'calls api', false],
+      ]);
+    });
+
+    it('parses emoji names to three nodes', () => {
+      const result = parseBoxesAndLines('boxes-and-lines\n🔥 -> 🧊 -> X');
+      expect(result.nodes.map((n) => n.label)).toEqual(['🔥', '🧊', 'X']);
+      expect(legs('🔥 -> 🧊 -> X')).toEqual([
+        ['🔥', '🧊', null, false],
+        ['🧊', 'X', null, false],
+      ]);
+    });
+
+    it('mixes bidirectional legs', () => {
+      expect(legs('A <-> B <-sync-> C -> D')).toEqual([
+        ['A', 'B', null, true],
+        ['B', 'C', 'sync', true],
+        ['C', 'D', null, false],
+      ]);
+    });
+
+    it('applies trailing metadata to every leg', () => {
+      const result = parseBoxesAndLines('boxes-and-lines\nA -> B -> C heat: 5');
+      expect(result.edges.map((e) => e.metadata.heat)).toEqual(['5', '5']);
+      expect(result.edges[1].target).toBe('C');
+    });
+
+    it('chains from an indented shorthand edge', () => {
+      expect(legs('A\n  -> B -> C')).toEqual([
+        ['A', 'B', null, false],
+        ['B', 'C', null, false],
+      ]);
+    });
+
+    it('chains through hyphenated names', () => {
+      expect(legs('api-gw -> auth-svc -> user-db')).toEqual([
+        ['api-gw', 'auth-svc', null, false],
+        ['auth-svc', 'user-db', null, false],
+      ]);
+    });
+  });
+
   describe('indented edges', () => {
     it('uses lastNodeLabel as source', () => {
       const result = parseBoxesAndLines('boxes-and-lines\nAPI\n  -> DB');

@@ -2416,6 +2416,12 @@ Same-line metadata on edges:
 A -reads-> DB frequency: High
 ```
 
+Arrow chains — one edge per leg, each label on its own leg; trailing metadata applies to every leg:
+
+```
+Web -calls-> API -reads-> DB
+```
+
 ### 13.4 Groups
 
 ```

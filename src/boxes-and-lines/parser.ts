@@ -620,9 +620,11 @@ export function parseBoxesAndLines(
     }
 
     // Group-to-group edge: [Group A] -> [Group B] or [Group A] <-> [Group B]
-    const groupEdgeMatch = trimmed.match(
-      /^\[(.+?)\]\s*(<->|->)\s*\[(.+?)\](.*)$/
-    );
+    // An arrow chain goes to the edge branch below, which splits it (#2496).
+    const isChain = (trimmed.match(/->/g)?.length ?? 0) > 1;
+    const groupEdgeMatch = isChain
+      ? null
+      : trimmed.match(/^\[(.+?)\]\s*(<->|->)\s*\[(.+?)\](.*)$/);
     if (groupEdgeMatch) {
       contentStarted = true;
       currentTagGroup = null;
@@ -647,9 +649,9 @@ export function parseBoxesAndLines(
     }
 
     // Labeled group-to-group edge: [Group A] -label-> [Group B]
-    const labeledGroupEdgeMatch = trimmed.match(
-      /^\[(.+?)\]\s*(?:<-(.+)->|-(.+)->)\s*\[(.+?)\](.*)$/
-    );
+    const labeledGroupEdgeMatch = isChain
+      ? null
+      : trimmed.match(/^\[(.+?)\]\s*(?:<-(.+)->|-(.+)->)\s*\[(.+?)\](.*)$/);
     if (labeledGroupEdgeMatch) {
       contentStarted = true;
       currentTagGroup = null;
@@ -773,15 +775,22 @@ export function parseBoxesAndLines(
         }
       }
 
-      const edge = parseEdgeLine(
-        edgeText,
-        lineNum,
-        metaAliasMap,
-        result.diagnostics,
-        nameAliasMap
-      );
-      if (edge) {
-        result.edges.push({
+      // A chain `A -> B -> C` is one edge per leg (#2496).
+      const legs = splitEdgeChain(edgeText) ?? [edgeText];
+      const parsed: BLEdge[] = [];
+      for (const leg of legs) {
+        const edge = parseEdgeLine(
+          leg,
+          lineNum,
+          metaAliasMap,
+          result.diagnostics,
+          nameAliasMap
+        );
+        if (!edge) {
+          parsed.length = 0;
+          break;
+        }
+        parsed.push({
           ...edge,
           // An indented edge borrows its source from the line above, already
           // checked there; only a source written on this line is checked.
@@ -790,8 +799,13 @@ export function parseBoxesAndLines(
             : edge.source,
           target: cutPipe(edge.target, trimmed, lineNum, result.diagnostics),
         });
-        // Add to current group if indented
-        // (edges don't become group children, but their nodes might)
+      }
+      // Trailing metadata after the last node belongs to the whole chain.
+      const chainMeta = parsed[parsed.length - 1]?.metadata;
+      for (const edge of parsed) {
+        result.edges.push(
+          legs.length > 1 && chainMeta ? { ...edge, metadata: chainMeta } : edge
+        );
       }
       continue;
     }
@@ -1278,6 +1292,61 @@ function resolveEndpoint(
     if (aliased !== undefined) return aliased;
   }
   return peelQuotedName(name);
+}
+
+/**
+ * Split an arrow chain (`A -> B -x-> C <-> D`) into one edge line per leg
+ * (#2496). Returns null when the line holds fewer than two arrows, so a
+ * single edge keeps its existing path. Arrows inside double quotes are
+ * literal name text. Trailing metadata after the last node applies to every
+ * leg; the caller copies it.
+ */
+function splitEdgeChain(line: string): string[] | null {
+  const arrows: { start: number; end: number }[] = [];
+  let floor = 0;
+  let inQuote = false;
+  for (let i = 0; i < line.length - 1; i++) {
+    if (line[i] === '"') inQuote = !inQuote;
+    if (inQuote || line[i] !== '-' || line[i + 1] !== '>') continue;
+    let start = i;
+    if (i > floor && line[i - 1] === '<') {
+      start = i - 1; // `<->`
+    } else {
+      // Opening of a labelled arrow: the leftmost `-` (or `<-`) after the
+      // previous arrow that follows whitespace — `A -x-> B`, `A <-x-> B`.
+      for (let j = floor + 1; j < i; j++) {
+        if (line[j] !== '-' || !/\s/.test(line.charAt(j - 1))) continue;
+        start = j;
+        break;
+      }
+      if (start === i) {
+        for (let j = floor + 1; j < i; j++) {
+          if (
+            line[j] === '<' &&
+            line[j + 1] === '-' &&
+            /\s/.test(line.charAt(j - 1))
+          ) {
+            start = j;
+            break;
+          }
+        }
+      }
+    }
+    arrows.push({ start, end: i + 2 });
+    floor = i + 2;
+    i++;
+  }
+  if (arrows.length < 2) return null;
+  const nodes: string[] = [];
+  let last = 0;
+  for (const a of arrows) {
+    nodes.push(line.slice(last, a.start).trim());
+    last = a.end;
+  }
+  nodes.push(line.slice(last).trim());
+  return arrows.map(
+    (a, k) => `${nodes[k]} ${line.slice(a.start, a.end)} ${nodes[k + 1]}`
+  );
 }
 
 /**
