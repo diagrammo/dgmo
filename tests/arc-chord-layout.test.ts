@@ -387,3 +387,54 @@ describe('crowded chord labels (#2418)', () => {
     expect(tags(svg, 'arc-chord-leader')).toHaveLength(0);
   });
 });
+
+describe('chord group names on the ring (#2529)', () => {
+  const palette = getPalette('slate').light;
+  const GROUPED =
+    'arc D\nlayout chord\n[Crew] green\n  A -> B 5\n[Rivals] red\n  C -> D 4\nB -> C 2\n';
+
+  it('each group gets a rule in its colour and its name, once', async () => {
+    const svg = await renderForExport(GROUPED, 'light', palette);
+    const groups = tags(svg, 'arc-chord-group').map((t) =>
+      attr(t, 'data-group')
+    );
+    expect(groups).toEqual(['Crew', 'Rivals']);
+    const rules = tags(svg, 'arc-group-band').map((t) => attr(t, 'stroke'));
+    expect(rules).toEqual([palette.colors.green, palette.colors.red]);
+    expect(svg).toMatch(/<textPath[^>]*>Crew<\/textPath>/);
+    expect(svg).toMatch(/<textPath[^>]*>Rivals<\/textPath>/);
+  });
+
+  it('group rows carry their authored line numbers', async () => {
+    const svg = await renderForExport(GROUPED, 'light', palette);
+    const lines = tags(svg, 'arc-chord-group').map((t) =>
+      attr(t, 'data-line-number')
+    );
+    expect(lines).toEqual(['3', '5']);
+  });
+
+  it('no groups, no band: the ring keeps its full radius', async () => {
+    const plain = await renderForExport(
+      'arc D\nlayout chord\nA -> B 5\nC -> D 4\nB -> C 2\n',
+      'light',
+      palette
+    );
+    expect(tags(plain, 'arc-chord-group')).toHaveLength(0);
+    const grouped = await renderForExport(GROUPED, 'light', palette);
+    const segD = (svg: string) =>
+      attr(tags(svg, 'arc-chord-segment')[0]!, 'd')!;
+    expect(segD(grouped)).not.toBe(segD(plain));
+  });
+
+  it('a name too long for its arc is cut with … and keeps the full text', async () => {
+    const long = 'X'.repeat(400);
+    const svg = await renderForExport(
+      `arc D\nlayout chord\n[${long}] green\n  A -> B 1\nC -> D 50\n`,
+      'light',
+      palette
+    );
+    const label = tags(svg, 'arc-group-label')[0];
+    if (label) expect(attr(label, 'data-full-text')).toBe(long);
+    expect(svg).not.toContain(`>${long}<`);
+  });
+});

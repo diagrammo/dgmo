@@ -9,10 +9,10 @@
 // ============================================================
 
 import * as d3Selection from 'd3-selection';
-import type { ParsedArc, ArcLink } from '../visualizations/types';
+import type { ParsedArc, ArcLink, ArcNodeGroup } from '../visualizations/types';
 import type { PaletteColors } from '../palettes';
 import { shapeFill, themeBaseBg } from '../palettes/color-utils';
-import { measureText } from '../utils/text-measure';
+import { measureText, truncateText } from '../utils/text-measure';
 import { FONT_FAMILY } from '../fonts';
 import { HAIRLINE_DASH } from '../utils/visual-conventions';
 
@@ -34,6 +34,15 @@ const RIBBON_OPACITY = 0.6;
 const RIBBON_SOLID_OPACITY = 0.85;
 const RIBBON_FADE_OPACITY = 0.08;
 const RIBBON_HOVER_OPACITY = 0.9;
+/** Ring of group names outside the segments (#2529); 0 when no groups. */
+const CHORD_GROUP_BAND = 16;
+const CHORD_GROUP_FONT = 10;
+/** Group rule: this far outside the segments, this thick. */
+const CHORD_GROUP_RULE_GAP = 2;
+const CHORD_GROUP_RULE_WIDTH = 2;
+/** Spare arc a curved group name keeps, so the textPath never clips it. */
+const CHORD_GROUP_TEXT_PAD = 1.14;
+let chordGroupSeq = 0;
 
 interface ChordSpan {
   /** Start angle, radians clockwise from 12 o'clock. */
@@ -372,6 +381,59 @@ function segmentPath(
   ].join(' ');
 }
 
+/** SVG arc from a0 to a1 (clockwise) or a1 to a0 (anticlockwise) at radius r. */
+function arcPathD(
+  cx: number,
+  cy: number,
+  r: number,
+  a0: number,
+  a1: number,
+  clockwise: boolean
+): string {
+  const [from, to] = clockwise ? [a0, a1] : [a1, a0];
+  const large = a1 - a0 > Math.PI ? 1 : 0;
+  return `M ${pt(cx, cy, r, from)} A ${r.toFixed(2)} ${r.toFixed(2)} 0 ${large} ${clockwise ? 1 : 0} ${pt(cx, cy, r, to)}`;
+}
+
+interface ChordGroupRun {
+  group: ArcNodeGroup;
+  nodes: string[];
+  a0: number;
+  a1: number;
+}
+
+/**
+ * Consecutive ring nodes that share a group, one run each. A node belongs to
+ * the first group that lists it, as its colour does. Declared groups force
+ * `order group`, so each group is normally one run.
+ */
+export function groupRuns(
+  nodes: ChordLayoutNode[],
+  groups: ArcNodeGroup[]
+): ChordGroupRun[] {
+  const owner = new Map<string, ArcNodeGroup>();
+  for (const grp of groups)
+    for (const nm of grp.nodes) if (!owner.has(nm)) owner.set(nm, grp);
+  const runs: ChordGroupRun[] = [];
+  for (const nd of nodes) {
+    const grp = owner.get(nd.name);
+    const last = runs[runs.length - 1];
+    if (!grp) continue;
+    if (last?.group === grp && last.nodes.length && isNext(last, nd)) {
+      last.nodes.push(nd.name);
+      last.a1 = nd.a1;
+    } else runs.push({ group: grp, nodes: [nd.name], a0: nd.a0, a1: nd.a1 });
+  }
+  return runs;
+
+  function isNext(run: ChordGroupRun, nd: ChordLayoutNode): boolean {
+    const i = nodes.findIndex(
+      (n) => n.name === run.nodes[run.nodes.length - 1]
+    );
+    return nodes[i + 1] === nd;
+  }
+}
+
 function fmt(v: number): string {
   return Number.isInteger(v) ? v.toLocaleString('en-US') : String(v);
 }
@@ -381,6 +443,8 @@ interface ChordRenderArgs {
   parsed: ParsedArc;
   nodes: string[];
   nodeGroupColor: Map<string, string>;
+  /** Declared groups; each is named on the ring over its nodes (#2529). */
+  groups: ArcNodeGroup[];
   palette: PaletteColors;
   isDark: boolean;
   colors: string[];
@@ -397,6 +461,7 @@ export function renderArcChord(args: ChordRenderArgs): void {
     parsed,
     nodes,
     nodeGroupColor,
+    groups,
     palette,
     isDark,
     colors,
@@ -438,7 +503,10 @@ export function renderArcChord(args: ChordRenderArgs): void {
     innerWidth,
     innerHeight
   );
-  const outer = placement.outer;
+  // Group names take a band just outside the segments; the node labels and
+  // their leaders keep the placement's radius, outside the band.
+  const runs = groupRuns(layout.nodes, groups);
+  const outer = placement.outer - (runs.length ? CHORD_GROUP_BAND : 0);
   const inner = outer - CHORD_SEGMENT_THICKNESS;
   const fillMode = parsed.fillMode;
   const baseOpacity =
@@ -532,6 +600,72 @@ export function renderArcChord(args: ChordRenderArgs): void {
         .append('tspan')
         .attr('fill', palette.textMuted)
         .text(` ${fmt(nd.total)}`);
+  }
+
+  if (runs.length) {
+    const groupLayer = g.append('g').attr('class', 'arc-chord-groups');
+    const defs = groupLayer.append('defs');
+    for (const run of runs) {
+      const grp = run.group;
+      const color = grp.color ?? textColor;
+      const members = new Set(run.nodes);
+      const groupG = groupLayer
+        .append('g')
+        .attr('class', 'arc-chord-group')
+        .attr('data-group', grp.name)
+        .attr('data-line-number', String(grp.lineNumber))
+        .style('cursor', onClickItem ? 'pointer' : 'default')
+        .on('mouseenter', () =>
+          setRibbons((src, tgt) => members.has(src) || members.has(tgt))
+        )
+        .on('mouseleave', clearFocus)
+        .on('click', () => {
+          if (onClickItem) onClickItem(grp.lineNumber);
+        });
+      const rRule = outer + CHORD_GROUP_RULE_GAP + CHORD_GROUP_RULE_WIDTH / 2;
+      groupG
+        .append('path')
+        .attr('class', 'arc-group-band')
+        .attr('d', arcPathD(cx, cy, rRule, run.a0, run.a1, true))
+        .attr('fill', 'none')
+        .attr('stroke', color)
+        .attr('stroke-width', CHORD_GROUP_RULE_WIDTH)
+        .attr('stroke-linecap', 'round');
+
+      // Upright on both halves: clockwise over the top with glyphs growing
+      // outward from an inner baseline; anticlockwise under the bottom with
+      // glyphs growing inward from an outer baseline.
+      const top = Math.cos((run.a0 + run.a1) / 2) >= 0;
+      const bandIn = outer + CHORD_GROUP_RULE_GAP + CHORD_GROUP_RULE_WIDTH;
+      const rText = top
+        ? bandIn + CHORD_GROUP_FONT * 0.2
+        : outer + CHORD_GROUP_BAND - CHORD_GROUP_FONT * 0.15;
+      const room = ((run.a1 - run.a0) * rText) / CHORD_GROUP_TEXT_PAD;
+      const shown = truncateText(grp.name, CHORD_GROUP_FONT, room, {
+        bold: true,
+      });
+      if (!shown) continue;
+      const pathId = `dgmo-chord-grp-${chordGroupSeq++}`;
+      defs
+        .append('path')
+        .attr('id', pathId)
+        .attr('d', arcPathD(cx, cy, rText, run.a0, run.a1, top));
+      const label = groupG
+        .append('text')
+        .attr('class', 'arc-group-label')
+        .attr('data-group', grp.name)
+        .attr('fill', textColor)
+        .attr('font-size', CHORD_GROUP_FONT)
+        .attr('font-weight', 'bold')
+        .attr('font-family', FONT_FAMILY);
+      if (shown !== grp.name) label.attr('data-full-text', grp.name);
+      label
+        .append('textPath')
+        .attr('href', `#${pathId}`)
+        .attr('startOffset', '50%')
+        .attr('text-anchor', 'middle')
+        .text(shown);
+    }
   }
 
   // Hover readout: the ring's centre names the hovered ribbon. Empty at rest,

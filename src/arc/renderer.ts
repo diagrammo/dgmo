@@ -324,6 +324,7 @@ export function renderArcDiagram(
       parsed,
       nodes,
       nodeGroupColor: nodeColorMap,
+      groups: arcNodeGroups,
       palette,
       isDark,
       colors,
