@@ -1,3 +1,4 @@
+// cspell:ignore Pandoc cdot infty rightarrow leftarrow leftrightarrow Rightarrow Leftrightarrow uparrow downarrow lnot oplus otimes emptyset ldots varepsilon vartheta varphi qquad
 /**
  * `$…$` math in any text, rewritten to plain Unicode before anything parses
  * the source (diagrammo/diagrammo#2527).
