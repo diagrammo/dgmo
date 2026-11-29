@@ -20,6 +20,9 @@ import type { PaletteColors } from '../palettes';
 import { themeBaseBg } from '../palettes/color-utils';
 import { FRAME_BODY_TOP } from '../utils/title-constants';
 import { renderArcChord } from './chord';
+import { fitLabel, fittedWidth, type FittedLabel } from '../utils/fit-label';
+import { FULL_TEXT_ATTR, fullNodeText } from '../utils/full-text';
+import { LABEL_COLUMN_MAX_SHARE } from '../utils/label-column';
 
 export function orderArcNodes(
   links: ArcLink[],
@@ -156,6 +159,61 @@ const ARC_NODE_LABEL_Y_OFFSET = 20;
  */
 const ARC_LABEL_NODE_LIMIT = 50;
 const ARC_HOVER_LABEL_HALO_WIDTH = 3;
+/**
+ * A long node label wraps onto at most this many lines, and the last one is
+ * cut with `…` only when wrapping is not enough (#2417). Fewer when the
+ * node's slot cannot hold that many lines side by side.
+ */
+const ARC_LABEL_MAX_LINES = 3;
+const ARC_LABEL_LINE_HEIGHT = 1.2;
+/** Room kept between a label's far end and the canvas edge. */
+const ARC_LABEL_EDGE_PAD = 4;
+/** sin 45°: a -45° label's horizontal (and vertical) reach per px of length. */
+const SIN45 = 0.71;
+
+type TextSel = d3Selection.Selection<SVGTextElement, unknown, null, undefined>;
+
+/** Where a hovered node's full name is drawn (flat, wrapped). */
+interface FullNamePlacement {
+  x: number;
+  y: number;
+  anchor: 'end' | 'middle';
+  lines: readonly string[];
+  /** Lines centred on `y` (vertical layout) or hanging from it. */
+  centred: boolean;
+}
+
+/**
+ * Write `lines` into a node label. One line is set as the text itself, so a
+ * label that fits draws exactly as it always has. Several lines become
+ * tspans `lineHeight` apart, the block centred on the anchor when `centred`
+ * (the vertical layout) and hanging from it otherwise.
+ */
+function writeLabelLines(
+  text: TextSel,
+  lines: readonly string[],
+  x: number,
+  lineHeight: number,
+  centred: boolean
+): void {
+  text.selectAll('tspan').remove();
+  if (lines.length <= 1) {
+    text.attr('dy', centred ? '0.35em' : null).text(lines[0] ?? '');
+    return;
+  }
+  const fontSize = Number(text.attr('font-size')) || ARC_NODE_LABEL_FONT;
+  text.attr('dy', null).text(null);
+  const firstDy = centred
+    ? 0.35 * fontSize - ((lines.length - 1) / 2) * lineHeight
+    : 0;
+  lines.forEach((line, i) => {
+    text
+      .append('tspan')
+      .attr('x', x)
+      .attr('dy', i === 0 ? firstDy : lineHeight)
+      .text(line);
+  });
+}
 const ARC_STROKE_MIN = 1.5;
 const ARC_STROKE_MAX = 6;
 const ARC_BASELINE_STROKE_WIDTH = 1;
@@ -305,6 +363,81 @@ export function renderArcDiagram(
 
   const FADE_OPACITY = 0.1;
 
+  // Long node labels (#2417): wrap onto lines first, cut the last line with
+  // `…` only when wrapping is not enough. The layout's own estimate of a
+  // label's width (~0.6em/char) decides whether a label needs fitting at all,
+  // so a label that already fits is drawn exactly as before.
+  const labelLineHeight = sNodeLabelFont * ARC_LABEL_LINE_HEIGHT;
+  const estLabelWidth = (n: string) => n.length * sNodeLabelFont * 0.6;
+  const fitNodeLabel = (
+    n: string,
+    maxWidth: number,
+    maxLines: number
+  ): FittedLabel =>
+    estLabelWidth(n) <= maxWidth
+      ? { lines: [n], truncated: false }
+      : fitLabel(n, sNodeLabelFont, maxWidth, maxLines);
+  // As many lines as a node's slot holds side by side, up to the maximum.
+  const linesThatFit = (slotPx: number) =>
+    Math.max(
+      1,
+      Math.min(ARC_LABEL_MAX_LINES, Math.floor(slotPx / labelLineHeight))
+    );
+  // The full name, wrapped to as many lines as it needs at `maxWidth` (never
+  // cut short of a single word wider than the width).
+  const fullNameLines = (n: string, maxWidth: number) =>
+    fitLabel(n, sNodeLabelFont, maxWidth, Number.MAX_SAFE_INTEGER).lines;
+  // Shift a block whose glyphs span [top, bottom] (plot coordinates) so it
+  // lies inside [-margin.top, canvasHeight - margin.top], keeping a pad.
+  const clampBlockShift = (top: number, bottom: number, canvasH: number) => {
+    const minTop = -margin.top + ARC_LABEL_EDGE_PAD;
+    const maxBottom = canvasH - margin.top - ARC_LABEL_EDGE_PAD;
+    let shift = 0;
+    if (bottom > maxBottom) shift = maxBottom - bottom;
+    if (top + shift < minTop) shift = minTop - top;
+    return shift;
+  };
+  // A cut label's node carries its full name for screen readers. While the
+  // node is hovered its label shows the whole name, wrapped, flat, with
+  // a halo and on top of its neighbours, at the place `place` gives — inside
+  // the canvas (#2417).
+  const revealOnHover = (
+    nodeG: d3Selection.Selection<SVGGElement, unknown, null, undefined>,
+    label: TextSel,
+    node: string,
+    fit: FittedLabel,
+    x: number,
+    centred: boolean,
+    place: () => FullNamePlacement
+  ) => {
+    if (!fit.truncated) return;
+    const saved: Record<string, string | null> = {};
+    const keys = ['x', 'y', 'text-anchor', 'transform'] as const;
+    nodeG
+      .attr(FULL_TEXT_ATTR, fullNodeText(node))
+      .on('mouseenter.reveal', () => {
+        for (const k of keys) saved[k] = label.attr(k);
+        const p = place();
+        label
+          .attr('x', p.x)
+          .attr('y', p.y)
+          .attr('text-anchor', p.anchor)
+          .attr('transform', null);
+        haloLabel(label);
+        writeLabelLines(label, p.lines, p.x, labelLineHeight, p.centred);
+        nodeG.raise();
+      })
+      .on('mouseleave.reveal', () => {
+        for (const k of keys) label.attr(k, saved[k] ?? null);
+        label
+          .attr('stroke', null)
+          .attr('stroke-width', null)
+          .attr('stroke-linejoin', null)
+          .attr('paint-order', null);
+        writeLabelLines(label, fit.lines, x, labelLineHeight, centred);
+      });
+  };
+
   // Above ARC_LABEL_NODE_LIMIT each node keeps a drawer for its label instead
   // of a drawn label; hover draws the hovered node's and its neighbours'
   // labels into an overlay layer (created after the nodes, so it sits on top)
@@ -312,7 +445,8 @@ export function renderArcDiagram(
   const hoverLabelDrawers = new Map<
     string,
     (
-      layer: d3Selection.Selection<SVGGElement, unknown, null, undefined>
+      layer: d3Selection.Selection<SVGGElement, unknown, null, undefined>,
+      full: boolean
     ) => void
   >();
   let hoverLabelLayer: d3Selection.Selection<
@@ -321,6 +455,12 @@ export function renderArcDiagram(
     null,
     undefined
   > | null = null;
+  const haloLabel = (t: TextSel) =>
+    t
+      .attr('stroke', bgColor)
+      .attr('stroke-width', ARC_HOVER_LABEL_HALO_WIDTH)
+      .attr('stroke-linejoin', 'round')
+      .attr('paint-order', 'stroke');
   const haloHoverLabel = (
     t: d3Selection.Selection<SVGTextElement, unknown, null, undefined>
   ) =>
@@ -341,7 +481,10 @@ export function renderArcDiagram(
       ...[...(neighbors.get(hovered) ?? [])].filter((n) => n !== hovered),
       hovered,
     ];
-    for (const n of shown) hoverLabelDrawers.get(n)?.(hoverLabelLayer);
+    // The hovered node's label is drawn in full, even where its drawn label
+    // was wrapped or cut (#2417).
+    for (const n of shown)
+      hoverLabelDrawers.get(n)?.(hoverLabelLayer, n === hovered);
   }
 
   function handleMouseEnter(hovered: string) {
@@ -439,6 +582,23 @@ export function renderArcDiagram(
 
     const baseX = innerWidth / 2;
 
+    // Node labels read leftwards from the spine; each stops short of the
+    // canvas's left edge (and of the rotated group-name column when there are
+    // groups), wrapping within its node's row.
+    const vNameColW = sGroupLabelFont * 3;
+    const vLabelMaxW = Math.max(
+      sNodeLabelFont,
+      baseX +
+        margin.left -
+        sNodeLabelXOffset -
+        ARC_LABEL_EDGE_PAD -
+        (arcNodeGroups.length > 0 ? vNameColW + 4 : 0)
+    );
+    const vMaxLines = linesThatFit(yScale.step());
+    const vFits = new Map(
+      nodes.map((n) => [n, fitNodeLabel(n, vLabelMaxW, vMaxLines)])
+    );
+
     // Group bands (shaded regions bounding grouped nodes). Node labels sit to
     // the left of the spine; the group name becomes a rotated lane-label in a
     // dedicated column at the far-left edge so it never crowds the top node.
@@ -446,10 +606,13 @@ export function renderArcDiagram(
       const bandPad = (yScale.step?.() ?? 20) * 0.4;
       const vWidestLabelPx = hideNodeLabels
         ? 0
-        : Math.max(...nodes.map((n) => n.length)) * sNodeLabelFont * 0.6;
-      // Name column = text height + a full font of padding on each side, so the
-      // rotated lane-label breathes off both the band edge and the node labels.
-      const vNameColW = sGroupLabelFont * 3;
+        : Math.min(
+            vLabelMaxW,
+            Math.max(...nodes.map((n) => n.length)) * sNodeLabelFont * 0.6
+          );
+      // Name column (vNameColW, above) = text height + a full font of padding
+      // on each side, so the rotated lane-label breathes off both the band
+      // edge and the node labels.
       // Band left encloses the node labels, then the rotated-name column.
       const innerLeft =
         baseX - Math.max(sBandHalfW, sNodeLabelXOffset + vWidestLabelPx + 4);
@@ -585,23 +748,68 @@ export function renderArcDiagram(
           outlineDots ? ctx.structural(2) : sNodeStrokeWidth
         );
 
+      const fit = vFits.get(node)!;
+      const labelX = baseX - sNodeLabelXOffset;
+      // The full name, hovered: the same column, as many lines as it needs,
+      // centred on the node's row and shifted to stay inside the canvas.
+      const placeFull = (): FullNamePlacement => {
+        const lines = fullNameLines(node, vLabelMaxW);
+        const first =
+          0.35 * sNodeLabelFont - ((lines.length - 1) / 2) * labelLineHeight;
+        const top = y + first - sNodeLabelFont * 0.8;
+        const bottom =
+          y +
+          first +
+          (lines.length - 1) * labelLineHeight +
+          sNodeLabelFont * 0.2;
+        return {
+          x: labelX,
+          y: y + clampBlockShift(top, bottom, height),
+          anchor: 'end',
+          lines,
+          centred: true,
+        };
+      };
       const drawLabel = (
-        parent: d3Selection.Selection<SVGGElement, unknown, null, undefined>
-      ) =>
-        parent
+        parent: d3Selection.Selection<SVGGElement, unknown, null, undefined>,
+        lines: readonly string[],
+        at?: FullNamePlacement
+      ) => {
+        const label = parent
           .append('text')
-          .attr('x', baseX - sNodeLabelXOffset)
-          .attr('y', y)
+          .attr('x', at?.x ?? labelX)
+          .attr('y', at?.y ?? y)
           .attr('dy', '0.35em')
           .attr('text-anchor', 'end')
           .attr('fill', textColor)
-          .attr('font-size', sNodeLabelFont)
-          .text(node);
-      if (hideNodeLabels)
-        hoverLabelDrawers.set(node, (layer) =>
-          haloHoverLabel(drawLabel(layer))
+          .attr('font-size', sNodeLabelFont);
+        writeLabelLines(
+          label,
+          at?.lines ?? lines,
+          at?.x ?? labelX,
+          labelLineHeight,
+          true
         );
-      else drawLabel(nodeG);
+        return label;
+      };
+      if (hideNodeLabels)
+        hoverLabelDrawers.set(node, (layer, full) =>
+          haloHoverLabel(
+            full
+              ? drawLabel(layer, [], placeFull())
+              : drawLabel(layer, fit.lines)
+          )
+        );
+      else
+        revealOnHover(
+          nodeG,
+          drawLabel(nodeG, fit.lines),
+          node,
+          fit,
+          labelX,
+          true,
+          placeFull
+        );
     }
     if (hideNodeLabels)
       hoverLabelLayer = g.append('g').attr('class', 'arc-hover-labels');
@@ -625,9 +833,92 @@ export function renderArcDiagram(
     // layout reserves only the dot, and the hover overlay may overlap.
     const rotateLabels = !hideNodeLabels && labelsCollide;
     const labelPivotGap = sNodeRadius + 4;
-    const rotatedLabelDrop = labelWidthPx * 0.71;
 
     const hasGroups = arcNodeGroups.length > 0;
+
+    // A rotated label's length is capped so it stays inside the canvas (#2417):
+    // its horizontal reach (length × sin45) is at most LABEL_COLUMN_MAX_SHARE
+    // of the plot and, ungrouped, no more than the room left of its own dot
+    // (grouped layouts inset the first dot by the reach instead). Longer
+    // labels wrap into as many lines as the node's slot holds side by side.
+    //
+    // Grouped, the reach is paid once for the left inset and again at every
+    // group boundary, and the nodes inside a group sit closer than arcStep.
+    // So the label count per slot is taken from the in-group spacing, and
+    // the length is capped so insets + gaps + in-group steps fit the plot.
+    let groupBoundaries = 0;
+    {
+      let prev: string | null = null;
+      for (const n of nodes) {
+        const gn = groupOfNode.get(n) ?? `\0solo:${n}`;
+        if (prev !== null && gn !== prev) groupBoundaries++;
+        prev = gn;
+      }
+    }
+    const groupWithinAdj = nodes.length - 1 - groupBoundaries;
+    // Horizontal spacing that keeps `lines`-line -45° labels from overlapping.
+    const stepForLines = (lines: number) =>
+      Math.max(sNodeRadius * 2, (lines * labelLineHeight) / SIN45);
+    const groupedLenCap = (lines: number) => {
+      const room =
+        innerWidth -
+        sNodeRadius -
+        groupBoundaries * (sNodeRadius * 2 + 12) -
+        (sNodeRadius + 2) -
+        groupWithinAdj * stepForLines(lines);
+      return (
+        room / ((groupBoundaries + 1) * SIN45) - (lines - 1) * labelLineHeight
+      );
+    };
+    let rotatedMaxLines = linesThatFit(arcStep * SIN45);
+    let groupedCap = Infinity;
+    if (hasGroups) {
+      while (
+        rotatedMaxLines > 1 &&
+        groupedLenCap(rotatedMaxLines) < sNodeLabelFont * 6
+      )
+        rotatedMaxLines--;
+      groupedCap = groupedLenCap(rotatedMaxLines);
+    }
+    const rotatedLabelMax = (n: string) =>
+      Math.max(
+        sNodeLabelFont,
+        Math.min(
+          (innerWidth * LABEL_COLUMN_MAX_SHARE) / SIN45,
+          hasGroups
+            ? groupedCap
+            : (xScale(n)! + margin.left - ARC_LABEL_EDGE_PAD) / SIN45
+        )
+      );
+    const rotated = rotateLabels || (hideNodeLabels && labelsCollide);
+    const hFits = new Map(
+      nodes.map((n) => [
+        n,
+        rotated
+          ? fitNodeLabel(n, rotatedLabelMax(n), rotatedMaxLines)
+          : { lines: [n], truncated: false },
+      ])
+    );
+    const hLineCount = Math.max(
+      ...nodes.map((n) => hFits.get(n)!.lines.length)
+    );
+    // A chart whose labels all draw whole on one line reserves each label's
+    // own estimated width, as it always has, so it lays out unchanged. Once
+    // any label is fitted (wrapped or cut), every reach is capped, so the
+    // grouped budget above holds.
+    const anyFitted = nodes.some((n) => {
+      const fit = hFits.get(n)!;
+      return fit.lines.length > 1 || fit.truncated;
+    });
+    const reservedLabelLen = (n: string) =>
+      anyFitted
+        ? Math.min(estLabelWidth(n), rotatedLabelMax(n))
+        : estLabelWidth(n);
+    const rotatedLabelLen = Math.max(...nodes.map(reservedLabelLen));
+    // Its vertical footprint: the longest line's diagonal plus the extra lines
+    // stacked beside it, both × sin45.
+    const rotatedLabelDrop =
+      (rotatedLabelLen + (hLineCount - 1) * labelLineHeight) * SIN45;
 
     // X positions. Ungrouped → even scalePoint. Grouped → manual layout that
     // fills the width and injects an inter-group gap wide enough that a rotated
@@ -707,12 +998,20 @@ export function renderArcDiagram(
     }
     if (hasGroups) above = Math.max(above, sBandHalfH);
     const baseY = above;
+    const tightHeight = margin.top + above + belowExtent + margin.bottom;
     if (exportDims) {
-      const tightHeight = margin.top + above + belowExtent + margin.bottom;
       svg
         .attr('height', tightHeight)
         .attr('viewBox', `0 0 ${width} ${tightHeight}`);
+    } else if (tightHeight > height) {
+      // The preview's height is the container's: when the labels reach past
+      // it, the drawing is scaled down to fit rather than run off the bottom.
+      svg.attr('viewBox', `0 0 ${width} ${tightHeight}`);
     }
+    const canvasHeight = exportDims
+      ? tightHeight
+      : Math.max(height, tightHeight);
+    const fullNameWidth = Math.max(sNodeLabelFont * 8, innerWidth / 2);
 
     // Group bands (shaded regions bounding grouped nodes). Filled with the
     // group's own color when defined; the box grows down to enclose the node
@@ -733,7 +1032,7 @@ export function renderArcDiagram(
         const leftNode = groupNodes.reduce((a, b) =>
           posX(a) < posX(b) ? a : b
         );
-        const ownOverhang = leftNode.length * sNodeLabelFont * 0.6 * 0.71;
+        const ownOverhang = reservedLabelLen(leftNode) * SIN45;
         const bandLeft = rotateLabels
           ? minP - ownOverhang - sidePad
           : minP - sidePad;
@@ -862,20 +1161,52 @@ export function renderArcDiagram(
 
       // The hover overlay rotates by the same collision test the drawn
       // labels use, so a hovered label reads the way it would have.
-      const rotate = hideNodeLabels ? labelsCollide : rotateLabels;
+      const rotate = rotated;
       const labelY = rotate ? baseY + labelPivotGap : baseY + sNodeLabelYOffset;
+      const fit = hFits.get(node)!;
+      // The full name, hovered: flat under the line of nodes, wrapped at half
+      // the plot, centred on the dot and shifted to stay inside the canvas.
+      const placeFull = (): FullNamePlacement => {
+        const lines = fullNameLines(node, fullNameWidth);
+        const w = fittedWidth(
+          { lines: [...lines], truncated: false },
+          sNodeLabelFont
+        );
+        const minX = -margin.left + ARC_LABEL_EDGE_PAD + w / 2;
+        const maxX = innerWidth + margin.right - ARC_LABEL_EDGE_PAD - w / 2;
+        const cx = Math.max(minX, Math.min(maxX, x));
+        const first = baseY + labelPivotGap + sNodeLabelFont * 0.8;
+        const top = first - sNodeLabelFont * 0.8;
+        const bottom =
+          first + (lines.length - 1) * labelLineHeight + sNodeLabelFont * 0.2;
+        return {
+          x: cx,
+          y: first + clampBlockShift(top, bottom, canvasHeight),
+          anchor: 'middle',
+          lines,
+          centred: false,
+        };
+      };
       const drawLabel = (
-        parent: d3Selection.Selection<SVGGElement, unknown, null, undefined>
+        parent: d3Selection.Selection<SVGGElement, unknown, null, undefined>,
+        lines: readonly string[],
+        at?: FullNamePlacement
       ) => {
         const nodeLabel = parent
           .append('text')
-          .attr('x', x)
-          .attr('y', labelY)
-          .attr('text-anchor', rotate ? 'end' : 'middle')
+          .attr('x', at?.x ?? x)
+          .attr('y', at?.y ?? labelY)
+          .attr('text-anchor', at ? at.anchor : rotate ? 'end' : 'middle')
           .attr('fill', textColor)
-          .attr('font-size', sNodeLabelFont)
-          .text(node);
-        if (rotate) {
+          .attr('font-size', sNodeLabelFont);
+        writeLabelLines(
+          nodeLabel,
+          at?.lines ?? lines,
+          at?.x ?? x,
+          labelLineHeight,
+          false
+        );
+        if (rotate && !at) {
           // -45° pivots at the dot; anchor 'end' hangs text down-left, last char
           // under the dot (see rotatedLabelDrop above).
           nodeLabel.attr('transform', `rotate(-45 ${x} ${labelY})`);
@@ -883,10 +1214,23 @@ export function renderArcDiagram(
         return nodeLabel;
       };
       if (hideNodeLabels)
-        hoverLabelDrawers.set(node, (layer) =>
-          haloHoverLabel(drawLabel(layer))
+        hoverLabelDrawers.set(node, (layer, full) =>
+          haloHoverLabel(
+            full
+              ? drawLabel(layer, [], placeFull())
+              : drawLabel(layer, fit.lines)
+          )
         );
-      else drawLabel(nodeG);
+      else
+        revealOnHover(
+          nodeG,
+          drawLabel(nodeG, fit.lines),
+          node,
+          fit,
+          x,
+          false,
+          placeFull
+        );
     }
     if (hideNodeLabels)
       hoverLabelLayer = g.append('g').attr('class', 'arc-hover-labels');
