@@ -90,6 +90,7 @@ import {
 import { divergingSpans } from './utils/diverging';
 import { BAR_DX, BAR_MAX_CATEGORIES } from './charts-d3/bar-limits';
 import { MAX_POLAR_AREA_WEDGES, POLAR_AREA_DX } from './charts-d3/polar-limits';
+import { MAX_PIE_SLICES, PIE_DX } from './charts-d3/pie-limits';
 import type { ChartOverlay } from './overlays/types';
 import {
   parseOverlayLine,
@@ -1483,6 +1484,9 @@ function parseChartRaw(content: string, palette?: PaletteColors): ParsedChart {
       body.sort((a, b) => dir * (a.value - b.value));
       result.data = keep ? [...body, keep] : body;
     }
+    // Pie slice limit (#2456): past MAX_PIE_SLICES the smallest slices fold
+    // into one trailing "Other", merged with an `other-below` Other if any.
+    capPieSlices(result, otherLine);
   }
 
   // Resolve raw eras against known data labels (longest-prefix match for multi-word labels)
@@ -2824,6 +2828,41 @@ function settleSeriesFills(
       delete result.fill;
     }
   }
+}
+
+function capPieSlices(result: ParsedChart, otherLine: number): void {
+  if (result.data.length <= MAX_PIE_SLICES) return;
+  const last = result.data.at(-1)!;
+  const existing =
+    result.otherBelow !== undefined &&
+    last.label === 'Other' &&
+    last.lineNumber === otherLine
+      ? last
+      : null;
+  const body = existing ? result.data.slice(0, -1) : result.data;
+  // The largest MAX_PIE_SLICES − 1 stay, in their own order; ties keep the
+  // earlier row.
+  const ranked = body
+    .map((d, i) => ({ d, i }))
+    .sort((a, b) => b.d.value - a.d.value || a.i - b.i);
+  const kept = new Set(ranked.slice(0, MAX_PIE_SLICES - 1).map((r) => r.d));
+  const folded = body.filter((d) => !kept.has(d));
+  result.diagnostics.push(
+    emit(PIE_DX.TOO_MANY_SLICES, folded[0]!.lineNumber, {
+      count: result.data.length,
+      folded: folded.length + (existing ? 1 : 0),
+    })
+  );
+  const merged =
+    folded.reduce((a, d) => a + d.value, 0) + (existing?.value ?? 0);
+  result.data = [
+    ...body.filter((d) => kept.has(d)),
+    {
+      label: 'Other',
+      value: merged,
+      lineNumber: existing?.lineNumber ?? folded[0]!.lineNumber,
+    },
+  ];
 }
 
 function capPolarAreaWedges(result: ParsedChart): void {

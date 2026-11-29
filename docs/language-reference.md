@@ -3053,7 +3053,10 @@ no-context               // facet line: no grey lines for the other series
   other chart type it warns and is ignored
 - `other-below N%` (pie; slices under N% of the total merge into one trailing
   **Other** slice, placed last even under `sort`; needs at least two slices to
-  qualify, otherwise nothing merges)
+  qualify, otherwise nothing merges). A pie (and its waffle) draws at most
+  12 slices, **Other** included (`MAX_PIE_SLICES`): past that the largest 11
+  keep their order and the rest fold into one trailing **Other**, merged with
+  any `other-below` Other, with the warning `W_PIE_TOO_MANY_SLICES`
 - `no-auto-y` (**line only**) — by default a line chart auto-fits its y-axis to a
   padded window around the data (min→max across all series, not a forced 0
   baseline), so a tight high-valued series fills the plot. `no-auto-y` restores

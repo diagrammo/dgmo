@@ -152,12 +152,13 @@ More than 2 1`;
   });
 
   it('separates many tiny slices on one side', async () => {
-    const tiny = Array.from({ length: 14 }, (_, i) => `Tiny ${i + 1} 1`);
+    // MAX_PIE_SLICES (#2456) caps the slices, so the tiny ones fill the rest.
+    const tiny = Array.from({ length: 11 }, (_, i) => `Tiny ${i + 1} 1`);
     const src = ['pie Many', '', 'Big 500', ...tiny].join('\n');
     const svg = await renderDataChartD3(src, 'light', undefined, {
       width: 900,
       height: 450,
     });
-    assertNoOverlap(svg, 15);
+    assertNoOverlap(svg, 12);
   });
 });
