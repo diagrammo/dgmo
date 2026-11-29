@@ -463,9 +463,10 @@ export const HEATMAP_SCALE_DX: DiagnosticSpec = {
 };
 
 /**
- * A bar or line chart row whose category label repeats an earlier row's
- * (#2256). Both rows land on one x slot: bars overlap, and a line doubles
- * back across the chart. Render behaviour is unchanged; this only says so.
+ * A line chart row whose x label repeats an earlier row's (#2256). Both
+ * rows land on one x slot and the line doubles back across the chart.
+ * Render behaviour is unchanged; this only says so. A bar's repeat is an
+ * error instead (DUPLICATE_BAR_CATEGORY_DX).
  */
 export const DUPLICATE_CATEGORY_DX: DiagnosticSpec = {
   code: 'W_DUPLICATE_CATEGORY',
@@ -476,6 +477,21 @@ export const DUPLICATE_CATEGORY_DX: DiagnosticSpec = {
     `"${p.label ?? '07:00'}" is already the label on line ${p.firstLine ?? 2} — both rows share one spot on the x axis.`,
   hint: 'Make each label unique, for example by adding the date: `2026-11-22 07:00`.',
   example: 'line Load\n07:00 4\n08:00 6\n07:00 5',
+};
+
+/**
+ * A bar row whose category label repeats an earlier row's (#2495). The
+ * first row is drawn; the repeat is not, so each name holds one column.
+ */
+export const DUPLICATE_BAR_CATEGORY_DX: DiagnosticSpec = {
+  code: 'E_DUPLICATE_BAR_CATEGORY',
+  severity: 'error',
+  chartType: 'bar',
+  title: 'Repeated bar name',
+  message: (p: DiagnosticMessageParams) =>
+    `"${p.label ?? 'North'}" is already the bar on line ${p.firstLine ?? 2} — this row is not drawn.`,
+  hint: 'Give each bar its own name, or put both values on one row in a stack or group block.',
+  example: 'bar Sales\nNorth 3\nSouth 5\nNorth 2',
 };
 
 export const TITLE_DIRECTIVE_DX: DiagnosticSpec = {

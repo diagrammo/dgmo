@@ -27,6 +27,7 @@ import {
   NEGATIVE_VALUE_DX,
   HEATMAP_SCALE_DX,
   DUPLICATE_CATEGORY_DX,
+  DUPLICATE_BAR_CATEGORY_DX,
 } from './diagnostics';
 import { SWIMLANE_DIAGNOSTICS } from './swimlane/diagnostics';
 import { AXIS_DIAGNOSTICS } from './utils/axis-spec';
@@ -254,6 +255,7 @@ export const UNIVERSAL_DIAGNOSTICS: DiagnosticSpec[] = [
   // ── Heatmap colour scale (#1837) ──
   HEATMAP_SCALE_DX,
   DUPLICATE_CATEGORY_DX,
+  DUPLICATE_BAR_CATEGORY_DX,
 
   // ── Negative value on a magnitude channel (pie/polar-area/radar/funnel/
   //    sankey/arc/wordcloud/treemap size/map size:/width:) ──

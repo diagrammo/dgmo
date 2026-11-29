@@ -2756,11 +2756,13 @@ Parsers accept either form. The rules above are authoring guidance.
 **Declaration:** `bar [Title]`, `line [Title]`, etc.
 
 **Repeated labels.** On bar and line, every row's label is its own spot on the
-x axis. A label used twice puts both rows on one spot — the bars overlap and
-the line doubles back — and the later row gets the warning
-`W_DUPLICATE_CATEGORY` naming the first one's line (#2256). Make the labels
-unique, for example by adding the date (`2026-11-22 07:00`). The same label
-under two different cluster headers is two spots and is not warned.
+x axis. On a **line**, a label used twice puts both rows on one spot — the line
+doubles back — and the later row gets the warning `W_DUPLICATE_CATEGORY` naming
+the first one's line (#2256). Make the labels unique, for example by adding the
+date (`2026-11-22 07:00`). On a **bar**, a repeated name is the error
+`E_DUPLICATE_BAR_CATEGORY`: the first row is drawn, and each repeat is flagged
+with the line it repeats and not drawn (#2495). The same label under two
+different cluster headers is two spots, on either chart.
 
 **Multi-series:**
 

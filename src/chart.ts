@@ -298,6 +298,7 @@ import {
   TITLE_DIRECTIVE_DX,
   NEGATIVE_VALUE_DX,
   DUPLICATE_CATEGORY_DX,
+  DUPLICATE_BAR_CATEGORY_DX,
 } from './diagnostics';
 
 /** Chart types in this parser that take `highlight` (§1.11, #1829). */
@@ -1236,6 +1237,33 @@ function parseChartRaw(content: string, palette?: PaletteColors): ParsedChart {
     result.diagnostics.push(makeDgmoError(lineNumber, msg, 'warning'));
   }
 
+  // A repeated category label puts two rows on one x slot (#2256): a line
+  // doubles back, which only warns. On a bar the repeat is an error and is
+  // not drawn, so each name holds one column (#2495). Same label in
+  // different clusters is a different slot, so the key carries the cluster.
+  const droppedRows = new Set<number>();
+  if (result.type === 'bar' || result.type === 'line') {
+    const bar = result.type === 'bar';
+    const firstAt = new Map<string, number>();
+    for (const d of result.data) {
+      const key = `${d.cluster ?? ''}\u0000${d.label}`;
+      const first = firstAt.get(key);
+      if (first === undefined) firstAt.set(key, d.lineNumber);
+      else {
+        result.diagnostics.push(
+          emit(
+            bar ? DUPLICATE_BAR_CATEGORY_DX : DUPLICATE_CATEGORY_DX,
+            d.lineNumber,
+            { label: d.label, firstLine: first }
+          )
+        );
+        if (bar) droppedRows.add(d.lineNumber);
+      }
+    }
+    if (droppedRows.size)
+      result.data = result.data.filter((d) => !droppedRows.has(d.lineNumber));
+  }
+
   // Annotations mark a value axis, which only bar and line have here.
   const anchoredNotes: ChartNote[] = [];
   /** Each note's row, so its index survives `sort` and filtering below. */
@@ -1262,6 +1290,8 @@ function parseChartRaw(content: string, palette?: PaletteColors): ParsedChart {
     (result.type === 'line' || result.barLayout !== undefined);
   const annotated = result.type === 'bar' || result.type === 'line';
   for (const a of lifted.anchored) {
+    // A dropped repeat already carries its error; its notes go with it.
+    if (droppedRows.has(a.anchorLine)) continue;
     const row = rowAt.get(a.anchorLine);
     if (a.keyword === 'highlight') {
       if (!EMPHASIS_TYPES.has(result.type)) {
@@ -1361,25 +1391,6 @@ function parseChartRaw(content: string, palette?: PaletteColors): ParsedChart {
   }
   const emphasis = lifted.override ?? anchoredEmphasis(lit);
   if (emphasis) result.emphasis = emphasis;
-
-  // A repeated category label puts two rows on one x slot (#2256): bars
-  // overlap and a line doubles back. Same label in different clusters is
-  // a different slot, so the key carries the cluster.
-  if (result.type === 'bar' || result.type === 'line') {
-    const firstAt = new Map<string, number>();
-    for (const d of result.data) {
-      const key = `${d.cluster ?? ''}\u0000${d.label}`;
-      const first = firstAt.get(key);
-      if (first === undefined) firstAt.set(key, d.lineNumber);
-      else
-        result.diagnostics.push(
-          emit(DUPLICATE_CATEGORY_DX, d.lineNumber, {
-            label: d.label,
-            firstLine: first,
-          })
-        );
-    }
-  }
 
   if (annotated) {
     const categories = result.data.map((d) => d.label);
