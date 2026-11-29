@@ -8,9 +8,9 @@
 // page ticker (`tickClocks` in src/clock/ticker.ts) walks and updates it every
 // second. CLI/PNG keep the baked snapshot. See tech-spec-clock-on-map-wip.md.
 //
-// The card render is deliberately collision-naive: the design assumes offices
-// are "few and spread" (memory project_clock_map_office_time_map). Card overlap
-// declutter is a deferred follow-up, not v1.
+// Cards never overlap each other (#2452): each card is placed in source order
+// and, when its preferred slot hits an earlier card, slides vertically to the
+// nearest free slot (see `stackCard`). Each keeps its own leader to its pin.
 import type * as d3Selection from 'd3-selection';
 import { FONT_FAMILY } from '../fonts';
 import { measureText } from '../utils/text-measure';
@@ -44,6 +44,48 @@ const WIDEST_STATUS = [
 
 const clamp = (v: number, lo: number, hi: number): number =>
   Math.max(lo, Math.min(hi, v));
+
+interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** Vertical gap kept between two stacked cards. */
+const CARD_GAP = 4;
+
+/**
+ * The card top nearest `want` at which a `w`×`h` card at `x` clears every box in
+ * `placed` (by CARD_GAP) and stays inside [lo, hi]. The nearest free top is
+ * either `want` itself or flush against an edge of a horizontally-overlapping
+ * box, so those are the only candidates. No free slot → `want` (best effort).
+ */
+function stackCard(
+  placed: readonly Box[],
+  x: number,
+  w: number,
+  h: number,
+  want: number,
+  lo: number,
+  hi: number
+): number {
+  const cols = placed.filter((b) => x < b.x + b.w && b.x < x + w);
+  const free = (y: number): boolean =>
+    y >= lo - 1e-6 &&
+    y <= hi + 1e-6 &&
+    cols.every((b) => y + h + CARD_GAP <= b.y || b.y + b.h + CARD_GAP <= y);
+  const candidates = [
+    want,
+    ...cols.flatMap((b) => [b.y - CARD_GAP - h, b.y + b.h + CARD_GAP]),
+  ];
+  let best: number | null = null;
+  for (const y of candidates) {
+    if (!free(y)) continue;
+    if (best === null || Math.abs(y - want) < Math.abs(best - want)) best = y;
+  }
+  return best ?? want;
+}
 
 /** Resolve the map's `hours`/`days` directives to a work window by reusing the
  *  clock parser verbatim (single-source — the map card and a standalone clock
@@ -95,6 +137,7 @@ export function renderClockCards(
   const border = mix(palette.text, palette.bg, 32);
   const work = workFromDirectives(resolved.directives);
   const hours12 = true; // map cards default to 12-hour (matches clock default)
+  const placed: Box[] = [];
 
   for (const lp of layout) {
     const poi = byId.get(lp.id);
@@ -163,13 +206,26 @@ export function renderClockCards(
     // Default: centred above the marker. Flip BELOW when it would clip the top,
     // and shift horizontally off whichever side edge it would run past — an
     // edge pin's card lands opposite its near edge instead of off-frame.
-    const below = lp.cy - lp.r - leaderGap - cardH < M;
-    const cardTop = clamp(
-      below ? lp.cy + lp.r + leaderGap : lp.cy - lp.r - leaderGap - cardH,
+    const preferBelow = lp.cy - lp.r - leaderGap - cardH < M;
+    const preferredTop = clamp(
+      preferBelow ? lp.cy + lp.r + leaderGap : lp.cy - lp.r - leaderGap - cardH,
       M,
       frameH - cardH - M
     );
     const cardLeft = clamp(cx - cardW / 2, M, frameW - cardW - M);
+    // Stack off any earlier card (#2452), then aim the leader at whichever edge
+    // faces the pin — a card pushed past its pin is led from below.
+    const cardTop = stackCard(
+      placed,
+      cardLeft,
+      cardW,
+      cardH,
+      preferredTop,
+      M,
+      frameH - cardH - M
+    );
+    placed.push({ x: cardLeft, y: cardTop, w: cardW, h: cardH });
+    const below = cardTop + cardH / 2 > lp.cy;
 
     // ── Group carries the ticker contract (subset — no analog/sun nodes). ──
     const g = gCards

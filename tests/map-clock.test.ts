@@ -229,4 +229,55 @@ describe('map clock channel — card render (ticker contract)', () => {
     const svg = render('map\npoi Denver clock\npoi Austin');
     expect(svg.querySelectorAll('[data-dgmo-clock]').length).toBe(1);
   });
+
+  // #2452 — cards for close pins stack instead of overlapping.
+  const cardBoxes = (svg: SVGSVGElement) =>
+    [...svg.querySelectorAll('[data-dgmo-clock] > rect')].map((r) => ({
+      x: Number(r.getAttribute('x')),
+      y: Number(r.getAttribute('y')),
+      w: Number(r.getAttribute('width')),
+      h: Number(r.getAttribute('height')),
+    }));
+  const overlaps = (
+    a: { x: number; y: number; w: number; h: number },
+    b: { x: number; y: number; w: number; h: number }
+  ) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+  it('two coincident pins get disjoint cards, each led to its pin', () => {
+    const svg = render(
+      'map\npoi 39.74 -104.98 as A clock: America/Denver\n' +
+        'poi 39.74 -104.98 as B clock: America/Denver\n' +
+        'poi 39.75 -104.99 as C clock: UTC+9'
+    );
+    const boxes = cardBoxes(svg);
+    expect(boxes).toHaveLength(3);
+    for (let i = 0; i < boxes.length; i++)
+      for (let j = i + 1; j < boxes.length; j++)
+        expect(overlaps(boxes[i]!, boxes[j]!)).toBe(false);
+    // Every leader still starts at its own pin and ends on its card.
+    const groups = [...svg.querySelectorAll('[data-dgmo-clock]')];
+    for (const g of groups) {
+      const line = g.querySelector('line')!;
+      const pin = svg.querySelector(
+        `circle[data-poi="${g.getAttribute('data-poi-clock')}"]`
+      )!;
+      expect(line.getAttribute('x1')).toBe(pin.getAttribute('cx'));
+      const r = g.querySelector('rect')!;
+      const y2 = Number(line.getAttribute('y2'));
+      const top = Number(r.getAttribute('y'));
+      const bottom = top + Number(r.getAttribute('height'));
+      expect([top, bottom]).toContain(y2);
+    }
+  });
+
+  it('many pins in one city still never overlap', () => {
+    const src = ['map'];
+    for (let i = 0; i < 6; i++)
+      src.push(`poi 40.7 ${-74 - i * 0.01} as P${i} clock: America/New_York`);
+    const boxes = cardBoxes(render(src.join('\n')));
+    expect(boxes).toHaveLength(6);
+    for (let i = 0; i < boxes.length; i++)
+      for (let j = i + 1; j < boxes.length; j++)
+        expect(overlaps(boxes[i]!, boxes[j]!)).toBe(false);
+  });
 });
