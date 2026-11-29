@@ -470,10 +470,17 @@ function parseClassDiagramRaw(
       const name = (classDecl[2] ?? classDecl[3] ?? '').trim();
       const extendsRaw = classDecl[4] ?? classDecl[5];
       const extendsParent = extendsRaw ? extendsRaw.trim() : undefined;
-      const implementsRaw = classDecl[6] ?? classDecl[7];
-      const implementsInterface = implementsRaw
-        ? implementsRaw.trim()
-        : undefined;
+      // A bare `implements` target may be a comma-separated list — one
+      // realization edge per interface (#2497). A quoted name is one name.
+      const implementsList: string[] =
+        classDecl[6] !== undefined
+          ? [classDecl[6].trim()]
+          : classDecl[7] !== undefined
+            ? classDecl[7]
+                .split(',')
+                .map((s) => s.trim())
+                .filter((s) => s.length > 0)
+            : [];
       const bracketModifier = classDecl[8] as ClassModifier | undefined;
       const modifier = prefixModifier ?? bracketModifier;
       const colorName = classDecl[9]?.trim();
@@ -488,6 +495,20 @@ function parseClassDiagramRaw(
 
       const aliasLiteral = classDecl[10];
 
+      // `extends` names a single parent; a list is an error, not a class
+      // named "A, B" (#2497).
+      const extendsIsList =
+        classDecl[5] !== undefined && extendsParent?.includes(',') === true;
+      if (extendsIsList) {
+        result.diagnostics.push(
+          makeDgmoError(
+            lineNumber,
+            `"${name}" extends more than one class ("${extendsParent}"). A class extends one parent; list interfaces after 'implements' instead.`,
+            'error'
+          )
+        );
+      }
+
       const node = getOrCreateClass(name, lineNumber);
       if (modifier) node.modifier = modifier;
       if (color) node.color = color;
@@ -498,7 +519,7 @@ function parseClassDiagramRaw(
       node.lineNumber = lineNumber;
 
       // Inline extends creates an extends relationship — resolve alias.
-      if (extendsParent) {
+      if (extendsParent && !extendsIsList) {
         const ext = resolveAliasName(extendsParent) ?? extendsParent;
         getOrCreateClass(ext, lineNumber);
         result.relationships.push({
@@ -510,7 +531,7 @@ function parseClassDiagramRaw(
       }
 
       // Inline implements creates an implements relationship — resolve alias.
-      if (implementsInterface) {
+      for (const implementsInterface of implementsList) {
         const impl =
           resolveAliasName(implementsInterface) ?? implementsInterface;
         getOrCreateClass(impl, lineNumber);

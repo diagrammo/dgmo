@@ -283,6 +283,57 @@ describe('parseClassDiagram', () => {
       expect(circle.members).toHaveLength(1);
       expect(circle.members[0].name).toBe('radius');
     });
+    it('implements a comma-separated list — one edge each, no phantom class (#2497)', () => {
+      const result = parseClassDiagram(
+        'I1 [interface]\nI2 [interface]\nI3 [interface]\n\nD implements I1, I2, I3'
+      );
+      expect(result.classes.map((c) => c.name).sort()).toEqual([
+        'D',
+        'I1',
+        'I2',
+        'I3',
+      ]);
+      expect(
+        result.relationships.map((r) => [r.source, r.target, r.type])
+      ).toEqual([
+        ['d', 'i1', 'implements'],
+        ['d', 'i2', 'implements'],
+        ['d', 'i3', 'implements'],
+      ]);
+      expect(result.diagnostics).toEqual([]);
+    });
+
+    it('extends one parent and implements a list (#2497)', () => {
+      const result = parseClassDiagram(
+        'B\nI1 [interface]\nI2 [interface]\n\nD extends B implements I1, I2\n  + x: number'
+      );
+      expect(result.classes.map((c) => c.name).sort()).toEqual([
+        'B',
+        'D',
+        'I1',
+        'I2',
+      ]);
+      expect(
+        result.relationships.map((r) => [r.source, r.target, r.type])
+      ).toEqual([
+        ['d', 'b', 'extends'],
+        ['d', 'i1', 'implements'],
+        ['d', 'i2', 'implements'],
+      ]);
+      expect(result.diagnostics).toEqual([]);
+      expect(result.classes.find((c) => c.name === 'D')!.members).toHaveLength(
+        1
+      );
+    });
+
+    it('extends a list is an error naming the line, not a class "A, B" (#2497)', () => {
+      const result = parseClassDiagram('A\nB\n\nD extends A, B');
+      expect(result.classes.map((c) => c.name).sort()).toEqual(['A', 'B', 'D']);
+      expect(result.relationships).toEqual([]);
+      const err = result.diagnostics.find((d) => d.severity === 'error');
+      expect(err?.line).toBe(4);
+      expect(err?.message).toContain('extends more than one class');
+    });
   });
 
   // === Relationships — indented arrow syntax ===

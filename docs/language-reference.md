@@ -1674,8 +1674,11 @@ abstract Vessel
 interface Serializable
 Ship extends Vessel
 Galleon implements Serializable
+Frigate implements Serializable, Comparable, Cloneable
 enum ShipType
 ```
+
+`extends` names one parent. `implements` takes one interface or a comma-separated list, one edge each.
 
 ### 9.3 Members (Indented, Colon for Types)
 
