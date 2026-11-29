@@ -757,3 +757,36 @@ describe('card tag values draw as chips', () => {
     expect(h(six)).toBeGreaterThan(h(one));
   });
 });
+
+describe('kanban detail wrapping (#2488)', () => {
+  const render = (src: string) => {
+    const container = document.createElement('div');
+    renderKanban(
+      container,
+      parseKanban(src, palette.light),
+      palette.light,
+      false
+    );
+    return container;
+  };
+  const longDetail =
+    'This is a very long description that must wrap across several lines inside the card instead of running into the next column';
+  const cardInfo = (c: HTMLElement) => {
+    const g = c.querySelector('g.kanban-card') as Element | null;
+    return g;
+  };
+
+  it('wraps a long detail into several text lines and grows the card', () => {
+    const long = render(`kanban\n\n[Todo]\n  Card\n    ${longDetail}\n`);
+    const short = render(`kanban\n\n[Todo]\n  Card\n    Short\n`);
+    const texts = (c: HTMLElement) =>
+      Array.from(c.querySelectorAll('text')).filter((t) =>
+        /description|Short|instead|column|lines/.test(t.textContent ?? '')
+      );
+    expect(texts(long).length).toBeGreaterThan(1);
+    expect(texts(short).length).toBe(1);
+    const h = (c: HTMLElement) =>
+      Number(cardInfo(c)?.querySelector('rect')?.getAttribute('height'));
+    expect(h(long)).toBeGreaterThan(h(short));
+  });
+});

@@ -45,7 +45,11 @@ import type {
 } from '../utils/legend-types';
 import { ScaleContext } from '../utils/scaling';
 import { renderCollapseBar } from '../utils/card';
-import { measureText, truncateText } from '../utils/text-measure';
+import {
+  measureText,
+  truncateText,
+  wrapTextToWidth,
+} from '../utils/text-measure';
 import { chipWidth, drawCardChips, metaContentHeight } from '../utils/chips';
 
 // ============================================================
@@ -1162,7 +1166,11 @@ function drawKanban(
             palette
           ) + sCardMetaFontSize;
 
-        for (const detail of card.details) {
+        for (const detail of wrapCardDetails(
+          card.details,
+          sCardMetaFontSize,
+          cardLayout.width - sCardPaddingX * 2
+        )) {
           const detailEl = cg
             .append('text')
             .attr('x', cx + sCardPaddingX)
@@ -1359,6 +1367,20 @@ interface SwimlaneBoardLayout {
   laneChips: { startX: number; chipWidth: number; slots: number };
 }
 
+/**
+ * Each detail source line wraps on its own to the card's inner width (the
+ * preview keeps them separate). Shared by height and drawing so they agree
+ * on the line count (#2488). Markup stays in the returned lines.
+ */
+function wrapCardDetails(
+  details: readonly string[],
+  fontSize: number,
+  innerWidth: number
+): string[] {
+  if (!Number.isFinite(innerWidth)) return [...details];
+  return details.flatMap((d) => wrapTextToWidth(d, fontSize, innerWidth));
+}
+
 function computeCardHeight(
   card: KanbanCard,
   tagGroups: readonly KanbanTagGroup[],
@@ -1371,7 +1393,12 @@ function computeCardHeight(
   innerWidth = Infinity
 ) {
   const tagMeta = resolveCardTagMeta(card, tagGroups, hiddenMetaGroups);
-  const metaCount = tagMeta.length + card.details.length;
+  const detailLines = wrapCardDetails(
+    card.details,
+    sCardMetaFontSize,
+    innerWidth
+  ).length;
+  const metaCount = tagMeta.length + detailLines;
   const metaHeight =
     metaCount > 0
       ? sCardSeparatorGap +
@@ -1379,7 +1406,7 @@ function computeCardHeight(
         sCardPaddingY +
         metaContentHeight(
           tagMeta,
-          card.details.length,
+          detailLines,
           sCardMetaFontSize,
           sCardMetaLineHeight,
           innerWidth
@@ -2121,7 +2148,11 @@ function renderSwimlaneCard(
         palette
       ) + sCardMetaFontSize;
 
-    for (const detail of card.details) {
+    for (const detail of wrapCardDetails(
+      card.details,
+      sCardMetaFontSize,
+      cardLayout.width - sCardPaddingX * 2
+    )) {
       const detailEl = cg
         .append('text')
         .attr('x', cx + sCardPaddingX)
