@@ -89,6 +89,18 @@ Anne favouritecolor: red`,
 Anne b: 1665
 Anne b: 1666`,
   },
+  IMPLAUSIBLE_YEAR: {
+    code: 'W_FAMILY_IMPLAUSIBLE_YEAR',
+    severity: 'warning',
+    chartType: 'family',
+    title: 'Implausible birth or death year',
+    message: (p) =>
+      (p.reason as string | undefined) ??
+      `'${p.name ?? 'Anne'}' died (1850) before being born (1900).`,
+    hint: 'Write b: and d: as plain years from 1 to next year, and put the death year after the birth year. A fantasy or far-future tree can ignore this warning; the person still draws.',
+    example: `family
+Anne b: 1900, d: 1850`,
+  },
   HIGHLIGHT_UNKNOWN: {
     code: 'W_FAMILY_HIGHLIGHT_UNKNOWN',
     severity: 'warning',
