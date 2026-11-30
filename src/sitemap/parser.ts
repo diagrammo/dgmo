@@ -526,6 +526,10 @@ function parseSitemapRaw(
         // marker as the same-line form, never drawn as a metadata row (and
         // never cascaded from a container to its members).
         parent.collapsed = value.toLowerCase() === 'true';
+      } else if (key === 'description') {
+        // Repeated indented `description:` lines accumulate, like the bare
+        // keyword form below — never a last-wins metadata entry.
+        parent.description = [...(parent.description ?? []), value];
       } else {
         parent.metadata = { ...parent.metadata, [key]: value };
       }

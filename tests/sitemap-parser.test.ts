@@ -255,14 +255,12 @@ describe('parseSitemap', () => {
       );
     });
 
-    it('description: with colon is treated as metadata (not dedicated field)', () => {
+    it('description: with colon fills the dedicated description field', () => {
       const result = parseSitemap(
         'sitemap\nHome\n  description: Main landing page'
       );
-      // Colon form matches METADATA_RE, stored in metadata record
-      expect(result.roots[0].metadata['description']).toBe('Main landing page');
-      // Not extracted to dedicated description field via indented path
-      expect(result.roots[0].description).toBeUndefined();
+      expect(result.roots[0].description).toEqual(['Main landing page']);
+      expect(result.roots[0].metadata['description']).toBeUndefined();
     });
 
     it('pipe metadata: Node  description: text extracts to dedicated field', () => {
@@ -273,12 +271,14 @@ describe('parseSitemap', () => {
       expect(result.roots[0].metadata['description']).toBeUndefined();
     });
 
-    it('multi-line: indented description: lines accumulate in metadata', () => {
+    it('multi-line: indented description: lines accumulate', () => {
       const result = parseSitemap(
         'sitemap\nHome\n  description: First line\n  description: Second line'
       );
-      // Indented colon form is stored in the metadata record (last wins).
-      expect(result.roots[0].metadata['description']).toBe('Second line');
+      expect(result.roots[0].description).toEqual([
+        'First line',
+        'Second line',
+      ]);
     });
 
     it('description on container nodes via same-line metadata', () => {
@@ -819,5 +819,17 @@ describe('looksLikeSitemap', () => {
   it('returns false for flowchart content', () => {
     const content = '[Start] -yes-> [End]';
     expect(looksLikeSitemap(content)).toBe(false);
+  });
+});
+
+describe('indented description: lines', () => {
+  it('accumulate in order and never land in metadata (#2507)', () => {
+    const result = parseSitemap(
+      'sitemap\nHome\n  description: first line\n  description: second line'
+    );
+    expect(result.diagnostics).toEqual([]);
+    const home = result.roots[0]!;
+    expect(home.description).toEqual(['first line', 'second line']);
+    expect(home.metadata.description).toBeUndefined();
   });
 });
