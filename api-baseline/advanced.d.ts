@@ -7482,6 +7482,13 @@ declare function resolveMap(parsed: ParsedMap, data: MapData): ResolvedMap;
  *  call can retry rather than inheriting a poisoned promise. */
 declare function loadMapData(): Promise<MapData>;
 
+interface LabelRect {
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+}
+
 /** A subtle gazetteer city dot for basemap orientation (§24B `no-cities`). Just
  *  a position + radius; the renderer paints it muted/low-opacity. No label, no
  *  interactivity — purely decorative context. */
@@ -7880,6 +7887,10 @@ interface MapLayout {
      *  pins whose text the renderer draws in a key under the map. */
     readonly notes: readonly MapLayoutNote[];
     readonly legend: MapLayoutLegend | null;
+    /** The title/subtitle box and the full-width legend band, in canvas px —
+     *  the top-band overlays on-map labels dodge and clock cards keep clear of
+     *  (#2520). Empty when neither is drawn. */
+    readonly topReserved: readonly LabelRect[];
     /** Framed AK/HI inset cutouts (albers-usa only; empty otherwise). */
     readonly insets: readonly MapLayoutInset[];
     /** AK/HI region paths drawn inside the inset boxes (foreground, over an
