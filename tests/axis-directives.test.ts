@@ -365,16 +365,53 @@ describe('axis directives — render', () => {
     expect(svg).toContain('>15</text>');
   });
 
+  // A value label's anchor point, read off the plain <text x y> it is drawn as.
+  const labelAt = (svg: string, value: string) => {
+    const m = new RegExp(
+      `<text x="([-\\d.]+)" y="([-\\d.]+)"[^>]*>${value}</text>`
+    ).exec(svg);
+    return m ? { x: Number(m[1]), y: Number(m[2]) } : undefined;
+  };
+
+  // A right-pointing triangle: both base corners share one x, the tip lies
+  // past it, between them vertically.
+  const pointsRight = ([a, b, tip]: number[][]) =>
+    a![0] === b![0] &&
+    tip![0]! > a![0]! &&
+    tip![1]! > Math.min(a![1]!, b![1]!) &&
+    tip![1]! < Math.max(a![1]!, b![1]!);
+
   it('bar: horizontal cuts point right past the plot edge', async () => {
-    const svg = await renderDataChartD3(
-      'bar S\norientation horizontal\ny-axis ..100\nA 50\nB 400',
-      'light',
-      palette
-    );
-    const [mark] = cutMarks(svg);
-    expect(mark).toBeDefined();
-    expect(mark![2]![0]).toBeGreaterThan(mark![0]![0]!);
-    expect(svg).toContain('>400</text>');
+    const src = 'bar S\norientation-horizontal\ny-axis ..100\nA 50\nB 400';
+    expect(
+      parseChart(src)
+        .diagnostics.map((d) => d.message)
+        .join('\n')
+    ).not.toContain('Unexpected line');
+    const svg = await renderDataChartD3(src, 'light', palette);
+    const marks = cutMarks(svg);
+    expect(marks).toHaveLength(1);
+    expect(pointsRight(marks[0]!)).toBe(true);
+    const label = labelAt(svg, '400');
+    expect(label).toBeDefined();
+    expect(label!.x).toBeGreaterThan(marks[0]![2]![0]!);
+  });
+
+  it('bar: a grouped horizontal cut points right, its value beside it', async () => {
+    const src =
+      'bar S\norientation-horizontal\ny-axis ..100\n\ngroup\n  X\n  Y\n\nA 50 60\nB 400 70';
+    expect(
+      parseChart(src)
+        .diagnostics.map((d) => d.message)
+        .join('\n')
+    ).not.toContain('Unexpected line');
+    const svg = await renderDataChartD3(src, 'light', palette);
+    const marks = cutMarks(svg);
+    expect(marks).toHaveLength(1);
+    expect(pointsRight(marks[0]!)).toBe(true);
+    const label = labelAt(svg, '400');
+    expect(label).toBeDefined();
+    expect(label!.x).toBeGreaterThan(marks[0]![2]![0]!);
   });
 
   it('bar: nothing in range, no marks', async () => {
@@ -459,6 +496,29 @@ describe('axis directives — render', () => {
         )
       )
     ).toHaveLength(0);
+  });
+
+  // #2119: a cut point that is neither the high nor the low still prints
+  // its value — above an up triangle, beside a down one (cutValueSpot).
+  it('line: a cut point other than the extremes keeps its value label', async () => {
+    const svg = await renderDataChartD3(
+      'line S\nvalues\ny-axis 40..120\nA 50\nB 300\nC 200\nD 60\nE 15\nF 20\nG 70',
+      'light',
+      palette
+    );
+    const marks = cutMarks(svg);
+    const upMarks = marks.filter(up).sort((a, b) => a[2]![0]! - b[2]![0]!);
+    const downMarks = marks.filter(down).sort((a, b) => a[2]![0]! - b[2]![0]!);
+    expect(upMarks).toHaveLength(2); // B, C
+    expect(downMarks).toHaveLength(2); // E, F
+    const c = upMarks[1]!;
+    const f = downMarks[1]!;
+    const v200 = labelAt(svg, '200');
+    const v20 = labelAt(svg, '20');
+    expect(v200).toBeDefined();
+    expect(v20).toBeDefined();
+    expect(v200!.y).toBeLessThan(c[2]![1]!);
+    expect(v20!.x).toBeGreaterThan(Math.max(...f.map((pt) => pt[0]!)));
   });
 
   it('scatter: y and x cuts point up and right, with the real value', async () => {
