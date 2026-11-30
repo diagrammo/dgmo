@@ -14,6 +14,12 @@ export type ProjectFn = (lon: number, lat: number) => [number, number] | null;
 
 const CITY_DOT_SPACING = 12; // min px between two dots (and dot↔POI)
 const CITY_DOT_CAP = 220;
+// Which gazetteer cities may draw as a decorative dot: every US city, and a
+// city elsewhere only at this population. The gazetteer also holds every
+// national and regional capital, however small (#2531), so `poi Innsbruck`
+// resolves — those are there to be NAMED, not to crowd the basemap. Matches
+// WORLD_POP_FLOOR in scripts/build-map-data.mjs.
+const WORLD_DOT_POP_FLOOR = 500_000;
 const SPACING_SQ = CITY_DOT_SPACING * CITY_DOT_SPACING;
 // Radius scales with population on a log axis (pop spans ~50k → 37M, so a
 // linear map would collapse everything but the megacities to one size). A
@@ -70,6 +76,7 @@ export function layoutCityDots(args: {
   const sorted = [...cities].sort((a, b) => b[3] - a[3]);
   for (const c of sorted) {
     if (cityDots.length >= CITY_DOT_CAP) break;
+    if (c[2] !== 'US' && c[3] < WORLD_DOT_POP_FLOOR) continue;
     const lat = c[0];
     const lon = c[1];
     const p = project(lon, lat);

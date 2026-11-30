@@ -147,6 +147,12 @@ const QUANT_NA = 10_000;
 const COORD_PRECISION = 3; // gazetteer lat/lon decimals
 const WORLD_POP_FLOOR = 500_000; // "world majors"
 const US_POP_FLOOR = 50_000; // US cities; capitals force-included below this
+// GeoNames feature codes force-included at any population, in every country
+// (#2531): a national capital (PPLC) and a first-level regional capital (PPLA —
+// a state, province, region or canton seat). Population alone missed them:
+// GeoNames lists Innsbruck (Tyrol's seat, ~130k) at 19,966. Documented for
+// users in docs/language-reference.md (map → what the place list holds).
+const FORCED_FEATURE_CODES = new Set(['PPLC', 'PPLA']);
 const MIN_KEPT_CITIES = 1000; // build fails if the gazetteer comes out near-empty (F8)
 // gz ceilings (bytes). Generous-but-real; build fails loud if exceeded.
 const GZ_CEILINGS = {
@@ -164,7 +170,9 @@ const GZ_CEILINGS = {
   // ~115 tuple entries (oceans/seas/gulfs/bays/straits/channels/sounds) at ~3KB
   // gz; 6KB leaves headroom for name growth without re-baselining.
   'water-bodies.json': 6_000,
-  'gazetteer.json': 70_000,
+  // 70KB → 160KB for #2531: forcing every national + first-level regional
+  // capital took 2,041 cities to ~5,300 (~145KB gz).
+  'gazetteer.json': 160_000,
   'region-names.json': 8_000,
   // Airports (OurAirports IATA-coded): own ceiling, separate from gazetteer's
   // 70KB gate. Measured ~38KB gz at 1565 airports / 2-decimal coords; 42KB
@@ -337,6 +345,8 @@ const CURATED_ALIASES = {
   philly: { name: 'Philadelphia', iso: 'US' },
   nola: { name: 'New Orleans', iso: 'US' },
   'washington dc': { name: 'Washington', sub: 'US-DC' },
+  // GeoNames renamed the row to Antwerp (2026-11); keep the Dutch name working.
+  antwerpen: { name: 'Antwerp', iso: 'BE' },
 };
 
 // =============================================================================
@@ -919,7 +929,25 @@ function rekeyUS(topo) {
 // Gazetteer (cities5000)
 // =============================================================================
 
-function buildGazetteer(tsv) {
+// Folded 3-letter codes of the bundled airports (same filter buildAirports
+// applies). A city kept ONLY as a forced capital must not take one of these
+// tokens: a city wins a shared token (ADR-2), so `Man` (a regional capital in
+// Côte d'Ivoire) would turn `poi MAN` away from Manchester (#2531).
+function bundledIataCodes() {
+  const lines = readFileSync(AIRPORT_SNAPSHOT, 'utf8').split('\n').filter(Boolean);
+  const header = parseCsvLine(lines[0]);
+  const col = Object.fromEntries(header.map((h, i) => [h, i]));
+  const codes = new Set();
+  for (let i = 1; i < lines.length; i++) {
+    const c = parseCsvLine(lines[i]);
+    const iata = c[col.iata_code];
+    if (c[col.scheduled_service] !== 'yes') continue;
+    if (iata && /^[A-Za-z]{3}$/.test(iata)) codes.add(fold(iata));
+  }
+  return codes;
+}
+
+function buildGazetteer(tsv, airportCodes = new Set()) {
   // Pass 1: collect kept city records. Pass 2: sort DETERMINISTICALLY (so array
   // indices don't depend on un-pinnable GeoNames TSV row order — F2), then assign
   // indices and build byName. alt is a small curated abbreviation map resolved
@@ -929,6 +957,7 @@ function buildGazetteer(tsv) {
     minDate = '9999-99-99',
     maxDate = '0000-00-00';
   const capitalsHit = new Set();
+  const forcedSkippedForAirport = [];
 
   for (const line of tsv.split('\n')) {
     if (!line) continue;
@@ -938,6 +967,7 @@ function buildGazetteer(tsv) {
       continue;
     }
     const name = c[1];
+    const fcode = c[7]; // GeoNames feature code (PPLC national, PPLA regional capital)
     const lat = Number(c[4]);
     const lon = Number(c[5]);
     const cc = c[8]; // ISO alpha-2 country
@@ -965,12 +995,24 @@ function buildGazetteer(tsv) {
     const isCapital = sub && CAPITAL_KEYS.has(`${foldedName}|${sub}`);
     if (isCapital) capitalsHit.add(sub);
 
-    // inclusion: world majors OR (US >= US floor) OR a US state capital
+    // inclusion: world majors OR (US >= US floor) OR a US state capital OR
+    // any national / first-level regional capital (FORCED_FEATURE_CODES)
     const include =
       pop >= WORLD_POP_FLOOR ||
       (cc === 'US' && pop >= US_POP_FLOOR) ||
-      isCapital;
+      isCapital ||
+      FORCED_FEATURE_CODES.has(fcode);
     if (!include) continue;
+    // A forced-only capital never shadows a bundled airport code.
+    if (
+      pop < WORLD_POP_FLOOR &&
+      !(cc === 'US' && pop >= US_POP_FLOOR) &&
+      !isCapital &&
+      airportCodes.has(foldedName)
+    ) {
+      forcedSkippedForAirport.push(name);
+      continue;
+    }
 
     if (modDate && modDate < minDate) minDate = modDate;
     if (modDate && modDate > maxDate) maxDate = modDate;
@@ -1053,6 +1095,7 @@ function buildGazetteer(tsv) {
       capitalsHit: [...capitalsHit].sort(),
       aliases: Object.keys(alt).length,
       missingAliases,
+      forcedSkippedForAirport: forcedSkippedForAirport.sort(),
     },
   };
 }
@@ -1288,7 +1331,7 @@ async function main() {
   console.log('• gazetteer (cities5000)');
   const citiesZip = await fetchValidated(SOURCES.geonames.citiesUrl, 'zip');
   const tsv = unzipEntry(citiesZip, 'cities5000.txt');
-  const { gaz, stats } = buildGazetteer(tsv);
+  const { gaz, stats } = buildGazetteer(tsv, bundledIataCodes());
   // schema-drift guard: a near-empty gazetteer (e.g. column count changed →
   // every row dropped) must hard-fail, not silently ship (F8).
   if (stats.kept < MIN_KEPT_CITIES) {
@@ -1303,7 +1346,7 @@ async function main() {
   };
   console.log(
     `  kept ${stats.kept} cities (dropped ${stats.droppedRows} bad rows); ` +
-      `capitals matched: ${stats.capitalsHit.length}/50; aliases: ${stats.aliases}`
+      `capitals matched: ${stats.capitalsHit.length}/50; aliases: ${stats.aliases}; forced capitals skipped for an airport code: ${stats.forcedSkippedForAirport.join(", ") || "none"}`
   );
   const missingCaps = Object.keys(US_CAPITALS)
     .map((s) => `US-${s}`)

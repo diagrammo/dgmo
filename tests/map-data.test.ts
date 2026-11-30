@@ -148,6 +148,34 @@ describe('map data — sentinel cities (AC 9)', () => {
     // Montpelier (~8k) only survives via FORCE_INCLUDE (R12)
     expect(present('Montpelier')).toBe(true);
   });
+
+  // #2531: every national (PPLC) and first-level regional (PPLA) capital is
+  // forced in at any population. Innsbruck is Tyrol's seat and GeoNames lists
+  // it at ~20k, so no population floor would have kept it.
+  it('national and regional capitals below the world floor are present', () => {
+    for (const c of [
+      'Innsbruck',
+      'Salzburg',
+      'Graz',
+      'Bern',
+      'Ljubljana',
+      'Vaduz',
+    ]) {
+      expect(present(c), c).toBe(true);
+    }
+  });
+
+  it('a forced capital never takes a bundled airport code (MAN stays Manchester)', () => {
+    for (const code of ['man', 'lae', 'nan', 'mao']) {
+      expect(gaz.byName[code], code).toBeUndefined();
+    }
+  });
+
+  it('"Antwerpen" still resolves after GeoNames renamed the row Antwerp', () => {
+    const i = gaz.alt['antwerpen'];
+    expect(i).toBeDefined();
+    expect(gaz.cities[i!][4]).toBe('Antwerp');
+  });
 });
 
 describe('map data — airports (map-airport-iata-codes)', () => {
@@ -210,8 +238,8 @@ describe('map data — size ceilings (AC 10)', () => {
     expect(gz('world-coarse.json')).toBeLessThanOrEqual(25_000);
     expect(gz('world-detail.json')).toBeLessThanOrEqual(60_000);
     expect(gz('us-states.json')).toBeLessThanOrEqual(15_000);
-    expect(gz('gazetteer.json')).toBeLessThanOrEqual(70_000);
-    // Airports asset under its own ceiling; gazetteer still under its 70KB gate
+    expect(gz('gazetteer.json')).toBeLessThanOrEqual(160_000);
+    // Airports asset under its own ceiling; gazetteer still under its 160KB gate (#2531)
     // (separate file — airports never inflate it). AC7/AC8.
     expect(gz('airports.json')).toBeLessThanOrEqual(42_000);
   });

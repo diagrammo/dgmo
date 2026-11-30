@@ -1,0 +1,3 @@
+### Changed
+
+- **map:** the bundled city list now holds every national and first-level regional capital in any country, at any size, so `poi Innsbruck`, `poi Salzburg`, `poi Bern` and `poi Vaduz` resolve (diagrammo/diagrammo#2531). The list grows from about 2,000 to about 5,300 cities. A small capital never takes a bundled airport code (`MAN` stays Manchester), and the basemap's orientation dots still show only the larger cities. City data is refreshed from GeoNames: `Wellington` now resolves to New Zealand's capital and `Georgetown` to Guyana's on a world map; `Antwerpen` keeps working as an alias for the renamed `Antwerp`.
