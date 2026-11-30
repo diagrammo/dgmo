@@ -264,7 +264,13 @@ function parseVisualizationFull(
   };
   const tlLeadingDate = (s: string): { iso: string; rest: string } | null => {
     const res = parseDateToken(s, { dateOrder: tlDateOrder });
-    if (!res || res.consumed === 0 || res.token.invalidTime) return null;
+    if (
+      !res ||
+      res.consumed === 0 ||
+      res.token.invalidTime ||
+      res.token.invalidDate
+    )
+      return null;
     const iso = tlResolveYear(res.token);
     return iso == null ? null : { iso, rest: s.slice(res.consumed) };
   };

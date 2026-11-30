@@ -681,6 +681,36 @@ export function parseFamily(
     );
   }
 
+  // ── Birth / death years: plausible-but-odd data is a warning, the person still
+  // draws (a 3000 year may be a fantasy tree). #2509 ──
+  const maxYear = new Date().getFullYear() + 1;
+  const yearOf = (v: string | undefined): number | 'bad' | undefined => {
+    if (v === undefined) return undefined;
+    const m = v.match(/-?\d+/);
+    return m ? parseInt(m[0], 10) : 'bad';
+  };
+  for (const person of frozenPersons.values()) {
+    const b = yearOf(person.metadata['b']);
+    const d = yearOf(person.metadata['d']);
+    const odd = (key: string, y: number | 'bad'): string | undefined =>
+      y === 'bad'
+        ? `'${person.label}' has ${key}: ${person.metadata[key]}, which is not a year.`
+        : y < 1 || y > maxYear
+          ? `'${person.label}' has ${key}: ${y}, outside the years 1 to ${maxYear}.`
+          : undefined;
+    const reasons: string[] = [];
+    if (b !== undefined && odd('b', b)) reasons.push(odd('b', b)!);
+    if (d !== undefined && odd('d', d)) reasons.push(odd('d', d)!);
+    if (typeof b === 'number' && typeof d === 'number' && d < b) {
+      reasons.push(`'${person.label}' died (${d}) before being born (${b}).`);
+    }
+    for (const reason of reasons) {
+      diagnostics.push(
+        emit(FAMILY_DX.IMPLAUSIBLE_YEAR, person.lineNumber, { reason })
+      );
+    }
+  }
+
   // ── Ancestry cycle = quotient cycle (fatal; renderer bails on error) ──
   let error: string | null = null;
   const quotient = buildCoupleQuotient(frozenPersons, unions);

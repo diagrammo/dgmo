@@ -35,6 +35,8 @@ export interface DateToken {
   hasTime: boolean;
   /** Set when a time component was present but out of range (h>23 / m>59). */
   invalidTime?: string | undefined;
+  /** Set when the date part is not on the calendar (month 13, Feb 30, ...). */
+  invalidDate?: string | undefined;
 }
 
 export interface ParseDateResult {
@@ -71,6 +73,40 @@ const MONTHS_ABBR = [
   'nov',
   'dec',
 ];
+
+/** Days in `month` of astronomical `year` (proleptic Gregorian; `N BCE` is `-N`). */
+export function daysInMonth(year: number, month: number): number {
+  if (month === 2) {
+    const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+    return leap ? 29 : 28;
+  }
+  return [4, 6, 9, 11].includes(month) ? 30 : 31;
+}
+
+/**
+ * One calendar check for every date form. Returns a message when the month is
+ * not 1-12 or the day is past the end of that month (leap-year aware), else
+ * undefined. A null year (bare month-day) is checked against a leap year, since
+ * the year is not known yet.
+ */
+export function calendarError(
+  text: string,
+  sign: 1 | -1,
+  year: number | null,
+  month: number,
+  day: number
+): string | undefined {
+  if (month < 1 || month > 12) {
+    return `'${text}' is not a date: month ${month} is not 1-12.`;
+  }
+  const max = daysInMonth(year === null ? 2000 : sign * year, month);
+  if (day < 1 || day > max) {
+    const name = MONTHS_FULL[month - 1]!.replace(/^./, (c) => c.toUpperCase());
+    const yr = year === null ? '' : ` ${sign < 0 ? `${year} BCE` : year}`;
+    return `'${text}' is not a date: ${name}${yr} has ${max} days, not ${day}.`;
+  }
+  return undefined;
+}
 
 /** Month name (full or 3-letter, case-insensitive, trailing dot allowed) → 1..12, or 0 if not a month. */
 export function monthNameToNum(raw: string): number {
@@ -206,6 +242,13 @@ export function parseDateToken(
         second: 0,
         grain,
         hasTime: false,
+        invalidDate: calendarError(
+          era[0],
+          sign,
+          parseInt(era[1]!, 10),
+          era[2] ? parseInt(era[2], 10) : 1,
+          era[3] ? parseInt(era[3], 10) : 1
+        ),
       },
       consumed: era[0].length,
     };
@@ -239,6 +282,13 @@ export function parseDateToken(
         grain,
         hasTime: time.hasTime,
         invalidTime: time.invalid,
+        invalidDate: calendarError(
+          iso[0],
+          1,
+          parseInt(iso[1]!, 10),
+          iso[2] ? parseInt(iso[2], 10) : 1,
+          iso[3] ? parseInt(iso[3], 10) : 1
+        ),
       },
       consumed,
     };
@@ -251,6 +301,7 @@ export function parseDateToken(
     const day = parseInt(md[2]!, 10);
     const year = md[3] ? parseInt(md[3], 10) : null;
     const tok = dayToken(year, mo, day);
+    tok.invalidDate = calendarError(md[0], 1, year, mo, day);
     const time = matchTime(input.slice(md[0].length));
     tok.hour = time.hour;
     tok.minute = time.minute;
@@ -265,6 +316,7 @@ export function parseDateToken(
     const day = parseInt(dm[1]!, 10);
     const year = dm[3] ? parseInt(dm[3], 10) : null;
     const tok = dayToken(year, mo, day);
+    tok.invalidDate = calendarError(dm[0], 1, year, mo, day);
     const time = matchTime(input.slice(dm[0].length));
     tok.hour = time.hour;
     tok.minute = time.minute;
@@ -301,6 +353,7 @@ export function parseDateToken(
     }
     if (month < 1 || month > 12 || day < 1 || day > 31) return null;
     const tok = dayToken(year, month, day);
+    tok.invalidDate = calendarError(sl[0], 1, year, month, day);
     const time = matchTime(input.slice(sl[0].length));
     tok.hour = time.hour;
     tok.minute = time.minute;
@@ -475,7 +528,7 @@ export function normalizeDate(
   const res = parseDateToken(s, { dateOrder: opts.order });
   if (!res) return null;
   if (res.consumed !== s.length) return null; // trailing junk → not a clean date
-  if (res.token.invalidTime) return null;
+  if (res.token.invalidTime || res.token.invalidDate) return null;
   const year =
     res.token.year ?? opts.year ?? opts.currentYear ?? new Date().getFullYear();
   return toInternal(res.token, year);

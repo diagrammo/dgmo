@@ -38,7 +38,7 @@ import {
   measureIndent,
   parseFirstLine,
 } from '../utils/parsing';
-import { normalizeDate, type DateOrder } from '../utils/date';
+import { normalizeDate, parseDateToken, type DateOrder } from '../utils/date';
 import { now as currentTimeMs } from '../utils/now';
 import type { ParsedCountdown } from './types';
 import {
@@ -453,6 +453,11 @@ function parseCountdownRaw(
     // Liberal input → canonical ISO (slash/month-name/bare → YYYY-MM-DD). A
     // string carrying its own offset or `now` returns null here and passes
     // through to targetToMs unchanged (absolute-instant path).
+    // An impossible date (`2026-02-30`) must not reach `Date`, which rolls it
+    // forward to a real day (#2509).
+    const badTarget = parseDateToken(targetRaw, { dateOrder })?.token
+      .invalidDate;
+    if (badTarget) return fail(targetLine, badTarget);
     const iso = normalizeDate(targetRaw, { order: dateOrder, year: baseYear });
     const effective = iso ?? targetRaw;
     const ms = targetToMs(effective, result.tz);
@@ -478,6 +483,8 @@ function parseCountdownRaw(
         `"since" needs a full date now (got the bare year "${sinceRaw.trim()}") — write \`since ${sinceRaw.trim()}-06-14\`. The month and day that used to sit on \`every … on\` come from here.`
       );
     }
+    const badSince = parseDateToken(sinceRaw, { dateOrder })?.token.invalidDate;
+    if (badSince) return fail(sinceLine, badSince);
     const iso = normalizeDate(sinceRaw, { order: dateOrder, year: baseYear });
     const effective = iso ?? sinceRaw;
     const ms = targetToMs(effective, result.tz);

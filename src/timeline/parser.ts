@@ -44,6 +44,9 @@ interface DatePrefix {
   endTimeValid: boolean;
   invalidStartTime: string | undefined;
   invalidEndTime: string | undefined;
+  /** Calendar-impossible start / end date (month 13, Feb 30, ...). */
+  invalidStartDate?: string | undefined;
+  invalidEndDate?: string | undefined;
 }
 
 function parseDateWithOptionalTime(
@@ -54,6 +57,7 @@ function parseDateWithOptionalTime(
   rest: string;
   timeValid: boolean;
   invalidTime: string | undefined;
+  invalidDate: string | undefined;
 } | null {
   const res = parseDateToken(input, { dateOrder: ctx?.order });
   if (!res) return null;
@@ -69,6 +73,7 @@ function parseDateWithOptionalTime(
     rest: input.slice(consumed),
     timeValid: !token.invalidTime,
     invalidTime: token.invalidTime,
+    invalidDate: token.invalidDate,
   };
 }
 
@@ -103,6 +108,8 @@ export function extractDatePrefix(
         endTimeValid: endResult.timeValid,
         invalidStartTime: startResult.invalidTime,
         invalidEndTime: endResult.invalidTime,
+        invalidStartDate: startResult.invalidDate,
+        invalidEndDate: endResult.invalidDate,
       };
     }
     // Arrow present but no valid end date — fall through to point event
@@ -122,6 +129,7 @@ export function extractDatePrefix(
       endTimeValid: true,
       invalidStartTime: startResult.invalidTime,
       invalidEndTime: undefined,
+      invalidStartDate: startResult.invalidDate,
     };
   }
 
@@ -134,6 +142,7 @@ export function extractDatePrefix(
     endTimeValid: true,
     invalidStartTime: startResult.invalidTime,
     invalidEndTime: undefined,
+    invalidStartDate: startResult.invalidDate,
   };
 }
 
@@ -347,6 +356,14 @@ export function parseTimelineEventLine(
     return null;
   }
 
+  // Calendar-impossible dates are errors: the item is dropped rather than drawn
+  // with a rolled-over or `undefined` label (#2509).
+  const badDate = prefix.invalidStartDate ?? prefix.invalidEndDate;
+  if (badDate) {
+    diagnostics.push(makeDgmoError(lineNumber, badDate, 'error'));
+    return { event: null, diagnostics };
+  }
+
   // Validate times
   if (!prefix.startTimeValid && prefix.invalidStartTime) {
     diagnostics.push(
@@ -365,6 +382,20 @@ export function parseTimelineEventLine(
         'warning'
       )
     );
+  }
+
+  if (
+    prefix.endDate &&
+    parseTimelineDate(prefix.endDate) < parseTimelineDate(prefix.startDate)
+  ) {
+    diagnostics.push(
+      makeDgmoError(
+        lineNumber,
+        `Time span ends before it starts: '${prefix.endDate}' is earlier than '${prefix.startDate}'. Write the earlier date first.`,
+        'error'
+      )
+    );
+    return { event: null, diagnostics };
   }
 
   // Check for bare date with no name after
