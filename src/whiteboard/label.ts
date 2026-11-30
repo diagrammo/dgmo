@@ -324,3 +324,249 @@ export function whiteboardShapeLabel(
     onEdge: true,
   };
 }
+
+// ── Sticky note text: simple markdown (#2483) ──────────────────────────────
+//
+// A note's text reads `**bold**` / `__bold__`, `*italic*` / `_italic_` and a
+// list marker (`- `, `• `, `1. `) at the start of a line. Markers are not
+// drawn and not measured; a list line hangs its wrapped lines under its text.
+// Source lines are still never joined (§39). A line with no markdown wraps,
+// fits and draws exactly as `fitWhiteboardLabel` draws it.
+
+/** One styled run of a drawn note line. */
+export interface WhiteboardNoteRun {
+  readonly text: string;
+  readonly bold?: true;
+  readonly italic?: true;
+}
+
+/** One drawn line of a sticky note. */
+export interface WhiteboardNoteLine {
+  /** The list marker drawn at the left edge, first line of an item only. */
+  readonly marker?: string;
+  /** Where the runs start, px right of the text's left edge. */
+  readonly indent: number;
+  /** The text, in styled runs; `[]` for an empty line. */
+  readonly runs: readonly WhiteboardNoteRun[];
+}
+
+/** Bit flags of one character's style. */
+const BOLD = 1;
+const ITALIC = 2;
+
+/** A source line with its markdown read: the drawn text, one style per char. */
+interface NoteSource {
+  readonly marker: string | null;
+  readonly plain: string;
+  readonly styles: readonly number[];
+}
+
+const NOTE_LIST = /^\s*(?:([-•])|(\d{1,3}[.)]))\s+(?=\S)/;
+// `*` must hug its text (so `5 * 3` stays text); `_` must not sit inside a
+// word (so `snake_case_name` stays text).
+const NOTE_EMPHASIS =
+  /\*\*(?!\s)(.+?)(?<!\s)\*\*|(?<![\p{L}\p{N}_])__(?!\s)(.+?)(?<!\s)__(?![\p{L}\p{N}_])|\*(?!\s)(.+?)(?<!\s)\*|(?<![\p{L}\p{N}_])_(?!\s)(.+?)(?<!\s)_(?![\p{L}\p{N}_])/u;
+
+function readEmphasis(
+  text: string,
+  style: number,
+  out: { plain: string; styles: number[] }
+): void {
+  let rest = text;
+  for (;;) {
+    const m = NOTE_EMPHASIS.exec(rest);
+    if (!m) break;
+    const before = rest.slice(0, m.index);
+    out.plain += before;
+    for (let i = 0; i < before.length; i++) out.styles.push(style);
+    const inner = m[1] ?? m[2] ?? m[3] ?? m[4]!;
+    const add = m[1] !== undefined || m[2] !== undefined ? BOLD : ITALIC;
+    readEmphasis(inner, style | add, out);
+    rest = rest.slice(m.index + m[0].length);
+  }
+  out.plain += rest;
+  for (let i = 0; i < rest.length; i++) out.styles.push(style);
+}
+
+function readNoteLine(line: string): NoteSource {
+  const list = NOTE_LIST.exec(line);
+  const marker = list ? (list[1] ? '•' : list[2]!) : null;
+  const out = { plain: '', styles: [] as number[] };
+  readEmphasis(list ? line.slice(list[0].length) : line, 0, out);
+  return { marker, plain: out.plain, styles: out.styles };
+}
+
+/** A wrapped line before it becomes runs: its text and one style per char. */
+interface NoteDrawn {
+  marker?: string;
+  indent: number;
+  plain: string;
+  styles: number[];
+}
+
+function toRuns(d: NoteDrawn): WhiteboardNoteRun[] {
+  const runs: WhiteboardNoteRun[] = [];
+  let i = 0;
+  while (i < d.plain.length) {
+    const s = d.styles[i]!;
+    let j = i + 1;
+    while (j < d.plain.length && d.styles[j] === s) j++;
+    runs.push({
+      text: d.plain.slice(i, j),
+      ...(s & BOLD ? { bold: true as const } : {}),
+      ...(s & ITALIC ? { italic: true as const } : {}),
+    });
+    i = j;
+  }
+  return runs;
+}
+
+/** Width of a drawn line's text at `font`, its indent included, px. */
+function drawnWidth(d: NoteDrawn, font: number): number {
+  return (
+    d.indent +
+    toRuns(d).reduce(
+      (w, r) => w + measureText(r.text, font, { bold: r.bold === true }),
+      0
+    )
+  );
+}
+
+/**
+ * Wrap one read source line at `font` into `width`. The wrap runs on the
+ * drawn text (markers gone), at the bold widths if any of it is bold; each
+ * wrapped line takes back the style of the characters it holds.
+ */
+function wrapNoteSource(
+  src: NoteSource,
+  font: number,
+  width: number,
+  hardBreak: boolean
+): NoteDrawn[] {
+  const indent = src.marker ? measureText(`${src.marker} `, font) : 0;
+  if (!src.plain.trim())
+    return [
+      {
+        ...(src.marker ? { marker: src.marker } : {}),
+        indent,
+        plain: '',
+        styles: [],
+      },
+    ];
+  const bold = src.styles.some((s) => s & BOLD);
+  const wrapped = wrapTextToWidth(
+    src.plain,
+    font,
+    Math.max(width - indent, MIN_WRAP),
+    { hardBreak, bold }
+  );
+  const ws = (c: string | undefined): boolean =>
+    c !== undefined && /\s/.test(c);
+  let p = 0;
+  return wrapped.map((text, k) => {
+    while (ws(src.plain[p])) p++;
+    const styles: number[] = [];
+    for (const c of text) {
+      // `for…of` walks code points; the source index walks UTF-16 units.
+      if (c === ' ') {
+        styles.push(src.styles[p] ?? 0);
+        while (ws(src.plain[p])) p++;
+      } else {
+        styles.push(src.styles[p] ?? 0);
+        if (c.length > 1) styles.push(src.styles[p] ?? 0);
+        p += c.length;
+      }
+    }
+    return {
+      ...(k === 0 && src.marker ? { marker: src.marker } : {}),
+      indent,
+      plain: text,
+      styles,
+    };
+  });
+}
+
+/**
+ * A sticky note's text as DRAWN: `fitWhiteboardLabel`'s ladder (shrink to the
+ * floor, then hard-break, then cut with `…`) run on the text's simple markdown
+ * read, so what is measured is what is drawn. A note with no markdown gives
+ * the same lines, font and top as `fitWhiteboardLabel`, one run per line.
+ */
+export function fitWhiteboardNote(
+  text: string,
+  box: Pick<WhiteboardNote, 'width' | 'height'>
+): { lines: WhiteboardNoteLine[]; font: number; top: number } {
+  const note = { kind: 'note' as const, width: box.width, height: box.height };
+  const pad = WHITEBOARD_NOTE_PAD;
+  if (!text) return { lines: [], font: WHITEBOARD_NOTE_FONT, top: pad };
+  const width = whiteboardLabelWidth(note);
+  const height = whiteboardLabelHeight(note);
+  const sources = text.split('\n').map((l) => (l ? readNoteLine(l) : null));
+  const wrap = (font: number, hardBreak: boolean): NoteDrawn[] =>
+    sources.flatMap((s) =>
+      s
+        ? wrapNoteSource(s, font, width, hardBreak)
+        : [{ indent: 0, plain: '', styles: [] }]
+    );
+  const out = (
+    drawn: NoteDrawn[],
+    font: number,
+    top: number
+  ): { lines: WhiteboardNoteLine[]; font: number; top: number } => ({
+    lines: drawn.map((d) => ({
+      ...(d.marker ? { marker: d.marker } : {}),
+      indent: d.indent,
+      runs: toRuns(d),
+    })),
+    font,
+    top,
+  });
+  const tall = (n: number, font: number): boolean =>
+    n * font * WHITEBOARD_LABEL_LINE > height;
+  for (
+    let font = WHITEBOARD_NOTE_FONT;
+    font >= WHITEBOARD_LABEL_MIN_FONT;
+    font--
+  ) {
+    const drawn = wrap(font, false);
+    if (
+      !tall(drawn.length, font) &&
+      drawn.every((d) => drawnWidth(d, font) <= width)
+    )
+      return out(drawn, font, pad);
+  }
+  const font = WHITEBOARD_LABEL_MIN_FONT;
+  const drawn = wrap(font, true);
+  const lh = font * WHITEBOARD_LABEL_LINE;
+  const room = Math.max(
+    1,
+    Math.floor((box.height - NOTE_TIGHT_TOP - NOTE_TIGHT_BOTTOM - font) / lh) +
+      1
+  );
+  if (drawn.length <= room) return out(drawn, font, NOTE_TIGHT_TOP);
+  const kept = drawn.slice(0, room);
+  const last = kept[room - 1]!;
+  // Code points, each with its style, so a cut never splits a surrogate pair.
+  const chars: { c: string; s: number }[] = [];
+  for (let u = 0; u < last.plain.length; ) {
+    const c = String.fromCodePoint(last.plain.codePointAt(u)!);
+    chars.push({ c, s: last.styles[u] ?? 0 });
+    u += c.length;
+  }
+  const ending = (n: number, trim: boolean): NoteDrawn => {
+    let m = n;
+    while (trim && m > 0 && /\s/.test(chars[m - 1]!.c)) m--;
+    const head = chars.slice(0, m);
+    const styles = head.flatMap(({ c, s }) => Array<number>(c.length).fill(s));
+    styles.push(head.at(-1)?.s ?? 0);
+    return {
+      ...last,
+      plain: `${head.map(({ c }) => c).join('')}\u2026`,
+      styles,
+    };
+  };
+  let n = chars.length;
+  while (n > 0 && drawnWidth(ending(n, false), font) > width) n--;
+  kept[room - 1] = ending(n, true);
+  return out(kept, font, NOTE_TIGHT_TOP);
+}
