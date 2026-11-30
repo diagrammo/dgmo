@@ -46,14 +46,16 @@ if [ -r "$GATE_ENV" ]; then . "$GATE_ENV"; gate_env_exec "$0" "$@"; fi
 # alone fail in the session and not ten minutes into the queue's gate (diagrammo/diagrammo#2545:
 # 8 of 10 refused dgmo landings 2026-11-27..30 were a baseline, format or spelling miss). It runs
 # this same file's cheap half in the same isolated worktree, so the two cannot drift apart.
+# 🔴 `refs=$(cat)` stays on a line of its own: the root repo's scripts/tests/land-queue.test.py
+# lifts the land/ exemption below by finding that line.
 PREFLIGHT=""
 if [ "${1:-}" = "--preflight" ]; then
   PREFLIGHT=$(git rev-parse --verify "${2:-HEAD}^{commit}")
-  refs="HEAD $PREFLIGHT refs/heads/main $ZERO"
   set -- origin
-else
-  refs=$(cat)
+  exec </dev/null
 fi
+refs=$(cat)
+[ -z "${PREFLIGHT:-}" ] || refs="HEAD $PREFLIGHT refs/heads/main $ZERO"
 
 # A land/ or land-failed/ branch is a hand-off to the landing queue on anchor, which rebases,
 # gates and pushes it to main in turn (scripts/land-queue.sh, diagrammo/diagrammo#2477). Gating
