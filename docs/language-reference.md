@@ -6013,6 +6013,8 @@ Singapore -> Rotterdam
 ### Name resolution
 
 - Admin units use **ISO 3166** (geometry keyed by code, so "United States" / "USA" / "US" resolve alike); cities use **GeoNames** (alias/accent matching, population ranking, did-you-mean).
+- **The bundled city list holds:** US cities of 50k+ and every state capital; cities elsewhere of 500k+; and **every national and first-level regional capital (state, province, region, canton seat) in any country, at any size** — so `Innsbruck`, `Salzburg`, `Bern`, `Vaduz` resolve. Nothing under 5,000 people is in it. A small capital never takes an airport code (`MAN` stays Manchester). Search before guessing: `dgmo map-search "<place>"`.
+- **A place not in the list → coordinates**, decimal degrees, latitude first, south/west negative, 2–3 decimals: `poi 47.263 11.395 as ibk label: Innsbruck office`. An agent writing a map should supply the coordinates itself from its own knowledge rather than drop the place, and say it did so; the user should check the pin lands where expected.
 - `locale <ISO>` scopes bare city resolution to a country (`locale US`) or subdivision (`locale US-GA`) — inferred from content if unset.
 - A bare ambiguous, undeclared name → most-populous in scope (info note).
 - **Disambiguate once:** trailing ISO code at first declaration — `San Jose CR` (country) or `Portland US-OR` (subdivision). Thereafter reference the bare name. Two same-named cities → `as <alias>` each.
