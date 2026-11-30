@@ -375,6 +375,7 @@ export type {
 // breaks a label at the same words as the render.
 export {
   fitWhiteboardLabel,
+  fitWhiteboardNote,
   wrapWhiteboardLabel,
   whiteboardLabelCentreY,
   whiteboardShapeLabel,
@@ -390,6 +391,8 @@ export type {
   WhiteboardFitBox,
   WhiteboardLabelBox,
   WhiteboardShapeLabel,
+  WhiteboardNoteLine,
+  WhiteboardNoteRun,
 } from './whiteboard/label';
 // Containment is the binding: an arrow/line end inside a shape attaches to it
 // and is drawn to its border. The app canvas reuses these to draw and to move

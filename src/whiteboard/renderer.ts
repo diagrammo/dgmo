@@ -54,7 +54,8 @@ import {
   WHITEBOARD_LABEL_LINE as LABEL_LINE,
   WHITEBOARD_NOTE_PAD as NOTE_PAD,
   WHITEBOARD_CONTAINER_WEIGHT,
-  fitWhiteboardLabel,
+  fitWhiteboardNote,
+  type WhiteboardNoteLine,
   whiteboardLabelShift,
   whiteboardShapeLabel,
 } from './label';
@@ -243,7 +244,7 @@ function grow(b: Bounds, x0: number, y0: number, x1: number, y1: number): void {
 
 /** Height of a sticky note's text block, padding included, px. */
 function noteTextHeight(el: WhiteboardNote): number {
-  const { lines, font, top } = fitWhiteboardLabel(el.text, el);
+  const { lines, font, top } = fitWhiteboardNote(el.text, el);
   return 2 * top + lines.length * font * LABEL_LINE;
 }
 
@@ -1288,7 +1289,7 @@ export function renderWhiteboard(
             .attr('fill', edge)
             .attr('opacity', NOTE_FOLD_OPACITY);
         }
-        const { lines, font, top } = fitWhiteboardLabel(el.text, el);
+        const { lines, font, top } = fitWhiteboardNote(el.text, el);
         if (lines.length > 0) {
           const lh = font * LABEL_LINE;
           const t = g
@@ -1296,7 +1297,7 @@ export function renderWhiteboard(
             .attr('class', 'whiteboard-label')
             .attr('font-size', font)
             .attr('fill', mix(hue, palette.text, NOTE_INK));
-          appendLines(
+          appendNoteLines(
             t,
             lines,
             el.x + NOTE_PAD,
@@ -1435,6 +1436,32 @@ function appendLines(
       .attr('x', round2(x))
       .attr('y', round2(firstY + i * lh))
       .text(ln);
+  });
+}
+
+/**
+ * A sticky note's drawn lines (#2483): the list marker at the left edge, the
+ * runs from the line's indent, bold and italic runs styled. A line of one
+ * plain run draws exactly as `appendLines` draws it.
+ */
+function appendNoteLines(
+  t: d3.Selection<SVGTextElement, unknown, null, undefined>,
+  lines: readonly WhiteboardNoteLine[],
+  x: number,
+  firstY: number,
+  lh: number
+): void {
+  lines.forEach((ln, i) => {
+    const y = round2(firstY + i * lh);
+    if (ln.marker)
+      t.append('tspan').attr('x', round2(x)).attr('y', y).text(ln.marker);
+    ln.runs.forEach((run, k) => {
+      const s = t.append('tspan');
+      if (k === 0) s.attr('x', round2(x + ln.indent)).attr('y', y);
+      if (run.bold) s.attr('font-weight', 'bold');
+      if (run.italic) s.attr('font-style', 'italic');
+      s.text(run.text);
+    });
   });
 }
 
