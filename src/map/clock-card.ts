@@ -121,7 +121,9 @@ export function renderClockCards(
   isDark: boolean,
   now: number,
   frameW: number,
-  frameH: number
+  frameH: number,
+  /** Title box + legend band (#2520): cards stack clear of these too. */
+  reserved: readonly Box[] = []
 ): void {
   const withTz = resolved.pois.filter((p) => p.tz !== undefined);
   if (withTz.length === 0) return;
@@ -137,7 +139,7 @@ export function renderClockCards(
   const border = mix(palette.text, palette.bg, 32);
   const work = workFromDirectives(resolved.directives);
   const hours12 = true; // map cards default to 12-hour (matches clock default)
-  const placed: Box[] = [];
+  const placed: Box[] = [...reserved];
 
   for (const lp of layout) {
     const poi = byId.get(lp.id);

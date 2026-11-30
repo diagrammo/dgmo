@@ -1035,7 +1035,8 @@ function drawMap(
       isDark,
       Date.now(),
       width,
-      height
+      height,
+      layout.topReserved
     );
   }
 

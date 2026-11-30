@@ -628,6 +628,10 @@ export interface MapLayout {
    *  pins whose text the renderer draws in a key under the map. */
   readonly notes: readonly MapLayoutNote[];
   readonly legend: MapLayoutLegend | null;
+  /** The title/subtitle box and the full-width legend band, in canvas px —
+   *  the top-band overlays on-map labels dodge and clock cards keep clear of
+   *  (#2520). Empty when neither is drawn. */
+  readonly topReserved: readonly LabelRect[];
   /** Framed AK/HI inset cutouts (albers-usa only; empty otherwise). */
   readonly insets: readonly MapLayoutInset[];
   /** AK/HI region paths drawn inside the inset boxes (foreground, over an
@@ -2129,9 +2133,10 @@ export function layoutMap(
   // The title and legend are foreground overlays in the top band. Capture their
   // actual centred boxes so EVERY on-map label (region, data, context) treats
   // them as obstacles and dodges to clear space — otherwise a neighbour name
-  // creeps up under the title (Canada on a US map). These are centred boxes, NOT
-  // the full-width band, so a label can still sit in a clear top corner (a water
-  // name, or Canada beside the title) rather than being shoved off its own land.
+  // creeps up under the title (Canada on a US map). The title is a centred box,
+  // so a label can still sit in a clear top corner beside it. The legend entry is
+  // the full-width band (`computeLegendLayout` returns the container width), and
+  // clock cards keep clear of both (#2520).
   const topReserved: LabelRect[] = [];
   if (shownTitle) {
     const lines = resolved.subtitle ? 2 : 1;
@@ -4250,6 +4255,7 @@ export function layoutMap(
     background: water,
     title: shownTitle,
     titleLines,
+    topReserved,
     ...(resolved.subtitle !== undefined && {
       subtitle: resolved.subtitle,
       subtitleLines,

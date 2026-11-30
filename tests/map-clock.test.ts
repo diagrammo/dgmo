@@ -5,6 +5,7 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { parseMap } from '../src/map/parser';
 import { resolveMap } from '../src/map/resolver';
 import { renderMap } from '../src/map/renderer';
+import { layoutMap } from '../src/map/layout';
 import { getPalette } from '../src/palettes';
 import { loadMapData } from '../src/map/load-data';
 import type { MapData } from '../src/map/resolved-types';
@@ -279,5 +280,73 @@ describe('map clock channel — card render (ticker contract)', () => {
     for (let i = 0; i < boxes.length; i++)
       for (let j = i + 1; j < boxes.length; j++)
         expect(overlaps(boxes[i]!, boxes[j]!)).toBe(false);
+  });
+});
+
+// #2520 — cards keep clear of the title, the legend band and the footnote.
+describe('map clock cards — clear of the top band and footer', () => {
+  const SRC = [
+    'map Office hours across the northern research sites',
+    '',
+    'tag Role as r',
+    '  Hub blue',
+    '  Field green',
+    '',
+    'poi 75 -165 as p0 clock: Europe/Oslo, r: Field',
+    'poi 25.0 -80.0 as p1 clock: Europe/Oslo, r: Hub',
+    'poi 30.0 -70.0 as p2 clock: Europe/Oslo, r: Field',
+    'poi 15.0 -90.0 as p3 clock: Europe/Oslo, r: Hub',
+    '',
+    'footnote Hours are local to each site.',
+  ].join('\n');
+  type Box = { x: number; y: number; w: number; h: number };
+  const hit = (a: Box, b: Box) =>
+    a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+  it('no card overlaps the title box, the legend band or the footnote', () => {
+    const resolved = resolveMap(parseMap(SRC), DATA);
+    const layout = layoutMap(resolved, DATA, DIMS, {
+      palette: P,
+      isDark: false,
+    });
+    // Title box first, legend band (full width) second.
+    expect(layout.topReserved).toHaveLength(2);
+    const band = layout.topReserved[1]!;
+    expect(band.x).toBe(0);
+    expect(band.w).toBe(DIMS.width);
+
+    const el = document.createElement('div');
+    renderMap(el, resolved, DATA, P, false, undefined, DIMS);
+    const svg = el.querySelector('svg')!;
+    const cards = [...svg.querySelectorAll('[data-dgmo-clock] > rect')].map(
+      (r): Box => ({
+        x: Number(r.getAttribute('x')),
+        y: Number(r.getAttribute('y')),
+        w: Number(r.getAttribute('width')),
+        h: Number(r.getAttribute('height')),
+      })
+    );
+    expect(cards).toHaveLength(4);
+
+    // The drawn legend sits inside the reserved band.
+    const legendY = Number(
+      /translate\(0,\s*([\d.]+)\)/.exec(
+        svg.querySelector('.dgmo-map-legend')!.getAttribute('transform')!
+      )![1]
+    );
+    expect(legendY).toBeGreaterThanOrEqual(band.y);
+
+    const footer = [...svg.querySelectorAll('.chart-frame text')];
+    expect(footer.length).toBeGreaterThan(0);
+    const footerTop = Math.min(
+      ...footer.map(
+        (t) => Number(t.getAttribute('y')) - Number(t.getAttribute('font-size'))
+      )
+    );
+
+    for (const c of cards) {
+      for (const r of layout.topReserved) expect(hit(c, r)).toBe(false);
+      expect(c.y + c.h).toBeLessThanOrEqual(footerTop);
+    }
   });
 });
