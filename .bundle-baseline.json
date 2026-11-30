@@ -1,8 +1,8 @@
 {
-  "totalGzip": 4172495,
-  "totalRaw": 13694883,
-  "fileCount": 332,
+  "totalGzip": 4217643,
+  "totalRaw": 13823324,
+  "fileCount": 331,
   "budget": 61440,
-  "measuredAt": "2026-11-29",
+  "measuredAt": "2026-11-30",
   "notes": "Sum of gzip(level 9) over {dist,standalone/dist,cli/dist}/**/*.{js,cjs} except map-data/. Regenerate with `pnpm check:size:update` after an intended size change."
 }
