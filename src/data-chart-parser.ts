@@ -30,6 +30,23 @@ import {
 /** Necessary tail of a sankey link line: `<value>` and an optional color word. */
 const SANKEY_LINK_TAIL_RE =
   /\s-?[\d,_]+(?:\.\d+)?(?:\s+[A-Za-z][A-Za-z0-9_-]*)?\s*$/;
+/**
+ * The wrong arrow in `Source <arrow> Target value [color]`, or null (#2503):
+ * an arrow-shaped token other than `->` / `--` between two names, before the
+ * value. Token-based, so a long line costs one pass.
+ */
+function sankeyWrongArrow(line: string): string | null {
+  if (!SANKEY_LINK_TAIL_RE.test(line)) return null;
+  const tokens = line.split(/\s+/);
+  const valueAt = /^-?[\d,_]+(?:\.\d+)?$/.test(tokens[tokens.length - 1]!)
+    ? tokens.length - 1
+    : tokens.length - 2;
+  for (let i = 1; i < valueAt - 1; i++) {
+    const t = tokens[i]!;
+    if (/^[-=~<>.]{2,4}$/.test(t) && /[>=~<]/.test(t) && t !== '->') return t;
+  }
+  return null;
+}
 const SCATTER_ONLY: ReadonlySet<string> = new Set(['scatter']);
 import type { LegendGroupData } from './utils/legend-types';
 
@@ -338,6 +355,7 @@ import {
   TITLE_DIRECTIVE_DX,
   NEGATIVE_VALUE_DX,
   HEATMAP_SCALE_DX,
+  UNRECOGNIZED_LINE_DX,
 } from './diagnostics';
 import { resolveColorWithDiagnostic } from './colors';
 import {
@@ -902,6 +920,21 @@ function parseExtendedChartFull(
           /^(.+?)(?<!\s)\s*(->|--)\s*(.+?)(?<!\s)\s+(-?[\d,_]+(?:\.[\d]+)?)(?:\s+([A-Za-z][A-Za-z0-9_-]*))?\s*$/
         )
       : null;
+    // A link with a wrong arrow (`B => C 10`) used to fall through and vanish
+    // with no word (#2503). Only an arrow-shaped token between two names and
+    // before a value counts, so a label holding punctuation is left alone.
+    if (result.type === 'sankey' && !arrowMatch) {
+      const bad = sankeyWrongArrow(trimmed);
+      if (bad) {
+        result.diagnostics.push(
+          emit(UNRECOGNIZED_LINE_DX, lineNumber, {
+            text: trimmed,
+            detail: `"${bad}" is not a link arrow. Did you mean '->'?`,
+          })
+        );
+        continue;
+      }
+    }
     if (arrowMatch) {
       const [, rawSource, arrow, rawTarget, rawVal, rawLinkColor] = arrowMatch;
       // Captures 1-4 are non-optional in the regex pattern.

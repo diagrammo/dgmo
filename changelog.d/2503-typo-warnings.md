@@ -1,0 +1,3 @@
+### Added
+
+- A misspelled keyword now warns on its line with a did-you-mean, instead of being read silently as a name or dropped (diagrammo/diagrammo#2503). Four new warning codes: `W_UNKNOWN_DIRECTIVE` (`direction-xx` in org, `generatons` in family, `[interfce]` and `B extend A` in class, `mrege feature` and `chery-pick` in version-control), `W_DIRECTIVE_AFTER_CONTENT` (an org setting below the first node), `W_UNCLOSED_BRACKET` (an org `[` with no `]`) and `W_UNRECOGNIZED_LINE` (a sankey link with a wrong arrow such as `=>`, which used to vanish, and an arrow-shaped state such as `=>` or `-x-`). Wordcloud warns on `max 0` and an unknown `rotate` value; tech-radar's unrecognized-line warning gains a did-you-mean and now also fires for a misspelled `rings` line.

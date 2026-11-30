@@ -7,6 +7,9 @@ import {
   formatDgmoError,
   NAME_DIAGNOSTIC_CODES,
   nameMergedMessage,
+  closestCandidate,
+  emit,
+  UNKNOWN_DIRECTIVE_DX,
 } from '../diagnostics';
 import { validateLabelCharacters } from '../utils/arrows';
 import {
@@ -90,6 +93,34 @@ const REL_ARROW_RE =
   /^(?:"([^"]+)"|([A-Z][^":]*?))(?<!\s)\s*(--\|>|\.\.\|>|\*--|o--|\.\.>|->)\s*(?:"([^"]+)"|([A-Z][^":]*?))(?:(?<!\s)\s+:?\s*(.+))?$/;
 
 // Member line patterns
+// cspell:ignore interfce -- the typo the warning below exists to catch
+const CLASS_MODIFIERS = ['abstract', 'interface', 'enum'] as const;
+const CLASS_RELATION_WORDS = ['extends', 'implements'] as const;
+
+/**
+ * The misspelled keyword inside a bare class name, if any (#2503): a trailing
+ * `[interfce]`, or a lowercase word such as `extend` between two names.
+ * Capitalised words are left alone — `Order Item` is a real name.
+ */
+function classKeywordTypo(
+  name: string
+): { word: string; suggestion: string } | null {
+  const bracket = name.match(/\s\[([a-z]+)\]$/);
+  if (bracket) {
+    const word = bracket[1]!;
+    const suggestion = closestCandidate(word, CLASS_MODIFIERS);
+    if (suggestion) return { word, suggestion };
+  }
+  const words = name.split(/\s+/);
+  for (let i = 1; i < words.length - 1; i++) {
+    const word = words[i]!;
+    if (!/^[a-z]+$/.test(word) || !/^[A-Z"]/.test(words[i + 1]!)) continue;
+    const suggestion = closestCandidate(word, CLASS_RELATION_WORDS);
+    if (suggestion) return { word, suggestion };
+  }
+  return null;
+}
+
 const VISIBILITY_RE = /^([+\-#])\s*/;
 const STATIC_SUFFIX_RE = /\{static\}\s*$/;
 const METHOD_RE = /^(.+?)\(([^)]*)\)(?:\s*:\s*(.+))?$/;
@@ -468,6 +499,19 @@ function parseClassDiagramRaw(
     if (classDecl) {
       const prefixModifier = classDecl[1] as ClassModifier | undefined;
       const name = (classDecl[2] ?? classDecl[3] ?? '').trim();
+      // A misspelled `[interface]` or `extends` matches the bare-name branch
+      // and becomes part of the class name — say so (#2503).
+      if (classDecl[3] !== undefined) {
+        const typo = classKeywordTypo(name);
+        if (typo) {
+          result.diagnostics.push(
+            emit(UNKNOWN_DIRECTIVE_DX, lineNumber, {
+              ...typo,
+              readAs: 'part of the class name',
+            })
+          );
+        }
+      }
       const extendsRaw = classDecl[4] ?? classDecl[5];
       const extendsParent = extendsRaw ? extendsRaw.trim() : undefined;
       // A bare `implements` target may be a comma-separated list — one

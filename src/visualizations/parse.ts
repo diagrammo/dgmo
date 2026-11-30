@@ -184,6 +184,33 @@ function parseVisualizationFull(
     result.diagnostics.push(makeDgmoError(line, message, 'warning'));
   };
 
+  // Wordcloud's `rotate` and `max`. A bad value used to be dropped without a
+  // word (#2503); it still falls back to the default, now with a warning.
+  // Other visualization types read these lines silently, as before.
+  const readCloudRotate = (raw: string, line: number): void => {
+    const v = raw.trim().toLowerCase();
+    if (v === 'none' || v === 'mixed' || v === 'angled') {
+      result.cloudOptions.rotate = v;
+    } else if (result.type === 'wordcloud') {
+      const hint = suggest(v, ['none', 'mixed', 'angled']);
+      warn(
+        line,
+        `Unknown rotate '${raw.trim()}' — use 'none', 'mixed' or 'angled'.${hint ? ` ${hint}` : ''}`
+      );
+    }
+  };
+  const readCloudMax = (raw: string, line: number): void => {
+    const v = parseInt(raw.trim(), 10);
+    if (!isNaN(v) && v > 0) {
+      result.cloudOptions.max = v;
+    } else if (result.type === 'wordcloud') {
+      warn(
+        line,
+        `max must be a whole number above 0, got '${raw.trim()}'. All words are shown.`
+      );
+    }
+  };
+
   if (!content?.trim()) {
     return fail(0, 'Empty content');
   }
@@ -1216,18 +1243,12 @@ function parseVisualizationFull(
       }
 
       if (firstToken === 'rotate') {
-        const v = restValue.toLowerCase();
-        if (v === 'none' || v === 'mixed' || v === 'angled') {
-          result.cloudOptions.rotate = v;
-        }
+        readCloudRotate(restValue, lineNumber);
         continue;
       }
 
       if (firstToken === 'max') {
-        const v = parseInt(restValue, 10);
-        if (!isNaN(v) && v > 0) {
-          result.cloudOptions.max = v;
-        }
+        readCloudMax(restValue, lineNumber);
         continue;
       }
 
@@ -1485,21 +1506,12 @@ function parseVisualizationFull(
       }
 
       if (key === 'rotate') {
-        const v = line
-          .substring(colonIndex + 1)
-          .trim()
-          .toLowerCase();
-        if (v === 'none' || v === 'mixed' || v === 'angled') {
-          result.cloudOptions.rotate = v;
-        }
+        readCloudRotate(line.substring(colonIndex + 1), lineNumber);
         continue;
       }
 
       if (key === 'max') {
-        const v = parseInt(line.substring(colonIndex + 1).trim(), 10);
-        if (!isNaN(v) && v > 0) {
-          result.cloudOptions.max = v;
-        }
+        readCloudMax(line.substring(colonIndex + 1), lineNumber);
         continue;
       }
 
