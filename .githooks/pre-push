@@ -40,7 +40,20 @@ if [ -r "$GATE_ENV" ]; then . "$GATE_ENV"; gate_env_exec "$0" "$@"; fi
 
 # Git hands a pre-push hook "<local ref> <local sha> <remote ref> <remote sha>"
 # per ref on stdin. It can only be read once, so capture it up front.
-refs=$(cat)
+#
+# `pre-push --preflight [<sha>]` is not git calling: scripts/land-submit.sh runs it (through
+# .githooks/land-preflight) BEFORE it queues a landing, so the checks a submitter can settle
+# alone fail in the session and not ten minutes into the queue's gate (diagrammo/diagrammo#2545:
+# 8 of 10 refused dgmo landings 2026-11-27..30 were a baseline, format or spelling miss). It runs
+# this same file's cheap half in the same isolated worktree, so the two cannot drift apart.
+PREFLIGHT=""
+if [ "${1:-}" = "--preflight" ]; then
+  PREFLIGHT=$(git rev-parse --verify "${2:-HEAD}^{commit}")
+  refs="HEAD $PREFLIGHT refs/heads/main $ZERO"
+  set -- origin
+else
+  refs=$(cat)
+fi
 
 # A land/ or land-failed/ branch is a hand-off to the landing queue on anchor, which rebases,
 # gates and pushes it to main in turn (scripts/land-queue.sh, diagrammo/diagrammo#2477). Gating
@@ -68,6 +81,7 @@ case "$tag_skip" in *", skipping"*) printf '%s\n' "$tag_skip"; exit 0 ;; esac
 REMOTE=${1:-origin}
 STALE_REF_CHECK="$REPO_ROOT/.githooks/stale-ref-check.sh"
 stale_ref_check() {
+  [ -z "$PREFLIGHT" ] || return 0
   [ -f "$STALE_REF_CHECK" ] || return 0
   printf '%s\n' "$refs" | bash "$STALE_REF_CHECK" "$REMOTE" "$1"
 }
@@ -179,45 +193,25 @@ if [ -x "$GATE_SWEEP" ]; then "$GATE_SWEEP" || true; fi
 # The build moved ahead of `pnpm test` to make that possible, so the suite now
 # finds dist/ — as nightly-verify.sh's gate-tests step always has, and the tests
 # gated on a built bundle (tests/auto.test.ts) run here instead of skipping.
-run_cheap_checks() {
-  # Every step goes through receipt_run (#1655): a step the verify passed at this tree
-  # prints one line and is not run again; any other runs exactly as written.
-  echo "→ installed dependency tree"
-  receipt_run pnpm check:install-lock
-
-  echo "→ formatting"
-  receipt_run pnpm format:check
-
-  echo "→ hygiene"
-  receipt_run pnpm check:deadcode
-  receipt_run pnpm check:duplication
-  receipt_run pnpm check:deps
-
-  echo "→ spelling"
-  receipt_run pnpm check:spelling
-
-  echo "→ circular dependencies"
-  receipt_run pnpm check:circular
-
-  echo "→ dependency ranges"
-  receipt_run pnpm check:dep-ranges
-
-  echo "→ legacy alias syntaxes"
-  receipt_run bash scripts/lint-no-legacy-alias.sh
-
-  echo "→ typecheck"
-  receipt_run pnpm typecheck
-
-  echo "→ lint"
-  receipt_run pnpm lint
-
-  # The three after the build need dist/, which only the build produces, so the
-  # build is skipped only when all three are covered too. They are called as
-  # scripts rather than via `pnpm check:size` / `check:api` / `gallery:snapshot`,
-  # each of which would run a second build; the verify's check-all runs the
-  # snapshot as `pnpm gallery:snapshot` (#1618), which is why that step accepts
-  # either spelling.
-  echo "→ build"
+# One name per step. Each chains with && because a function called under `||` runs with
+# errexit off: without the chain a three-command step would report only its last command.
+# Every command goes through receipt_run (#1655): a step the verify passed at this tree
+# prints one line and is not run again; any other runs exactly as written.
+step_install_lock() { receipt_run pnpm check:install-lock; }
+step_format()       { receipt_run pnpm format:check; }
+step_hygiene()      { receipt_run pnpm check:deadcode && receipt_run pnpm check:duplication && receipt_run pnpm check:deps; }
+step_spelling()     { receipt_run pnpm check:spelling; }
+step_circular()     { receipt_run pnpm check:circular; }
+step_dep_ranges()   { receipt_run pnpm check:dep-ranges; }
+step_legacy_alias() { receipt_run bash scripts/lint-no-legacy-alias.sh; }
+step_typecheck()    { receipt_run pnpm typecheck; }
+step_lint()         { receipt_run pnpm lint; }
+# The three after the build need dist/, which only the build produces, so the build is skipped
+# only when all three are covered too. They are called as scripts rather than via
+# `pnpm check:size` / `check:api` / `gallery:snapshot`, each of which would run a second
+# build; the verify's check-all runs the snapshot as `pnpm gallery:snapshot` (#1618), which
+# is why that step accepts either spelling.
+step_build() {
   if receipt_covers pnpm build && receipt_covers node scripts/check-bundle-size.cjs \
      && receipt_covers node --test scripts/check-api.test.mjs && receipt_covers bash scripts/check-api.sh check \
      && { receipt_covers node scripts/gallery-snapshot.mjs || receipt_covers pnpm gallery:snapshot; }; then
@@ -225,35 +219,74 @@ run_cheap_checks() {
   else
     pnpm build
   fi
-
-  echo "→ bundle size"
-  receipt_run node scripts/check-bundle-size.cjs
 }
-
-# Under the lock: the suite, and the two checks that read dist/ after it.
-run_locked_checks() {
-  # The tests this push can affect, not the whole suite (#2478): the import walk from the
-  # changed files plus every test that names a changed data file. Half the suite time on
-  # average, measured 2026-11-27. The full suite and the coverage floor run on a clock,
-  # `test:full` in the root's scripts/nightly-gate.sh; DGMO_GATE_FULL_SUITE=1 forces it here.
-  # A verify receipt for the full `pnpm test` at this tree still covers the step.
-  echo "→ test"
+step_bundle_size()  { receipt_run node scripts/check-bundle-size.cjs; }
+step_api()          { receipt_run node --test scripts/check-api.test.mjs && receipt_run bash scripts/check-api.sh check; }
+# The tests this push can affect, not the whole suite (#2478): the import walk from the
+# changed files plus every test that names a changed data file. Half the suite time on
+# average, measured 2026-11-27. The full suite and the coverage floor run on a clock,
+# `test:full` in the root's scripts/nightly-gate.sh; DGMO_GATE_FULL_SUITE=1 forces it here.
+# A verify receipt for the full `pnpm test` at this tree still covers the step.
+step_test() {
   if receipt_covers pnpm test; then
     echo "pre-push: pnpm test — passed in the verify at this tree, not re-run (receipt)"
   else
     node scripts/affected-tests.mjs "$GATE_BASE"
   fi
-
-  echo "→ public API surface"
-  receipt_run node --test scripts/check-api.test.mjs
-  receipt_run bash scripts/check-api.sh check
-
-  echo "→ gallery snapshot"
+}
+step_gallery() {
   if receipt_covers pnpm gallery:snapshot; then
     echo "pre-push: node scripts/gallery-snapshot.mjs — passed in the verify at this tree as pnpm gallery:snapshot, not re-run (receipt)"
   else
     receipt_run node scripts/gallery-snapshot.mjs
   fi
+}
+
+# run_steps <name>... — run the named steps AT THE SAME TIME, then print each one's output
+# whole and in the order given, and fail if any failed (diagrammo/diagrammo#2545: the steps
+# ran one after another on anchor's 8 threads, ~259 s of a 686 s gate before the suite
+# started). Every step finishes even when one fails, so one refusal names every miss and
+# not only the first. DGMO_GATE_SERIAL=1 runs them in turn.
+# Each prints `step-time: <name> <seconds>`, which scripts/land-queue.sh copies to its ledger.
+run_steps() {
+  _out=$(mktemp -d "${TMPDIR:-/tmp}/dgmo-gate-steps.XXXXXX"); _failed=""
+  for _n in "$@"; do
+    (
+      _t0=$(date +%s); _rc=0
+      "step_$_n" >"$_out/$_n.out" 2>&1 || _rc=$?
+      echo "$(( $(date +%s) - _t0 ))" >"$_out/$_n.secs"
+      echo "$_rc" >"$_out/$_n.rc"
+      exit "$_rc"
+    ) &
+    echo $! >"$_out/$_n.pid"
+    if [ "${DGMO_GATE_SERIAL:-}" = 1 ]; then wait $! || true; fi
+  done
+  for _n in "$@"; do
+    # A step already reaped (serial mode) has no status left to wait for; its .rc says.
+    _rc=0; wait "$(cat "$_out/$_n.pid")" 2>/dev/null || _rc=$?
+    [ -f "$_out/$_n.rc" ] && _rc=$(cat "$_out/$_n.rc")
+    echo "→ $_n"
+    cat "$_out/$_n.out"
+    echo "step-time: $_n $(cat "$_out/$_n.secs" 2>/dev/null || echo 0)"
+    if [ "$_rc" -ne 0 ]; then echo "pre-push: step $_n FAILED (exit $_rc)"; _failed="$_failed $_n"; fi
+  done
+  rm -rf "$_out"
+  if [ -n "$_failed" ]; then echo "pre-push: refused by:$_failed"; return 1; fi
+}
+
+# Before the lock. The API surface used to run after the suite; it needs only dist/, and a
+# stale baseline was the commonest refusal in the landing queue, found last (#2545).
+run_cheap_checks() {
+  run_steps install_lock
+  run_steps format hygiene spelling circular dep_ranges legacy_alias typecheck lint
+  run_steps build
+  run_steps bundle_size api
+}
+
+# Under the lock: the suite, and beside it the gallery snapshot, which reads dist/ and
+# nothing the suite writes.
+run_locked_checks() {
+  run_steps test gallery
 }
 
 # Provision the gate worktree and run the cheap checks in it — no lock held.
@@ -292,6 +325,20 @@ prepare_gate() {
 # through the cleanup trap, which releases it. A cheap check that fails exits
 # the same way, before `acquire` (#2334): the release then finds no lock of ours.
 stale_ref_check before-lock || exit 1
+
+if [ -n "$PREFLIGHT" ]; then
+  prepare_gate "$PREFLIGHT"
+  # The snapshot is minutes, so it runs only when the change can move a drawing: anything
+  # under src/ or gallery/, or the snapshot's own files. The queue's gate always runs it.
+  base=$(git merge-base "$PREFLIGHT" "refs/remotes/$REMOTE/main" 2>/dev/null || true)
+  if [ -z "$base" ] || git diff --name-only "$base" "$PREFLIGHT" | grep -qE '^(src/|gallery/|scripts/gallery-snapshot|package\.json$|pnpm-lock\.yaml$)'; then
+    (cd "$gate" && run_steps gallery)
+  else
+    echo "pre-push: preflight — no drawing can change, gallery snapshot left to the queue"
+  fi
+  echo "pre-push: preflight passed at $(git rev-parse --short "$PREFLIGHT") — the tests run in the queue's gate"
+  exit 0
+fi
 
 for sha in $pushed; do
   prepare_gate "$sha"

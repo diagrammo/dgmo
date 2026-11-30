@@ -1,0 +1,6 @@
+#!/bin/bash
+# Run by the workspace's scripts/land-submit.sh before it queues a landing (diagrammo/diagrammo#2545).
+# The checks are pre-push's own cheap half, in its isolated worktree: format, hygiene, spelling,
+# typecheck, lint, build, bundle size, public API surface, and the gallery snapshot when a drawing
+# can change. Exit non-zero refuses the submit; `land-submit.sh --no-preflight` skips this.
+exec "$(dirname "$0")/pre-push" --preflight "${1:-HEAD}"
