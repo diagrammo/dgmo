@@ -5,6 +5,7 @@
 // hand-built D3 renderers in charts-d3/ consume these types + parsers.
 // ============================================================
 
+import { HINTS } from './diagnostic-hints';
 import type {
   ChartAnnotation,
   ChartNote,
@@ -1528,11 +1529,7 @@ function parseExtendedChartFull(
   if (!result.error) {
     if (result.type === 'boxplot') {
       settleBoxplot(boxplot, result.diagnostics);
-      if (boxplot.groups.length === 0)
-        warn(
-          1,
-          'No values found. Add numbers, any number per line: 12 15 17.5'
-        );
+      if (boxplot.groups.length === 0) warn(1, HINTS.histogram.message);
       result.boxplotGroups = boxplot.groups;
       if (boxplot.points) result.points = true;
       if (boxplot.mean) result.showMean = true;
@@ -1545,7 +1542,7 @@ function parseExtendedChartFull(
         delete result.links;
         if (flows) result.alluvial = flows;
       } else if (!result.links || result.links.length === 0) {
-        warn(1, 'No links found. Add links in format: Source -> Target 123');
+        warn(1, HINTS.sankey.message);
       } else {
         // Column limit (#2462): keep each column's first
         // MAX_SANKEY_NODES_PER_COLUMN nodes and say the rest are not drawn.
@@ -1576,10 +1573,7 @@ function parseExtendedChartFull(
       }
     } else if (result.type === 'function') {
       if (!result.functions || result.functions.length === 0) {
-        warn(
-          1,
-          'No functions found. Add functions in format: Name: expression'
-        );
+        warn(1, HINTS.function.message);
       }
       // `x-axis 0..250` sets the sampled range; an open end keeps the
       // default for that end.
@@ -1596,23 +1590,14 @@ function parseExtendedChartFull(
       flagOverflowingFunctions(result);
     } else if (result.type === 'scatter') {
       if (!result.scatterPoints || result.scatterPoints.length === 0) {
-        warn(
-          1,
-          'No scatter points found. Add points in format: Name: x, y or Name: x, y, size'
-        );
+        warn(1, HINTS.scatter.message);
       }
     } else if (result.type === 'heatmap') {
       if (!result.heatmapRows || result.heatmapRows.length === 0) {
-        warn(
-          1,
-          'No heatmap data found. Add data in format: RowLabel: val1, val2, val3'
-        );
+        warn(1, HINTS.heatmapRows.message);
       }
       if (!result.columns || result.columns.length === 0) {
-        warn(
-          1,
-          'No columns defined. Add columns in format: columns: Col1, Col2, Col3'
-        );
+        warn(1, HINTS.heatmapColumns.message);
       }
       // Size limit (#2445): keep the first HEATMAP_MAX_ROWS rows and the first
       // HEATMAP_MAX_COLS columns, and say once what is not drawn.
@@ -1643,7 +1628,7 @@ function parseExtendedChartFull(
       }
     } else if (result.type === 'funnel') {
       if (result.data.length === 0) {
-        warn(1, 'No data found. Add data in format: Label: value');
+        warn(1, HINTS.funnel.message);
       }
       // Stage limit (#2439): keep the first FUNNEL_MAX_STAGES stages and say
       // the rest are not drawn.
@@ -1659,11 +1644,7 @@ function parseExtendedChartFull(
       }
     } else if (result.type === 'histogram') {
       settleHistogram(histogram, result.diagnostics);
-      if (histogram.groups.length === 0)
-        warn(
-          1,
-          'No values found. Add numbers, any number per line: 12 15 17.5'
-        );
+      if (histogram.groups.length === 0) warn(1, HINTS.histogram.message);
       result.histogramGroups = histogram.groups;
       result.histogramBins = histogram.bins;
       if (histogram.percent) result.percent = true;

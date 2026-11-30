@@ -19,7 +19,7 @@ import { build } from 'esbuild';
 
 const REPO = resolve(__dirname, '..');
 const BAR = 'bar Hauls\n\nTortuga 40\nNassau 31\n';
-const SEQUENCE = 'sequence Parley\n\nAnne -> Mary: Ahoy\nMary -> Anne: Aye\n';
+const SEQUENCE = 'sequence Parley\n\nAnne -Ahoy-> Mary\nMary -Aye-> Anne\n';
 
 let dir: string;
 let cli: string;

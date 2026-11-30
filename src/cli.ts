@@ -22,7 +22,7 @@ import {
   isBetaChartType,
   withoutInternalChartTypes,
 } from './utils/offered-types';
-import { EMPTY_DIAGRAM_DX, formatDgmoError } from './diagnostics';
+import { formatDgmoError } from './diagnostics';
 import { renderErrorCard } from './error-card';
 import { listDiagnosticCodes } from './diagnostics-registry';
 import { getPalette, getAvailablePalettes } from './palettes';
@@ -1623,6 +1623,9 @@ async function main(): Promise<void> {
         for (const d of why) console.error(`✖ ${formatDgmoError(d)}`);
         process.exit(1);
       }
+      // Parse-pass warnings were already printed above and are the reason;
+      // the guess below is only for a run that reported nothing at all.
+      if (diagnostics.length > 0 && !opts.json) process.exit(1);
       exitWithJsonError(
         'Error: Failed to render diagram, and nothing reported why. The input may be empty or use an unsupported chart type.'
       );
@@ -1727,10 +1730,10 @@ async function main(): Promise<void> {
     // Stdin input, no -o → write PNG to stdout
     process.stdout.write(svgToPng(svg, pngBg, pngScale));
   }
-  // An empty diagram still writes its error card, but it is a failure a
-  // script must see, in every chart type alike (#2505). `exitCode`, not
-  // `exit()`, so a PNG going to stdout finishes flushing first.
-  if (errors.some((e) => e.code === EMPTY_DIAGRAM_DX.code)) {
+  // An error card is still written, but it is a failure a script must see,
+  // for every error alike: empty diagram (#2505), cycle, mirror (#2506).
+  // `exitCode`, not `exit()`, so a PNG going to stdout finishes flushing first.
+  if (errors.length > 0) {
     process.exitCode = 1;
   }
 }

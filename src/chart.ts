@@ -52,6 +52,7 @@ export interface FillBetween {
   lineNumber: number;
 }
 
+import { HINTS } from './diagnostic-hints';
 import type { DgmoError } from './diagnostics';
 import { withPaletteLifted } from './palettes/directive';
 import type { ChartFrame } from './utils/chart-frame-parse';
@@ -1537,7 +1538,7 @@ function parseChartRaw(content: string, palette?: PaletteColors): ParsedChart {
   };
 
   if (!result.error && result.data.length === 0) {
-    warn(1, 'No data points found. Add data in format: Label 123');
+    warn(1, HINTS.bar.message);
   }
 
   if (!result.error && result.seriesNames) {

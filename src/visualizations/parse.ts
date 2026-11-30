@@ -7,6 +7,7 @@
 // parseVisualization from this module, not from d3.ts. Behavior is identical.
 // ============================================================
 
+import { HINTS } from '../diagnostic-hints';
 import type { ChartNote, RawAnnotation } from '../annotations/types';
 import {
   malformedAnnotation,
@@ -1669,10 +1670,7 @@ function parseVisualizationFull(
       result.words = tokenizeFreeformText(freeformLines.join(' '));
     }
     if (result.words.length === 0) {
-      warn(
-        1,
-        'No words found. Add words as "word weight" (space-separated), one per line, or paste freeform text'
-      );
+      warn(1, HINTS.wordcloud.message);
     }
     // Apply max word limit (words are already sorted by weight desc for freeform)
     if (
@@ -1689,10 +1687,7 @@ function parseVisualizationFull(
 
   if (result.type === 'arc') {
     if (result.links.length === 0) {
-      warn(
-        1,
-        'No links found. Add links as "Source -> Target weight" (e.g., "Alice -> Bob 5")'
-      );
+      warn(1, HINTS.arc.message);
     }
     // Validate arc ordering vs groups
     if (result.arcNodeGroups.length > 0) {
@@ -1807,10 +1802,7 @@ function parseVisualizationFull(
 
   if (result.type === 'quadrant') {
     if (result.quadrantPoints.length === 0) {
-      warn(
-        1,
-        'No data points found. Add points as "Label x, y" (e.g., "Item A 0.5, 0.7")'
-      );
+      warn(1, HINTS.quadrant.message);
     }
     return result;
   }
