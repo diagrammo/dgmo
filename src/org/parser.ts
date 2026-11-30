@@ -2,7 +2,9 @@ import type { PaletteColors } from '../palettes';
 import { withPaletteLifted } from '../palettes/directive';
 import { AliasRegistry } from '../utils/alias-registry';
 import type { DgmoError } from '../diagnostics';
+import { MAX_ORG_NODES, MAX_ORG_SIBLINGS, ORG_DX } from './limits';
 import {
+  emit,
   formatDgmoError,
   makeDgmoError,
   makeFail,
@@ -554,6 +556,8 @@ function parseOrgRaw(content: string, palette?: PaletteColors): ParsedOrg {
     }
   }
 
+  enforceOrgLimits(result);
+
   // Assign palette colors to bare (colorless) tag values before validation.
   finalizeAutoTagColors(result.tagGroups as Writable<TagGroup>[], palette);
 
@@ -727,6 +731,58 @@ function liftCollapsedMarkers(nodes: readonly OrgNode[]): void {
     }
     liftCollapsedMarkers(n.children);
   }
+}
+
+/**
+ * Keep the first MAX_ORG_NODES people and the first MAX_ORG_SIBLINGS children
+ * of each parent, in source order, and drop the rest with their subtrees.
+ * One error per limit, on the first line left out (#2504). Containers do not
+ * count as people; once the node limit is reached, nothing after it is kept.
+ */
+function enforceOrgLimits(result: Writable<ParsedOrg>): void {
+  let people = 0;
+  let totalPeople = 0;
+  let nodeLine = 0;
+  let siblingLine = 0;
+  let siblingCount = 0;
+  const countPeople = (nodes: readonly OrgNode[]): void => {
+    for (const n of nodes) {
+      if (!n.isContainer) totalPeople++;
+      countPeople(n.children);
+    }
+  };
+  countPeople(result.roots);
+
+  const prune = (nodes: readonly Writable<OrgNode>[]): Writable<OrgNode>[] => {
+    const kept: Writable<OrgNode>[] = [];
+    for (const n of nodes) {
+      if (kept.length >= MAX_ORG_SIBLINGS) {
+        if (!siblingLine) {
+          siblingLine = n.lineNumber;
+          siblingCount = nodes.length;
+        }
+        break;
+      }
+      if (people >= MAX_ORG_NODES) {
+        nodeLine ||= n.lineNumber;
+        break;
+      }
+      if (!n.isContainer) people++;
+      n.children = prune(n.children as Writable<OrgNode>[]);
+      kept.push(n);
+    }
+    return kept;
+  };
+  result.roots = prune(result.roots as Writable<OrgNode>[]);
+
+  if (siblingLine)
+    result.diagnostics.push(
+      emit(ORG_DX.TOO_MANY_SIBLINGS, siblingLine, { count: siblingCount })
+    );
+  if (nodeLine)
+    result.diagnostics.push(
+      emit(ORG_DX.TOO_MANY_NODES, nodeLine, { count: totalPeople })
+    );
 }
 
 function attachNode(
