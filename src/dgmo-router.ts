@@ -28,6 +28,7 @@ import {
   dedupeDiagnostics,
   emit,
   MISTYPED_CHART_TYPE_DX,
+  EMPTY_DIAGRAM_DX,
 } from './diagnostics';
 import { attachHints } from './diagnostics-registry';
 import type { DgmoError } from './diagnostics';
@@ -195,9 +196,8 @@ function parseDgmoUndeduped(content: string): {
       diagnostics: [
         ...(mistyped ? [mistyped] : []),
         ...lifted.diagnostics,
-        ...result.diagnostics,
+        ...emptyDiagramDiagnostics(body, chartType, result.diagnostics),
         ...detectBorrowedArrows(body, chartType),
-        ...detectEmptyContent(body, chartType),
       ],
       chartType,
     };
@@ -208,8 +208,7 @@ function parseDgmoUndeduped(content: string): {
   return {
     diagnostics: [
       ...lifted.diagnostics,
-      ...result.diagnostics,
-      ...detectEmptyContent(body, chartType),
+      ...emptyDiagramDiagnostics(body, chartType, result.diagnostics),
     ],
     chartType,
   };
@@ -315,21 +314,34 @@ function detectColonChartType(content: string): DgmoError | null {
 const EMPTY_CONTENT_EXEMPT = new Set(['live-link', 'whiteboard']);
 
 /**
- * Detects when content has only the chart type line with no meaningful data lines.
+ * True when content has only the chart type line, with no data lines.
  */
-function detectEmptyContent(
+function isEmptyContent(content: string, chartType: string | null): boolean {
+  if (chartType && EMPTY_CONTENT_EXEMPT.has(chartType)) return false;
+  const nonEmpty = content
+    .split('\n')
+    .filter(
+      (l) => l.trim() && !l.trim().startsWith('#') && !l.trim().startsWith('//')
+    );
+  return nonEmpty.length <= 1;
+}
+
+/**
+ * The parser's diagnostics, made one behaviour for an empty diagram (#2505):
+ * every chart type reports exactly one `E_EMPTY_DIAGRAM` error, so each draws
+ * the error card and the CLI exits 1. Parsers react to an empty body in their
+ * own way (an error, a warning, or nothing), so their empty-body diagnostics
+ * are replaced, and the first one's wording is kept as the message because it
+ * names what is missing ("No links found").
+ */
+function emptyDiagramDiagnostics(
   content: string,
-  chartType?: string | null
+  chartType: string | null,
+  parserDiagnostics: readonly DgmoError[]
 ): DgmoError[] {
-  if (chartType && EMPTY_CONTENT_EXEMPT.has(chartType)) return [];
-  const lines = content.split('\n');
-  const nonEmpty = lines.filter(
-    (l) => l.trim() && !l.trim().startsWith('#') && !l.trim().startsWith('//')
-  );
-  if (nonEmpty.length <= 1) {
-    return [
-      makeDgmoError(1, 'No content after chart type declaration.', 'warning'),
-    ];
-  }
-  return [];
+  if (!isEmptyContent(content, chartType)) return [...parserDiagnostics];
+  const own =
+    parserDiagnostics.find((d) => d.severity === 'error') ??
+    parserDiagnostics.find((d) => d.severity === 'warning');
+  return [emit(EMPTY_DIAGRAM_DX, 1, own ? { reason: own.message } : {})];
 }

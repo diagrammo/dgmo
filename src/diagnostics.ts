@@ -450,6 +450,22 @@ export const MISTYPED_CHART_TYPE_DX: DiagnosticSpec = {
   example: 'flowchar Deploy\n[A] -> [B]',
 };
 
+/**
+ * A file with only its chart-type line (#2505). An error in every chart type,
+ * so every one draws the error card and the CLI exits 1. The message is the
+ * chart's own "No X found" wording when its parser has one.
+ */
+export const EMPTY_DIAGRAM_DX: DiagnosticSpec = {
+  code: 'E_EMPTY_DIAGRAM',
+  severity: 'error',
+  chartType: null,
+  title: 'Nothing after the chart type',
+  message: (p: { reason?: string }) =>
+    p.reason ?? 'No content after chart type declaration.',
+  hint: "Add the diagram below the chart-type line. The chart type's guide shows its shape.",
+  example: 'bar',
+};
+
 /** A heatmap `scale` line that names no scale it knows (#1837). */
 export const HEATMAP_SCALE_DX: DiagnosticSpec = {
   code: 'W_HEATMAP_SCALE_INVALID',

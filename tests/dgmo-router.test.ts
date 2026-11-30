@@ -166,18 +166,18 @@ describe('parseDgmo — common-mistake detection', () => {
   });
 
   describe('empty content after chart type', () => {
-    it('warns when only chart type line is present', () => {
+    // One behaviour in every chart type (#2505); tests/empty-diagram.test.ts
+    // covers each type and the CLI.
+    it('errors when only chart type line is present', () => {
       const { diagnostics } = parseDgmo('bar');
-      const warnings = diagnostics.filter((d) => d.severity === 'warning');
-      expect(warnings.some((w) => w.message.includes('No content'))).toBe(true);
+      expect(diagnostics.map((d) => [d.code, d.severity])).toEqual([
+        ['E_EMPTY_DIAGRAM', 'error'],
+      ]);
     });
 
-    it('does not warn when content follows chart type', () => {
+    it('does not error when content follows chart type', () => {
       const { diagnostics } = parseDgmo('bar\nA: 10\nB: 20');
-      const warnings = diagnostics.filter(
-        (d) => d.severity === 'warning' && d.message.includes('No content')
-      );
-      expect(warnings.length).toBe(0);
+      expect(diagnostics.some((d) => d.code === 'E_EMPTY_DIAGRAM')).toBe(false);
     });
   });
 });

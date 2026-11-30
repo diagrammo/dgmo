@@ -23,6 +23,7 @@ import {
   emptyMetadataValueMessage,
   unkeyedMetadataMessage,
   MISTYPED_CHART_TYPE_DX,
+  EMPTY_DIAGRAM_DX,
   TITLE_DIRECTIVE_DX,
   NEGATIVE_VALUE_DX,
   HEATMAP_SCALE_DX,
@@ -251,6 +252,7 @@ export const UNIVERSAL_DIAGNOSTICS: DiagnosticSpec[] = [
 
   // ── Data-chart `title` directive (decision #48) ──
   MISTYPED_CHART_TYPE_DX,
+  EMPTY_DIAGRAM_DX,
   TITLE_DIRECTIVE_DX,
 
   // ── Axis directives (#1830) ──

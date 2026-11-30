@@ -22,7 +22,7 @@ import {
   isBetaChartType,
   withoutInternalChartTypes,
 } from './utils/offered-types';
-import { formatDgmoError } from './diagnostics';
+import { EMPTY_DIAGRAM_DX, formatDgmoError } from './diagnostics';
 import { renderErrorCard } from './error-card';
 import { listDiagnosticCodes } from './diagnostics-registry';
 import { getPalette, getAvailablePalettes } from './palettes';
@@ -1690,6 +1690,12 @@ async function main(): Promise<void> {
   } else {
     // Stdin input, no -o → write PNG to stdout
     process.stdout.write(svgToPng(svg, pngBg, pngScale));
+  }
+  // An empty diagram still writes its error card, but it is a failure a
+  // script must see, in every chart type alike (#2505). `exitCode`, not
+  // `exit()`, so a PNG going to stdout finishes flushing first.
+  if (errors.some((e) => e.code === EMPTY_DIAGRAM_DX.code)) {
+    process.exitCode = 1;
   }
 }
 

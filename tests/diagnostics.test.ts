@@ -272,10 +272,10 @@ describe('parseDgmo()', () => {
     expect(errors[0].message).toContain('must be indented under a node');
   });
 
-  it('returns warnings for missing data', () => {
+  it('returns an error for missing data', () => {
     const { diagnostics } = parseDgmo('bar');
-    const warnings = diagnostics.filter((d) => d.severity === 'warning');
-    expect(warnings.length).toBeGreaterThanOrEqual(1);
+    const errors = diagnostics.filter((d) => d.severity === 'error');
+    expect(errors.length).toBeGreaterThanOrEqual(1);
   });
 });
 

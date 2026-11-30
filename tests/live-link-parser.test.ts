@@ -2,7 +2,7 @@
 //
 // One case per row of the diagnostics table, both happy-path forms, a file
 // carrying the generated comment block, and the empty-content exemption — which
-// is the first test `detectEmptyContent` has ever had (it is module-private, so
+// is the first test the router's empty-diagram check had (it is module-private, so
 // it can only be reached through `parseDgmo`).
 
 import { describe, it, expect } from 'vitest';
@@ -103,9 +103,9 @@ url https://online.diagrammo.app/d/dgm_7f2a91
     );
   });
 
-  it('AC2 (through the router): the shorthand gets NO empty-content warning', () => {
-    // `detectEmptyContent` warns on any file with one non-comment line, and the
-    // shorthand form legitimately IS one line. The router exempts this type.
+  it('AC2 (through the router): the shorthand gets NO empty-diagram error', () => {
+    // The router's empty-diagram error fires on any file with one non-comment
+    // line, and the shorthand form legitimately IS one line. The router exempts this type.
     const r = parseDgmo('live-link dgm_7f2a91');
     expect(r.chartType).toBe('live-link');
     expect(r.diagnostics).toEqual([]);
@@ -121,14 +121,10 @@ url https://online.diagrammo.app/d/dgm_7f2a91
     expect(r.diagnostics).toEqual([]);
   });
 
-  it('every OTHER chart type still gets the empty-content warning', () => {
-    // Guards the exemption against being widened by accident.
+  it('every OTHER chart type still gets the empty-diagram error', () => {
+    // Guards the exemption against being widened by accident (#2505).
     const r = parseDgmo('pie Treasure split');
-    expect(
-      r.diagnostics.some((d) =>
-        d.message.includes('No content after chart type declaration')
-      )
-    ).toBe(true);
+    expect(r.diagnostics.some((d) => d.code === 'E_EMPTY_DIAGRAM')).toBe(true);
   });
 
   it('the global directives are accepted silently', () => {
