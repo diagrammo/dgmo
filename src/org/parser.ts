@@ -4,7 +4,6 @@ import { AliasRegistry } from '../utils/alias-registry';
 import type { DgmoError } from '../diagnostics';
 import { MAX_ORG_NODES, MAX_ORG_SIBLINGS, ORG_DX } from './limits';
 import {
-  emit,
   formatDgmoError,
   makeDgmoError,
   makeFail,
