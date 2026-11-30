@@ -64,6 +64,24 @@ export const EVENT_LINE_DX = {
 7/16/1969 Liftoff
   Departs.`,
   },
+  // parser.ts parseEventHeader / `now`: the date does not exist on the calendar
+  // (`2026-13-45`, `2026-02-30`), is a malformed ISO form (`2026-1-1`), or carries
+  // an out-of-range time (`25:99`). The event is kept undated; nothing is drawn
+  // from the bad value (#2509).
+  INVALID_DATE: {
+    code: 'E_EVENT_LINE_INVALID_DATE',
+    severity: 'error',
+    chartType: 'event-line',
+    title: 'Impossible date',
+    message: (p) =>
+      (p.reason as string | undefined) ??
+      `'2026-13-45' is not a date: month 13 is not 1-12.`,
+    hint: 'Write a real calendar date as YYYY-MM-DD (zero-pad month and day). Hours run 0-23 and minutes 0-59.',
+    example: `event-line X
+
+2026-13-45 Liftoff
+  Departs.`,
+  },
   // parser.ts emits three wordings under this one code (each passes the full
   // wording as `reason`):
   //   directive handler: `event-line is horizontal-only in v1; \`direction-tb\`

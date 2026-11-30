@@ -447,7 +447,16 @@ function parseEventLineRaw(
             } satisfies EventLineNow;
           } else {
             const prefix = extractDatePrefix(rest, dateCtx);
-            if (prefix) {
+            const nowProblem = prefix
+              ? invalidDateReason(rest, prefix)
+              : undefined;
+            if (prefix && nowProblem) {
+              result.diagnostics.push(
+                emit(EVENT_LINE_DX.INVALID_DATE, lineNumber, {
+                  reason: nowProblem,
+                })
+              );
+            } else if (prefix) {
               const label = prefix.remainder?.trim() || null;
               result.now = {
                 computed: false,
@@ -850,6 +859,25 @@ function validateEraDateOrder(
   }
 }
 
+/** Why the date prefix is unusable (calendar, time, or unpadded ISO), or undefined. */
+function invalidDateReason(
+  trimmed: string,
+  prefix: ReturnType<typeof extractDatePrefix> & object
+): string | undefined {
+  if (prefix.invalidStartDate) return prefix.invalidStartDate;
+  if (prefix.invalidStartTime) {
+    return `Invalid time '${prefix.invalidStartTime}'. Hours must be 0-23, minutes 0-59.`;
+  }
+  const first = trimmed.split(/\s+/)[0]!;
+  if (
+    /^\d{4}-\d{1,2}(?:-\d{1,2})?$/.test(first) &&
+    !/^\d{4}-\d{2}(?:-\d{2})?$/.test(first)
+  ) {
+    return `'${first}' is not a padded date. Use YYYY-MM-DD, e.g. '2026-01-01'.`;
+  }
+  return undefined;
+}
+
 function parseEventHeader(
   trimmed: string,
   lineNumber: number,
@@ -874,7 +902,18 @@ function parseEventHeader(
     remainder = trimmed.slice(tbdMatch[0].length).trimStart();
   }
 
-  const prefix = future ? null : extractDatePrefix(trimmed, dateCtx);
+  let prefix = future ? null : extractDatePrefix(trimmed, dateCtx);
+  const dateProblem = prefix ? invalidDateReason(trimmed, prefix) : undefined;
+  if (prefix && dateProblem) {
+    diagnostics.push(
+      emit(EVENT_LINE_DX.INVALID_DATE, lineNumber, { reason: dateProblem })
+    );
+    // Keep the event undated; its name still follows the bad date token.
+    remainder = /padded date/.test(dateProblem)
+      ? prefix.remainder.replace(/^-\d{1,2}(?:-\d{1,2})?\s*/, '')
+      : prefix.remainder;
+    prefix = null;
+  }
   if (prefix) {
     date = prefix.startDate;
     dateValue = parseTimelineDate(prefix.startDate);
@@ -887,7 +926,7 @@ function parseEventHeader(
         })
       );
     }
-  } else if (!future) {
+  } else if (!future && !dateProblem) {
     const firstToken = trimmed.split(/\s+/)[0]!;
     if (longOrNegativeYear(firstToken)) {
       diagnostics.push(
