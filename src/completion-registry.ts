@@ -161,19 +161,74 @@ const DATE_DIRECTIVES: Record<string, DirectiveValueSpec> = {
   },
 };
 
+// Chart directives that several chart types share with the same wording.
+// Declared once here so a wording change is one edit; each chart type
+// below names the ones it takes (#2515).
+const SHARED_DIRECTIVES = {
+  activeTag: { description: 'Active tag group name' },
+  band: { description: 'Shaded value range (band 40..60 Normal range)' },
+  directionLr: { description: 'Switch to left-to-right layout' },
+  directionLrDefault: { description: 'Left-to-right layout (the default)' },
+  directionTb: { description: 'Switch to top-to-bottom layout' },
+  directionTbDefault: { description: 'Top-to-bottom layout (the default)' },
+  facetFreeY: {
+    description: 'With facet: give each panel its own value range',
+  },
+  format: {
+    description:
+      'Number format: currency USD, percent 1, compact, or a quoted pattern',
+  },
+  hide: { description: 'Hide tag:value pairs' },
+  locale: { description: 'Separators and currency style (locale de-DE)' },
+  marker: {
+    description:
+      'Dashed line at a value (marker 50 Target); indented under a row, at its category',
+  },
+  mean: {
+    description: 'Dashed line at the mean of each series, labelled',
+  },
+  median: {
+    description: 'Dotted line at the median of each series, labelled',
+  },
+  noLegend: { description: 'Hide the legend' },
+  noName: { description: 'Hide name from segment labels' },
+  noNotes: { description: 'Hide every note' },
+  noPercent: { description: 'Hide percent from segment labels' },
+  noTagLegend: { description: 'Hide the tag legend' },
+  noValue: { description: 'Hide value from segment labels' },
+  note: {
+    description:
+      'Indented under a row: write beside that datum (note Frankfurt opens; several series: note APAC …)',
+  },
+  sprintLength: { description: 'Sprint duration (e.g. 2w)' },
+  sprintNumber: { description: 'Starting sprint number' },
+  sprintStart: { description: 'Sprint start date (YYYY-MM-DD)' },
+  trend: {
+    description:
+      'Least-squares trend line per series, labelled with its slope per step',
+  },
+  unit: { description: 'What the numbers count (unit ms)' },
+  unitMoney: { description: 'What the numbers count (unit $k)' },
+  unitSuffix: { description: 'Text after every value (unit ms)' },
+  xAxis: { description: 'X-axis title (x-axis Region)' },
+  xAxisLine: {
+    description: 'X-axis line: title, range, log (x-axis Crew 1..1000 log)',
+  },
+  yAxis: {
+    description: 'Y-axis line: title, range, log (y-axis Revenue 0..)',
+  },
+} satisfies Record<string, DirectiveValueSpec>;
+
 /** Chart-type → directive specifications. Every chart type has at least no-title + legend-inline. */
 export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
   // ── Data charts ──────────────────────────────────────────
   [
     'bar',
     withGlobals({
-      format: {
-        description:
-          'Number format: currency USD, percent 1, compact, or a quoted pattern',
-      },
-      unit: { description: 'What the numbers count (unit ms)' },
-      locale: { description: 'Separators and currency style (locale de-DE)' },
-      'no-legend': { description: 'Hide the legend' },
+      format: SHARED_DIRECTIVES.format,
+      unit: SHARED_DIRECTIVES.unit,
+      locale: SHARED_DIRECTIVES.locale,
+      'no-legend': SHARED_DIRECTIVES.noLegend,
       stack: {
         description:
           'Multi-series block header → stacked bars; `stack 100%` draws shares; `stack diverging` centres them on 0',
@@ -187,10 +242,8 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
         description:
           'Two-series block header → butterfly bars back to back: the first series left, the second right',
       },
-      'x-axis': { description: 'X-axis title (x-axis Region)' },
-      'y-axis': {
-        description: 'Y-axis line: title, range, log (y-axis Revenue 0..)',
-      },
+      'x-axis': SHARED_DIRECTIVES.xAxis,
+      'y-axis': SHARED_DIRECTIVES.yAxis,
       'orientation-horizontal': { description: 'Switch to horizontal bars' },
       'orientation-vertical': {
         description: 'Keep vertical bars; many names thin instead of flipping',
@@ -206,29 +259,17 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
         description:
           'Small multiples: one panel per series on a shared value axis; facet 3 sets panels per row',
       },
-      'facet-free-y': {
-        description: 'With facet: give each panel its own value range',
-      },
+      'facet-free-y': SHARED_DIRECTIVES.facetFreeY,
       widths: {
         description:
           "Marimekko: each row's first number is its column width (42% or a size); needs a stack block",
       },
       'no-value': { description: 'Hide value labels atop each bar' },
-      marker: {
-        description:
-          'Dashed line at a value (marker 50 Target); indented under a row, at its category',
-      },
-      band: { description: 'Shaded value range (band 40..60 Normal range)' },
-      note: {
-        description:
-          'Indented under a row: write beside that datum (note Frankfurt opens; several series: note APAC …)',
-      },
-      mean: {
-        description: 'Dashed line at the mean of each series, labelled',
-      },
-      median: {
-        description: 'Dotted line at the median of each series, labelled',
-      },
+      marker: SHARED_DIRECTIVES.marker,
+      band: SHARED_DIRECTIVES.band,
+      note: SHARED_DIRECTIVES.note,
+      mean: SHARED_DIRECTIVES.mean,
+      median: SHARED_DIRECTIVES.median,
       target: {
         description:
           'Line at a goal; bars that reach it stay lit (target 100, target 5 below, target 100 green)',
@@ -237,11 +278,8 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
         description:
           'Sort largest first and add a cumulative-percent line on a right 0–100% axis',
       },
-      trend: {
-        description:
-          'Least-squares trend line per series, labelled with its slope per step',
-      },
-      'no-notes': { description: 'Hide every note' },
+      trend: SHARED_DIRECTIVES.trend,
+      'no-notes': SHARED_DIRECTIVES.noNotes,
       color: { description: 'Bar color override' },
       highlight: {
         description:
@@ -252,13 +290,10 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
   [
     'line',
     withGlobals({
-      format: {
-        description:
-          'Number format: currency USD, percent 1, compact, or a quoted pattern',
-      },
-      unit: { description: 'What the numbers count (unit ms)' },
-      locale: { description: 'Separators and currency style (locale de-DE)' },
-      'no-legend': { description: 'Hide the legend' },
+      format: SHARED_DIRECTIVES.format,
+      unit: SHARED_DIRECTIVES.unit,
+      locale: SHARED_DIRECTIVES.locale,
+      'no-legend': SHARED_DIRECTIVES.noLegend,
       series: { description: 'Series name(s)' },
       stack: {
         description:
@@ -270,9 +305,7 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
         description:
           'Small multiples: one panel per series, the others in grey behind it',
       },
-      'facet-free-y': {
-        description: 'With facet: give each panel its own value range',
-      },
+      'facet-free-y': SHARED_DIRECTIVES.facetFreeY,
       'no-context': {
         description: 'With facet: draw no grey lines for the other series',
       },
@@ -288,28 +321,16 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
         description:
           'On a time axis, keep the line joined across long gaps (no break)',
       },
-      'x-axis': { description: 'X-axis title (x-axis Region)' },
-      'y-axis': {
-        description: 'Y-axis line: title, range, log (y-axis Revenue 0..)',
-      },
+      'x-axis': SHARED_DIRECTIVES.xAxis,
+      'y-axis': SHARED_DIRECTIVES.yAxis,
       'y-right-axis': {
         description: 'Right y-axis line (dual-axis; group series beneath it)',
       },
       'no-value': { description: 'Hide value labels at each point' },
-      marker: {
-        description:
-          'Dashed line at a value (marker 50 Target); indented under a row, at its category',
-      },
-      note: {
-        description:
-          'Indented under a row: write beside that datum (note Frankfurt opens; several series: note APAC …)',
-      },
-      mean: {
-        description: 'Dashed line at the mean of each series, labelled',
-      },
-      median: {
-        description: 'Dotted line at the median of each series, labelled',
-      },
+      marker: SHARED_DIRECTIVES.marker,
+      note: SHARED_DIRECTIVES.note,
+      mean: SHARED_DIRECTIVES.mean,
+      median: SHARED_DIRECTIVES.median,
       target: {
         description:
           'Line at a goal; points that reach it are filled (target 100, target 5 below, target 100 green)',
@@ -325,11 +346,8 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
       'no-extremes': {
         description: 'Hide the high and low marked on each series by default',
       },
-      trend: {
-        description:
-          'Least-squares trend line per series, labelled with its slope per step',
-      },
-      'no-notes': { description: 'Hide every note' },
+      trend: SHARED_DIRECTIVES.trend,
+      'no-notes': SHARED_DIRECTIVES.noNotes,
       band: {
         description:
           'Shaded value range (band 40..60 Normal range), or between two series (band Forecast Low High)',
@@ -343,12 +361,9 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
   [
     'pie',
     withGlobals({
-      format: {
-        description:
-          'Number format: currency USD, percent 1, compact, or a quoted pattern',
-      },
-      unit: { description: 'What the numbers count (unit ms)' },
-      locale: { description: 'Separators and currency style (locale de-DE)' },
+      format: SHARED_DIRECTIVES.format,
+      unit: SHARED_DIRECTIVES.unit,
+      locale: SHARED_DIRECTIVES.locale,
       hole: {
         description:
           'Doughnut ring (optional ratio 0–0.9); shows the total in center',
@@ -365,9 +380,9 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
       'other-below': {
         description: 'Merge slices under N% into one "Other" (other-below 5%)',
       },
-      'no-name': { description: 'Hide name from segment labels' },
-      'no-value': { description: 'Hide value from segment labels' },
-      'no-percent': { description: 'Hide percent from segment labels' },
+      'no-name': SHARED_DIRECTIVES.noName,
+      'no-value': SHARED_DIRECTIVES.noValue,
+      'no-percent': SHARED_DIRECTIVES.noPercent,
       highlight: {
         description: 'Indented under a slice row: keep it and recede the rest',
       },
@@ -376,27 +391,21 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
   [
     'polar-area',
     withGlobals({
-      format: {
-        description:
-          'Number format: currency USD, percent 1, compact, or a quoted pattern',
-      },
-      unit: { description: 'What the numbers count (unit ms)' },
-      locale: { description: 'Separators and currency style (locale de-DE)' },
-      'no-name': { description: 'Hide name from segment labels' },
-      'no-value': { description: 'Hide value from segment labels' },
-      'no-percent': { description: 'Hide percent from segment labels' },
+      format: SHARED_DIRECTIVES.format,
+      unit: SHARED_DIRECTIVES.unit,
+      locale: SHARED_DIRECTIVES.locale,
+      'no-name': SHARED_DIRECTIVES.noName,
+      'no-value': SHARED_DIRECTIVES.noValue,
+      'no-percent': SHARED_DIRECTIVES.noPercent,
     }),
   ],
   [
     'radar',
     withGlobals({
-      format: {
-        description:
-          'Number format: currency USD, percent 1, compact, or a quoted pattern',
-      },
-      unit: { description: 'What the numbers count (unit ms)' },
-      locale: { description: 'Separators and currency style (locale de-DE)' },
-      'no-legend': { description: 'Hide the legend' },
+      format: SHARED_DIRECTIVES.format,
+      unit: SHARED_DIRECTIVES.unit,
+      locale: SHARED_DIRECTIVES.locale,
+      'no-legend': SHARED_DIRECTIVES.noLegend,
       'no-value': { description: 'Hide value labels at each vertex' },
     }),
   ],
@@ -405,20 +414,13 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
   [
     'scatter',
     withGlobals({
-      format: {
-        description:
-          'Number format: currency USD, percent 1, compact, or a quoted pattern',
-      },
-      unit: { description: 'What the numbers count (unit ms)' },
-      locale: { description: 'Separators and currency style (locale de-DE)' },
-      'no-legend': { description: 'Hide the legend' },
+      format: SHARED_DIRECTIVES.format,
+      unit: SHARED_DIRECTIVES.unit,
+      locale: SHARED_DIRECTIVES.locale,
+      'no-legend': SHARED_DIRECTIVES.noLegend,
       'no-name': { description: 'Hide point labels' },
-      'x-axis': {
-        description: 'X-axis line: title, range, log (x-axis Crew 1..1000 log)',
-      },
-      'y-axis': {
-        description: 'Y-axis line: title, range, log (y-axis Revenue 0..)',
-      },
+      'x-axis': SHARED_DIRECTIVES.xAxisLine,
+      'y-axis': SHARED_DIRECTIVES.yAxis,
       'size-label': { description: 'Size axis label' },
       connect: {
         description: 'Join the points in row order, with an arrow at the end',
@@ -443,7 +445,7 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
         description:
           'Indented under a point: ring it and write beside it (note Port opens)',
       },
-      'no-notes': { description: 'Hide every note' },
+      'no-notes': SHARED_DIRECTIVES.noNotes,
     }),
   ],
   [
@@ -453,9 +455,9 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
         description:
           'Number format for the values on the x axis: currency USD, percent 1, compact',
       },
-      unit: { description: 'Text after every value (unit ms)' },
-      locale: { description: 'Separators and currency style (locale de-DE)' },
-      'no-legend': { description: 'Hide the legend' },
+      unit: SHARED_DIRECTIVES.unitSuffix,
+      locale: SHARED_DIRECTIVES.locale,
+      'no-legend': SHARED_DIRECTIVES.noLegend,
       'x-axis': {
         description:
           'X-axis line: title and range; values outside the range are not counted (x-axis Minutes 0..60)',
@@ -487,12 +489,9 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
   [
     'heatmap',
     withGlobals({
-      format: {
-        description:
-          'Number format: currency USD, percent 1, compact, or a quoted pattern',
-      },
-      unit: { description: 'What the numbers count (unit ms)' },
-      locale: { description: 'Separators and currency style (locale de-DE)' },
+      format: SHARED_DIRECTIVES.format,
+      unit: SHARED_DIRECTIVES.unit,
+      locale: SHARED_DIRECTIVES.locale,
       columns: { description: 'Column labels (required)' },
       'no-value': { description: 'Hide cell value text' },
       scale: {
@@ -508,12 +507,9 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
     // named node's whole upstream+downstream flow closure and recedes the rest;
     // `dim` recedes exactly the named nodes. Mutually exclusive, last-one-wins.
     withGlobals({
-      format: {
-        description:
-          'Number format: currency USD, percent 1, compact, or a quoted pattern',
-      },
-      unit: { description: 'What the numbers count (unit ms)' },
-      locale: { description: 'Separators and currency style (locale de-DE)' },
+      format: SHARED_DIRECTIVES.format,
+      unit: SHARED_DIRECTIVES.unit,
+      locale: SHARED_DIRECTIVES.locale,
       'no-value': { description: 'Hide the value beside each node name' },
       period: {
         description:
@@ -536,8 +532,8 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
         description:
           'Number format for the values: currency USD, percent 1, compact',
       },
-      unit: { description: 'Text after every value (unit ms)' },
-      locale: { description: 'Separators and currency style (locale de-DE)' },
+      unit: SHARED_DIRECTIVES.unitSuffix,
+      locale: SHARED_DIRECTIVES.locale,
       'x-axis': { description: 'Title for the groups (x-axis Team)' },
       'y-axis': {
         description: 'Value axis: title, range, log (y-axis Days 0..30)',
@@ -554,12 +550,9 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
   [
     'funnel',
     withGlobals({
-      format: {
-        description:
-          'Number format: currency USD, percent 1, compact, or a quoted pattern',
-      },
-      unit: { description: 'What the numbers count (unit ms)' },
-      locale: { description: 'Separators and currency style (locale de-DE)' },
+      format: SHARED_DIRECTIVES.format,
+      unit: SHARED_DIRECTIVES.unit,
+      locale: SHARED_DIRECTIVES.locale,
       'no-name': { description: 'Hide left-side stage names' },
       'no-value': { description: 'Hide in-band values' },
       'no-percent': { description: 'Hide right-side conversion percentages' },
@@ -568,19 +561,12 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
   [
     'function',
     withGlobals({
-      format: {
-        description:
-          'Number format: currency USD, percent 1, compact, or a quoted pattern',
-      },
-      unit: { description: 'What the numbers count (unit ms)' },
-      locale: { description: 'Separators and currency style (locale de-DE)' },
-      'no-legend': { description: 'Hide the legend' },
-      'x-axis': {
-        description: 'X-axis line: title, range, log (x-axis Crew 1..1000 log)',
-      },
-      'y-axis': {
-        description: 'Y-axis line: title, range, log (y-axis Revenue 0..)',
-      },
+      format: SHARED_DIRECTIVES.format,
+      unit: SHARED_DIRECTIVES.unit,
+      locale: SHARED_DIRECTIVES.locale,
+      'no-legend': SHARED_DIRECTIVES.noLegend,
+      'x-axis': SHARED_DIRECTIVES.xAxisLine,
+      'y-axis': SHARED_DIRECTIVES.yAxis,
       fill: {
         description: 'Shade the area below each curve (translucent tint)',
       },
@@ -591,12 +577,9 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
   [
     'slope',
     withGlobals({
-      format: {
-        description:
-          'Number format: currency USD, percent 1, compact, or a quoted pattern',
-      },
-      unit: { description: 'What the numbers count (unit ms)' },
-      locale: { description: 'Separators and currency style (locale de-DE)' },
+      format: SHARED_DIRECTIVES.format,
+      unit: SHARED_DIRECTIVES.unit,
+      locale: SHARED_DIRECTIVES.locale,
       'y-axis': { description: 'Vertical range and scale (y-axis 0..100 log)' },
       highlight: {
         description: 'Indented under a series row: keep it and recede the rest',
@@ -604,12 +587,12 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
       marker: {
         description: 'Dashed line at a value (marker 50 Target)',
       },
-      band: { description: 'Shaded value range (band 40..60 Normal range)' },
+      band: SHARED_DIRECTIVES.band,
       note: {
         description:
           'Indented under a series row: ring it at a period (note 2025 Overtakes Go)',
       },
-      'no-notes': { description: 'Hide every note' },
+      'no-notes': SHARED_DIRECTIVES.noNotes,
       rank: {
         description:
           'Values are positions (1 = first): a bump chart with one row per position',
@@ -643,9 +626,9 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
   [
     'timeline',
     withGlobals({
-      'no-legend': { description: 'Hide the legend' },
+      'no-legend': SHARED_DIRECTIVES.noLegend,
       ...DATE_DIRECTIVES,
-      'active-tag': { description: 'Active tag group name' },
+      'active-tag': SHARED_DIRECTIVES.activeTag,
     }),
   ],
   [
@@ -662,7 +645,7 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
       'no-box': {
         description: 'Card-less label/rule/description style (slides)',
       },
-      'no-legend': { description: 'Hide the tag legend' },
+      'no-legend': SHARED_DIRECTIVES.noTagLegend,
       now: {
         description:
           'Pin on the spine, captioned with its date — today (bare) or a pinned date (now 2026-07-20); a trailing color recolors it (now blue)',
@@ -671,7 +654,7 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
         description:
           'Date prefix for a not-yet-scheduled future event (e.g. "TBD Console Port")',
       },
-      'active-tag': { description: 'Active tag group name' },
+      'active-tag': SHARED_DIRECTIVES.activeTag,
     }),
   ],
   [
@@ -692,8 +675,8 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
       female: { description: 'Female figure' },
       front: { description: 'Front view (default)' },
       back: { description: 'Back view (naming front and back draws both)' },
-      'no-legend': { description: 'Hide the tag legend' },
-      'active-tag': { description: 'Active tag group name' },
+      'no-legend': SHARED_DIRECTIVES.noTagLegend,
+      'active-tag': SHARED_DIRECTIVES.activeTag,
     }),
   ],
   [
@@ -708,13 +691,13 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
   [
     'sequence',
     withGlobals({
-      'no-legend': { description: 'Hide the legend' },
+      'no-legend': SHARED_DIRECTIVES.noLegend,
       activations: {
         description: 'Show activation bars',
         values: ['on', 'off'],
       },
       autonumber: { description: 'Number messages in source order' },
-      'active-tag': { description: 'Active tag group name' },
+      'active-tag': SHARED_DIRECTIVES.activeTag,
     }),
   ],
   [
@@ -722,27 +705,27 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
     // Spec §5 §4.6: direction-lr, fill family, no-notes. The phantom
     // `orientation-vertical` (never implemented) was deleted in decision #48.
     withGlobals({
-      'direction-lr': { description: 'Switch to left-to-right layout' },
-      'direction-tb': { description: 'Top-to-bottom layout (the default)' },
+      'direction-lr': SHARED_DIRECTIVES.directionLr,
+      'direction-tb': SHARED_DIRECTIVES.directionTbDefault,
       'no-notes': { description: 'Suppress all node note boxes' },
     }),
   ],
   [
     'class',
     withGlobals({
-      'no-legend': { description: 'Hide the legend' },
+      'no-legend': SHARED_DIRECTIVES.noLegend,
     }),
   ],
   [
     'er',
     // Spec §9 §8.5: notation (chen/crow), active-tag.
     withGlobals({
-      'no-legend': { description: 'Hide the legend' },
+      'no-legend': SHARED_DIRECTIVES.noLegend,
       notation: {
         description: 'ER notation style',
         values: ['chen', 'crow'],
       },
-      'active-tag': { description: 'Active tag group name' },
+      'active-tag': SHARED_DIRECTIVES.activeTag,
     }),
   ],
   [
@@ -750,13 +733,13 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
     // Spec §7 §6.5: direction-tb, sub-node-label, show-sub-node-count,
     // hide, active-tag, focus. fill family via FILL_FAMILY_CAPABLE.
     withGlobals({
-      'no-legend': { description: 'Hide the legend' },
-      'direction-tb': { description: 'Top-to-bottom layout (the default)' },
-      'direction-lr': { description: 'Switch to left-to-right layout' },
+      'no-legend': SHARED_DIRECTIVES.noLegend,
+      'direction-tb': SHARED_DIRECTIVES.directionTbDefault,
+      'direction-lr': SHARED_DIRECTIVES.directionLr,
       'sub-node-label': { description: 'Label for sub-nodes' },
       'show-sub-node-count': { description: 'Show sub-node counts' },
-      hide: { description: 'Hide tag:value pairs' },
-      'active-tag': { description: 'Active tag group name' },
+      hide: SHARED_DIRECTIVES.hide,
+      'active-tag': SHARED_DIRECTIVES.activeTag,
       focus: {
         description: 'Re-root to a person or team subtree (focus Name)',
       },
@@ -767,8 +750,8 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
     // Spec §32: sex-as-color + tag legend; active-tag. Fill family via
     // FILL_FAMILY_CAPABLE.
     withGlobals({
-      'no-legend': { description: 'Hide the legend' },
-      'active-tag': { description: 'Active tag group name' },
+      'no-legend': SHARED_DIRECTIVES.noLegend,
+      'active-tag': SHARED_DIRECTIVES.activeTag,
       highlight: {
         description:
           'Dim everyone outside a person’s bloodline (highlight Name)',
@@ -785,16 +768,16 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
     'kanban',
     // Spec §11 §10.4: hide, active-tag.
     withGlobals({
-      'no-legend': { description: 'Hide the legend' },
-      hide: { description: 'Hide tag:value pairs' },
-      'active-tag': { description: 'Active tag group name' },
+      'no-legend': SHARED_DIRECTIVES.noLegend,
+      hide: SHARED_DIRECTIVES.hide,
+      'active-tag': SHARED_DIRECTIVES.activeTag,
     }),
   ],
   [
     'swot',
     withGlobals({
-      'no-legend': { description: 'Hide the legend' },
-      'active-tag': { description: 'Active tag group name' },
+      'no-legend': SHARED_DIRECTIVES.noLegend,
+      'active-tag': SHARED_DIRECTIVES.activeTag,
       'x-axis': {
         description: 'Column labels (default: Helpful, Harmful)',
       },
@@ -814,8 +797,8 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
     // #1873: tag groups (jurisdiction first) + the fill family via
     // FILL_FAMILY_CAPABLE.
     withGlobals({
-      'no-legend': { description: 'Hide the legend' },
-      'active-tag': { description: 'Active tag group name' },
+      'no-legend': SHARED_DIRECTIVES.noLegend,
+      'active-tag': SHARED_DIRECTIVES.activeTag,
     }),
   ],
   [
@@ -885,12 +868,9 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
       'orientation-horizontal': {
         description: 'Steps down the left, values across',
       },
-      format: {
-        description:
-          'Number format: currency USD, percent 1, compact, or a quoted pattern',
-      },
-      unit: { description: 'What the numbers count (unit $k)' },
-      locale: { description: 'Separators and currency style (locale de-DE)' },
+      format: SHARED_DIRECTIVES.format,
+      unit: SHARED_DIRECTIVES.unitMoney,
+      locale: SHARED_DIRECTIVES.locale,
     }),
   ],
   [
@@ -913,12 +893,9 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
         values: ['direction', 'direction down'],
       },
       'x-axis': { description: 'Value range and scale (x-axis 40..100 log)' },
-      format: {
-        description:
-          'Number format: currency USD, percent 1, compact, or a quoted pattern',
-      },
-      unit: { description: 'What the numbers count (unit $k)' },
-      locale: { description: 'Separators and currency style (locale de-DE)' },
+      format: SHARED_DIRECTIVES.format,
+      unit: SHARED_DIRECTIVES.unitMoney,
+      locale: SHARED_DIRECTIVES.locale,
     }),
   ],
   // RACI / RASCI / DACI — one chart type (`raci`); the variant (RACI, RASCI,
@@ -926,7 +903,7 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
   [
     'raci',
     withGlobals({
-      'no-legend': { description: 'Hide the legend' },
+      'no-legend': SHARED_DIRECTIVES.noLegend,
       roles: {
         description:
           'Declare role column order (inline `roles A, B, C` or indented block with per-role pipe metadata)',
@@ -938,10 +915,10 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
     'c4',
     // Spec §8 §7.7: direction booleans, active-tag, level (#2328).
     withGlobals({
-      'no-legend': { description: 'Hide the legend' },
-      'direction-tb': { description: 'Top-to-bottom layout (the default)' },
-      'direction-lr': { description: 'Switch to left-to-right layout' },
-      'active-tag': { description: 'Active tag group name' },
+      'no-legend': SHARED_DIRECTIVES.noLegend,
+      'direction-tb': SHARED_DIRECTIVES.directionTbDefault,
+      'direction-lr': SHARED_DIRECTIVES.directionLr,
+      'active-tag': SHARED_DIRECTIVES.activeTag,
       level: {
         description:
           'Level a static render draws: context, containers of <System>, components of <Container>, deployment',
@@ -953,28 +930,28 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
     // Spec §6 §5.6: direction booleans, fill family, no-notes, active-tag
     // (decision #48 — state gained the standard tag system).
     withGlobals({
-      'no-legend': { description: 'Hide the legend' },
-      'direction-tb': { description: 'Switch to top-to-bottom layout' },
-      'direction-lr': { description: 'Left-to-right layout (the default)' },
+      'no-legend': SHARED_DIRECTIVES.noLegend,
+      'direction-tb': SHARED_DIRECTIVES.directionTb,
+      'direction-lr': SHARED_DIRECTIVES.directionLrDefault,
       'no-notes': { description: 'Suppress all state note boxes' },
-      'active-tag': { description: 'Active tag group name' },
+      'active-tag': SHARED_DIRECTIVES.activeTag,
     }),
   ],
   [
     'sitemap',
     withGlobals({
-      'no-legend': { description: 'Hide the legend' },
+      'no-legend': SHARED_DIRECTIVES.noLegend,
       'direction-tb': { description: 'Top-down page tree (the default)' },
       'direction-lr': { description: 'Lay the page tree on its side' },
-      'active-tag': { description: 'Active tag group name' },
+      'active-tag': SHARED_DIRECTIVES.activeTag,
     }),
   ],
   [
     'infra',
     withGlobals({
-      'no-legend': { description: 'Hide the legend' },
-      'direction-tb': { description: 'Switch to top-to-bottom layout' },
-      'direction-lr': { description: 'Left-to-right layout (the default)' },
+      'no-legend': SHARED_DIRECTIVES.noLegend,
+      'direction-tb': SHARED_DIRECTIVES.directionTb,
+      'direction-lr': SHARED_DIRECTIVES.directionLrDefault,
       animate: { description: 'Enable traffic animation' },
       'default-latency-ms': { description: 'Default latency for all nodes' },
       'default-uptime': { description: 'Default uptime for all nodes' },
@@ -982,13 +959,13 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
       'slo-availability': { description: 'SLO availability target (0-1)' },
       'slo-p90-latency-ms': { description: 'SLO p90 latency target in ms' },
       'slo-warning-margin': { description: 'SLO warning margin percentage' },
-      'active-tag': { description: 'Active tag group name' },
+      'active-tag': SHARED_DIRECTIVES.activeTag,
     }),
   ],
   [
     'pert',
     withGlobals({
-      'no-legend': { description: 'Hide the legend' },
+      'no-legend': SHARED_DIRECTIVES.noLegend,
       ...DATE_DIRECTIVES,
       'time-unit': {
         description: 'Time unit for activity durations (sp = sprints)',
@@ -1000,8 +977,8 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
       },
       // Canonical direction booleans (§1.9); key+value `direction LR|TB`
       // parses as legacy but is no longer offered.
-      'direction-tb': { description: 'Switch to top-to-bottom layout' },
-      'direction-lr': { description: 'Left-to-right layout (the default)' },
+      'direction-tb': SHARED_DIRECTIVES.directionTb,
+      'direction-lr': SHARED_DIRECTIVES.directionLrDefault,
       'node-detail': {
         description: 'Node visual density',
         values: ['compact', 'full'],
@@ -1016,17 +993,17 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
       },
       'start-date': { description: 'Project start date (YYYY-MM-DD or now)' },
       'end-date': { description: 'Project end date (YYYY-MM-DD)' },
-      'sprint-length': { description: 'Sprint duration (e.g. 2w)' },
-      'sprint-number': { description: 'Starting sprint number' },
-      'sprint-start': { description: 'Sprint start date (YYYY-MM-DD)' },
-      'active-tag': { description: 'Active tag group name' },
+      'sprint-length': SHARED_DIRECTIVES.sprintLength,
+      'sprint-number': SHARED_DIRECTIVES.sprintNumber,
+      'sprint-start': SHARED_DIRECTIVES.sprintStart,
+      'active-tag': SHARED_DIRECTIVES.activeTag,
     }),
   ],
   [
     'gantt',
     // Spec §13 §12.2 Options.
     withGlobals({
-      'no-legend': { description: 'Hide the legend' },
+      'no-legend': SHARED_DIRECTIVES.noLegend,
       ...DATE_DIRECTIVES,
       // Canonical since decision #48; bare `start` parses as a legacy alias
       // but is no longer offered.
@@ -1037,10 +1014,10 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
       sort: { description: 'Sort order', values: ['time', 'group', 'tag'] },
       'critical-path': { description: 'Show critical path' },
       'no-dependencies': { description: 'Hide dependency arrows' },
-      'sprint-length': { description: 'Sprint duration (e.g. 2w)' },
-      'sprint-number': { description: 'Starting sprint number' },
-      'sprint-start': { description: 'Sprint start date (YYYY-MM-DD)' },
-      'active-tag': { description: 'Active tag group name' },
+      'sprint-length': SHARED_DIRECTIVES.sprintLength,
+      'sprint-number': SHARED_DIRECTIVES.sprintNumber,
+      'sprint-start': SHARED_DIRECTIVES.sprintStart,
+      'active-tag': SHARED_DIRECTIVES.activeTag,
       // Legacy positive form `dependencies` — kept for back-compat. Use
       // `no-dependencies` to suppress dependency arrows in new code.
       dependencies: { description: 'Show dependencies (legacy form)' },
@@ -1049,7 +1026,7 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
   [
     'boxes-and-lines',
     withGlobals({
-      'no-legend': { description: 'Hide the legend' },
+      'no-legend': SHARED_DIRECTIVES.noLegend,
       // Canonical direction booleans (§1.9); key+value `direction LR|TB`
       // parses as legacy but is no longer offered.
       // Indented inside a `[Group]` it sets that group's axis only (#2001).
@@ -1062,8 +1039,8 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
       },
       'same-rank': { description: 'Put boxes on one rank: same-rank A, B' },
       order: { description: 'Order boxes that share a rank: order A, B' },
-      'active-tag': { description: 'Active tag group name' },
-      hide: { description: 'Hide tag:value pairs' },
+      'active-tag': SHARED_DIRECTIVES.activeTag,
+      hide: SHARED_DIRECTIVES.hide,
       heat: {
         description:
           'Label for the value→colour ramp, with an optional trailing [low] [high] color pair (pairs with the `heat:` key)',
@@ -1085,7 +1062,7 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
         description:
           'Declare a pool (BPMN participant); indent its lanes under it — no lanes = an outside party',
       },
-      'active-tag': { description: 'Active tag group name' },
+      'active-tag': SHARED_DIRECTIVES.activeTag,
     }),
   ],
   [
@@ -1117,8 +1094,8 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
   [
     'mindmap',
     withGlobals({
-      'no-legend': { description: 'Hide the legend' },
-      'active-tag': { description: 'Active tag group name' },
+      'no-legend': SHARED_DIRECTIVES.noLegend,
+      'active-tag': SHARED_DIRECTIVES.activeTag,
       radial: {
         description:
           'Radial layout: the root at the centre, branches around it',
@@ -1140,7 +1117,7 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
     // parse-accepted no-op). `rings` is a structural block keyword;
     // quadrant/ring/trend/color are pipe metadata that live in PIPE_METADATA.
     withGlobals({
-      'no-legend': { description: 'Hide the legend' },
+      'no-legend': SHARED_DIRECTIVES.noLegend,
       'no-blip-legend': {
         description: 'Hide the four-column blip listing beside the radar',
       },
@@ -1157,8 +1134,8 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
       },
       center: { description: 'Text in the middle of the ring (center PDCA)' },
       autonumber: { description: 'Number the steps in source order' },
-      'no-legend': { description: 'Hide the tag legend' },
-      'active-tag': { description: 'Active tag group name' },
+      'no-legend': SHARED_DIRECTIVES.noTagLegend,
+      'active-tag': SHARED_DIRECTIVES.activeTag,
     }),
   ],
   [
@@ -1167,8 +1144,8 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
     // structural keyword (like `tag` / `roles`), not a directive.
     // the fill family is added via FILL_FAMILY_CAPABLE below.
     withGlobals({
-      'no-legend': { description: 'Hide the legend' },
-      'active-tag': { description: 'Active tag group name' },
+      'no-legend': SHARED_DIRECTIVES.noLegend,
+      'active-tag': SHARED_DIRECTIVES.activeTag,
     }),
   ],
   [
@@ -1214,7 +1191,7 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
         description:
           'Keep the named nodes and what they contain; recede the rest (highlight Rum)',
       },
-      'no-legend': { description: 'Hide the legend' },
+      'no-legend': SHARED_DIRECTIVES.noLegend,
       sunburst: {
         description:
           'Render as a sunburst / hierarchical pie (concentric rings)',
@@ -1234,7 +1211,7 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
         description:
           'Grid width (columns); inferred from the widest row if omitted',
       },
-      'no-legend': { description: 'Hide the tag legend' },
+      'no-legend': SHARED_DIRECTIVES.noTagLegend,
     }),
   ],
   [
@@ -1377,7 +1354,7 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
       // `accent <color>` is a legacy alias (decision #48) — the title-line
       // trailing color token is the canonical winner-accent slot, so the
       // directive is no longer offered in completion.
-      'no-legend': { description: 'Hide the tag legend' },
+      'no-legend': SHARED_DIRECTIVES.noTagLegend,
       'no-round': { description: 'Suppress the round/column labels' },
       'single-elim': { description: 'Single-elimination format (default)' },
       'double-elim': {

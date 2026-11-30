@@ -1,0 +1,1241 @@
+bar	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
+bar	no-title	{"description":"Hide the diagram title"}
+bar	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
+bar	subtitle	{"description":"A deck line under the title"}
+bar	footnote	{"description":"Notes under the chart: text on the line, or a markdown body indented below"}
+bar	align	{"description":"Put the title, subtitle, legend and footer left, center or right","values":["left","center","right"]}
+bar	title-align	{"description":"Put the title left, center or right","values":["left","center","right"]}
+bar	subtitle-align	{"description":"Put the subtitle left, center or right","values":["left","center","right"]}
+bar	legend-align	{"description":"Put the legend left, center or right","values":["left","center","right"]}
+bar	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
+bar	legend-box	{"description":"Draw a thin box round the exported legend"}
+bar	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+bar	format	{"description":"Number format: currency USD, percent 1, compact, or a quoted pattern"}
+bar	unit	{"description":"What the numbers count (unit ms)"}
+bar	locale	{"description":"Separators and currency style (locale de-DE)"}
+bar	no-legend	{"description":"Hide the legend"}
+bar	stack	{"description":"Multi-series block header → stacked bars; `stack 100%` draws shares; `stack diverging` centres them on 0","values":["100%","diverging"]}
+bar	group	{"description":"Multi-series block header → clustered (side-by-side) bars"}
+bar	mirror	{"description":"Two-series block header → butterfly bars back to back: the first series left, the second right"}
+bar	x-axis	{"description":"X-axis title (x-axis Region)"}
+bar	y-axis	{"description":"Y-axis line: title, range, log (y-axis Revenue 0..)"}
+bar	orientation-horizontal	{"description":"Switch to horizontal bars"}
+bar	orientation-vertical	{"description":"Keep vertical bars; many names thin instead of flipping"}
+bar	sort	{"description":"Order bars by value: sort (largest first), sort asc, or sort <series>"}
+bar	lollipop	{"description":"Draw each bar as a thin stem with a dot at its value"}
+bar	facet	{"description":"Small multiples: one panel per series on a shared value axis; facet 3 sets panels per row"}
+bar	facet-free-y	{"description":"With facet: give each panel its own value range"}
+bar	widths	{"description":"Marimekko: each row's first number is its column width (42% or a size); needs a stack block"}
+bar	no-value	{"description":"Hide value labels atop each bar"}
+bar	marker	{"description":"Dashed line at a value (marker 50 Target); indented under a row, at its category"}
+bar	band	{"description":"Shaded value range (band 40..60 Normal range)"}
+bar	note	{"description":"Indented under a row: write beside that datum (note Frankfurt opens; several series: note APAC …)"}
+bar	mean	{"description":"Dashed line at the mean of each series, labelled"}
+bar	median	{"description":"Dotted line at the median of each series, labelled"}
+bar	target	{"description":"Line at a goal; bars that reach it stay lit (target 100, target 5 below, target 100 green)"}
+bar	pareto	{"description":"Sort largest first and add a cumulative-percent line on a right 0–100% axis"}
+bar	trend	{"description":"Least-squares trend line per series, labelled with its slope per step"}
+bar	no-notes	{"description":"Hide every note"}
+bar	color	{"description":"Bar color override"}
+bar	highlight	{"description":"Indented under a bar row or a stack/group series name: keep it and recede the rest"}
+bar	fill-solid	{"description":"Render shapes with full intent color instead of the default 25% tint"}
+bar	fill-outline	{"description":"No fill — theme-background shapes with the color carried by the outline"}
+bar	fill-tint	{"description":"The default 25% tint fill, spelled explicitly (overrides an earlier fill-solid/fill-outline)"}
+line	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
+line	no-title	{"description":"Hide the diagram title"}
+line	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
+line	subtitle	{"description":"A deck line under the title"}
+line	footnote	{"description":"Notes under the chart: text on the line, or a markdown body indented below"}
+line	align	{"description":"Put the title, subtitle, legend and footer left, center or right","values":["left","center","right"]}
+line	title-align	{"description":"Put the title left, center or right","values":["left","center","right"]}
+line	subtitle-align	{"description":"Put the subtitle left, center or right","values":["left","center","right"]}
+line	legend-align	{"description":"Put the legend left, center or right","values":["left","center","right"]}
+line	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
+line	legend-box	{"description":"Draw a thin box round the exported legend"}
+line	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+line	format	{"description":"Number format: currency USD, percent 1, compact, or a quoted pattern"}
+line	unit	{"description":"What the numbers count (unit ms)"}
+line	locale	{"description":"Separators and currency style (locale de-DE)"}
+line	no-legend	{"description":"Hide the legend"}
+line	series	{"description":"Series name(s)"}
+line	stack	{"description":"Multi-series block header → stacked areas; `stack 100%` draws shares of each total","values":["100%"]}
+line	fill	{"description":"Fill under the line (area chart)"}
+line	facet	{"description":"Small multiples: one panel per series, the others in grey behind it"}
+line	facet-free-y	{"description":"With facet: give each panel its own value range"}
+line	no-context	{"description":"With facet: draw no grey lines for the other series"}
+line	fill-between	{"description":"Shade between two series, two colours by which leads (fill-between Actual Plan green red)"}
+line	step	{"description":"Hold each value until the next point"}
+line	step-before	{"description":"Steps that reach each value at its own point"}
+line	join-gaps	{"description":"On a time axis, keep the line joined across long gaps (no break)"}
+line	x-axis	{"description":"X-axis title (x-axis Region)"}
+line	y-axis	{"description":"Y-axis line: title, range, log (y-axis Revenue 0..)"}
+line	y-right-axis	{"description":"Right y-axis line (dual-axis; group series beneath it)"}
+line	no-value	{"description":"Hide value labels at each point"}
+line	marker	{"description":"Dashed line at a value (marker 50 Target); indented under a row, at its category"}
+line	note	{"description":"Indented under a row: write beside that datum (note Frankfurt opens; several series: note APAC …)"}
+line	mean	{"description":"Dashed line at the mean of each series, labelled"}
+line	median	{"description":"Dotted line at the median of each series, labelled"}
+line	target	{"description":"Line at a goal; points that reach it are filled (target 100, target 5 below, target 100 green)"}
+line	moving-average	{"description":"Trailing N-point average per series, drawn over a thinner raw line (moving-average 3)"}
+line	values	{"description":"Print every point's value, not only each series' high, low and latest"}
+line	no-extremes	{"description":"Hide the high and low marked on each series by default"}
+line	trend	{"description":"Least-squares trend line per series, labelled with its slope per step"}
+line	no-notes	{"description":"Hide every note"}
+line	band	{"description":"Shaded value range (band 40..60 Normal range), or between two series (band Forecast Low High)"}
+line	highlight	{"description":"Indented under a series name in the series block: keep it and recede the rest"}
+line	fill-solid	{"description":"Render shapes with full intent color instead of the default 25% tint"}
+line	fill-outline	{"description":"No fill — theme-background shapes with the color carried by the outline"}
+line	fill-tint	{"description":"The default 25% tint fill, spelled explicitly (overrides an earlier fill-solid/fill-outline)"}
+pie	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
+pie	no-title	{"description":"Hide the diagram title"}
+pie	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
+pie	subtitle	{"description":"A deck line under the title"}
+pie	footnote	{"description":"Notes under the chart: text on the line, or a markdown body indented below"}
+pie	align	{"description":"Put the title, subtitle, legend and footer left, center or right","values":["left","center","right"]}
+pie	title-align	{"description":"Put the title left, center or right","values":["left","center","right"]}
+pie	subtitle-align	{"description":"Put the subtitle left, center or right","values":["left","center","right"]}
+pie	legend-align	{"description":"Put the legend left, center or right","values":["left","center","right"]}
+pie	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
+pie	legend-box	{"description":"Draw a thin box round the exported legend"}
+pie	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+pie	format	{"description":"Number format: currency USD, percent 1, compact, or a quoted pattern"}
+pie	unit	{"description":"What the numbers count (unit ms)"}
+pie	locale	{"description":"Separators and currency style (locale de-DE)"}
+pie	hole	{"description":"Doughnut ring (optional ratio 0–0.9); shows the total in center"}
+pie	waffle	{"description":"Draw the rows as a 10×10 grid, one cell per percent"}
+pie	no-center-total	{"description":"Hide the center total on a doughnut/hole pie"}
+pie	sort	{"description":"Order slices by value: sort (largest first) or sort asc"}
+pie	other-below	{"description":"Merge slices under N% into one \"Other\" (other-below 5%)"}
+pie	no-name	{"description":"Hide name from segment labels"}
+pie	no-value	{"description":"Hide value from segment labels"}
+pie	no-percent	{"description":"Hide percent from segment labels"}
+pie	highlight	{"description":"Indented under a slice row: keep it and recede the rest"}
+pie	fill-solid	{"description":"Render shapes with full intent color instead of the default 25% tint"}
+pie	fill-outline	{"description":"No fill — theme-background shapes with the color carried by the outline"}
+pie	fill-tint	{"description":"The default 25% tint fill, spelled explicitly (overrides an earlier fill-solid/fill-outline)"}
+polar-area	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
+polar-area	no-title	{"description":"Hide the diagram title"}
+polar-area	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
+polar-area	subtitle	{"description":"A deck line under the title"}
+polar-area	footnote	{"description":"Notes under the chart: text on the line, or a markdown body indented below"}
+polar-area	align	{"description":"Put the title, subtitle, legend and footer left, center or right","values":["left","center","right"]}
+polar-area	title-align	{"description":"Put the title left, center or right","values":["left","center","right"]}
+polar-area	subtitle-align	{"description":"Put the subtitle left, center or right","values":["left","center","right"]}
+polar-area	legend-align	{"description":"Put the legend left, center or right","values":["left","center","right"]}
+polar-area	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
+polar-area	legend-box	{"description":"Draw a thin box round the exported legend"}
+polar-area	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+polar-area	format	{"description":"Number format: currency USD, percent 1, compact, or a quoted pattern"}
+polar-area	unit	{"description":"What the numbers count (unit ms)"}
+polar-area	locale	{"description":"Separators and currency style (locale de-DE)"}
+polar-area	no-name	{"description":"Hide name from segment labels"}
+polar-area	no-value	{"description":"Hide value from segment labels"}
+polar-area	no-percent	{"description":"Hide percent from segment labels"}
+polar-area	fill-solid	{"description":"Render shapes with full intent color instead of the default 25% tint"}
+polar-area	fill-outline	{"description":"No fill — theme-background shapes with the color carried by the outline"}
+polar-area	fill-tint	{"description":"The default 25% tint fill, spelled explicitly (overrides an earlier fill-solid/fill-outline)"}
+radar	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
+radar	no-title	{"description":"Hide the diagram title"}
+radar	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
+radar	subtitle	{"description":"A deck line under the title"}
+radar	footnote	{"description":"Notes under the chart: text on the line, or a markdown body indented below"}
+radar	align	{"description":"Put the title, subtitle, legend and footer left, center or right","values":["left","center","right"]}
+radar	title-align	{"description":"Put the title left, center or right","values":["left","center","right"]}
+radar	subtitle-align	{"description":"Put the subtitle left, center or right","values":["left","center","right"]}
+radar	legend-align	{"description":"Put the legend left, center or right","values":["left","center","right"]}
+radar	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
+radar	legend-box	{"description":"Draw a thin box round the exported legend"}
+radar	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+radar	format	{"description":"Number format: currency USD, percent 1, compact, or a quoted pattern"}
+radar	unit	{"description":"What the numbers count (unit ms)"}
+radar	locale	{"description":"Separators and currency style (locale de-DE)"}
+radar	no-legend	{"description":"Hide the legend"}
+radar	no-value	{"description":"Hide value labels at each vertex"}
+radar	fill-solid	{"description":"Render shapes with full intent color instead of the default 25% tint"}
+radar	fill-outline	{"description":"No fill — theme-background shapes with the color carried by the outline"}
+radar	fill-tint	{"description":"The default 25% tint fill, spelled explicitly (overrides an earlier fill-solid/fill-outline)"}
+scatter	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
+scatter	no-title	{"description":"Hide the diagram title"}
+scatter	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
+scatter	subtitle	{"description":"A deck line under the title"}
+scatter	footnote	{"description":"Notes under the chart: text on the line, or a markdown body indented below"}
+scatter	align	{"description":"Put the title, subtitle, legend and footer left, center or right","values":["left","center","right"]}
+scatter	title-align	{"description":"Put the title left, center or right","values":["left","center","right"]}
+scatter	subtitle-align	{"description":"Put the subtitle left, center or right","values":["left","center","right"]}
+scatter	legend-align	{"description":"Put the legend left, center or right","values":["left","center","right"]}
+scatter	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
+scatter	legend-box	{"description":"Draw a thin box round the exported legend"}
+scatter	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+scatter	format	{"description":"Number format: currency USD, percent 1, compact, or a quoted pattern"}
+scatter	unit	{"description":"What the numbers count (unit ms)"}
+scatter	locale	{"description":"Separators and currency style (locale de-DE)"}
+scatter	no-legend	{"description":"Hide the legend"}
+scatter	no-name	{"description":"Hide point labels"}
+scatter	x-axis	{"description":"X-axis line: title, range, log (x-axis Crew 1..1000 log)"}
+scatter	y-axis	{"description":"Y-axis line: title, range, log (y-axis Revenue 0..)"}
+scatter	size-label	{"description":"Size axis label"}
+scatter	connect	{"description":"Join the points in row order, with an arrow at the end"}
+scatter	highlight	{"description":"Indented under a point or a [Group] header: keep it and recede the rest"}
+scatter	marker	{"description":"Dashed line at a y value, or an x value with marker x (marker 50 Target)"}
+scatter	trend	{"description":"Least-squares trend line per category, labelled with its R²"}
+scatter	band	{"description":"Shaded y range, or x range with band x (band 40..60 Normal range)"}
+scatter	note	{"description":"Indented under a point: ring it and write beside it (note Port opens)"}
+scatter	no-notes	{"description":"Hide every note"}
+scatter	fill-solid	{"description":"Render shapes with full intent color instead of the default 25% tint"}
+scatter	fill-outline	{"description":"No fill — theme-background shapes with the color carried by the outline"}
+scatter	fill-tint	{"description":"The default 25% tint fill, spelled explicitly (overrides an earlier fill-solid/fill-outline)"}
+histogram	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
+histogram	no-title	{"description":"Hide the diagram title"}
+histogram	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
+histogram	subtitle	{"description":"A deck line under the title"}
+histogram	footnote	{"description":"Notes under the chart: text on the line, or a markdown body indented below"}
+histogram	align	{"description":"Put the title, subtitle, legend and footer left, center or right","values":["left","center","right"]}
+histogram	title-align	{"description":"Put the title left, center or right","values":["left","center","right"]}
+histogram	subtitle-align	{"description":"Put the subtitle left, center or right","values":["left","center","right"]}
+histogram	legend-align	{"description":"Put the legend left, center or right","values":["left","center","right"]}
+histogram	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
+histogram	legend-box	{"description":"Draw a thin box round the exported legend"}
+histogram	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+histogram	format	{"description":"Number format for the values on the x axis: currency USD, percent 1, compact"}
+histogram	unit	{"description":"Text after every value (unit ms)"}
+histogram	locale	{"description":"Separators and currency style (locale de-DE)"}
+histogram	no-legend	{"description":"Hide the legend"}
+histogram	x-axis	{"description":"X-axis line: title and range; values outside the range are not counted (x-axis Minutes 0..60)"}
+histogram	y-axis	{"description":"Y-axis line: title, range, log (y-axis Orders)"}
+histogram	bin-width	{"description":"Exact bin width; edges fall on its multiples (bin-width 5)"}
+histogram	bins	{"description":"About N bins with round edges (bins 10)"}
+histogram	bin-start	{"description":"Where the first bin starts (bin-start 0)"}
+histogram	percent	{"description":"Y is each group's share of its values, not the count"}
+histogram	mean	{"description":"Vertical dashed line at the mean, one per group"}
+histogram	median	{"description":"Vertical dotted line at the median, one per group"}
+histogram	fill-solid	{"description":"Render shapes with full intent color instead of the default 25% tint"}
+histogram	fill-outline	{"description":"No fill — theme-background shapes with the color carried by the outline"}
+histogram	fill-tint	{"description":"The default 25% tint fill, spelled explicitly (overrides an earlier fill-solid/fill-outline)"}
+heatmap	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
+heatmap	no-title	{"description":"Hide the diagram title"}
+heatmap	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
+heatmap	subtitle	{"description":"A deck line under the title"}
+heatmap	footnote	{"description":"Notes under the chart: text on the line, or a markdown body indented below"}
+heatmap	align	{"description":"Put the title, subtitle, legend and footer left, center or right","values":["left","center","right"]}
+heatmap	title-align	{"description":"Put the title left, center or right","values":["left","center","right"]}
+heatmap	subtitle-align	{"description":"Put the subtitle left, center or right","values":["left","center","right"]}
+heatmap	legend-align	{"description":"Put the legend left, center or right","values":["left","center","right"]}
+heatmap	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
+heatmap	legend-box	{"description":"Draw a thin box round the exported legend"}
+heatmap	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+heatmap	format	{"description":"Number format: currency USD, percent 1, compact, or a quoted pattern"}
+heatmap	unit	{"description":"What the numbers count (unit ms)"}
+heatmap	locale	{"description":"Separators and currency style (locale de-DE)"}
+heatmap	columns	{"description":"Column labels (required)"}
+heatmap	no-value	{"description":"Hide cell value text"}
+heatmap	scale	{"description":"Two hues meeting at a neutral midpoint (scale diverging 0)","values":["diverging"]}
+heatmap	fill-solid	{"description":"Render shapes with full intent color instead of the default 25% tint"}
+heatmap	fill-outline	{"description":"No fill — theme-background shapes with the color carried by the outline"}
+heatmap	fill-tint	{"description":"The default 25% tint fill, spelled explicitly (overrides an earlier fill-solid/fill-outline)"}
+sankey	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
+sankey	no-title	{"description":"Hide the diagram title"}
+sankey	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
+sankey	subtitle	{"description":"A deck line under the title"}
+sankey	footnote	{"description":"Notes under the chart: text on the line, or a markdown body indented below"}
+sankey	align	{"description":"Put the title, subtitle, legend and footer left, center or right","values":["left","center","right"]}
+sankey	title-align	{"description":"Put the title left, center or right","values":["left","center","right"]}
+sankey	subtitle-align	{"description":"Put the subtitle left, center or right","values":["left","center","right"]}
+sankey	legend-align	{"description":"Put the legend left, center or right","values":["left","center","right"]}
+sankey	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
+sankey	legend-box	{"description":"Draw a thin box round the exported legend"}
+sankey	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+sankey	format	{"description":"Number format: currency USD, percent 1, compact, or a quoted pattern"}
+sankey	unit	{"description":"What the numbers count (unit ms)"}
+sankey	locale	{"description":"Separators and currency style (locale de-DE)"}
+sankey	no-value	{"description":"Hide the value beside each node name"}
+sankey	period	{"description":"Alluvial mode: name the columns, then one path row each (period Q1 Q2 Q3)"}
+sankey	highlight	{"description":"Light the named flow and recede everything else (highlight Barrel Aging)"}
+sankey	dim	{"description":"Recede the named nodes and their flows, leaving the rest untouched (dim Spoilage)"}
+boxplot	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
+boxplot	no-title	{"description":"Hide the diagram title"}
+boxplot	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
+boxplot	subtitle	{"description":"A deck line under the title"}
+boxplot	footnote	{"description":"Notes under the chart: text on the line, or a markdown body indented below"}
+boxplot	align	{"description":"Put the title, subtitle, legend and footer left, center or right","values":["left","center","right"]}
+boxplot	title-align	{"description":"Put the title left, center or right","values":["left","center","right"]}
+boxplot	subtitle-align	{"description":"Put the subtitle left, center or right","values":["left","center","right"]}
+boxplot	legend-align	{"description":"Put the legend left, center or right","values":["left","center","right"]}
+boxplot	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
+boxplot	legend-box	{"description":"Draw a thin box round the exported legend"}
+boxplot	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+boxplot	format	{"description":"Number format for the values: currency USD, percent 1, compact"}
+boxplot	unit	{"description":"Text after every value (unit ms)"}
+boxplot	locale	{"description":"Separators and currency style (locale de-DE)"}
+boxplot	x-axis	{"description":"Title for the groups (x-axis Team)"}
+boxplot	y-axis	{"description":"Value axis: title, range, log (y-axis Days 0..30)"}
+boxplot	points	{"description":"Every value as a dot beside its box"}
+boxplot	mean	{"description":"A hollow diamond at each group’s mean"}
+boxplot	orientation-horizontal	{"description":"Groups down the left, values across"}
+boxplot	fill-solid	{"description":"Render shapes with full intent color instead of the default 25% tint"}
+boxplot	fill-outline	{"description":"No fill — theme-background shapes with the color carried by the outline"}
+boxplot	fill-tint	{"description":"The default 25% tint fill, spelled explicitly (overrides an earlier fill-solid/fill-outline)"}
+funnel	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
+funnel	no-title	{"description":"Hide the diagram title"}
+funnel	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
+funnel	subtitle	{"description":"A deck line under the title"}
+funnel	footnote	{"description":"Notes under the chart: text on the line, or a markdown body indented below"}
+funnel	align	{"description":"Put the title, subtitle, legend and footer left, center or right","values":["left","center","right"]}
+funnel	title-align	{"description":"Put the title left, center or right","values":["left","center","right"]}
+funnel	subtitle-align	{"description":"Put the subtitle left, center or right","values":["left","center","right"]}
+funnel	legend-align	{"description":"Put the legend left, center or right","values":["left","center","right"]}
+funnel	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
+funnel	legend-box	{"description":"Draw a thin box round the exported legend"}
+funnel	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+funnel	format	{"description":"Number format: currency USD, percent 1, compact, or a quoted pattern"}
+funnel	unit	{"description":"What the numbers count (unit ms)"}
+funnel	locale	{"description":"Separators and currency style (locale de-DE)"}
+funnel	no-name	{"description":"Hide left-side stage names"}
+funnel	no-value	{"description":"Hide in-band values"}
+funnel	no-percent	{"description":"Hide right-side conversion percentages"}
+funnel	fill-solid	{"description":"Render shapes with full intent color instead of the default 25% tint"}
+funnel	fill-outline	{"description":"No fill — theme-background shapes with the color carried by the outline"}
+funnel	fill-tint	{"description":"The default 25% tint fill, spelled explicitly (overrides an earlier fill-solid/fill-outline)"}
+function	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
+function	no-title	{"description":"Hide the diagram title"}
+function	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
+function	subtitle	{"description":"A deck line under the title"}
+function	footnote	{"description":"Notes under the chart: text on the line, or a markdown body indented below"}
+function	align	{"description":"Put the title, subtitle, legend and footer left, center or right","values":["left","center","right"]}
+function	title-align	{"description":"Put the title left, center or right","values":["left","center","right"]}
+function	subtitle-align	{"description":"Put the subtitle left, center or right","values":["left","center","right"]}
+function	legend-align	{"description":"Put the legend left, center or right","values":["left","center","right"]}
+function	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
+function	legend-box	{"description":"Draw a thin box round the exported legend"}
+function	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+function	format	{"description":"Number format: currency USD, percent 1, compact, or a quoted pattern"}
+function	unit	{"description":"What the numbers count (unit ms)"}
+function	locale	{"description":"Separators and currency style (locale de-DE)"}
+function	no-legend	{"description":"Hide the legend"}
+function	x-axis	{"description":"X-axis line: title, range, log (x-axis Crew 1..1000 log)"}
+function	y-axis	{"description":"Y-axis line: title, range, log (y-axis Revenue 0..)"}
+function	fill	{"description":"Shade the area below each curve (translucent tint)"}
+slope	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
+slope	no-title	{"description":"Hide the diagram title"}
+slope	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
+slope	subtitle	{"description":"A deck line under the title"}
+slope	footnote	{"description":"Notes under the chart: text on the line, or a markdown body indented below"}
+slope	align	{"description":"Put the title, subtitle, legend and footer left, center or right","values":["left","center","right"]}
+slope	title-align	{"description":"Put the title left, center or right","values":["left","center","right"]}
+slope	subtitle-align	{"description":"Put the subtitle left, center or right","values":["left","center","right"]}
+slope	legend-align	{"description":"Put the legend left, center or right","values":["left","center","right"]}
+slope	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
+slope	legend-box	{"description":"Draw a thin box round the exported legend"}
+slope	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+slope	format	{"description":"Number format: currency USD, percent 1, compact, or a quoted pattern"}
+slope	unit	{"description":"What the numbers count (unit ms)"}
+slope	locale	{"description":"Separators and currency style (locale de-DE)"}
+slope	y-axis	{"description":"Vertical range and scale (y-axis 0..100 log)"}
+slope	highlight	{"description":"Indented under a series row: keep it and recede the rest"}
+slope	marker	{"description":"Dashed line at a value (marker 50 Target)"}
+slope	band	{"description":"Shaded value range (band 40..60 Normal range)"}
+slope	note	{"description":"Indented under a series row: ring it at a period (note 2025 Overtakes Go)"}
+slope	no-notes	{"description":"Hide every note"}
+slope	rank	{"description":"Values are positions (1 = first): a bump chart with one row per position"}
+wordcloud	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
+wordcloud	no-title	{"description":"Hide the diagram title"}
+wordcloud	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
+wordcloud	subtitle	{"description":"A deck line under the title"}
+wordcloud	footnote	{"description":"Notes under the chart: text on the line, or a markdown body indented below"}
+wordcloud	align	{"description":"Put the title, subtitle, legend and footer left, center or right","values":["left","center","right"]}
+wordcloud	title-align	{"description":"Put the title left, center or right","values":["left","center","right"]}
+wordcloud	subtitle-align	{"description":"Put the subtitle left, center or right","values":["left","center","right"]}
+wordcloud	legend-align	{"description":"Put the legend left, center or right","values":["left","center","right"]}
+wordcloud	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
+wordcloud	legend-box	{"description":"Draw a thin box round the exported legend"}
+wordcloud	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+wordcloud	rotate	{"description":"Word rotation","values":["none","mixed","angled"]}
+wordcloud	max	{"description":"Maximum word count"}
+wordcloud	size	{"description":"Font size range (min, max)"}
+arc	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
+arc	no-title	{"description":"Hide the diagram title"}
+arc	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
+arc	subtitle	{"description":"A deck line under the title"}
+arc	footnote	{"description":"Notes under the chart: text on the line, or a markdown body indented below"}
+arc	align	{"description":"Put the title, subtitle, legend and footer left, center or right","values":["left","center","right"]}
+arc	title-align	{"description":"Put the title left, center or right","values":["left","center","right"]}
+arc	subtitle-align	{"description":"Put the subtitle left, center or right","values":["left","center","right"]}
+arc	legend-align	{"description":"Put the legend left, center or right","values":["left","center","right"]}
+arc	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
+arc	legend-box	{"description":"Draw a thin box round the exported legend"}
+arc	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+arc	order	{"description":"Node ordering","values":["appearance","name","group","degree"]}
+arc	layout	{"description":"Arcs on a line, or chord ribbons on a ring","values":["arc","chord"]}
+arc	fill-solid	{"description":"Render shapes with full intent color instead of the default 25% tint"}
+arc	fill-outline	{"description":"No fill — theme-background shapes with the color carried by the outline"}
+arc	fill-tint	{"description":"The default 25% tint fill, spelled explicitly (overrides an earlier fill-solid/fill-outline)"}
+timeline	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
+timeline	no-title	{"description":"Hide the diagram title"}
+timeline	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
+timeline	subtitle	{"description":"A deck line under the title"}
+timeline	footnote	{"description":"Notes under the chart: text on the line, or a markdown body indented below"}
+timeline	align	{"description":"Put the title, subtitle, legend and footer left, center or right","values":["left","center","right"]}
+timeline	title-align	{"description":"Put the title left, center or right","values":["left","center","right"]}
+timeline	subtitle-align	{"description":"Put the subtitle left, center or right","values":["left","center","right"]}
+timeline	legend-align	{"description":"Put the legend left, center or right","values":["left","center","right"]}
+timeline	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
+timeline	legend-box	{"description":"Draw a thin box round the exported legend"}
+timeline	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+timeline	no-legend	{"description":"Hide the legend"}
+timeline	year	{"description":"Base year for bare month-day dates (e.g. `year 2026`); makes the diagram reproducible"}
+timeline	date-order	{"description":"How numeric slash/dash dates read: mdy (US, default) or dmy (day-first)","values":["mdy","dmy"]}
+timeline	no-current-year	{"description":"Treat a fully-bare date (no year anywhere) as an error instead of assuming the current year"}
+timeline	active-tag	{"description":"Active tag group name"}
+timeline	fill-solid	{"description":"Render shapes with full intent color instead of the default 25% tint"}
+timeline	fill-outline	{"description":"No fill — theme-background shapes with the color carried by the outline"}
+timeline	fill-tint	{"description":"The default 25% tint fill, spelled explicitly (overrides an earlier fill-solid/fill-outline)"}
+event-line	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
+event-line	no-title	{"description":"Hide the diagram title"}
+event-line	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
+event-line	subtitle	{"description":"A deck line under the title"}
+event-line	footnote	{"description":"Notes under the chart: text on the line, or a markdown body indented below"}
+event-line	align	{"description":"Put the title, subtitle, legend and footer left, center or right","values":["left","center","right"]}
+event-line	title-align	{"description":"Put the title left, center or right","values":["left","center","right"]}
+event-line	subtitle-align	{"description":"Put the subtitle left, center or right","values":["left","center","right"]}
+event-line	legend-align	{"description":"Put the legend left, center or right","values":["left","center","right"]}
+event-line	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
+event-line	legend-box	{"description":"Draw a thin box round the exported legend"}
+event-line	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+event-line	year	{"description":"Base year for bare month-day dates (e.g. `year 2026`); makes the diagram reproducible"}
+event-line	date-order	{"description":"How numeric slash/dash dates read: mdy (US, default) or dmy (day-first)","values":["mdy","dmy"]}
+event-line	no-current-year	{"description":"Treat a fully-bare date (no year anywhere) as an error instead of assuming the current year"}
+event-line	no-scale	{"description":"Space events evenly instead of by date"}
+event-line	direction-lr	{"description":"Horizontal spine (the only mode; accepted no-op)"}
+event-line	side	{"description":"Card placement: side above | below (default alternate)"}
+event-line	no-box	{"description":"Card-less label/rule/description style (slides)"}
+event-line	no-legend	{"description":"Hide the tag legend"}
+event-line	now	{"description":"Pin on the spine, captioned with its date — today (bare) or a pinned date (now 2026-07-20); a trailing color recolors it (now blue)"}
+event-line	TBD	{"description":"Date prefix for a not-yet-scheduled future event (e.g. \"TBD Console Port\")"}
+event-line	active-tag	{"description":"Active tag group name"}
+event-line	fill-solid	{"description":"Render shapes with full intent color instead of the default 25% tint"}
+event-line	fill-outline	{"description":"No fill — theme-background shapes with the color carried by the outline"}
+event-line	fill-tint	{"description":"The default 25% tint fill, spelled explicitly (overrides an earlier fill-solid/fill-outline)"}
+venn	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
+venn	no-title	{"description":"Hide the diagram title"}
+venn	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
+venn	subtitle	{"description":"A deck line under the title"}
+venn	footnote	{"description":"Notes under the chart: text on the line, or a markdown body indented below"}
+venn	align	{"description":"Put the title, subtitle, legend and footer left, center or right","values":["left","center","right"]}
+venn	title-align	{"description":"Put the title left, center or right","values":["left","center","right"]}
+venn	subtitle-align	{"description":"Put the subtitle left, center or right","values":["left","center","right"]}
+venn	legend-align	{"description":"Put the legend left, center or right","values":["left","center","right"]}
+venn	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
+venn	legend-box	{"description":"Draw a thin box round the exported legend"}
+venn	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+venn	proportional	{"description":"Circle and overlap areas follow each line’s size: value (size: 40)"}
+venn	fill-solid	{"description":"Render shapes with full intent color instead of the default 25% tint"}
+venn	fill-outline	{"description":"No fill — theme-background shapes with the color carried by the outline"}
+venn	fill-tint	{"description":"The default 25% tint fill, spelled explicitly (overrides an earlier fill-solid/fill-outline)"}
+body	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
+body	no-title	{"description":"Hide the diagram title"}
+body	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
+body	subtitle	{"description":"A deck line under the title"}
+body	footnote	{"description":"Notes under the chart: text on the line, or a markdown body indented below"}
+body	align	{"description":"Put the title, subtitle, legend and footer left, center or right","values":["left","center","right"]}
+body	title-align	{"description":"Put the title left, center or right","values":["left","center","right"]}
+body	subtitle-align	{"description":"Put the subtitle left, center or right","values":["left","center","right"]}
+body	legend-align	{"description":"Put the legend left, center or right","values":["left","center","right"]}
+body	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
+body	legend-box	{"description":"Draw a thin box round the exported legend"}
+body	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+body	muscle	{"description":"Muscle form (default)"}
+body	skin	{"description":"Skin silhouette form"}
+body	male	{"description":"Male figure (default)"}
+body	female	{"description":"Female figure"}
+body	front	{"description":"Front view (default)"}
+body	back	{"description":"Back view (naming front and back draws both)"}
+body	no-legend	{"description":"Hide the tag legend"}
+body	active-tag	{"description":"Active tag group name"}
+body	fill-solid	{"description":"Render shapes with full intent color instead of the default 25% tint"}
+body	fill-outline	{"description":"No fill — theme-background shapes with the color carried by the outline"}
+body	fill-tint	{"description":"The default 25% tint fill, spelled explicitly (overrides an earlier fill-solid/fill-outline)"}
+quadrant	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
+quadrant	no-title	{"description":"Hide the diagram title"}
+quadrant	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
+quadrant	subtitle	{"description":"A deck line under the title"}
+quadrant	footnote	{"description":"Notes under the chart: text on the line, or a markdown body indented below"}
+quadrant	align	{"description":"Put the title, subtitle, legend and footer left, center or right","values":["left","center","right"]}
+quadrant	title-align	{"description":"Put the title left, center or right","values":["left","center","right"]}
+quadrant	subtitle-align	{"description":"Put the subtitle left, center or right","values":["left","center","right"]}
+quadrant	legend-align	{"description":"Put the legend left, center or right","values":["left","center","right"]}
+quadrant	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
+quadrant	legend-box	{"description":"Draw a thin box round the exported legend"}
+quadrant	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+quadrant	x-axis	{"description":"X-axis end labels (x-axis Low, High)"}
+quadrant	y-axis	{"description":"Y-axis end labels (y-axis Low, High)"}
+quadrant	fill-solid	{"description":"Render shapes with full intent color instead of the default 25% tint"}
+quadrant	fill-outline	{"description":"No fill — theme-background shapes with the color carried by the outline"}
+quadrant	fill-tint	{"description":"The default 25% tint fill, spelled explicitly (overrides an earlier fill-solid/fill-outline)"}
+sequence	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
+sequence	no-title	{"description":"Hide the diagram title"}
+sequence	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
+sequence	subtitle	{"description":"A deck line under the title"}
+sequence	footnote	{"description":"Notes under the chart: text on the line, or a markdown body indented below"}
+sequence	align	{"description":"Put the title, subtitle, legend and footer left, center or right","values":["left","center","right"]}
+sequence	title-align	{"description":"Put the title left, center or right","values":["left","center","right"]}
+sequence	subtitle-align	{"description":"Put the subtitle left, center or right","values":["left","center","right"]}
+sequence	legend-align	{"description":"Put the legend left, center or right","values":["left","center","right"]}
+sequence	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
+sequence	legend-box	{"description":"Draw a thin box round the exported legend"}
+sequence	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+sequence	no-legend	{"description":"Hide the legend"}
+sequence	activations	{"description":"Show activation bars","values":["on","off"]}
+sequence	autonumber	{"description":"Number messages in source order"}
+sequence	active-tag	{"description":"Active tag group name"}
+sequence	fill-solid	{"description":"Render shapes with full intent color instead of the default 25% tint"}
+sequence	fill-outline	{"description":"No fill — theme-background shapes with the color carried by the outline"}
+sequence	fill-tint	{"description":"The default 25% tint fill, spelled explicitly (overrides an earlier fill-solid/fill-outline)"}
+flowchart	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
+flowchart	no-title	{"description":"Hide the diagram title"}
+flowchart	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
+flowchart	subtitle	{"description":"A deck line under the title"}
+flowchart	footnote	{"description":"Notes under the chart: text on the line, or a markdown body indented below"}
+flowchart	align	{"description":"Put the title, subtitle, legend and footer left, center or right","values":["left","center","right"]}
+flowchart	title-align	{"description":"Put the title left, center or right","values":["left","center","right"]}
+flowchart	subtitle-align	{"description":"Put the subtitle left, center or right","values":["left","center","right"]}
+flowchart	legend-align	{"description":"Put the legend left, center or right","values":["left","center","right"]}
+flowchart	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
+flowchart	legend-box	{"description":"Draw a thin box round the exported legend"}
+flowchart	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+flowchart	direction-lr	{"description":"Switch to left-to-right layout"}
+flowchart	direction-tb	{"description":"Top-to-bottom layout (the default)"}
+flowchart	no-notes	{"description":"Suppress all node note boxes"}
+flowchart	fill-solid	{"description":"Render shapes with full intent color instead of the default 25% tint"}
+flowchart	fill-outline	{"description":"No fill — theme-background shapes with the color carried by the outline"}
+flowchart	fill-tint	{"description":"The default 25% tint fill, spelled explicitly (overrides an earlier fill-solid/fill-outline)"}
+class	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
+class	no-title	{"description":"Hide the diagram title"}
+class	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
+class	subtitle	{"description":"A deck line under the title"}
+class	footnote	{"description":"Notes under the chart: text on the line, or a markdown body indented below"}
+class	align	{"description":"Put the title, subtitle, legend and footer left, center or right","values":["left","center","right"]}
+class	title-align	{"description":"Put the title left, center or right","values":["left","center","right"]}
+class	subtitle-align	{"description":"Put the subtitle left, center or right","values":["left","center","right"]}
+class	legend-align	{"description":"Put the legend left, center or right","values":["left","center","right"]}
+class	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
+class	legend-box	{"description":"Draw a thin box round the exported legend"}
+class	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+class	no-legend	{"description":"Hide the legend"}
+class	fill-solid	{"description":"Render shapes with full intent color instead of the default 25% tint"}
+class	fill-outline	{"description":"No fill — theme-background shapes with the color carried by the outline"}
+class	fill-tint	{"description":"The default 25% tint fill, spelled explicitly (overrides an earlier fill-solid/fill-outline)"}
+er	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
+er	no-title	{"description":"Hide the diagram title"}
+er	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
+er	subtitle	{"description":"A deck line under the title"}
+er	footnote	{"description":"Notes under the chart: text on the line, or a markdown body indented below"}
+er	align	{"description":"Put the title, subtitle, legend and footer left, center or right","values":["left","center","right"]}
+er	title-align	{"description":"Put the title left, center or right","values":["left","center","right"]}
+er	subtitle-align	{"description":"Put the subtitle left, center or right","values":["left","center","right"]}
+er	legend-align	{"description":"Put the legend left, center or right","values":["left","center","right"]}
+er	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
+er	legend-box	{"description":"Draw a thin box round the exported legend"}
+er	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+er	no-legend	{"description":"Hide the legend"}
+er	notation	{"description":"ER notation style","values":["chen","crow"]}
+er	active-tag	{"description":"Active tag group name"}
+er	fill-solid	{"description":"Render shapes with full intent color instead of the default 25% tint"}
+er	fill-outline	{"description":"No fill — theme-background shapes with the color carried by the outline"}
+er	fill-tint	{"description":"The default 25% tint fill, spelled explicitly (overrides an earlier fill-solid/fill-outline)"}
+org	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
+org	no-title	{"description":"Hide the diagram title"}
+org	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
+org	subtitle	{"description":"A deck line under the title"}
+org	footnote	{"description":"Notes under the chart: text on the line, or a markdown body indented below"}
+org	align	{"description":"Put the title, subtitle, legend and footer left, center or right","values":["left","center","right"]}
+org	title-align	{"description":"Put the title left, center or right","values":["left","center","right"]}
+org	subtitle-align	{"description":"Put the subtitle left, center or right","values":["left","center","right"]}
+org	legend-align	{"description":"Put the legend left, center or right","values":["left","center","right"]}
+org	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
+org	legend-box	{"description":"Draw a thin box round the exported legend"}
+org	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+org	no-legend	{"description":"Hide the legend"}
+org	direction-tb	{"description":"Top-to-bottom layout (the default)"}
+org	direction-lr	{"description":"Switch to left-to-right layout"}
+org	sub-node-label	{"description":"Label for sub-nodes"}
+org	show-sub-node-count	{"description":"Show sub-node counts"}
+org	hide	{"description":"Hide tag:value pairs"}
+org	active-tag	{"description":"Active tag group name"}
+org	focus	{"description":"Re-root to a person or team subtree (focus Name)"}
+org	fill-solid	{"description":"Render shapes with full intent color instead of the default 25% tint"}
+org	fill-outline	{"description":"No fill — theme-background shapes with the color carried by the outline"}
+org	fill-tint	{"description":"The default 25% tint fill, spelled explicitly (overrides an earlier fill-solid/fill-outline)"}
+family	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
+family	no-title	{"description":"Hide the diagram title"}
+family	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
+family	subtitle	{"description":"A deck line under the title"}
+family	footnote	{"description":"Notes under the chart: text on the line, or a markdown body indented below"}
+family	align	{"description":"Put the title, subtitle, legend and footer left, center or right","values":["left","center","right"]}
+family	title-align	{"description":"Put the title left, center or right","values":["left","center","right"]}
+family	subtitle-align	{"description":"Put the subtitle left, center or right","values":["left","center","right"]}
+family	legend-align	{"description":"Put the legend left, center or right","values":["left","center","right"]}
+family	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
+family	legend-box	{"description":"Draw a thin box round the exported legend"}
+family	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+family	no-legend	{"description":"Hide the legend"}
+family	active-tag	{"description":"Active tag group name"}
+family	highlight	{"description":"Dim everyone outside a person’s bloodline (highlight Name)"}
+family	generations	{"description":"Show Roman-numeral generation labels in a left gutter"}
+family	no-daggers	{"description":"Hide the deceased dagger (†) marker"}
+family	fill-solid	{"description":"Render shapes with full intent color instead of the default 25% tint"}
+family	fill-outline	{"description":"No fill — theme-background shapes with the color carried by the outline"}
+family	fill-tint	{"description":"The default 25% tint fill, spelled explicitly (overrides an earlier fill-solid/fill-outline)"}
+kanban	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
+kanban	no-title	{"description":"Hide the diagram title"}
+kanban	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
+kanban	subtitle	{"description":"A deck line under the title"}
+kanban	footnote	{"description":"Notes under the chart: text on the line, or a markdown body indented below"}
+kanban	align	{"description":"Put the title, subtitle, legend and footer left, center or right","values":["left","center","right"]}
+kanban	title-align	{"description":"Put the title left, center or right","values":["left","center","right"]}
+kanban	subtitle-align	{"description":"Put the subtitle left, center or right","values":["left","center","right"]}
+kanban	legend-align	{"description":"Put the legend left, center or right","values":["left","center","right"]}
+kanban	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
+kanban	legend-box	{"description":"Draw a thin box round the exported legend"}
+kanban	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+kanban	no-legend	{"description":"Hide the legend"}
+kanban	hide	{"description":"Hide tag:value pairs"}
+kanban	active-tag	{"description":"Active tag group name"}
+kanban	fill-solid	{"description":"Render shapes with full intent color instead of the default 25% tint"}
+kanban	fill-outline	{"description":"No fill — theme-background shapes with the color carried by the outline"}
+kanban	fill-tint	{"description":"The default 25% tint fill, spelled explicitly (overrides an earlier fill-solid/fill-outline)"}
+swot	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
+swot	no-title	{"description":"Hide the diagram title"}
+swot	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
+swot	subtitle	{"description":"A deck line under the title"}
+swot	footnote	{"description":"Notes under the chart: text on the line, or a markdown body indented below"}
+swot	align	{"description":"Put the title, subtitle, legend and footer left, center or right","values":["left","center","right"]}
+swot	title-align	{"description":"Put the title left, center or right","values":["left","center","right"]}
+swot	subtitle-align	{"description":"Put the subtitle left, center or right","values":["left","center","right"]}
+swot	legend-align	{"description":"Put the legend left, center or right","values":["left","center","right"]}
+swot	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
+swot	legend-box	{"description":"Draw a thin box round the exported legend"}
+swot	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+swot	no-legend	{"description":"Hide the legend"}
+swot	active-tag	{"description":"Active tag group name"}
+swot	x-axis	{"description":"Column labels (default: Helpful, Harmful)"}
+swot	y-axis	{"description":"Row labels (default: Internal, External)"}
+swot	no-axes	{"description":"Hide the axis labels; wins over x-axis and y-axis"}
+swot	no-tint-items	{"description":"Don't tint a tagged item's row in its tag colour"}
+ownership	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
+ownership	no-title	{"description":"Hide the diagram title"}
+ownership	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
+ownership	subtitle	{"description":"A deck line under the title"}
+ownership	footnote	{"description":"Notes under the chart: text on the line, or a markdown body indented below"}
+ownership	align	{"description":"Put the title, subtitle, legend and footer left, center or right","values":["left","center","right"]}
+ownership	title-align	{"description":"Put the title left, center or right","values":["left","center","right"]}
+ownership	subtitle-align	{"description":"Put the subtitle left, center or right","values":["left","center","right"]}
+ownership	legend-align	{"description":"Put the legend left, center or right","values":["left","center","right"]}
+ownership	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
+ownership	legend-box	{"description":"Draw a thin box round the exported legend"}
+ownership	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+ownership	no-legend	{"description":"Hide the legend"}
+ownership	active-tag	{"description":"Active tag group name"}
+ownership	fill-solid	{"description":"Render shapes with full intent color instead of the default 25% tint"}
+ownership	fill-outline	{"description":"No fill — theme-background shapes with the color carried by the outline"}
+ownership	fill-tint	{"description":"The default 25% tint fill, spelled explicitly (overrides an earlier fill-solid/fill-outline)"}
+calendar	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
+calendar	no-title	{"description":"Hide the diagram title"}
+calendar	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
+calendar	subtitle	{"description":"A deck line under the title"}
+calendar	footnote	{"description":"Notes under the chart: text on the line, or a markdown body indented below"}
+calendar	align	{"description":"Put the title, subtitle, legend and footer left, center or right","values":["left","center","right"]}
+calendar	title-align	{"description":"Put the title left, center or right","values":["left","center","right"]}
+calendar	subtitle-align	{"description":"Put the subtitle left, center or right","values":["left","center","right"]}
+calendar	legend-align	{"description":"Put the legend left, center or right","values":["left","center","right"]}
+calendar	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
+calendar	legend-box	{"description":"Draw a thin box round the exported legend"}
+calendar	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+calendar	no-legend	{"description":"Hide the legend above the grid"}
+calendar	active-tag	{"description":"The legend pill open first: a group name, or none"}
+calendar	year	{"description":"Draw this whole year; also the year of bare MM-DD dates (e.g. `year 2026`)"}
+calendar	unit	{"description":"What a bare number counts, singular (e.g. `unit commit`)"}
+calendar	from	{"description":"The span: `from YYYY-MM-DD` for one year, or `from YYYY-MM-DD to YYYY-MM-DD`"}
+calendar	week-start	{"description":"The first weekday (default sunday)","values":["sunday","monday"]}
+calendar	layout	{"description":"How the days are arranged (default month with events, else weeks)","values":["weeks","months","month"]}
+calendar	orientation-horizontal	{"description":"Months as rows in `layout months`"}
+calendar	months-per-row	{"description":"Months per row in `layout month` (1–6)"}
+calendar	empty	{"description":"The legend label for a blank tag day (default Not logged)"}
+calendar	heat	{"description":"A number group: `heat Name [as a] [low] [high]`, with indented `unit` and `max`"}
+calendar	max	{"description":"Pin the top shade of the bare numbers at this value instead of the quartiles"}
+calendar	no-summary	{"description":"Hide the summary line under the title"}
+calendar	no-notes	{"description":"Hide the note marks on events"}
+calendar	fill-solid	{"description":"Render shapes with full intent color instead of the default 25% tint"}
+calendar	fill-outline	{"description":"No fill — theme-background shapes with the color carried by the outline"}
+calendar	fill-tint	{"description":"The default 25% tint fill, spelled explicitly (overrides an earlier fill-solid/fill-outline)"}
+waterfall	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
+waterfall	no-title	{"description":"Hide the diagram title"}
+waterfall	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
+waterfall	subtitle	{"description":"A deck line under the title"}
+waterfall	footnote	{"description":"Notes under the chart: text on the line, or a markdown body indented below"}
+waterfall	align	{"description":"Put the title, subtitle, legend and footer left, center or right","values":["left","center","right"]}
+waterfall	title-align	{"description":"Put the title left, center or right","values":["left","center","right"]}
+waterfall	subtitle-align	{"description":"Put the subtitle left, center or right","values":["left","center","right"]}
+waterfall	legend-align	{"description":"Put the legend left, center or right","values":["left","center","right"]}
+waterfall	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
+waterfall	legend-box	{"description":"Draw a thin box round the exported legend"}
+waterfall	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+waterfall	direction	{"description":"A cost bridge: `direction down` makes a rise red and a fall green","values":["down"]}
+waterfall	no-connectors	{"description":"Drop the dashed running-total connectors"}
+waterfall	no-value	{"description":"Hide the value labels on the bars"}
+waterfall	orientation-horizontal	{"description":"Steps down the left, values across"}
+waterfall	format	{"description":"Number format: currency USD, percent 1, compact, or a quoted pattern"}
+waterfall	unit	{"description":"What the numbers count (unit $k)"}
+waterfall	locale	{"description":"Separators and currency style (locale de-DE)"}
+dot	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
+dot	no-title	{"description":"Hide the diagram title"}
+dot	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
+dot	subtitle	{"description":"A deck line under the title"}
+dot	footnote	{"description":"Notes under the chart: text on the line, or a markdown body indented below"}
+dot	align	{"description":"Put the title, subtitle, legend and footer left, center or right","values":["left","center","right"]}
+dot	title-align	{"description":"Put the title left, center or right","values":["left","center","right"]}
+dot	subtitle-align	{"description":"Put the subtitle left, center or right","values":["left","center","right"]}
+dot	legend-align	{"description":"Put the legend left, center or right","values":["left","center","right"]}
+dot	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
+dot	legend-box	{"description":"Draw a thin box round the exported legend"}
+dot	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+dot	series	{"description":"Name the value columns (series 2020, 2025); two draw a dumbbell"}
+dot	sort	{"description":"Order the rows: gap, a series name, or name (A–Z)","values":["gap","name"]}
+dot	gap	{"description":"Print last − first at each row end (two or more series)"}
+dot	connector	{"description":"Colour connectors by rise and fall: connector direction [down]","values":["direction","direction down"]}
+dot	x-axis	{"description":"Value range and scale (x-axis 40..100 log)"}
+dot	format	{"description":"Number format: currency USD, percent 1, compact, or a quoted pattern"}
+dot	unit	{"description":"What the numbers count (unit $k)"}
+dot	locale	{"description":"Separators and currency style (locale de-DE)"}
+raci	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
+raci	no-title	{"description":"Hide the diagram title"}
+raci	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
+raci	subtitle	{"description":"A deck line under the title"}
+raci	footnote	{"description":"Notes under the chart: text on the line, or a markdown body indented below"}
+raci	align	{"description":"Put the title, subtitle, legend and footer left, center or right","values":["left","center","right"]}
+raci	title-align	{"description":"Put the title left, center or right","values":["left","center","right"]}
+raci	subtitle-align	{"description":"Put the subtitle left, center or right","values":["left","center","right"]}
+raci	legend-align	{"description":"Put the legend left, center or right","values":["left","center","right"]}
+raci	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
+raci	legend-box	{"description":"Draw a thin box round the exported legend"}
+raci	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+raci	no-legend	{"description":"Hide the legend"}
+raci	roles	{"description":"Declare role column order (inline `roles A, B, C` or indented block with per-role pipe metadata)"}
+raci	fill-solid	{"description":"Render shapes with full intent color instead of the default 25% tint"}
+raci	fill-outline	{"description":"No fill — theme-background shapes with the color carried by the outline"}
+raci	fill-tint	{"description":"The default 25% tint fill, spelled explicitly (overrides an earlier fill-solid/fill-outline)"}
+c4	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
+c4	no-title	{"description":"Hide the diagram title"}
+c4	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
+c4	subtitle	{"description":"A deck line under the title"}
+c4	footnote	{"description":"Notes under the chart: text on the line, or a markdown body indented below"}
+c4	align	{"description":"Put the title, subtitle, legend and footer left, center or right","values":["left","center","right"]}
+c4	title-align	{"description":"Put the title left, center or right","values":["left","center","right"]}
+c4	subtitle-align	{"description":"Put the subtitle left, center or right","values":["left","center","right"]}
+c4	legend-align	{"description":"Put the legend left, center or right","values":["left","center","right"]}
+c4	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
+c4	legend-box	{"description":"Draw a thin box round the exported legend"}
+c4	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+c4	no-legend	{"description":"Hide the legend"}
+c4	direction-tb	{"description":"Top-to-bottom layout (the default)"}
+c4	direction-lr	{"description":"Switch to left-to-right layout"}
+c4	active-tag	{"description":"Active tag group name"}
+c4	level	{"description":"Level a static render draws: context, containers of <System>, components of <Container>, deployment"}
+c4	fill-solid	{"description":"Render shapes with full intent color instead of the default 25% tint"}
+c4	fill-outline	{"description":"No fill — theme-background shapes with the color carried by the outline"}
+c4	fill-tint	{"description":"The default 25% tint fill, spelled explicitly (overrides an earlier fill-solid/fill-outline)"}
+state	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
+state	no-title	{"description":"Hide the diagram title"}
+state	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
+state	subtitle	{"description":"A deck line under the title"}
+state	footnote	{"description":"Notes under the chart: text on the line, or a markdown body indented below"}
+state	align	{"description":"Put the title, subtitle, legend and footer left, center or right","values":["left","center","right"]}
+state	title-align	{"description":"Put the title left, center or right","values":["left","center","right"]}
+state	subtitle-align	{"description":"Put the subtitle left, center or right","values":["left","center","right"]}
+state	legend-align	{"description":"Put the legend left, center or right","values":["left","center","right"]}
+state	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
+state	legend-box	{"description":"Draw a thin box round the exported legend"}
+state	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+state	no-legend	{"description":"Hide the legend"}
+state	direction-tb	{"description":"Switch to top-to-bottom layout"}
+state	direction-lr	{"description":"Left-to-right layout (the default)"}
+state	no-notes	{"description":"Suppress all state note boxes"}
+state	active-tag	{"description":"Active tag group name"}
+state	fill-solid	{"description":"Render shapes with full intent color instead of the default 25% tint"}
+state	fill-outline	{"description":"No fill — theme-background shapes with the color carried by the outline"}
+state	fill-tint	{"description":"The default 25% tint fill, spelled explicitly (overrides an earlier fill-solid/fill-outline)"}
+sitemap	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
+sitemap	no-title	{"description":"Hide the diagram title"}
+sitemap	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
+sitemap	subtitle	{"description":"A deck line under the title"}
+sitemap	footnote	{"description":"Notes under the chart: text on the line, or a markdown body indented below"}
+sitemap	align	{"description":"Put the title, subtitle, legend and footer left, center or right","values":["left","center","right"]}
+sitemap	title-align	{"description":"Put the title left, center or right","values":["left","center","right"]}
+sitemap	subtitle-align	{"description":"Put the subtitle left, center or right","values":["left","center","right"]}
+sitemap	legend-align	{"description":"Put the legend left, center or right","values":["left","center","right"]}
+sitemap	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
+sitemap	legend-box	{"description":"Draw a thin box round the exported legend"}
+sitemap	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+sitemap	no-legend	{"description":"Hide the legend"}
+sitemap	direction-tb	{"description":"Top-down page tree (the default)"}
+sitemap	direction-lr	{"description":"Lay the page tree on its side"}
+sitemap	active-tag	{"description":"Active tag group name"}
+sitemap	fill-solid	{"description":"Render shapes with full intent color instead of the default 25% tint"}
+sitemap	fill-outline	{"description":"No fill — theme-background shapes with the color carried by the outline"}
+sitemap	fill-tint	{"description":"The default 25% tint fill, spelled explicitly (overrides an earlier fill-solid/fill-outline)"}
+infra	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
+infra	no-title	{"description":"Hide the diagram title"}
+infra	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
+infra	subtitle	{"description":"A deck line under the title"}
+infra	footnote	{"description":"Notes under the chart: text on the line, or a markdown body indented below"}
+infra	align	{"description":"Put the title, subtitle, legend and footer left, center or right","values":["left","center","right"]}
+infra	title-align	{"description":"Put the title left, center or right","values":["left","center","right"]}
+infra	subtitle-align	{"description":"Put the subtitle left, center or right","values":["left","center","right"]}
+infra	legend-align	{"description":"Put the legend left, center or right","values":["left","center","right"]}
+infra	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
+infra	legend-box	{"description":"Draw a thin box round the exported legend"}
+infra	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+infra	no-legend	{"description":"Hide the legend"}
+infra	direction-tb	{"description":"Switch to top-to-bottom layout"}
+infra	direction-lr	{"description":"Left-to-right layout (the default)"}
+infra	animate	{"description":"Enable traffic animation"}
+infra	default-latency-ms	{"description":"Default latency for all nodes"}
+infra	default-uptime	{"description":"Default uptime for all nodes"}
+infra	default-rps	{"description":"Default RPS capacity for all nodes"}
+infra	slo-availability	{"description":"SLO availability target (0-1)"}
+infra	slo-p90-latency-ms	{"description":"SLO p90 latency target in ms"}
+infra	slo-warning-margin	{"description":"SLO warning margin percentage"}
+infra	active-tag	{"description":"Active tag group name"}
+pert	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
+pert	no-title	{"description":"Hide the diagram title"}
+pert	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
+pert	subtitle	{"description":"A deck line under the title"}
+pert	footnote	{"description":"Notes under the chart: text on the line, or a markdown body indented below"}
+pert	align	{"description":"Put the title, subtitle, legend and footer left, center or right","values":["left","center","right"]}
+pert	title-align	{"description":"Put the title left, center or right","values":["left","center","right"]}
+pert	subtitle-align	{"description":"Put the subtitle left, center or right","values":["left","center","right"]}
+pert	legend-align	{"description":"Put the legend left, center or right","values":["left","center","right"]}
+pert	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
+pert	legend-box	{"description":"Draw a thin box round the exported legend"}
+pert	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+pert	no-legend	{"description":"Hide the legend"}
+pert	year	{"description":"Base year for bare month-day dates (e.g. `year 2026`); makes the diagram reproducible"}
+pert	date-order	{"description":"How numeric slash/dash dates read: mdy (US, default) or dmy (day-first)","values":["mdy","dmy"]}
+pert	no-current-year	{"description":"Treat a fully-bare date (no year anywhere) as an error instead of assuming the current year"}
+pert	time-unit	{"description":"Time unit for activity durations (sp = sprints)","values":["min","h","d","bd","w","m","q","y","sp"]}
+pert	confidence	{"description":"Confidence factor for M-only durations","values":["high","medium","low"]}
+pert	direction-tb	{"description":"Switch to top-to-bottom layout"}
+pert	direction-lr	{"description":"Left-to-right layout (the default)"}
+pert	node-detail	{"description":"Node visual density","values":["compact","full"]}
+pert	trials	{"description":"Monte Carlo trial count (auto-derived from activity count)"}
+pert	seed	{"description":"Monte Carlo PRNG seed (auto-derived from title)"}
+pert	scrubber-trials	{"description":"Fast-MC trials for the duration scrubber (default 300)"}
+pert	start-date	{"description":"Project start date (YYYY-MM-DD or now)"}
+pert	end-date	{"description":"Project end date (YYYY-MM-DD)"}
+pert	sprint-length	{"description":"Sprint duration (e.g. 2w)"}
+pert	sprint-number	{"description":"Starting sprint number"}
+pert	sprint-start	{"description":"Sprint start date (YYYY-MM-DD)"}
+pert	active-tag	{"description":"Active tag group name"}
+pert	fill-solid	{"description":"Render shapes with full intent color instead of the default 25% tint"}
+pert	fill-outline	{"description":"No fill — theme-background shapes with the color carried by the outline"}
+pert	fill-tint	{"description":"The default 25% tint fill, spelled explicitly (overrides an earlier fill-solid/fill-outline)"}
+gantt	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
+gantt	no-title	{"description":"Hide the diagram title"}
+gantt	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
+gantt	subtitle	{"description":"A deck line under the title"}
+gantt	footnote	{"description":"Notes under the chart: text on the line, or a markdown body indented below"}
+gantt	align	{"description":"Put the title, subtitle, legend and footer left, center or right","values":["left","center","right"]}
+gantt	title-align	{"description":"Put the title left, center or right","values":["left","center","right"]}
+gantt	subtitle-align	{"description":"Put the subtitle left, center or right","values":["left","center","right"]}
+gantt	legend-align	{"description":"Put the legend left, center or right","values":["left","center","right"]}
+gantt	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
+gantt	legend-box	{"description":"Draw a thin box round the exported legend"}
+gantt	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+gantt	no-legend	{"description":"Hide the legend"}
+gantt	year	{"description":"Base year for bare month-day dates (e.g. `year 2026`); makes the diagram reproducible"}
+gantt	date-order	{"description":"How numeric slash/dash dates read: mdy (US, default) or dmy (day-first)","values":["mdy","dmy"]}
+gantt	no-current-year	{"description":"Treat a fully-bare date (no year anywhere) as an error instead of assuming the current year"}
+gantt	start-date	{"description":"Project start date (ISO, 7/4, or Jul 4)"}
+gantt	today-marker	{"description":"Today marker (bare = on, or a date)"}
+gantt	sort	{"description":"Sort order","values":["time","group","tag"]}
+gantt	critical-path	{"description":"Show critical path"}
+gantt	no-dependencies	{"description":"Hide dependency arrows"}
+gantt	sprint-length	{"description":"Sprint duration (e.g. 2w)"}
+gantt	sprint-number	{"description":"Starting sprint number"}
+gantt	sprint-start	{"description":"Sprint start date (YYYY-MM-DD)"}
+gantt	active-tag	{"description":"Active tag group name"}
+gantt	dependencies	{"description":"Show dependencies (legacy form)"}
+boxes-and-lines	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
+boxes-and-lines	no-title	{"description":"Hide the diagram title"}
+boxes-and-lines	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
+boxes-and-lines	subtitle	{"description":"A deck line under the title"}
+boxes-and-lines	footnote	{"description":"Notes under the chart: text on the line, or a markdown body indented below"}
+boxes-and-lines	align	{"description":"Put the title, subtitle, legend and footer left, center or right","values":["left","center","right"]}
+boxes-and-lines	title-align	{"description":"Put the title left, center or right","values":["left","center","right"]}
+boxes-and-lines	subtitle-align	{"description":"Put the subtitle left, center or right","values":["left","center","right"]}
+boxes-and-lines	legend-align	{"description":"Put the legend left, center or right","values":["left","center","right"]}
+boxes-and-lines	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
+boxes-and-lines	legend-box	{"description":"Draw a thin box round the exported legend"}
+boxes-and-lines	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+boxes-and-lines	no-legend	{"description":"Hide the legend"}
+boxes-and-lines	direction-tb	{"description":"Top-to-bottom layout (inside a group: that group only)"}
+boxes-and-lines	direction-lr	{"description":"Left-to-right layout, the default (inside a group: that group only)"}
+boxes-and-lines	same-rank	{"description":"Put boxes on one rank: same-rank A, B"}
+boxes-and-lines	order	{"description":"Order boxes that share a rank: order A, B"}
+boxes-and-lines	active-tag	{"description":"Active tag group name"}
+boxes-and-lines	hide	{"description":"Hide tag:value pairs"}
+boxes-and-lines	heat	{"description":"Label for the value→colour ramp, with an optional trailing [low] [high] color pair (pairs with the `heat:` key)"}
+boxes-and-lines	no-value	{"description":"Hide the per-box numeric value labels"}
+boxes-and-lines	fill-solid	{"description":"Render shapes with full intent color instead of the default 25% tint"}
+boxes-and-lines	fill-outline	{"description":"No fill — theme-background shapes with the color carried by the outline"}
+boxes-and-lines	fill-tint	{"description":"The default 25% tint fill, spelled explicitly (overrides an earlier fill-solid/fill-outline)"}
+swimlane	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
+swimlane	no-title	{"description":"Hide the diagram title"}
+swimlane	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
+swimlane	subtitle	{"description":"A deck line under the title"}
+swimlane	footnote	{"description":"Notes under the chart: text on the line, or a markdown body indented below"}
+swimlane	align	{"description":"Put the title, subtitle, legend and footer left, center or right","values":["left","center","right"]}
+swimlane	title-align	{"description":"Put the title left, center or right","values":["left","center","right"]}
+swimlane	subtitle-align	{"description":"Put the subtitle left, center or right","values":["left","center","right"]}
+swimlane	legend-align	{"description":"Put the legend left, center or right","values":["left","center","right"]}
+swimlane	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
+swimlane	legend-box	{"description":"Draw a thin box round the exported legend"}
+swimlane	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+swimlane	direction-tb	{"description":"Switch to vertical column lanes"}
+swimlane	direction-lr	{"description":"Horizontal band lanes (the default)"}
+swimlane	lane	{"description":"Declare a lane (row) with an optional color"}
+swimlane	pool	{"description":"Declare a pool (BPMN participant); indent its lanes under it — no lanes = an outside party"}
+swimlane	active-tag	{"description":"Active tag group name"}
+swimlane	fill-solid	{"description":"Render shapes with full intent color instead of the default 25% tint"}
+swimlane	fill-outline	{"description":"No fill — theme-background shapes with the color carried by the outline"}
+swimlane	fill-tint	{"description":"The default 25% tint fill, spelled explicitly (overrides an earlier fill-solid/fill-outline)"}
+version-control	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
+version-control	no-title	{"description":"Hide the diagram title"}
+version-control	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
+version-control	subtitle	{"description":"A deck line under the title"}
+version-control	footnote	{"description":"Notes under the chart: text on the line, or a markdown body indented below"}
+version-control	align	{"description":"Put the title, subtitle, legend and footer left, center or right","values":["left","center","right"]}
+version-control	title-align	{"description":"Put the title left, center or right","values":["left","center","right"]}
+version-control	subtitle-align	{"description":"Put the subtitle left, center or right","values":["left","center","right"]}
+version-control	legend-align	{"description":"Put the legend left, center or right","values":["left","center","right"]}
+version-control	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
+version-control	legend-box	{"description":"Draw a thin box round the exported legend"}
+version-control	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+version-control	direction-tb	{"description":"Column lanes, newest down (the git-log view)"}
+version-control	direction-lr	{"description":"Horizontal lanes, newest right (the default)"}
+version-control	merge	{"description":"Merge a branch into the active branch"}
+version-control	cherry-pick	{"description":"Copy a commit onto the active branch"}
+version-control	rebase	{"description":"Replay a branch onto another (rebase X onto Y)"}
+version-control	reset	{"description":"Move a branch pointer back (reset X to commit)"}
+version-control	revert	{"description":"Add an inverse commit undoing a commit"}
+version-control	ref	{"description":"Pointer at a commit (ref origin/main at commit) — remotes / HEAD"}
+version-control	note	{"description":"Numbered step annotation on the current commit"}
+version-control	no-labels	{"description":"Hide commit messages"}
+version-control	no-lanes	{"description":"Hide branch lanes"}
+version-control	no-head	{"description":"Hide the HEAD marker"}
+mindmap	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
+mindmap	no-title	{"description":"Hide the diagram title"}
+mindmap	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
+mindmap	subtitle	{"description":"A deck line under the title"}
+mindmap	footnote	{"description":"Notes under the chart: text on the line, or a markdown body indented below"}
+mindmap	align	{"description":"Put the title, subtitle, legend and footer left, center or right","values":["left","center","right"]}
+mindmap	title-align	{"description":"Put the title left, center or right","values":["left","center","right"]}
+mindmap	subtitle-align	{"description":"Put the subtitle left, center or right","values":["left","center","right"]}
+mindmap	legend-align	{"description":"Put the legend left, center or right","values":["left","center","right"]}
+mindmap	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
+mindmap	legend-box	{"description":"Draw a thin box round the exported legend"}
+mindmap	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+mindmap	no-legend	{"description":"Hide the legend"}
+mindmap	active-tag	{"description":"Active tag group name"}
+mindmap	radial	{"description":"Radial layout: the root at the centre, branches around it"}
+mindmap	fill-solid	{"description":"Render shapes with full intent color instead of the default 25% tint"}
+mindmap	fill-outline	{"description":"No fill — theme-background shapes with the color carried by the outline"}
+mindmap	fill-tint	{"description":"The default 25% tint fill, spelled explicitly (overrides an earlier fill-solid/fill-outline)"}
+wireframe	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
+wireframe	no-title	{"description":"Hide the diagram title"}
+wireframe	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
+wireframe	subtitle	{"description":"A deck line under the title"}
+wireframe	footnote	{"description":"Notes under the chart: text on the line, or a markdown body indented below"}
+wireframe	align	{"description":"Put the title, subtitle, legend and footer left, center or right","values":["left","center","right"]}
+wireframe	title-align	{"description":"Put the title left, center or right","values":["left","center","right"]}
+wireframe	subtitle-align	{"description":"Put the subtitle left, center or right","values":["left","center","right"]}
+wireframe	legend-align	{"description":"Put the legend left, center or right","values":["left","center","right"]}
+wireframe	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
+wireframe	legend-box	{"description":"Draw a thin box round the exported legend"}
+wireframe	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+wireframe	mobile	{"description":"Use mobile (narrow vertical) layout"}
+wireframe	fill-solid	{"description":"Render shapes with full intent color instead of the default 25% tint"}
+wireframe	fill-outline	{"description":"No fill — theme-background shapes with the color carried by the outline"}
+wireframe	fill-tint	{"description":"The default 25% tint fill, spelled explicitly (overrides an earlier fill-solid/fill-outline)"}
+tech-radar	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
+tech-radar	no-title	{"description":"Hide the diagram title"}
+tech-radar	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
+tech-radar	subtitle	{"description":"A deck line under the title"}
+tech-radar	footnote	{"description":"Notes under the chart: text on the line, or a markdown body indented below"}
+tech-radar	align	{"description":"Put the title, subtitle, legend and footer left, center or right","values":["left","center","right"]}
+tech-radar	title-align	{"description":"Put the title left, center or right","values":["left","center","right"]}
+tech-radar	subtitle-align	{"description":"Put the subtitle left, center or right","values":["left","center","right"]}
+tech-radar	legend-align	{"description":"Put the legend left, center or right","values":["left","center","right"]}
+tech-radar	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
+tech-radar	legend-box	{"description":"Draw a thin box round the exported legend"}
+tech-radar	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+tech-radar	no-legend	{"description":"Hide the legend"}
+tech-radar	no-blip-legend	{"description":"Hide the four-column blip listing beside the radar"}
+cycle	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
+cycle	no-title	{"description":"Hide the diagram title"}
+cycle	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
+cycle	subtitle	{"description":"A deck line under the title"}
+cycle	footnote	{"description":"Notes under the chart: text on the line, or a markdown body indented below"}
+cycle	align	{"description":"Put the title, subtitle, legend and footer left, center or right","values":["left","center","right"]}
+cycle	title-align	{"description":"Put the title left, center or right","values":["left","center","right"]}
+cycle	subtitle-align	{"description":"Put the subtitle left, center or right","values":["left","center","right"]}
+cycle	legend-align	{"description":"Put the legend left, center or right","values":["left","center","right"]}
+cycle	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
+cycle	legend-box	{"description":"Draw a thin box round the exported legend"}
+cycle	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+cycle	direction-counterclockwise	{"description":"Reverse cycle direction to counterclockwise"}
+cycle	circle-nodes	{"description":"Render nodes as circles instead of rectangles"}
+cycle	center	{"description":"Text in the middle of the ring (center PDCA)"}
+cycle	autonumber	{"description":"Number the steps in source order"}
+cycle	no-legend	{"description":"Hide the tag legend"}
+cycle	active-tag	{"description":"Active tag group name"}
+cycle	fill-solid	{"description":"Render shapes with full intent color instead of the default 25% tint"}
+cycle	fill-outline	{"description":"No fill — theme-background shapes with the color carried by the outline"}
+cycle	fill-tint	{"description":"The default 25% tint fill, spelled explicitly (overrides an earlier fill-solid/fill-outline)"}
+journey-map	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
+journey-map	no-title	{"description":"Hide the diagram title"}
+journey-map	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
+journey-map	subtitle	{"description":"A deck line under the title"}
+journey-map	footnote	{"description":"Notes under the chart: text on the line, or a markdown body indented below"}
+journey-map	align	{"description":"Put the title, subtitle, legend and footer left, center or right","values":["left","center","right"]}
+journey-map	title-align	{"description":"Put the title left, center or right","values":["left","center","right"]}
+journey-map	subtitle-align	{"description":"Put the subtitle left, center or right","values":["left","center","right"]}
+journey-map	legend-align	{"description":"Put the legend left, center or right","values":["left","center","right"]}
+journey-map	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
+journey-map	legend-box	{"description":"Draw a thin box round the exported legend"}
+journey-map	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+journey-map	no-legend	{"description":"Hide the legend"}
+journey-map	active-tag	{"description":"Active tag group name"}
+journey-map	fill-solid	{"description":"Render shapes with full intent color instead of the default 25% tint"}
+journey-map	fill-outline	{"description":"No fill — theme-background shapes with the color carried by the outline"}
+journey-map	fill-tint	{"description":"The default 25% tint fill, spelled explicitly (overrides an earlier fill-solid/fill-outline)"}
+pyramid	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
+pyramid	no-title	{"description":"Hide the diagram title"}
+pyramid	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
+pyramid	subtitle	{"description":"A deck line under the title"}
+pyramid	footnote	{"description":"Notes under the chart: text on the line, or a markdown body indented below"}
+pyramid	align	{"description":"Put the title, subtitle, legend and footer left, center or right","values":["left","center","right"]}
+pyramid	title-align	{"description":"Put the title left, center or right","values":["left","center","right"]}
+pyramid	subtitle-align	{"description":"Put the subtitle left, center or right","values":["left","center","right"]}
+pyramid	legend-align	{"description":"Put the legend left, center or right","values":["left","center","right"]}
+pyramid	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
+pyramid	legend-box	{"description":"Draw a thin box round the exported legend"}
+pyramid	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+pyramid	inverted	{"description":"Flip apex to the bottom (funnel orientation)"}
+pyramid	fill-solid	{"description":"Render shapes with full intent color instead of the default 25% tint"}
+pyramid	fill-outline	{"description":"No fill — theme-background shapes with the color carried by the outline"}
+pyramid	fill-tint	{"description":"The default 25% tint fill, spelled explicitly (overrides an earlier fill-solid/fill-outline)"}
+ring	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
+ring	no-title	{"description":"Hide the diagram title"}
+ring	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
+ring	subtitle	{"description":"A deck line under the title"}
+ring	footnote	{"description":"Notes under the chart: text on the line, or a markdown body indented below"}
+ring	align	{"description":"Put the title, subtitle, legend and footer left, center or right","values":["left","center","right"]}
+ring	title-align	{"description":"Put the title left, center or right","values":["left","center","right"]}
+ring	subtitle-align	{"description":"Put the subtitle left, center or right","values":["left","center","right"]}
+ring	legend-align	{"description":"Put the legend left, center or right","values":["left","center","right"]}
+ring	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
+ring	legend-box	{"description":"Draw a thin box round the exported legend"}
+ring	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+ring	fill-solid	{"description":"Render shapes with full intent color instead of the default 25% tint"}
+ring	fill-outline	{"description":"No fill — theme-background shapes with the color carried by the outline"}
+ring	fill-tint	{"description":"The default 25% tint fill, spelled explicitly (overrides an earlier fill-solid/fill-outline)"}
+treemap	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
+treemap	no-title	{"description":"Hide the diagram title"}
+treemap	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
+treemap	subtitle	{"description":"A deck line under the title"}
+treemap	footnote	{"description":"Notes under the chart: text on the line, or a markdown body indented below"}
+treemap	align	{"description":"Put the title, subtitle, legend and footer left, center or right","values":["left","center","right"]}
+treemap	title-align	{"description":"Put the title left, center or right","values":["left","center","right"]}
+treemap	subtitle-align	{"description":"Put the subtitle left, center or right","values":["left","center","right"]}
+treemap	legend-align	{"description":"Put the legend left, center or right","values":["left","center","right"]}
+treemap	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
+treemap	legend-box	{"description":"Draw a thin box round the exported legend"}
+treemap	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+treemap	heat	{"description":"Name the color-by-value ramp (`heat <Label> [low] [high]`); pairs with the per-node `heat:` key"}
+treemap	depth	{"description":"Render N levels; deeper subtrees collapse to a drillable block"}
+treemap	active-tag	{"description":"Resting color dimension: a tag group name, the heat label, or none (branch)"}
+treemap	no-value	{"description":"Hide value labels"}
+treemap	no-percent	{"description":"Hide percentage labels"}
+treemap	no-headers	{"description":"Hide parent header bars"}
+treemap	highlight	{"description":"Keep the named nodes and what they contain; recede the rest (highlight Rum)"}
+treemap	no-legend	{"description":"Hide the legend"}
+treemap	sunburst	{"description":"Render as a sunburst / hierarchical pie (concentric rings)"}
+treemap	icicle	{"description":"Render as an icicle: root on the left, one column per depth level"}
+treemap	fill-solid	{"description":"Render shapes with full intent color instead of the default 25% tint"}
+treemap	fill-outline	{"description":"No fill — theme-background shapes with the color carried by the outline"}
+treemap	fill-tint	{"description":"The default 25% tint fill, spelled explicitly (overrides an earlier fill-solid/fill-outline)"}
+block	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
+block	no-title	{"description":"Hide the diagram title"}
+block	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
+block	subtitle	{"description":"A deck line under the title"}
+block	footnote	{"description":"Notes under the chart: text on the line, or a markdown body indented below"}
+block	align	{"description":"Put the title, subtitle, legend and footer left, center or right","values":["left","center","right"]}
+block	title-align	{"description":"Put the title left, center or right","values":["left","center","right"]}
+block	subtitle-align	{"description":"Put the subtitle left, center or right","values":["left","center","right"]}
+block	legend-align	{"description":"Put the legend left, center or right","values":["left","center","right"]}
+block	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
+block	legend-box	{"description":"Draw a thin box round the exported legend"}
+block	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+block	columns	{"description":"Grid width (columns); inferred from the widest row if omitted"}
+block	no-legend	{"description":"Hide the tag legend"}
+block	fill-solid	{"description":"Render shapes with full intent color instead of the default 25% tint"}
+block	fill-outline	{"description":"No fill — theme-background shapes with the color carried by the outline"}
+block	fill-tint	{"description":"The default 25% tint fill, spelled explicitly (overrides an earlier fill-solid/fill-outline)"}
+goal	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
+goal	no-title	{"description":"Hide the diagram title"}
+goal	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
+goal	subtitle	{"description":"A deck line under the title"}
+goal	footnote	{"description":"Notes under the chart: text on the line, or a markdown body indented below"}
+goal	align	{"description":"Put the title, subtitle, legend and footer left, center or right","values":["left","center","right"]}
+goal	title-align	{"description":"Put the title left, center or right","values":["left","center","right"]}
+goal	subtitle-align	{"description":"Put the subtitle left, center or right","values":["left","center","right"]}
+goal	legend-align	{"description":"Put the legend left, center or right","values":["left","center","right"]}
+goal	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
+goal	legend-box	{"description":"Draw a thin box round the exported legend"}
+goal	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+goal	thermometer	{"description":"Render as a vertical thermometer"}
+goal	gauge	{"description":"Render as a semicircular gauge dial"}
+goal	actual	{"description":"Current value (key value; no colon)"}
+goal	target	{"description":"Goal value (must be > 0)"}
+goal	bands	{"description":"Zones block: indented \"N [Label] [colour]\" lines, N or N% of target; a band starts at its edge"}
+goal	no-ribbon	{"description":"Hide the band ribbon and its labels"}
+goal	no-ribbon-labels	{"description":"Keep the band ribbon, hide the names on it"}
+goal	shared-scale	{"description":"Bullet chart: put every [Measure] row on one scale"}
+goal	note	{"description":"Free-text caption block (indented body, simple markdown)"}
+goal	no-percent	{"description":"Hide the % label"}
+goal	no-value	{"description":"Hide the raw actual value label"}
+goal	no-notes	{"description":"Suppress the note block even if present"}
+goal	no-auto-color	{"description":"Fill with the palette colour, not the band colour (the ribbon still draws)"}
+goal	fill-solid	{"description":"Render shapes with full intent color instead of the default 25% tint"}
+goal	fill-outline	{"description":"No fill — theme-background shapes with the color carried by the outline"}
+goal	fill-tint	{"description":"The default 25% tint fill, spelled explicitly (overrides an earlier fill-solid/fill-outline)"}
+countdown	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
+countdown	no-title	{"description":"Hide the diagram title"}
+countdown	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
+countdown	subtitle	{"description":"A deck line under the title"}
+countdown	footnote	{"description":"Notes under the chart: text on the line, or a markdown body indented below"}
+countdown	align	{"description":"Put the title, subtitle, legend and footer left, center or right","values":["left","center","right"]}
+countdown	title-align	{"description":"Put the title left, center or right","values":["left","center","right"]}
+countdown	subtitle-align	{"description":"Put the subtitle left, center or right","values":["left","center","right"]}
+countdown	legend-align	{"description":"Put the legend left, center or right","values":["left","center","right"]}
+countdown	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
+countdown	legend-box	{"description":"Draw a thin box round the exported legend"}
+countdown	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+countdown	year	{"description":"Base year for bare month-day dates (e.g. `year 2026`); makes the diagram reproducible"}
+countdown	date-order	{"description":"How numeric slash/dash dates read: mdy (US, default) or dmy (day-first)","values":["mdy","dmy"]}
+countdown	no-current-year	{"description":"Treat a fully-bare date (no year anywhere) as an error instead of assuming the current year"}
+countdown	target	{"description":"One-shot instant: a date/datetime (ISO, 7/4, or Jul 4) or `now` (key value)"}
+countdown	every	{"description":"Cadence only — year | month | month by weekday | month by last weekday | week | day | N days|weeks|months. Omit it and yearly is assumed","values":["year","month","month by weekday","month by last weekday","week","day"]}
+countdown	units	{"description":"human (default) | days | full | clock | weeks | words"}
+countdown	round	{"description":"up (default) | down | nearest"}
+countdown	fields	{"description":"full-mode segments: subset of d,h,m,s"}
+countdown	no-visual	{"description":"Suppress the default-on calendar band (header only)"}
+countdown	tz	{"description":"Pin authored times to an IANA zone (e.g. America/New_York) so the count never drifts with the viewer; default viewer-local"}
+countdown	lang	{"description":"Locale for words/month names (en)"}
+countdown	on-day	{"description":"Text shown on the occurrence day (recurring)"}
+countdown	since	{"description":"Recurring anchor — the whole origin instant (2015-06-14, or 2026-01-05T18:00 for a timed one). Every calendar field derives from it"}
+countdown	since-label	{"description":"Opt into the ordinal eyebrow: Nth → ordinal word, N → number (e.g. \"Nth Anniversary\")"}
+countdown	expired	{"description":"Text shown once a one-shot target passes"}
+countdown	fill-solid	{"description":"Render shapes with full intent color instead of the default 25% tint"}
+countdown	fill-outline	{"description":"No fill — theme-background shapes with the color carried by the outline"}
+countdown	fill-tint	{"description":"The default 25% tint fill, spelled explicitly (overrides an earlier fill-solid/fill-outline)"}
+clock	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
+clock	no-title	{"description":"Hide the diagram title"}
+clock	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
+clock	subtitle	{"description":"A deck line under the title"}
+clock	footnote	{"description":"Notes under the chart: text on the line, or a markdown body indented below"}
+clock	align	{"description":"Put the title, subtitle, legend and footer left, center or right","values":["left","center","right"]}
+clock	title-align	{"description":"Put the title left, center or right","values":["left","center","right"]}
+clock	subtitle-align	{"description":"Put the subtitle left, center or right","values":["left","center","right"]}
+clock	legend-align	{"description":"Put the legend left, center or right","values":["left","center","right"]}
+clock	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
+clock	legend-box	{"description":"Draw a thin box round the exported legend"}
+clock	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+clock	analog	{"description":"Analog dials (default face is digital)"}
+clock	hours	{"description":"Working window: 9-17 | 9am-5pm | 8:30-17:15 (enables status)"}
+clock	workweek	{"description":"Working days: mon-fri | mon,wed,fri (default mon-fri)"}
+clock	no-sun	{"description":"Hide the sundown/sunrise line (on by default)"}
+clock	time-24	{"description":"24-hour readout (12-hour am/pm is the default)"}
+clock	direction-lr	{"description":"Columns — panels in a horizontal strip (time on top)"}
+clock	direction-tb	{"description":"Rows — the default vertical stack"}
+clock	color-by	{"description":"What drives each place color: place (default) | work | daylight | time | none","values":["place","work","daylight","time","none"]}
+clock	fill-solid	{"description":"Render shapes with full intent color instead of the default 25% tint"}
+clock	fill-outline	{"description":"No fill — theme-background shapes with the color carried by the outline"}
+clock	fill-tint	{"description":"The default 25% tint fill, spelled explicitly (overrides an earlier fill-solid/fill-outline)"}
+bracket	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
+bracket	no-title	{"description":"Hide the diagram title"}
+bracket	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
+bracket	subtitle	{"description":"A deck line under the title"}
+bracket	footnote	{"description":"Notes under the chart: text on the line, or a markdown body indented below"}
+bracket	align	{"description":"Put the title, subtitle, legend and footer left, center or right","values":["left","center","right"]}
+bracket	title-align	{"description":"Put the title left, center or right","values":["left","center","right"]}
+bracket	subtitle-align	{"description":"Put the subtitle left, center or right","values":["left","center","right"]}
+bracket	legend-align	{"description":"Put the legend left, center or right","values":["left","center","right"]}
+bracket	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
+bracket	legend-box	{"description":"Draw a thin box round the exported legend"}
+bracket	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+bracket	rounds	{"description":"Name the columns (comma-separated, or an indented block with per-round colors)"}
+bracket	seed	{"description":"Declare a seeded entrant (`seed N Name`) → day-0 skeleton"}
+bracket	no-legend	{"description":"Hide the tag legend"}
+bracket	no-round	{"description":"Suppress the round/column labels"}
+bracket	single-elim	{"description":"Single-elimination format (default)"}
+bracket	double-elim	{"description":"Double-elimination (reserved — not yet supported)"}
+bracket	seeded	{"description":"Force seeded mode (full skeleton from day 0)"}
+bracket	fill-solid	{"description":"Render shapes with full intent color instead of the default 25% tint"}
+bracket	fill-outline	{"description":"No fill — theme-background shapes with the color carried by the outline"}
+bracket	fill-tint	{"description":"The default 25% tint fill, spelled explicitly (overrides an earlier fill-solid/fill-outline)"}
+whiteboard	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
+whiteboard	no-title	{"description":"Hide the diagram title"}
+whiteboard	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
+whiteboard	subtitle	{"description":"A deck line under the title"}
+whiteboard	footnote	{"description":"Notes under the chart: text on the line, or a markdown body indented below"}
+whiteboard	align	{"description":"Put the title, subtitle, legend and footer left, center or right","values":["left","center","right"]}
+whiteboard	title-align	{"description":"Put the title left, center or right","values":["left","center","right"]}
+whiteboard	subtitle-align	{"description":"Put the subtitle left, center or right","values":["left","center","right"]}
+whiteboard	legend-align	{"description":"Put the legend left, center or right","values":["left","center","right"]}
+whiteboard	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
+whiteboard	legend-box	{"description":"Draw a thin box round the exported legend"}
+whiteboard	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+whiteboard	no-notes	{"description":"Hide every sticky note"}
+map	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
+map	no-title	{"description":"Suppress the title banner"}
+map	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
+map	subtitle	{"description":"A deck line under the title"}
+map	footnote	{"description":"Notes under the chart: text on the line, or a markdown body indented below"}
+map	align	{"description":"Put the title, subtitle, legend and footer left, center or right","values":["left","center","right"]}
+map	title-align	{"description":"Put the title left, center or right","values":["left","center","right"]}
+map	subtitle-align	{"description":"Put the subtitle left, center or right","values":["left","center","right"]}
+map	legend-align	{"description":"Put the legend left, center or right","values":["left","center","right"]}
+map	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
+map	legend-box	{"description":"Draw a thin box round the exported legend"}
+map	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+map	region-heat	{"description":"Label for the region value→colour ramp, with an optional trailing [low] [high] color pair (pairs with the `heat:` key)"}
+map	scale	{"description":"Region colours split at a midpoint (scale diverging 0), or flat classes: a count (scale binned 5) or thresholds (scale binned 10 50 100)","values":["diverging","binned"]}
+map	poi-size	{"description":"Label for the POI value→marker-size channel (pairs with the `size:` key)"}
+map	flow-width	{"description":"Label for the edge/leg value→line-thickness channel (pairs with the `width:` key)"}
+map	locale	{"description":"Default country/state for bare place names, e.g. locale US-GA"}
+map	active-tag	{"description":"Which tag group leads when several are present"}
+map	no-legend	{"description":"Suppress the legend"}
+map	no-coastline	{"description":"Turn off coastal water-lines (on by default)"}
+map	no-relief	{"description":"Turn off mountain-range relief shading (on by default)"}
+map	no-context-labels	{"description":"Turn off orientation labels for water + nearby countries"}
+map	no-region-labels	{"description":"Turn off subdivision name labels (on by default)"}
+map	no-region-heat-value	{"description":"Turn off the heat value shown under each region (on by default)"}
+map	no-poi-labels	{"description":"Turn off POI labels (on by default)"}
+map	no-notes	{"description":"Hide every note on POIs, regions and edges"}
+map	no-colorize	{"description":"Force plain green-land reference dress (regions are auto-coloured by default)"}
+map	no-cities	{"description":"Turn off the subtle city dots scattered across the basemap (on by default)"}
+map	no-cluster-pois	{"description":"Always fan out coincident POI markers instead of collapsing them into a count badge"}
+live-link	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
+live-link	no-title	{"description":"Hide the diagram title"}
+live-link	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
+live-link	url	{"description":"The published diagram this file points at — a Diagrammo link or a bare diagram id"}
