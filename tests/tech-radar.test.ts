@@ -373,7 +373,7 @@ describe('tech-radar layout', () => {
 });
 
 describe('tech-radar layout — dense', () => {
-  it('handles 60+ blips without overlaps', () => {
+  it('handles 50+ blips without overlaps', () => {
     const densePath = path.join(
       __dirname,
       '../gallery/fixtures/tech-radar-dense.dgmo'
@@ -387,7 +387,7 @@ describe('tech-radar layout — dense', () => {
       (sum, q) => sum + q.blips.length,
       0
     );
-    expect(totalBlips).toBeGreaterThan(60);
+    expect(totalBlips).toBeGreaterThan(50);
     expect(layout).toHaveLength(totalBlips);
 
     // Check no overlaps (with smaller threshold for dense layouts)
@@ -575,7 +575,7 @@ describe('tech-radar fixture tests', () => {
       (sum, q) => sum + q.blips.length,
       0
     );
-    expect(totalBlips).toBeGreaterThan(60);
+    expect(totalBlips).toBeGreaterThan(50);
   });
 });
 

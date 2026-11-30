@@ -1,4 +1,5 @@
-import { makeDgmoError, makeFail, suggest } from '../diagnostics';
+import { emit, makeDgmoError, makeFail, suggest } from '../diagnostics';
+import { MAX_RADAR_BLIPS, MAX_RADAR_BLIPS_PER_RING, RADAR_DX } from './limits';
 import {
   parseChartFrameLine,
   takeFootnoteBlock,
@@ -423,10 +424,58 @@ export function parseTechRadar(content: string): ParsedTechRadar {
     result.diagnostics.push(makeDgmoError(0, msg));
   }
 
+  enforceRadarLimits(result);
+
   // --- Global numbering ---
   assignGlobalNumbers(result);
 
   return result;
+}
+
+/**
+ * Keep the first MAX_RADAR_BLIPS blips and the first MAX_RADAR_BLIPS_PER_RING
+ * of each ring in each quadrant, in source order, and drop the rest. One
+ * error per limit, on the first blip left out (#2504).
+ */
+function enforceRadarLimits(result: WritableResult): void {
+  let total = 0;
+  for (const q of result.quadrants) total += q.blips.length;
+
+  let kept = 0;
+  let totalLine = 0;
+  let ringLine = 0;
+  let ringCount = 0;
+  for (const q of result.quadrants) {
+    const perRing = new Map<string, number>();
+    const ringTotals = new Map<string, number>();
+    for (const b of q.blips)
+      ringTotals.set(b.ring, (ringTotals.get(b.ring) ?? 0) + 1);
+    q.blips = q.blips.filter((b) => {
+      if (kept >= MAX_RADAR_BLIPS) {
+        totalLine ||= b.lineNumber;
+        return false;
+      }
+      const n = (perRing.get(b.ring) ?? 0) + 1;
+      if (n > MAX_RADAR_BLIPS_PER_RING) {
+        if (!ringLine) {
+          ringLine = b.lineNumber;
+          ringCount = ringTotals.get(b.ring) ?? n;
+        }
+        return false;
+      }
+      perRing.set(b.ring, n);
+      kept++;
+      return true;
+    });
+  }
+  if (ringLine)
+    result.diagnostics.push(
+      emit(RADAR_DX.TOO_MANY_PER_RING, ringLine, { count: ringCount })
+    );
+  if (totalLine)
+    result.diagnostics.push(
+      emit(RADAR_DX.TOO_MANY_BLIPS, totalLine, { count: total })
+    );
 }
 
 /**
