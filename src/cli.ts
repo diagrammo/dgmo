@@ -1370,10 +1370,46 @@ function installOpencodeSkill(opts: InstallOpts): void {
   installSharedSkill(opts);
 }
 
+// `dgmo __batch <manifest>` — internal, for scripts/gallery-snapshot.mjs only
+// (diagrammo/diagrammo#2546). The manifest is one JSON array of CLI arguments
+// per line; each line runs through `main()` exactly as its own `dgmo …`
+// invocation would, in this one process. A fresh process spends about 1.5 s
+// warming up before it draws anything and a later draw takes 30–300 ms
+// (measured 2026-11-30), so 217 fixtures in 217 processes was mostly warm-up.
+//
+// After each line it prints `batch-done <index> <exit code>`. A line that calls
+// `process.exit()` ends the batch there: the caller re-runs every line it got
+// no `batch-done 0` for on its own, which is also how it reads that line's error.
+async function runBatch(manifestPath: string | undefined): Promise<void> {
+  if (!manifestPath) throw new Error('__batch needs a manifest path');
+  const [node = 'node', script = 'dgmo'] = process.argv;
+  const lines = readFileSync(resolve(manifestPath), 'utf-8')
+    .split('\n')
+    .filter((l) => l.trim() !== '');
+  for (const [i, line] of lines.entries()) {
+    process.argv = [node, script, ...(JSON.parse(line) as string[])];
+    process.exitCode = 0;
+    let code: number;
+    try {
+      await main();
+      code = Number(process.exitCode ?? 0);
+    } catch (err) {
+      console.error(`Error: ${(err as Error).message}`);
+      code = 1;
+    }
+    process.stdout.write(`batch-done ${i} ${code}\n`);
+  }
+  process.exitCode = 0;
+}
+
 async function main(): Promise<void> {
   // Subcommand dispatch — each is parsed independently from the rendering
   // flags so their surface doesn't pollute `parseArgs`.
   const sub = process.argv[2];
+  if (sub === '__batch') {
+    await runBatch(process.argv[3]);
+    return;
+  }
   if (sub === 'map-search') {
     await runMapSearchCommand(process.argv.slice(3));
     return;

@@ -166,6 +166,94 @@ function renderOne(fixturePath, outputPath) {
   });
 }
 
+// Draw every job, a few processes for all of them (diagrammo/diagrammo#2546).
+// One `node cli.cjs` per fixture spent ~1.5 s of each ~1.8 s warming up
+// (anchor, 2026-11-30); `dgmo __batch` runs a list of invocations through the
+// same `main()` in one process, so the bytes are the ones a lone run writes.
+// A job the batch did not report as clean — a render error, or anything after
+// a line that exited the process — is drawn again alone by renderOne, which
+// is where its error text comes from. Returns Map<outputPath, {ok, error?}>.
+const BATCH_PROCESSES = 4;
+
+function batchArgs(fixturePath, outputPath) {
+  const ownPalette = /^palette\b/m.test(readFileSync(fixturePath, 'utf8'));
+  return [
+    fixturePath,
+    ...(ownPalette ? [] : ['--palette', PALETTE]),
+    '--theme',
+    THEME,
+    '--now',
+    NOW,
+    '-o',
+    outputPath,
+  ];
+}
+
+function runBatch(jobs, index) {
+  return new Promise((res) => {
+    const manifest = join(
+      SNAPSHOTS_DIR,
+      `.batch-${process.pid}-${index}.jsonl`
+    );
+    mkdirSync(SNAPSHOTS_DIR, { recursive: true });
+    for (const j of jobs) mkdirSync(dirname(j.outputPath), { recursive: true });
+    writeFileSync(
+      manifest,
+      jobs
+        .map((j) => JSON.stringify(batchArgs(j.fixturePath, j.outputPath)))
+        .join('\n')
+    );
+    execFile(
+      'node',
+      [CLI_PATH, '__batch', manifest],
+      {
+        timeout: 30_000 * jobs.length,
+        maxBuffer: 64 * 1024 * 1024,
+        env: { ...process.env, TZ: 'UTC' },
+      },
+      (_err, stdout) => {
+        rmSync(manifest, { force: true });
+        const clean = new Set();
+        for (const m of String(stdout).matchAll(/^batch-done (\d+) 0$/gm))
+          clean.add(Number(m[1]));
+        res(jobs.filter((_, i) => clean.has(i)));
+      }
+    );
+  });
+}
+
+// A map suffixes its def ids `__m<n>` from a counter that is deliberately never
+// reset in a process, so two maps inlined on one page cannot share an id
+// (mapInstanceCounter, src/map/renderer.ts). A lone run is always `__m0`; in a
+// batch the nth map drawn is `__m<n>`. One file is one render and so one
+// suffix: writing it back to `__m0` gives the bytes of the lone run.
+function resetMapInstanceIds(path) {
+  const svg = readFileSync(path, 'utf8');
+  const reset = svg.replace(/__m\d+\b/g, '__m0');
+  if (reset !== svg) writeFileSync(path, reset);
+}
+
+async function renderAll(jobs, concurrency) {
+  const out = new Map();
+  const n = Math.max(1, Math.min(BATCH_PROCESSES, concurrency, jobs.length));
+  // Dealt round-robin: the fixtures sort by chart type, and the slow types
+  // (maps, whiteboards) would otherwise share one process.
+  const hands = Array.from({ length: n }, () => []);
+  jobs.forEach((j, i) => hands[i % n].push(j));
+  const done = await Promise.all(hands.map((h, i) => runBatch(h, i)));
+  for (const j of done.flat()) {
+    stripEmbeddedFonts(j.outputPath);
+    resetMapInstanceIds(j.outputPath);
+    out.set(j.outputPath, { ok: true });
+  }
+  const rest = jobs.filter((j) => !out.has(j.outputPath));
+  const solo = await runPool(rest, concurrency, (j) =>
+    renderOne(j.fixturePath, j.outputPath)
+  );
+  rest.forEach((j, i) => out.set(j.outputPath, solo[i]));
+  return out;
+}
+
 // The CLI's `.svg` output carries base64 Inter subset to its own text
 // (src/svg-embed-font.ts, #1834): ~37 KB of font bytes per file, rewritten
 // whenever a label's characters change or the subsetter is bumped. Those bytes are
@@ -289,10 +377,14 @@ async function main() {
   if (opts.update) {
     // Re-baseline: render straight to the snapshot path.
     const startTime = Date.now();
-    const results = await runPool(tasks, opts.concurrency, async (t) => {
-      const r = await renderOne(t.fixturePath, t.snapshotPath);
-      return { ...t, ...r };
-    });
+    const drawn = await renderAll(
+      tasks.map((t) => ({
+        fixturePath: t.fixturePath,
+        outputPath: t.snapshotPath,
+      })),
+      opts.concurrency
+    );
+    const results = tasks.map((t) => ({ ...t, ...drawn.get(t.snapshotPath) }));
     const failed = results.filter((r) => !r.ok);
     const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
     console.log(
@@ -311,9 +403,17 @@ async function main() {
   // Suffix MUST keep `.svg` last so the CLI infers SVG format from the
   // extension — bare `.fresh` would default to PNG output.
   const startTime = Date.now();
+  const freshPath = (t) => t.snapshotPath.replace(/\.svg$/, '.fresh.svg');
+  const drawn = await renderAll(
+    tasks.map((t) => ({
+      fixturePath: t.fixturePath,
+      outputPath: freshPath(t),
+    })),
+    opts.concurrency
+  );
   const results = await runPool(tasks, opts.concurrency, async (t) => {
-    const tmpPath = t.snapshotPath.replace(/\.svg$/, '.fresh.svg');
-    const render = await renderOne(t.fixturePath, tmpPath);
+    const tmpPath = freshPath(t);
+    const render = drawn.get(tmpPath);
     if (!render.ok) {
       return { ...t, status: 'render-error', error: render.error };
     }
