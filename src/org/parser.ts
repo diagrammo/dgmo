@@ -7,6 +7,9 @@ import {
   makeDgmoError,
   makeFail,
   suggest,
+  emit,
+  DIRECTIVE_AFTER_CONTENT_DX,
+  UNCLOSED_BRACKET_DX,
 } from '../diagnostics';
 import { ORG_REGISTRY, withTagAliases } from '../utils/reserved-key-registry';
 import type { TagGroup } from '../utils/tag-groups';
@@ -35,6 +38,7 @@ import {
   peelQuotedName,
   OPTION_NOCOLON_RE,
   warnUnknownMetaKeys,
+  unknownLineWarning,
 } from '../utils/parsing';
 import { normalizeName } from '../utils/name-normalize';
 import {
@@ -190,6 +194,13 @@ const KNOWN_BOOLEANS = new Set([
   'no-title',
   'no-legend',
 ]);
+/** Every org keyword, for the did-you-mean on a misspelled one (#2503).
+ *  `direction-lr` first: a tie goes to the earlier keyword, and LR is the
+ *  direction an author names (TB is the default). */
+const ORG_DIRECTIVES: readonly string[] = [
+  'direction-lr',
+  ...[...KNOWN_BOOLEANS, ...KNOWN_OPTIONS].filter((k) => k !== 'direction-lr'),
+];
 
 // ============================================================
 // Inference
@@ -432,6 +443,32 @@ function parseOrgRaw(content: string, palette?: PaletteColors): ParsedOrg {
         }
         options[boolKey] = 'on';
         continue;
+      }
+    }
+
+    // A misspelled setting, a setting below the first node, or an unclosed
+    // `[` — each still becomes a node, as before, but no longer silently
+    // (#2503).
+    {
+      const word = trimmed.split(/\s+/)[0]!;
+      if (
+        contentStarted &&
+        (KNOWN_OPTIONS.has(word) || KNOWN_BOOLEANS.has(word))
+      ) {
+        result.diagnostics.push(
+          emit(DIRECTIVE_AFTER_CONTENT_DX, lineNumber, { word })
+        );
+      } else {
+        const typo = unknownLineWarning(trimmed, lineNumber, ORG_DIRECTIVES, {
+          directiveRegion: !contentStarted && measureIndent(line) === 0,
+          readAs: 'a node',
+        });
+        if (typo) result.diagnostics.push(typo);
+      }
+      if (trimmed.startsWith('[') && !trimmed.includes(']')) {
+        result.diagnostics.push(
+          emit(UNCLOSED_BRACKET_DX, lineNumber, { text: trimmed })
+        );
       }
     }
 

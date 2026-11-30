@@ -16,6 +16,9 @@ import {
   makeDgmoError,
   METADATA_DIAGNOSTIC_CODES,
   suggest,
+  closestCandidate,
+  emit,
+  UNKNOWN_DIRECTIVE_DX,
   type DgmoError,
 } from '../diagnostics';
 import type { PaletteColors } from '../palettes';
@@ -1265,4 +1268,40 @@ export function warnUnknownMetaKeys(
       }
     }
   }
+}
+
+/**
+ * Warn when a line's first word is a misspelled keyword of this chart
+ * (`W_UNKNOWN_DIRECTIVE`, #2503), or null when the line should pass silently.
+ *
+ * 🔴 Precision first: a false warning on a real name is worse than a missed
+ * typo, because names are most of what a diagram holds. So it fires only when
+ * ALL of these hold:
+ * - the first word is written in lowercase (`Direction Lead` is a person);
+ * - it is not itself one of `knownDirectives`;
+ * - `closestCandidate` finds one of `knownDirectives` near it;
+ * - the line sits in the settings region before the first node, OR the word
+ *   is hyphenated and 5+ characters long, a shape names rarely take.
+ *
+ * Order `knownDirectives` by preference: a tie goes to the earlier one.
+ */
+export function unknownLineWarning(
+  line: string,
+  lineNumber: number,
+  knownDirectives: readonly string[],
+  opts: { readonly directiveRegion: boolean; readonly readAs?: string }
+): DgmoError | null {
+  const word = line.trim().split(/\s+/)[0] ?? '';
+  if (!/^[a-z][a-z0-9-]*$/.test(word)) return null;
+  if (knownDirectives.includes(word)) return null;
+  if (!opts.directiveRegion && !(word.includes('-') && word.length >= 5)) {
+    return null;
+  }
+  const suggestion = closestCandidate(word, knownDirectives);
+  if (!suggestion) return null;
+  return emit(UNKNOWN_DIRECTIVE_DX, lineNumber, {
+    word,
+    suggestion,
+    readAs: opts.readAs,
+  });
 }

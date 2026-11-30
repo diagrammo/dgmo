@@ -39,6 +39,7 @@ import {
   tokenizeQuoteAware,
   stripQuotes,
   tryParseSharedOption,
+  unknownLineWarning,
 } from '../utils/parsing';
 import {
   FAMILY_PERSON_REGISTRY,
@@ -100,6 +101,15 @@ function splitUnionSides(nameRegion: string): string[] {
   sides.push(cur.join(' '));
   return sides;
 }
+
+// cspell:ignore generatons -- the typo the warning below exists to catch
+/** Family's own keywords, for the did-you-mean on a misspelled one (#2503). */
+const FAMILY_DIRECTIVES: readonly string[] = [
+  'generations',
+  'highlight',
+  'active-tag',
+  'no-daggers',
+];
 
 /**
  * Family-specific top-level directives (not generic shared options):
@@ -246,6 +256,16 @@ export function parseFamily(
 
     // Bare shared options (solid-fill, no-title, …).
     if (indent === 0 && tryParseSharedOption(trimmed, options)) continue;
+
+    // A misspelled directive (`generatons`) is read as a person — say so
+    // (#2503).
+    if (indent === 0 && !tagMatch) {
+      const typo = unknownLineWarning(trimmed, lineNum, FAMILY_DIRECTIVES, {
+        directiveRegion: !sawContent,
+        readAs: 'a person',
+      });
+      if (typo) diagnostics.push(typo);
+    }
 
     // First real content line ends tag/option collection.
     if (indent === 0 && !tagMatch) sawContent = true;

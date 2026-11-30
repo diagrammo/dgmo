@@ -8,6 +8,8 @@ import {
   suggest,
   NAME_DIAGNOSTIC_CODES,
   nameMergedMessage,
+  emit,
+  UNRECOGNIZED_LINE_DX,
 } from '../diagnostics';
 import { parseInArrowLabel } from '../utils/arrows';
 import {
@@ -806,6 +808,18 @@ function parseStateRaw(content: string, palette?: PaletteColors): ParsedGraph {
     }
     for (const node of result.nodes) {
       if (!connectedIds.has(node.id)) {
+        // An arrow-shaped label (`=>`, `-x-`) is a mistyped transition, not
+        // a state nobody linked (#2503).
+        if (/^[-=~<>.|*xo]+$/i.test(node.label) && /[-=<>]/.test(node.label)) {
+          result.diagnostics.push(
+            emit(UNRECOGNIZED_LINE_DX, node.lineNumber, {
+              text: node.label,
+              detail:
+                "It looks like an arrow, but a transition is written 'A -> B'.",
+            })
+          );
+          continue;
+        }
         result.diagnostics.push(
           makeDgmoError(
             node.lineNumber,

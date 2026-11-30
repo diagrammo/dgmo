@@ -20,7 +20,12 @@ import {
 import { emit, formatDgmoError, makeFail, suggest } from '../diagnostics';
 import { VERSION_CONTROL_DX } from './diagnostics';
 import type { Writable } from '../utils/brand';
-import { measureIndent, parseFirstLine, extractColor } from '../utils/parsing';
+import {
+  measureIndent,
+  parseFirstLine,
+  extractColor,
+  unknownLineWarning,
+} from '../utils/parsing';
 import type {
   ParsedVersionControl,
   VCBranch,
@@ -42,6 +47,16 @@ interface WorkBranch {
 }
 
 type Mut = Writable<VCNode>;
+
+// cspell:ignore mrege chery -- typos the warning below exists to catch
+/** The verbs an indented line may open with, for a did-you-mean (#2503). */
+const VC_INDENTED_VERBS: readonly string[] = [
+  'merge',
+  'cherry-pick',
+  'revert',
+  'note',
+  'commit',
+];
 
 export function parseVersionControl(
   content: string,
@@ -462,6 +477,18 @@ function parseVersionControlRaw(
         lineNumber,
       });
       continue;
+    }
+    // A misspelled verb reads as a commit message (#2503). Commit messages
+    // are free text, so warn only where the intent is plain: the rest of the
+    // line names a branch (`mrege feature`), or the word is a hyphenated
+    // near-miss (`chery-pick`).
+    {
+      const rest = trimmed.split(/\s+/).slice(1).join(' ');
+      const typo = unknownLineWarning(trimmed, lineNumber, VC_INDENTED_VERBS, {
+        directiveRegion: rest !== '' && branches.has(rest),
+        readAs: 'a commit message',
+      });
+      if (typo) result.diagnostics.push(typo);
     }
     // bare commit — `commit` keyword optional (empty/dotless only)
     const body = trimmed.replace(/^commit\b\s*/, '');

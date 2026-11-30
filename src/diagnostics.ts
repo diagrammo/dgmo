@@ -246,6 +246,18 @@ export function suggest(
   input: string,
   candidates: readonly string[]
 ): string | null {
+  const best = closestCandidate(input, candidates);
+  return best ? `Did you mean '${best}'?` : null;
+}
+
+/**
+ * The candidate `suggest` would name, bare, or null. For a caller that
+ * builds its own sentence around the correction.
+ */
+export function closestCandidate(
+  input: string,
+  candidates: readonly string[]
+): string | null {
   if (!input || candidates.length === 0) return null;
   const lower = input.toLowerCase();
   // 🔴 Never allow an edit for every character. `max(2, len/3)` alone let a
@@ -291,7 +303,7 @@ export function suggest(
     }
   }
 
-  return best ? `Did you mean '${best}'?` : null;
+  return best;
 }
 
 // ============================================================
@@ -448,6 +460,62 @@ export const MISTYPED_CHART_TYPE_DX: DiagnosticSpec = {
     `'${p.word ?? 'flowchar'}' is not a chart type, so this was drawn as a ${p.resolved ?? 'sequence'} inferred from its content. ${p.suggestion ?? "Did you mean 'flowchart'?"}`,
   hint: 'Line 1 names the chart type. Correct the spelling, or delete the line if the content really should be inferred.',
   example: 'flowchar Deploy\n[A] -> [B]',
+};
+
+// ── Typos in a chart's own vocabulary (#2503) ──
+//
+// A misspelled keyword used to be read as something else without a word: a
+// node named `direction-xx`, a class named `extend`, a sankey link dropped.
+// The charts wired to these emit them one by one, never as a catch-all,
+// because a catch-all would flag real names. `unknownLineWarning` in
+// `utils/parsing.ts` holds the precision rules for the first.
+
+const paramText = (v: unknown, fallback: string): string =>
+  typeof v === 'string' ? v : fallback;
+
+export const UNKNOWN_DIRECTIVE_DX: DiagnosticSpec = {
+  code: 'W_UNKNOWN_DIRECTIVE',
+  severity: 'warning',
+  chartType: null,
+  title: 'Misspelled keyword',
+  message: (p: DiagnosticMessageParams) =>
+    `"${paramText(p.word, 'direction-xx')}" is not a keyword here. Did you mean '${paramText(p.suggestion, 'direction-lr')}'?` +
+    (p.readAs ? ` The line was read as ${String(p.readAs)}.` : ''),
+  hint: 'Correct the spelling. If the line really is a name, ignore this warning.',
+  example: 'org\ndirection-xx\nAlice\n',
+};
+
+export const DIRECTIVE_AFTER_CONTENT_DX: DiagnosticSpec = {
+  code: 'W_DIRECTIVE_AFTER_CONTENT',
+  severity: 'warning',
+  chartType: null,
+  title: 'Setting after the first node',
+  message: (p: DiagnosticMessageParams) =>
+    `"${paramText(p.word, 'active-tag')}" is a setting, but it comes after the first node, so the line was read as a node.`,
+  hint: 'Move the setting above the first node.',
+  example: 'org\nAlice\nactive-tag Rank\n',
+};
+
+export const UNCLOSED_BRACKET_DX: DiagnosticSpec = {
+  code: 'W_UNCLOSED_BRACKET',
+  severity: 'warning',
+  chartType: null,
+  title: 'Unclosed bracket',
+  message: (p: DiagnosticMessageParams) =>
+    `The "[" on this line is never closed, so "${paramText(p.text, '[Unclosed')}" was read as a plain name.`,
+  hint: 'Add the closing "]".',
+  example: 'org\nAlice\n  [Unclosed\n',
+};
+
+export const UNRECOGNIZED_LINE_DX: DiagnosticSpec = {
+  code: 'W_UNRECOGNIZED_LINE',
+  severity: 'warning',
+  chartType: null,
+  title: 'Line not understood',
+  message: (p: DiagnosticMessageParams) =>
+    `Line not understood: "${paramText(p.text, 'B => C 10')}". ${paramText(p.detail, "Did you mean '->'?")}`,
+  hint: 'Correct the line. It was skipped or read as something else.',
+  example: 'sankey\nA -> B 10\nB => C 10\n',
 };
 
 /**

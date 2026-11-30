@@ -62,6 +62,14 @@ const KNOWN_BOOLEANS = new Set<string>([
   'no-title',
   'no-legend',
 ]);
+// cspell:ignore rigns quadrent -- typos the did-you-mean below exists to catch
+/** Every top-level tech-radar keyword, for a did-you-mean (#2503). */
+const RADAR_KEYWORDS: readonly string[] = [
+  'rings',
+  'quadrant',
+  ...KNOWN_OPTIONS,
+  ...KNOWN_BOOLEANS,
+];
 
 export function parseTechRadar(content: string): ParsedTechRadar {
   const result: WritableResult = {
@@ -394,11 +402,14 @@ export function parseTechRadar(content: string): ParsedTechRadar {
     }
 
     // --- Unrecognized top-level line ---
-    if (indent === 0) {
-      if (!trimmed.includes('|') && headerParsed && result.rings.length > 0) {
+    // A misspelled keyword (`rigns`, `quadrent`) gets a did-you-mean, and
+    // warns on its own line even before any ring exists (#2503).
+    if (indent === 0 && !trimmed.includes('|') && headerParsed) {
+      const hint = suggest(trimmed.split(/\s+/)[0]!, RADAR_KEYWORDS);
+      if (result.rings.length > 0 || hint) {
         warn(
           lineNumber,
-          `Unrecognized line "${trimmed}". A quadrant header is 'Name quadrant: <top-left|top-right|bottom-left|bottom-right>' (per §20).`
+          `Unrecognized line "${trimmed}".${hint ? ` ${hint}` : ''} A quadrant header is 'Name quadrant: <top-left|top-right|bottom-left|bottom-right>' (per §20).`
         );
       }
     }
