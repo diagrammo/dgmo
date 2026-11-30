@@ -12,7 +12,11 @@ import * as d3Selection from 'd3-selection';
 import type { ParsedArc, ArcLink, ArcNodeGroup } from '../visualizations/types';
 import type { PaletteColors } from '../palettes';
 import { shapeFill, themeBaseBg } from '../palettes/color-utils';
-import { measureText, truncateText } from '../utils/text-measure';
+import {
+  measureText,
+  truncateText,
+  wrapTextToWidth,
+} from '../utils/text-measure';
 import { FONT_FAMILY } from '../fonts';
 import { HAIRLINE_DASH } from '../utils/visual-conventions';
 
@@ -34,15 +38,29 @@ const RIBBON_OPACITY = 0.6;
 const RIBBON_SOLID_OPACITY = 0.85;
 const RIBBON_FADE_OPACITY = 0.08;
 const RIBBON_HOVER_OPACITY = 0.9;
-/** Ring of group names outside the segments (#2529); 0 when no groups. */
-const CHORD_GROUP_BAND = 16;
-const CHORD_GROUP_FONT = 10;
-/** Group rule: this far outside the segments, this thick. */
-const CHORD_GROUP_RULE_GAP = 2;
-const CHORD_GROUP_RULE_WIDTH = 2;
-/** Spare arc a curved group name keeps, so the textPath never clips it. */
-const CHORD_GROUP_TEXT_PAD = 1.14;
-let chordGroupSeq = 0;
+/**
+ * Gap between two ring neighbours in different groups (or one ungrouped),
+ * radians (#2543). Wider than CHORD_PAD so the ring breaks into sections.
+ */
+const CHORD_GROUP_PAD = 0.16;
+/** The pads may take at most this share of the circle; group gaps give way first. */
+const CHORD_MAX_PAD_SHARE = 0.3;
+/** Group bracket (#2543): an arc outside every node label, ticks pointing in. */
+const CHORD_BRACKET_WIDTH = 2.5;
+const CHORD_BRACKET_TICK = 8;
+/** Clearance between the farthest node-label ink and the bracket. */
+const CHORD_BRACKET_PAD = 10;
+/** Group heading: straight bold text just outside its bracket. */
+const CHORD_HEADING_FONT = 15;
+const CHORD_HEADING_GAP = 10;
+const CHORD_HEADING_LINE = 1.2;
+/**
+ * Wrap widths a heading tries, widest first: a heading wider than the first
+ * wraps onto a second line, and a canvas too small for that tries the next.
+ */
+const CHORD_HEADING_WRAPS = [170, 120, 90] as const;
+/** Nodes outside a hovered group fade to this (the linear layout's fade). */
+const CHORD_NODE_FADE_OPACITY = 0.1;
 
 interface ChordSpan {
   /** Start angle, radians clockwise from 12 o'clock. */
@@ -81,12 +99,28 @@ function chordTotals(links: ArcLink[]): Map<string, number> {
  * ends are ordered by how far clockwise the other node sits — the farthest
  * first — so ribbons leave toward their neighbour instead of crossing.
  */
-export function layoutChord(nodes: string[], links: ArcLink[]): ChordLayout {
+export function layoutChord(
+  nodes: string[],
+  links: ArcLink[],
+  groupOf: ReadonlyMap<string, unknown> = new Map()
+): ChordLayout {
   const totals = chordTotals(links);
   const n = nodes.length;
   const grand = nodes.reduce((s, nm) => s + (totals.get(nm) ?? 0), 0);
   const pad = n > 1 ? Math.min(CHORD_PAD, (Math.PI * 2 * 0.2) / n) : 0;
-  const avail = Math.PI * 2 - pad * n;
+  // The gap AFTER each node. Two neighbours in one group, or two ungrouped
+  // ones, keep the node pad; any other pair gets the group gap (#2543), so a
+  // chart without groups is spaced exactly as before.
+  const between = nodes.map(
+    (nm, i) => n > 1 && groupOf.get(nm) !== groupOf.get(nodes[(i + 1) % n]!)
+  );
+  const nodePads = between.filter((b) => !b).length * pad;
+  const wide = between.filter(Boolean).length * CHORD_GROUP_PAD;
+  const room = Math.max(0, Math.PI * 2 * CHORD_MAX_PAD_SHARE - nodePads);
+  const groupPad =
+    wide > room ? (CHORD_GROUP_PAD * room) / wide : CHORD_GROUP_PAD;
+  const pads = between.map((b) => (b ? groupPad : pad));
+  const avail = Math.PI * 2 - pads.reduce((s, p) => s + p, 0);
   const k = grand > 0 ? avail / grand : 0;
   const index = new Map(nodes.map((nm, i) => [nm, i]));
 
@@ -113,7 +147,7 @@ export function layoutChord(nodes: string[], links: ArcLink[]): ChordLayout {
   const out: ChordLayoutNode[] = [];
   const spans = new Map<number, { source?: ChordSpan; target?: ChordSpan }>();
   let a = 0;
-  for (const nm of nodes) {
+  for (const [ni, nm] of nodes.entries()) {
     const total = totals.get(nm) ?? 0;
     const a0 = a;
     const list = ends.get(nm)!;
@@ -135,7 +169,7 @@ export function layoutChord(nodes: string[], links: ArcLink[]): ChordLayout {
     }
     a = a0 + total * k;
     out.push({ name: nm, total, a0, a1: a });
-    a += pad;
+    a += pads[ni]!;
   }
 
   const ribbons = links.map((link, li) => {
@@ -364,6 +398,167 @@ export function placeChordLabels(
   return { outer, labels };
 }
 
+export interface ChordGroupSpanInput extends ChordSpan {
+  name: string;
+}
+
+export interface ChordHeadingSpot {
+  /** First line's anchor point, relative to the ring centre. */
+  x: number;
+  y: number;
+  anchor: 'start' | 'middle' | 'end';
+  lines: string[];
+  box: { x0: number; y0: number; x1: number; y1: number };
+}
+
+export interface ChordGroupPlacement extends ChordLabelPlacement {
+  /** Radius of every group bracket. */
+  bracket: number;
+  headings: ChordHeadingSpot[];
+}
+
+/** A heading's lines: wrapped onto two at most, `…` only as a last resort. */
+export function headingLines(
+  name: string,
+  wrap: number = CHORD_HEADING_WRAPS[0]
+): string[] {
+  const opts = { bold: true };
+  const lines = wrapTextToWidth(name, CHORD_HEADING_FONT, wrap, opts);
+  const kept = lines.length > 2 ? [lines[0]!, lines.slice(1).join(' ')] : lines;
+  return kept.map((l) => truncateText(l, CHORD_HEADING_FONT, wrap, opts));
+}
+
+/** A heading just outside the bracket at its run's middle angle, anchored like a node label. */
+function headingSpot(
+  run: ChordSpan,
+  lines: string[],
+  bracket: number
+): ChordHeadingSpot {
+  const font = CHORD_HEADING_FONT;
+  const pitch = font * CHORD_HEADING_LINE;
+  const mid = (run.a0 + run.a1) / 2;
+  const s = Math.sin(mid);
+  const c = Math.cos(mid);
+  const r = bracket + CHORD_HEADING_GAP;
+  const x = r * s;
+  const ay = -r * c;
+  const centred = Math.abs(s) < 0.2;
+  const anchor = centred ? 'middle' : s > 0 ? 'start' : 'end';
+  const block = (lines.length - 1) * pitch;
+  // Baseline of the first line: a side heading is centred on its point, a
+  // top one sits above it, a bottom one hangs below it.
+  const y = centred
+    ? c > 0
+      ? ay - block - 0.25 * font
+      : ay + 0.75 * font
+    : ay - block / 2 + 0.35 * font;
+  const w = Math.max(
+    0,
+    ...lines.map((l) => measureText(l, font, { bold: true }))
+  );
+  const x0 = anchor === 'start' ? x : anchor === 'end' ? x - w : x - w / 2;
+  return {
+    x,
+    y,
+    anchor,
+    lines,
+    box: { x0, y0: y - 0.75 * font, x1: x0 + w, y1: y + block + 0.25 * font },
+  };
+}
+
+/** Extent of an arc of radius r over [a0, a1]: its ends plus any axis it crosses. */
+function arcExtent(r: number, a0: number, a1: number) {
+  const angles = [a0, a1];
+  for (let k = Math.ceil(a0 / (Math.PI / 2)); k * (Math.PI / 2) <= a1; k++)
+    angles.push(k * (Math.PI / 2));
+  const xs = angles.map((a) => r * Math.sin(a));
+  const ys = angles.map((a) => -r * Math.cos(a));
+  return {
+    x0: Math.min(...xs),
+    x1: Math.max(...xs),
+    y0: Math.min(...ys),
+    y1: Math.max(...ys),
+  };
+}
+
+/**
+ * Node labels plus group brackets and headings (#2543). The bracket sits
+ * outside the farthest node-label ink, since horizontal labels reach farther
+ * on the left and right than at the top. The ring shrinks until every bracket
+ * and heading fits the canvas: the node labels are placed in a box `m` smaller
+ * on each side, and the smallest `m` that fits wins.
+ */
+export function placeChordGroups(
+  nodes: ChordLabelInput[],
+  runs: ChordGroupSpanInput[],
+  innerWidth: number,
+  innerHeight: number
+): ChordGroupPlacement {
+  let fallback: ChordGroupPlacement | undefined;
+  for (const wrap of CHORD_HEADING_WRAPS) {
+    const fit = fitGroups(nodes, runs, innerWidth, innerHeight, wrap);
+    if (fit.fits) return fit.result;
+    fallback ??= fit.result;
+  }
+  return fallback!;
+}
+
+/** The smallest shrink at which every bracket and heading fits, for one wrap width. */
+function fitGroups(
+  nodes: ChordLabelInput[],
+  runs: ChordGroupSpanInput[],
+  innerWidth: number,
+  innerHeight: number,
+  wrap: number
+): { result: ChordGroupPlacement; fits: boolean } {
+  const lines = runs.map((r) => headingLines(r.name, wrap));
+  const halfW = innerWidth / 2;
+  const halfH = innerHeight / 2;
+  const at = (m: number) => {
+    const placed = placeChordLabels(
+      nodes,
+      Math.max(0, innerWidth - 2 * m),
+      Math.max(0, innerHeight - 2 * m)
+    );
+    let reach = placed.outer + CHORD_LABEL_GAP;
+    for (const l of placed.labels) {
+      const { x0, x1, y0, y1 } = l.box;
+      for (const [px, py] of [
+        [x0, y0],
+        [x0, y1],
+        [x1, y0],
+        [x1, y1],
+      ] as const)
+        reach = Math.max(reach, Math.hypot(px, py));
+    }
+    const bracket = reach + CHORD_BRACKET_PAD;
+    const headings = runs.map((r, i) => headingSpot(r, lines[i]!, bracket));
+    const boxes = [
+      ...runs.map((r) => arcExtent(bracket, r.a0, r.a1)),
+      ...headings.map((h) => h.box),
+    ];
+    const fits = boxes.every(
+      (b) => b.x0 >= -halfW && b.x1 <= halfW && b.y0 >= -halfH && b.y1 <= halfH
+    );
+    return { result: { ...placed, bracket, headings }, fits };
+  };
+  const first = at(0);
+  if (first.fits) return first;
+  let lo = 0;
+  let hi = Math.min(halfW, halfH);
+  let best = at(hi);
+  if (!best.fits) return best;
+  for (let k = 0; k < 24 && hi - lo > 0.5; k++) {
+    const mid = (lo + hi) / 2;
+    const t = at(mid);
+    if (t.fits) {
+      hi = mid;
+      best = t;
+    } else lo = mid;
+  }
+  return best;
+}
+
 function segmentPath(
   cx: number,
   cy: number,
@@ -443,7 +638,7 @@ interface ChordRenderArgs {
   parsed: ParsedArc;
   nodes: string[];
   nodeGroupColor: Map<string, string>;
-  /** Declared groups; each is named on the ring over its nodes (#2529). */
+  /** Declared groups; each gets a bracket and a heading outside the labels (#2543). */
   groups: ArcNodeGroup[];
   palette: PaletteColors;
   isDark: boolean;
@@ -472,7 +667,11 @@ export function renderArcChord(args: ChordRenderArgs): void {
     onClickItem,
   } = args;
   const links = parsed.links;
-  const layout = layoutChord(nodes, links);
+  // A node belongs to the first group that lists it, as its colour does.
+  const owner = new Map<string, ArcNodeGroup>();
+  for (const grp of groups)
+    for (const nm of grp.nodes) if (!owner.has(nm)) owner.set(nm, grp);
+  const layout = layoutChord(nodes, links, owner);
   const showTotal = !parsed.noValue;
 
   // Node colour follows arc's rules: the group's colour, else the palette.
@@ -494,19 +693,25 @@ export function renderArcChord(args: ChordRenderArgs): void {
     showTotal ? `${nd.name} ${fmt(nd.total)}` : nd.name;
   const cx = innerWidth / 2;
   const cy = innerHeight / 2;
-  const placement = placeChordLabels(
-    layout.nodes.map((nd) => ({
-      a0: nd.a0,
-      a1: nd.a1,
-      width: measureText(labelText(nd), CHORD_LABEL_FONT),
-    })),
-    innerWidth,
-    innerHeight
-  );
-  // Group names take a band just outside the segments; the node labels and
-  // their leaders keep the placement's radius, outside the band.
+  const labelInputs = layout.nodes.map((nd) => ({
+    a0: nd.a0,
+    a1: nd.a1,
+    width: measureText(labelText(nd), CHORD_LABEL_FONT),
+  }));
   const runs = groupRuns(layout.nodes, groups);
-  const outer = placement.outer - (runs.length ? CHORD_GROUP_BAND : 0);
+  // Groups put a bracket and a heading outside the node labels (#2543); a
+  // chart without them is placed exactly as before.
+  const grouped = runs.length
+    ? placeChordGroups(
+        labelInputs,
+        runs.map((r) => ({ a0: r.a0, a1: r.a1, name: r.group.name })),
+        innerWidth,
+        innerHeight
+      )
+    : null;
+  const placement =
+    grouped ?? placeChordLabels(labelInputs, innerWidth, innerHeight);
+  const outer = placement.outer;
   const inner = outer - CHORD_SEGMENT_THICKNESS;
   const fillMode = parsed.fillMode;
   const baseOpacity =
@@ -567,7 +772,14 @@ export function renderArcChord(args: ChordRenderArgs): void {
       .append('path')
       .attr('class', 'arc-chord-segment')
       .attr('d', segmentPath(cx, cy, inner, outer, nd))
-      .attr('fill', shapeFill(palette, color, isDark, { mode: fillMode }))
+      .attr(
+        'fill',
+        shapeFill(palette, color, isDark, {
+          // A grouped segment takes the full group colour (#2543).
+          mode:
+            owner.has(nd.name) && fillMode !== 'outline' ? 'solid' : fillMode,
+        })
+      )
       .attr('stroke', color)
       .attr('stroke-width', 1);
 
@@ -602,10 +814,10 @@ export function renderArcChord(args: ChordRenderArgs): void {
         .text(` ${fmt(nd.total)}`);
   }
 
-  if (runs.length) {
+  if (grouped) {
     const groupLayer = g.append('g').attr('class', 'arc-chord-groups');
-    const defs = groupLayer.append('defs');
-    for (const run of runs) {
+    const rB = grouped.bracket;
+    for (const [ri, run] of runs.entries()) {
       const grp = run.group;
       const color = grp.color ?? textColor;
       const members = new Set(run.nodes);
@@ -615,56 +827,49 @@ export function renderArcChord(args: ChordRenderArgs): void {
         .attr('data-group', grp.name)
         .attr('data-line-number', String(grp.lineNumber))
         .style('cursor', onClickItem ? 'pointer' : 'default')
-        .on('mouseenter', () =>
-          setRibbons((src, tgt) => members.has(src) || members.has(tgt))
-        )
+        .on('mouseenter', () => focusGroup(members))
         .on('mouseleave', clearFocus)
         .on('click', () => {
           if (onClickItem) onClickItem(grp.lineNumber);
         });
-      const rRule = outer + CHORD_GROUP_RULE_GAP + CHORD_GROUP_RULE_WIDTH / 2;
+      const tickIn = rB - CHORD_BRACKET_TICK;
       groupG
         .append('path')
-        .attr('class', 'arc-group-band')
-        .attr('d', arcPathD(cx, cy, rRule, run.a0, run.a1, true))
+        .attr('class', 'arc-group-bracket')
+        .attr(
+          'd',
+          `M ${pt(cx, cy, tickIn, run.a0)} L ${pt(cx, cy, rB, run.a0)} ` +
+            arcPathD(cx, cy, rB, run.a0, run.a1, true).replace(/^M [^A]*/, '') +
+            ` L ${pt(cx, cy, tickIn, run.a1)}`
+        )
         .attr('fill', 'none')
         .attr('stroke', color)
-        .attr('stroke-width', CHORD_GROUP_RULE_WIDTH)
+        .attr('stroke-width', CHORD_BRACKET_WIDTH)
+        .attr('stroke-linejoin', 'round')
         .attr('stroke-linecap', 'round');
 
-      // Upright on both halves: clockwise over the top with glyphs growing
-      // outward from an inner baseline; anticlockwise under the bottom with
-      // glyphs growing inward from an outer baseline.
-      const top = Math.cos((run.a0 + run.a1) / 2) >= 0;
-      const bandIn = outer + CHORD_GROUP_RULE_GAP + CHORD_GROUP_RULE_WIDTH;
-      const rText = top
-        ? bandIn + CHORD_GROUP_FONT * 0.2
-        : outer + CHORD_GROUP_BAND - CHORD_GROUP_FONT * 0.15;
-      const room = ((run.a1 - run.a0) * rText) / CHORD_GROUP_TEXT_PAD;
-      const shown = truncateText(grp.name, CHORD_GROUP_FONT, room, {
-        bold: true,
-      });
-      if (!shown) continue;
-      const pathId = `dgmo-chord-grp-${chordGroupSeq++}`;
-      defs
-        .append('path')
-        .attr('id', pathId)
-        .attr('d', arcPathD(cx, cy, rText, run.a0, run.a1, top));
+      const spot = grouped.headings[ri]!;
       const label = groupG
         .append('text')
         .attr('class', 'arc-group-label')
         .attr('data-group', grp.name)
-        .attr('fill', textColor)
-        .attr('font-size', CHORD_GROUP_FONT)
+        .attr('x', cx + spot.x)
+        .attr('y', cy + spot.y)
+        .attr('text-anchor', spot.anchor)
+        .attr('fill', color)
+        .attr('font-size', CHORD_HEADING_FONT)
         .attr('font-weight', 'bold')
         .attr('font-family', FONT_FAMILY);
-      if (shown !== grp.name) label.attr('data-full-text', grp.name);
-      label
-        .append('textPath')
-        .attr('href', `#${pathId}`)
-        .attr('startOffset', '50%')
-        .attr('text-anchor', 'middle')
-        .text(shown);
+      const bare = (t: string) => t.replace(/\s+/g, '');
+      if (bare(spot.lines.join('')) !== bare(grp.name))
+        label.attr('data-full-text', grp.name);
+      spot.lines.forEach((line, li) =>
+        label
+          .append('tspan')
+          .attr('x', cx + spot.x)
+          .attr('dy', li === 0 ? 0 : CHORD_HEADING_FONT * CHORD_HEADING_LINE)
+          .text(line)
+      );
     }
   }
 
@@ -708,7 +913,19 @@ export function renderArcChord(args: ChordRenderArgs): void {
   function focusNode(nm: string) {
     setRibbons((src, tgt) => src === nm || tgt === nm);
   }
+  /** A group heading or bracket: its ribbons and its nodes, as the linear layout's. */
+  function focusGroup(members: Set<string>) {
+    setRibbons((src, tgt) => members.has(src) || members.has(tgt));
+    nodeLayer.selectAll<SVGGElement, unknown>('.arc-node').each(function () {
+      const el = d3Selection.select(this);
+      el.attr(
+        'opacity',
+        members.has(el.attr('data-node')) ? 1 : CHORD_NODE_FADE_OPACITY
+      );
+    });
+  }
   function clearFocus() {
+    nodeLayer.selectAll('.arc-node').attr('opacity', null);
     ribbonLayer
       .selectAll<SVGPathElement, unknown>('.arc-chord-ribbon')
       .attr('fill-opacity', fillMode === 'outline' ? 0 : baseOpacity)

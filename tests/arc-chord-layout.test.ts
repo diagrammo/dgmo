@@ -13,8 +13,13 @@ import { parseDgmoChartType, getRenderCategory } from '../src/dgmo-router';
 import { getPalette } from '../src/palettes';
 import { themeBaseBg, mix } from '../src/palettes/color-utils';
 import { parseArc } from '../src/arc/parser';
-import { orderArcNodes } from '../src/arc/renderer';
-import { layoutChord, placeChordLabels } from '../src/arc/chord';
+import { orderArcNodes, renderArcDiagram } from '../src/arc/renderer';
+import {
+  headingLines,
+  layoutChord,
+  placeChordGroups,
+  placeChordLabels,
+} from '../src/arc/chord';
 import { measureText } from '../src/utils/text-measure';
 
 /** Distinct rounded circle-cy values: 1 ⇒ nodes share a baseline (arc/linear). */
@@ -388,21 +393,88 @@ describe('crowded chord labels (#2418)', () => {
   });
 });
 
-describe('chord group names on the ring (#2529)', () => {
+describe('chord groups: gaps, brackets and headings (#2543)', () => {
   const palette = getPalette('slate').light;
   const GROUPED =
     'arc D\nlayout chord\n[Crew] green\n  A -> B 5\n[Rivals] red\n  C -> D 4\nB -> C 2\n';
+  const PIRATES = `arc Who Sailed With Whom
+layout chord
+order group
+[Pardoned] green
+  Hornigold -> Jennings 6
+  Hornigold -> Burgess  4
+  Jennings  -> Burgess  3
+[Killed at Sea] orange
+  Blackbeard -> Hornigold 12
+  Roberts    -> Davis      9
+  Roberts    -> Anstis     6
+  Davis      -> Anstis     3
+[Hanged] red
+  Bonnet      -> Blackbeard  10
+  Vane        -> Hornigold    4
+  Vane        -> Jennings     5
+  Vane        -> Calico Jack 11
+[Spared by the Court] purple
+  Bonny -> Calico Jack 14
+  Bonny -> Read         9
+  Read  -> Calico Jack  7
+Blackbeard -> Vane     5
+Roberts    -> Bonnet   2
+`;
 
-  it('each group gets a rule in its colour and its name, once', async () => {
-    const svg = await renderForExport(GROUPED, 'light', palette);
-    const groups = tags(svg, 'arc-chord-group').map((t) =>
-      attr(t, 'data-group')
+  function owners(parsed: ReturnType<typeof parseArc>) {
+    const m = new Map<string, string>();
+    for (const g of parsed.arcNodeGroups)
+      for (const n of g.nodes) if (!m.has(n)) m.set(n, g.name);
+    return m;
+  }
+
+  function gaps(lay: ReturnType<typeof layoutChord>) {
+    const n = lay.nodes;
+    return n.map((nd, i) =>
+      i + 1 < n.length ? n[i + 1]!.a0 - nd.a1 : TAU - nd.a1 + n[0]!.a0
     );
-    expect(groups).toEqual(['Crew', 'Rivals']);
-    const rules = tags(svg, 'arc-group-band').map((t) => attr(t, 'stroke'));
-    expect(rules).toEqual([palette.colors.green, palette.colors.red]);
-    expect(svg).toMatch(/<textPath[^>]*>Crew<\/textPath>/);
-    expect(svg).toMatch(/<textPath[^>]*>Rivals<\/textPath>/);
+  }
+
+  it('the wide gap falls only between groups', () => {
+    const parsed = parseArc(PIRATES);
+    const order = orderArcNodes(
+      parsed.links,
+      parsed.arcOrder,
+      parsed.arcNodeGroups
+    );
+    const own = owners(parsed);
+    const g = gaps(layoutChord(order, parsed.links, own));
+    const node = Math.min(...g);
+    order.forEach((nm, i) => {
+      const next = order[(i + 1) % order.length]!;
+      if (own.get(nm) === own.get(next)) expect(g[i]).toBeCloseTo(node, 9);
+      else expect(g[i]! / node).toBeGreaterThan(3);
+    });
+  });
+
+  it('without groups every gap is the node pad, as before', () => {
+    const links = parseArc(`arc D\nlayout chord\n${EDGES}`).links;
+    const plain = layoutChord(['A', 'B', 'C'], links);
+    const noOwners = layoutChord(['A', 'B', 'C'], links, new Map());
+    expect(noOwners).toEqual(plain);
+    const g = gaps(plain);
+    for (const x of g) expect(x).toBeCloseTo(g[0]!, 9);
+  });
+
+  it('each group gets one bracket and one straight heading in its colour', async () => {
+    const svg = await renderForExport(GROUPED, 'light', palette);
+    expect(
+      tags(svg, 'arc-chord-group').map((t) => attr(t, 'data-group'))
+    ).toEqual(['Crew', 'Rivals']);
+    const brackets = tags(svg, 'arc-group-bracket').map((t) =>
+      attr(t, 'stroke')
+    );
+    expect(brackets).toEqual([palette.colors.green, palette.colors.red]);
+    const heads = tags(svg, 'arc-group-label').map((t) => attr(t, 'fill'));
+    expect(heads).toEqual([palette.colors.green, palette.colors.red]);
+    expect(svg).not.toContain('<textPath');
+    expect(svg).not.toContain('arc-group-band');
   });
 
   it('group rows carry their authored line numbers', async () => {
@@ -413,28 +485,139 @@ describe('chord group names on the ring (#2529)', () => {
     expect(lines).toEqual(['3', '5']);
   });
 
-  it('no groups, no band: the ring keeps its full radius', async () => {
-    const plain = await renderForExport(
-      'arc D\nlayout chord\nA -> B 5\nC -> D 4\nB -> C 2\n',
+  it('grouped segments take the full group colour; ungrouped keep the tint', async () => {
+    const svg = await renderForExport(
+      'arc D\nlayout chord\n[Crew] green\n  A -> B 5\nC -> D 4\n',
       'light',
       palette
     );
-    expect(tags(plain, 'arc-chord-group')).toHaveLength(0);
-    const grouped = await renderForExport(GROUPED, 'light', palette);
-    const segD = (svg: string) =>
-      attr(tags(svg, 'arc-chord-segment')[0]!, 'd')!;
-    expect(segD(grouped)).not.toBe(segD(plain));
+    const fills = tags(svg, 'arc-chord-segment').map((t) => attr(t, 'fill'));
+    expect(fills.slice(0, 2)).toEqual([
+      palette.colors.green,
+      palette.colors.green,
+    ]);
+    for (const f of fills.slice(2))
+      expect(f).not.toBe(attr(tags(svg, 'arc-chord-segment')[2]!, 'stroke'));
   });
 
-  it('a name too long for its arc is cut with … and keeps the full text', async () => {
+  function placePirates(w = 900, h = 680, rename?: string) {
+    const src = rename
+      ? PIRATES.replace('Spared by the Court', rename)
+      : PIRATES;
+    const parsed = parseArc(src);
+    const order = orderArcNodes(
+      parsed.links,
+      parsed.arcOrder,
+      parsed.arcNodeGroups
+    );
+    const own = owners(parsed);
+    const lay = layoutChord(order, parsed.links, own);
+    const runs: { name: string; a0: number; a1: number }[] = [];
+    for (const nd of lay.nodes) {
+      const grp = own.get(nd.name)!;
+      const last = runs.at(-1);
+      if (last?.name === grp) last.a1 = nd.a1;
+      else runs.push({ name: grp, a0: nd.a0, a1: nd.a1 });
+    }
+    const placed = placeChordGroups(
+      lay.nodes.map((nd) => ({
+        a0: nd.a0,
+        a1: nd.a1,
+        width: measureText(`${nd.name} ${nd.total}`, 12),
+      })),
+      runs,
+      w,
+      h
+    );
+    return { placed, runs };
+  }
+
+  const overlap = (
+    a: { x0: number; y0: number; x1: number; y1: number },
+    b: { x0: number; y0: number; x1: number; y1: number }
+  ) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+
+  it('every bracket sits outside every node label, and no heading touches a label', () => {
+    const { placed, runs } = placePirates();
+    expect(placed.headings).toHaveLength(runs.length);
+    for (const l of placed.labels) {
+      const { x0, x1, y0, y1 } = l.box;
+      for (const [x, y] of [
+        [x0, y0],
+        [x0, y1],
+        [x1, y0],
+        [x1, y1],
+      ])
+        expect(Math.hypot(x, y)).toBeLessThan(placed.bracket);
+      for (const h of placed.headings)
+        expect(overlap(l.box, h.box)).toBe(false);
+    }
+  });
+
+  it('headings stay inside the canvas, the ring shrinking to make room', () => {
+    for (const [w, h] of [
+      [900, 680],
+      [600, 420],
+      [480, 360],
+    ] as const) {
+      const { placed } = placePirates(w, h);
+      for (const hd of placed.headings) {
+        expect(hd.box.x0).toBeGreaterThanOrEqual(-w / 2);
+        expect(hd.box.x1).toBeLessThanOrEqual(w / 2);
+        expect(hd.box.y0).toBeGreaterThanOrEqual(-h / 2);
+        expect(hd.box.y1).toBeLessThanOrEqual(h / 2);
+      }
+    }
+  });
+
+  it('a long group name wraps onto two lines and is not clipped', () => {
+    const long = 'Spared by the Vice-Admiralty Court';
+    const { placed } = placePirates(900, 680, long);
+    const hd = placed.headings.at(-1)!;
+    expect(hd.lines.length).toBe(2);
+    expect(hd.lines.join('').replace(/\s/g, '')).toBe(long.replace(/\s/g, ''));
+    expect(hd.lines.join('')).not.toContain('…');
+    expect(hd.box.x0).toBeGreaterThanOrEqual(-450);
+    expect(hd.box.y0).toBeGreaterThanOrEqual(-340);
+  });
+
+  it('a name with no break point gets … only as a last resort, keeping the full text', async () => {
     const long = 'X'.repeat(400);
+    expect(headingLines('Spared by the Court')).toEqual([
+      'Spared by the Court',
+    ]);
     const svg = await renderForExport(
       `arc D\nlayout chord\n[${long}] green\n  A -> B 1\nC -> D 50\n`,
       'light',
       palette
     );
-    const label = tags(svg, 'arc-group-label')[0];
-    if (label) expect(attr(label, 'data-full-text')).toBe(long);
+    const label = tags(svg, 'arc-group-label')[0]!;
+    expect(attr(label, 'data-full-text')).toBe(long);
     expect(svg).not.toContain(`>${long}<`);
+  });
+
+  it('hovering a heading highlights its nodes and ribbons, and leaving restores them', () => {
+    const container = document.createElement('div');
+    Object.defineProperty(container, 'clientWidth', { value: 900 });
+    Object.defineProperty(container, 'clientHeight', { value: 680 });
+    document.body.appendChild(container);
+    renderArcDiagram(container, parseArc(GROUPED), palette, false);
+    const grp = container.querySelector('.arc-chord-group[data-group="Crew"]')!;
+    grp.dispatchEvent(new MouseEvent('mouseenter'));
+    const op = (n: string) =>
+      container
+        .querySelector(`.arc-node[data-node="${n}"]`)!
+        .getAttribute('opacity');
+    expect(op('A')).toBe('1');
+    expect(op('C')).not.toBe('1');
+    const ribbon = (s: string) =>
+      container
+        .querySelector(`.arc-chord-ribbon[data-source="${s}"]`)!
+        .getAttribute('stroke-opacity');
+    expect(ribbon('A')).toBe('0.9');
+    expect(ribbon('C')).not.toBe('0.9');
+    grp.dispatchEvent(new MouseEvent('mouseleave'));
+    expect(op('C')).toBeNull();
+    container.remove();
   });
 });
