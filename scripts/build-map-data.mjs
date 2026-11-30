@@ -934,7 +934,9 @@ function rekeyUS(topo) {
 // tokens: a city wins a shared token (ADR-2), so `Man` (a regional capital in
 // Côte d'Ivoire) would turn `poi MAN` away from Manchester (#2531).
 function bundledIataCodes() {
-  const lines = readFileSync(AIRPORT_SNAPSHOT, 'utf8').split('\n').filter(Boolean);
+  const lines = readFileSync(AIRPORT_SNAPSHOT, 'utf8')
+    .split('\n')
+    .filter(Boolean);
   const header = parseCsvLine(lines[0]);
   const col = Object.fromEntries(header.map((h, i) => [h, i]));
   const codes = new Set();
@@ -1346,7 +1348,7 @@ async function main() {
   };
   console.log(
     `  kept ${stats.kept} cities (dropped ${stats.droppedRows} bad rows); ` +
-      `capitals matched: ${stats.capitalsHit.length}/50; aliases: ${stats.aliases}; forced capitals skipped for an airport code: ${stats.forcedSkippedForAirport.join(", ") || "none"}`
+      `capitals matched: ${stats.capitalsHit.length}/50; aliases: ${stats.aliases}; forced capitals skipped for an airport code: ${stats.forcedSkippedForAirport.join(', ') || 'none'}`
   );
   const missingCaps = Object.keys(US_CAPITALS)
     .map((s) => `US-${s}`)
