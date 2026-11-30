@@ -1300,6 +1300,49 @@ describe('cross-group dependency arrows', () => {
         layer!.ownerDocument.defaultView!.Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
   });
+
+  // #1961: hover keeps a task, its predecessors and its successors lit, and
+  // resolves a [Group].Task link the same way the arrows do (highlightDeps).
+  const HOVER_INPUT = `gantt
+start-date 2024-01-15
+
+[Build]
+  Hull 5d
+    -> [Sail].Launch
+  Paint 2d
+
+[Sail]
+  Launch 3d`;
+
+  const taskEl = (c: HTMLElement, name: string) =>
+    c.querySelector(`.gantt-task[data-task-name="${name}"]`)!;
+  const opacity = (c: HTMLElement, name: string) =>
+    Number(taskEl(c, name).getAttribute('opacity') ?? 1);
+
+  it('hovering a task keeps it and its cross-group successor lit', () => {
+    const c = renderFromInput(HOVER_INPUT);
+    taskEl(c, 'Hull').dispatchEvent(new MouseEvent('mouseenter'));
+    expect(opacity(c, 'Hull')).toBe(1);
+    expect(opacity(c, 'Launch')).toBe(1);
+    expect(opacity(c, 'Paint')).toBeLessThan(1);
+  });
+
+  it('hovering a task keeps its cross-group predecessor lit', () => {
+    const c = renderFromInput(HOVER_INPUT);
+    taskEl(c, 'Launch').dispatchEvent(new MouseEvent('mouseenter'));
+    expect(opacity(c, 'Launch')).toBe(1);
+    expect(opacity(c, 'Hull')).toBe(1);
+    expect(opacity(c, 'Paint')).toBeLessThan(1);
+  });
+
+  it('leaving the task restores every task', () => {
+    const c = renderFromInput(HOVER_INPUT);
+    taskEl(c, 'Hull').dispatchEvent(new MouseEvent('mouseenter'));
+    taskEl(c, 'Hull').dispatchEvent(new MouseEvent('mouseleave'));
+    for (const name of ['Hull', 'Paint', 'Launch']) {
+      expect(opacity(c, name)).toBe(1);
+    }
+  });
 });
 
 describe('exported gantt arrows', () => {
