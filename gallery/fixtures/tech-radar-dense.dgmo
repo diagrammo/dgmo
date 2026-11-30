@@ -19,10 +19,7 @@ Techniques quadrant: top-right
   Design Tokens ring: Assess, trend: new
   Micro Frontends ring: Assess, trend: up
   Server Components ring: Trial, trend: new
-  Edge Functions ring: Trial, trend: up
   Zero Trust ring: Adopt, trend: stable
-  Observability ring: Adopt, trend: stable
-  Platform Engineering ring: Trial, trend: new
 
 Tools quadrant: top-left
   GitHub Copilot ring: Trial, trend: new
@@ -34,13 +31,10 @@ Tools quadrant: top-left
   Datadog ring: Trial, trend: up
   Webpack ring: Hold, trend: down
   Storybook ring: Adopt, trend: stable
-  Figma ring: Adopt, trend: stable
   Linear ring: Trial, trend: new
   Pulumi ring: Assess, trend: new
   Tailscale ring: Trial, trend: up
-  Renovate ring: Adopt, trend: stable
   Bruno ring: Assess, trend: new
-  Cursor ring: Trial, trend: new
 
 Platforms quadrant: bottom-left
   Kubernetes ring: Adopt, trend: stable
@@ -57,7 +51,6 @@ Platforms quadrant: bottom-left
   Google Cloud Run ring: Adopt, trend: stable
   Azure AKS ring: Trial, trend: up
   Hetzner ring: Assess, trend: new
-  Tigris ring: Assess, trend: new
 
 Languages & Frameworks quadrant: bottom-right
   TypeScript ring: Adopt, trend: stable
@@ -74,4 +67,3 @@ Languages & Frameworks quadrant: bottom-right
   HTMX ring: Assess, trend: new
   Effect-TS ring: Assess, trend: new
   Bun ring: Trial, trend: up
-  Deno ring: Assess, trend: up
