@@ -12,15 +12,13 @@
 
 import { scaleBand } from 'd3-scale';
 import { resolveColor } from '../colors';
-import { FONT_FAMILY } from '../fonts';
 import type { PaletteColors } from '../palettes';
 import { mix, shapeFill, themeBaseBg } from '../palettes/color-utils';
 import {
   applyChartFrame,
+  initFramedChart,
   placeFrameTitle,
-  reserveChartFrame,
 } from '../utils/chart-frame';
-import { initD3Chart, renderChartTitle } from '../utils/d3-helpers';
 import type { D3ExportDimensions } from '../utils/d3-types';
 import { fitLabel } from '../utils/fit-label';
 import {
@@ -81,28 +79,19 @@ export function renderWaterfall(
 ): void {
   const rows = parsed.rows;
   if (rows.length === 0) return;
-  const init = initD3Chart(container, palette, exportDims);
-  if (!init) return;
-  const { svg, width, height: canvasHeight } = init;
-  // The frame (subtitle, footer) takes its bands out of the canvas, so the
-  // chart comes back at exactly the size asked for, as `bar` does (§1.15).
-  const reserve = reserveChartFrame(parsed.frame, width);
-  const height = canvasHeight - (reserve ? reserve.top + reserve.bottom : 0);
-  svg
-    .attr('xmlns', 'http://www.w3.org/2000/svg')
-    .attr('font-family', FONT_FAMILY)
-    .attr('preserveAspectRatio', 'xMidYMin meet');
-
   const title = parsed.options['no-title'] === 'on' ? null : parsed.title;
-  const titleExtra = renderChartTitle(
-    svg,
+  // The frame (subtitle, footer) takes its bands out of the canvas.
+  const init = initFramedChart(
+    container,
+    palette,
+    exportDims,
+    parsed.frame,
     title,
     parsed.titleLineNumber,
-    width,
-    palette.text,
-    onClickItem,
-    2
+    onClickItem
   );
+  if (!init) return;
+  const { svg, width, height, canvasHeight, reserve, titleExtra } = init;
 
   const bg = themeBaseBg(palette, isDark);
   const gridColor = mix(palette.textMuted, bg, 18);

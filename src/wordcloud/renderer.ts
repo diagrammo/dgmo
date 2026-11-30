@@ -173,6 +173,95 @@ function packWords(
   return placed;
 }
 
+type CloudLayoutWord = {
+  text?: string;
+  size?: number;
+  x?: number;
+  y?: number;
+  rotate?: number;
+};
+
+/**
+ * The cloud group and the `draw` callback both renderers hand to the packer.
+ * The group starts centred in the band below the title; once the words are
+ * placed, a titled cloud is top-aligned on the band so a height-slack cloud
+ * leaves no dead band under the title (#2111). `interactive` adds the
+ * click target and line-number attributes the live preview needs.
+ */
+function cloudDrawer(
+  svg: d3Selection.Selection<SVGSVGElement, unknown, null, undefined>,
+  opts: {
+    width: number;
+    bandTop: number;
+    cloudHeight: number;
+    /** The body band's top under a title; null when there is no title. */
+    titleTop: number | null;
+    wordColor: string;
+    onClickItem?: ((lineNumber: number) => void) | undefined;
+    interactive: boolean;
+    finish: () => void;
+  }
+): (layoutWords: CloudLayoutWord[]) => void {
+  const { width, bandTop, cloudHeight, titleTop, wordColor, onClickItem } =
+    opts;
+  const g = svg
+    .append('g')
+    .attr('transform', `translate(${width / 2},${bandTop + cloudHeight / 2})`);
+
+  return (layoutWords) => {
+    if (titleTop !== null) {
+      let top = Infinity;
+      for (const d of layoutWords) {
+        const size = d.size ?? 0;
+        const hw = estimateWordWidth(d.text ?? '', size) / 2;
+        const rad = ((d.rotate ?? 0) * Math.PI) / 180;
+        for (const [px, py] of [
+          [-hw, -size],
+          [hw, -size],
+          [-hw, WORD_DESCENT * size],
+          [hw, WORD_DESCENT * size],
+        ] as const)
+          top = Math.min(
+            top,
+            (d.y ?? 0) + px * Math.sin(rad) + py * Math.cos(rad)
+          );
+      }
+      if (Number.isFinite(top))
+        g.attr(
+          'transform',
+          `translate(${width / 2},${Math.min(bandTop + cloudHeight / 2, titleTop - top)})`
+        );
+    }
+    const text = g
+      .selectAll('text')
+      .data(layoutWords)
+      .join('text')
+      .style('font-size', (d) => `${d.size}px`)
+      .style('font-family', FONT_FAMILY)
+      .style('font-weight', 'bold')
+      .style('fill', wordColor);
+    if (opts.interactive)
+      text.style('cursor', (d) =>
+        onClickItem && (d as WordCloudWord).lineNumber ? 'pointer' : 'default'
+      );
+    text
+      .attr('text-anchor', 'middle')
+      .attr('transform', (d) => `translate(${d.x},${d.y}) rotate(${d.rotate})`);
+    if (opts.interactive)
+      text.attr('data-line-number', (d) => {
+        const ln = (d as WordCloudWord).lineNumber;
+        return ln ? String(ln) : null;
+      });
+    text.text((d) => d.text!);
+    if (opts.interactive)
+      text.on('click', (_event, d) => {
+        const ln = (d as WordCloudWord).lineNumber;
+        if (onClickItem && ln) onClickItem(ln);
+      });
+    opts.finish();
+  };
+}
+
 // ============================================================
 // Word Cloud Renderer
 // ============================================================
@@ -242,75 +331,22 @@ export function renderWordCloud(
   const sTitleHeight = title ? FRAME_BODY_TOP + titleExtra : 0;
   const cloudHeight = height - sTitleHeight;
 
-  const g = svg
-    .append('g')
-    .attr(
-      'transform',
-      `translate(${width / 2},${sTitleHeight + cloudHeight / 2})`
-    );
-
   const sized = words.map((w) => ({ ...w, size: fontSize(w.weight) }));
 
-  const draw = (
-    layoutWords: Array<{
-      text?: string;
-      size?: number;
-      x?: number;
-      y?: number;
-      rotate?: number;
-    }>
-  ): void => {
-    // Top-align on the band: the cloud is packed around its centre, and a
-    // height-slack cloud leaves a dead band under the title.
-    if (title) {
-      let top = Infinity;
-      for (const d of layoutWords) {
-        const size = d.size ?? 0;
-        const hw = estimateWordWidth(d.text ?? '', size) / 2;
-        const rad = ((d.rotate ?? 0) * Math.PI) / 180;
-        for (const [px, py] of [
-          [-hw, -size],
-          [hw, -size],
-          [-hw, WORD_DESCENT * size],
-          [hw, WORD_DESCENT * size],
-        ] as const)
-          top = Math.min(
-            top,
-            (d.y ?? 0) + px * Math.sin(rad) + py * Math.cos(rad)
-          );
-      }
-      if (Number.isFinite(top))
-        g.attr(
-          'transform',
-          `translate(${width / 2},${Math.min(sTitleHeight + cloudHeight / 2, FRAME_BODY_TOP + titleExtra - top)})`
-        );
-    }
-    g.selectAll('text')
-      .data(layoutWords)
-      .join('text')
-      .style('font-size', (d) => `${d.size}px`)
-      .style('font-family', FONT_FAMILY)
-      .style('font-weight', 'bold')
-      .style('fill', wordColor)
-      .style('cursor', (d) =>
-        onClickItem && (d as WordCloudWord).lineNumber ? 'pointer' : 'default'
-      )
-      .attr('text-anchor', 'middle')
-      .attr('transform', (d) => `translate(${d.x},${d.y}) rotate(${d.rotate})`)
-      .attr('data-line-number', (d) => {
-        const ln = (d as WordCloudWord).lineNumber;
-        return ln ? String(ln) : null;
-      })
-      .text((d) => d.text!)
-      .on('click', (_event, d) => {
-        const ln = (d as WordCloudWord).lineNumber;
-        if (onClickItem && ln) onClickItem(ln);
-      });
-    // Chart frame (#1827): subtitle under the title, footer under the cloud.
-    growChartFrame(svg.node(), parsed.frame, palette, {
-      size: exportDims ? 'grow' : 'fit',
-    });
-  };
+  const draw = cloudDrawer(svg, {
+    width,
+    bandTop: sTitleHeight,
+    cloudHeight,
+    titleTop: title ? FRAME_BODY_TOP + titleExtra : null,
+    wordColor,
+    onClickItem,
+    interactive: true,
+    finish: () =>
+      // Chart frame (#1827): subtitle under the title, footer under the cloud.
+      growChartFrame(svg.node(), parsed.frame, palette, {
+        size: exportDims ? 'grow' : 'fit',
+      }),
+  });
 
   // No real 2D canvas (headless Node) → fall back to the spiral packer.
   if (!hasCanvas2d()) {
@@ -395,68 +431,23 @@ export function renderWordCloudAsync(
     const titleHeight = title ? FRAME_BODY_TOP + titleExtra : 0;
     const cloudHeight = height - titleHeight;
 
-    const g = svg
-      .append('g')
-      .attr(
-        'transform',
-        `translate(${width / 2},${titleHeight + cloudHeight / 2})`
-      );
-
     const sized = words.map((w) => ({ ...w, size: fontSize(w.weight) }));
 
-    const draw = (
-      layoutWords: Array<{
-        text?: string;
-        size?: number;
-        x?: number;
-        y?: number;
-        rotate?: number;
-      }>
-    ): void => {
-      // Top-align on the band: the cloud is packed around its centre, and a
-      // height-slack cloud leaves a dead band under the title.
-      if (title) {
-        let top = Infinity;
-        for (const d of layoutWords) {
-          const size = d.size ?? 0;
-          const hw = estimateWordWidth(d.text ?? '', size) / 2;
-          const rad = ((d.rotate ?? 0) * Math.PI) / 180;
-          for (const [px, py] of [
-            [-hw, -size],
-            [hw, -size],
-            [-hw, WORD_DESCENT * size],
-            [hw, WORD_DESCENT * size],
-          ] as const)
-            top = Math.min(
-              top,
-              (d.y ?? 0) + px * Math.sin(rad) + py * Math.cos(rad)
-            );
-        }
-        if (Number.isFinite(top))
-          g.attr(
-            'transform',
-            `translate(${width / 2},${Math.min(titleHeight + cloudHeight / 2, FRAME_BODY_TOP + titleExtra - top)})`
-          );
-      }
-      g.selectAll('text')
-        .data(layoutWords)
-        .join('text')
-        .style('font-size', (d) => `${d.size}px`)
-        .style('font-family', FONT_FAMILY)
-        .style('font-weight', 'bold')
-        .style('fill', wordColor)
-        .attr('text-anchor', 'middle')
-        .attr(
-          'transform',
-          (d) => `translate(${d.x},${d.y}) rotate(${d.rotate})`
-        )
-        .text((d) => d.text!);
-      // Chart frame (#1827): subtitle under the title, footer under the cloud.
-      growChartFrame(svg.node(), parsed.frame, palette, {
-        size: exportDims ? 'grow' : 'fit',
-      });
-      resolve();
-    };
+    const draw = cloudDrawer(svg, {
+      width,
+      bandTop: titleHeight,
+      cloudHeight,
+      titleTop: title ? FRAME_BODY_TOP + titleExtra : null,
+      wordColor,
+      interactive: false,
+      finish: () => {
+        // Chart frame (#1827): subtitle under the title, footer under the cloud.
+        growChartFrame(svg.node(), parsed.frame, palette, {
+          size: exportDims ? 'grow' : 'fit',
+        });
+        resolve();
+      },
+    });
 
     // No real 2D canvas (headless Node: SSG wrappers, MCP, CLI) → d3-cloud's
     // sprite rasterization can't run. Use the canvas-free spiral packer.

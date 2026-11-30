@@ -40,6 +40,8 @@ import {
   type InlineSpan,
 } from './inline-markdown';
 import { reflowDescriptionLines } from './wrapped-desc';
+import { initD3Chart, renderChartTitle } from './d3-helpers';
+import type { D3ExportDimensions } from './d3-types';
 import { safeHref } from './safe-href';
 import {
   FRAME_INSET,
@@ -1008,4 +1010,48 @@ export function growChartFrame(
   } else if (!node.getAttribute('preserveAspectRatio')) {
     node.setAttribute('preserveAspectRatio', 'xMidYMid meet');
   }
+}
+
+/**
+ * Shared setup for a single-canvas chart that carries a frame (dot,
+ * waterfall): the root svg, the frame's bands reserved out of the canvas so
+ * the chart comes back at exactly the size asked for (as `bar` does, §1.15),
+ * the root attributes, and the title. `height` is the body height after the
+ * reserve; `canvasHeight` is what `applyChartFrame` needs at the end.
+ */
+export function initFramedChart(
+  container: HTMLDivElement,
+  palette: PaletteColors,
+  exportDims: D3ExportDimensions | undefined,
+  frame: ChartFrame | undefined,
+  title: string | null | undefined,
+  titleLineNumber: number | undefined,
+  onClickItem?: (lineNumber: number) => void
+): {
+  svg: Svg;
+  width: number;
+  height: number;
+  canvasHeight: number;
+  reserve: ChartFrameReserve | undefined;
+  titleExtra: number;
+} | null {
+  const init = initD3Chart(container, palette, exportDims);
+  if (!init) return null;
+  const { svg, width, height: canvasHeight } = init;
+  const reserve = reserveChartFrame(frame, width);
+  const height = canvasHeight - (reserve ? reserve.top + reserve.bottom : 0);
+  svg
+    .attr('xmlns', 'http://www.w3.org/2000/svg')
+    .attr('font-family', FONT_FAMILY)
+    .attr('preserveAspectRatio', 'xMidYMin meet');
+  const titleExtra = renderChartTitle(
+    svg,
+    title,
+    titleLineNumber,
+    width,
+    palette.text,
+    onClickItem,
+    2
+  );
+  return { svg, width, height, canvasHeight, reserve, titleExtra };
 }
