@@ -22,11 +22,8 @@ import { scaleBand, scaleLinear } from 'd3-scale';
 import { resolveColor } from '../colors';
 import type { PaletteColors } from '../palettes';
 import { getSeriesColors, mix, themeBaseBg } from '../palettes/color-utils';
-import {
-  applyChartFrame,
-  initFramedChart,
-  placeFrameTitle,
-} from '../utils/chart-frame';
+import { applyChartFrame, placeFrameTitle } from '../utils/chart-frame';
+import { initFramedChart } from '../utils/framed-chart';
 import type { D3ExportDimensions } from '../utils/d3-types';
 import { fitLabel } from '../utils/fit-label';
 import {
