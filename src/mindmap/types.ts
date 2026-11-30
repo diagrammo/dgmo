@@ -13,6 +13,12 @@ export interface MindmapNode {
   readonly lineNumber: number;
   readonly color?: string;
   readonly collapsed?: boolean;
+  /**
+   * Set only on a collapsed node of a pruned tree: the leaves its hidden
+   * subtree holds. The two-sided split weighs branches by leaf count, and
+   * reads this so folding a branch never moves branches between sides (#2544).
+   */
+  readonly hiddenLeaves?: number;
 }
 
 export interface ParsedMindmap {

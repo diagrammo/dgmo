@@ -920,10 +920,12 @@ function balancedSplitS(children: readonly MindmapNode[]): {
     return { right: [children[0]!], left: [children[1]!] };
   }
 
-  // Balanced by leaf count (#2100).
+  // Balanced by leaf count (#2100), counted as if every branch were open:
+  // a folded branch keeps its weight, so folding never moves branches
+  // between sides (#2544).
   const countLeaves = (n: MindmapNode): number =>
     n.children.length === 0
-      ? 1
+      ? (n.hiddenLeaves ?? 1)
       : n.children.reduce((t, c) => t + countLeaves(c), 0);
   const weights = children.map((c, i) => ({
     index: i,

@@ -107,10 +107,13 @@ function branchHues(
   }
   const series = getSeriesColors(palette);
   const hue = new Map<string, string>();
-  let next = 0;
-  for (const n of layout.nodes) {
-    if (n.depth === 1) hue.set(n.id, series[next++ % series.length]!);
-  }
+  // Source order, not layout order: the two-sided split puts right-side
+  // branches first, and a collapse can move a branch between sides, so
+  // walking layout.nodes changed branch colours on a fold (#2544).
+  const branches = layout.nodes
+    .filter((n) => n.depth === 1)
+    .sort((a, b) => a.lineNumber - b.lineNumber);
+  branches.forEach((n, i) => hue.set(n.id, series[i % series.length]!));
   for (const n of layout.nodes) {
     if (n.depth < 2) continue;
     let up = parent.get(n.id);
