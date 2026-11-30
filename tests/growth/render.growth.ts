@@ -37,8 +37,11 @@ describe('render growth sweep', () => {
 
   for (const [type, g] of Object.entries(GENERATORS)) {
     const limit = g.limit ?? DEFAULT_LIMIT;
+    // A capped type is measured at its cap, same ratio (#2470).
+    const large = Math.min(LARGE, g.max ?? LARGE);
+    const small = Math.round((large * SMALL) / LARGE);
     it(`${type}: render cost grows slower than n^${limit}`, async () => {
-      for (const n of [SMALL, LARGE]) {
+      for (const n of [small, large]) {
         const { diagnostics } = await renderOnce(g.gen(n));
         const errors = diagnostics.filter((d) => d.severity === 'error');
         expect(
@@ -47,8 +50,8 @@ describe('render growth sweep', () => {
         ).toEqual([]);
       }
       const k = await measureGrowthAsync({
-        small: SMALL,
-        large: LARGE,
+        small,
+        large,
         prepare: (n) => g.gen(n),
         run: renderOnce,
         limit,

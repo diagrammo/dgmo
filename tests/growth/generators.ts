@@ -22,6 +22,13 @@ export interface Generator {
    * the nightly triage comments there instead of filing a duplicate.
    */
   known?: string;
+  /**
+   * The type's element cap — the count past which the parser reports an
+   * over-limit error. The sweep measures this type at or under it, keeping the
+   * same SMALL:LARGE ratio, so the growth exponent is taken on clean renders
+   * (#2470). Cite the source constant, never a bare number.
+   */
+  max?: number;
 }
 
 export const DEFAULT_LIMIT = 1.5;

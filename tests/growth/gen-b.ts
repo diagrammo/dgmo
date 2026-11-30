@@ -1,4 +1,11 @@
 import type { Generator } from './generators';
+import { JOURNEY_MAX_STEPS } from '../../src/journey-map/limits';
+import { MAX_RACI_TASKS } from '../../src/raci/diagnostics';
+import { BAR_MAX_CATEGORIES } from '../../src/charts-d3/bar-limits';
+import { BOXPLOT_MAX_GROUPS } from '../../src/charts-d3/boxplot-parse';
+import { MAX_POLAR_AREA_WEDGES } from '../../src/charts-d3/polar-limits';
+import { FUNNEL_MAX_STAGES } from '../../src/charts-d3/funnel-limits';
+import { MAX_SLOPE_ROWS } from '../../src/slope/limits';
 
 const range = (n: number) => Array.from({ length: n }, (_, i) => i);
 const COLORS = ['blue', 'green', 'orange', 'purple', 'red', 'teal'];
@@ -25,6 +32,7 @@ export const GENERATORS_B: Record<string, Generator> = {
   },
   // n steps spread over phases of four, tagged by channel, with annotations.
   'journey-map': {
+    max: JOURNEY_MAX_STEPS,
     gen: (n) => {
       const lines = [
         'journey-map Growth journey',
@@ -50,6 +58,7 @@ export const GENERATORS_B: Record<string, Generator> = {
   },
   // n tasks (rows) across six roles, one Accountable each, in phases of five.
   raci: {
+    max: MAX_RACI_TASKS,
     gen: (n) => {
       const roles = ['Cap', 'QM', 'Bos', 'Nav', 'Crew', 'Cook'];
       const lines = ['raci Growth matrix', 'roles'];
@@ -85,6 +94,7 @@ export const GENERATORS_B: Record<string, Generator> = {
   },
   // n categories, three grouped series.
   bar: {
+    max: BAR_MAX_CATEGORIES,
     gen: (n) => {
       const lines = [
         'bar Growth bars',
@@ -123,6 +133,7 @@ export const GENERATORS_B: Record<string, Generator> = {
   },
   // n groups of 20 values each, as in gallery/fixtures/boxplot.dgmo.
   boxplot: {
+    max: BOXPLOT_MAX_GROUPS,
     gen: (n) => {
       const lines = ['boxplot Growth spread', 'y-axis Days'];
       for (const g of range(n)) {
@@ -182,6 +193,7 @@ export const GENERATORS_B: Record<string, Generator> = {
   },
   // n sectors.
   'polar-area': {
+    max: MAX_POLAR_AREA_WEDGES,
     gen: (n) =>
       [
         'polar-area Growth sectors',
@@ -265,6 +277,7 @@ export const GENERATORS_B: Record<string, Generator> = {
   },
   // n stages, descending.
   funnel: {
+    max: FUNNEL_MAX_STAGES,
     gen: (n) =>
       [
         'funnel Growth funnel',
@@ -276,6 +289,7 @@ export const GENERATORS_B: Record<string, Generator> = {
   },
   // n series across four periods.
   slope: {
+    max: MAX_SLOPE_ROWS,
     gen: (n) => {
       const lines = [
         'slope Growth slope',

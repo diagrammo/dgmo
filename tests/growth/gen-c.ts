@@ -1,4 +1,7 @@
 import type { Generator } from './generators';
+import { EVENT_LINE_MAX_EVENTS } from '../../src/event-line/diagnostics';
+import { CYCLE_MAX_STEPS } from '../../src/cycle/limits';
+import { DOT_MAX_ROWS } from '../../src/dot/diagnostics';
 
 const range = (n: number) => Array.from({ length: n }, (_, i) => i);
 const pad = (v: number) => String(v).padStart(2, '0');
@@ -31,6 +34,7 @@ export const GENERATORS_C: Record<string, Generator> = {
   },
 
   'event-line': {
+    max: EVENT_LINE_MAX_EVENTS,
     gen: (n) => {
       const lines = [
         'event-line Growth incident log',
@@ -118,6 +122,7 @@ export const GENERATORS_C: Record<string, Generator> = {
   },
 
   cycle: {
+    max: CYCLE_MAX_STEPS,
     gen: (n) => {
       const lines = ['cycle Growth loop', ''];
       for (const i of range(n)) {
@@ -294,6 +299,7 @@ export const GENERATORS_C: Record<string, Generator> = {
   // n category rows of a two-series dumbbell, sorted by gap with the gap
   // printed: the sort, the connectors and the labels all grow with n.
   dot: {
+    max: DOT_MAX_ROWS,
     gen: (n) => {
       const lines = [
         'dot Growth engagement by team',
