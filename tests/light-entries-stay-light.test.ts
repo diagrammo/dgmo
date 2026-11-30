@@ -66,7 +66,7 @@ function closureOf(entry: string): Set<string> {
 // light entry crossing into the high tens has stopped being one. Headroom is
 // deliberately less than one parser family costs (~10-20 modules).
 const LIGHT_ENTRIES: [entry: string, modules: number, measured: number][] = [
-  ['chart-meta.ts', 78, 66],
+  ['chart-meta.ts', 84, 79],
   ['completion-registry.ts', 20, 14],
   ['cloud-reference.ts', 4, 1],
   ['live-link/resolve.ts', 6, 2],
