@@ -119,7 +119,7 @@ const TAG_VALUE_RE = /^(\w[\w\s]+?)(?<!\s)\s*$/;
 // swallowing half of it (`Api Gateway latency-`) on the bare path and killed
 // the whole match on the quoted one.
 const COMPONENT_RE =
-  /^(?:"(?<qname>[^"]+)"|(?<uname>[a-zA-Z_][\w -]*?))(?<isa>(?<!\s)\s+is\s+an?\s+[A-Za-z][\w-]*)?(?:(?<!\s)\s+as\s+(?<alias>[A-Za-z][A-Za-z0-9_]{0,11}))?(?<!\s)\s*(?<meta>(?:\|.*)|(?:[a-zA-Z_][\w-]*\s*:.*))?$/;
+  /^(?:"(?<qname>[^"]+)"|(?<uname>(?:[\p{L}_]|\p{Extended_Pictographic})(?:[\p{L}\p{N}\p{M}_ -]|\p{Extended_Pictographic}|\u200d)*?))(?<isa>(?<!\s)\s+is\s+an?\s+[A-Za-z][\w-]*)?(?:(?<!\s)\s+as\s+(?<alias>[A-Za-z][A-Za-z0-9_]{0,11}))?(?<!\s)\s*(?<meta>(?:\|.*)|(?:[a-zA-Z_][\w-]*\s*:.*))?$/u;
 
 // Legacy pipe metadata: | key: value  or  | k1: v1, k2: v2  (comma-separated).
 // Kept for transitional back-compat extraction; new same-line metadata

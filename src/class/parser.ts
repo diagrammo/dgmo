@@ -77,7 +77,7 @@ const NO_TAG_GROUPS_MESSAGE =
 //   9: color (trailing token; recognized palette word) | undefined
 //  10: alias literal (TD-18) | undefined
 const CLASS_DECL_RE =
-  /^(?:(abstract|interface|enum)\s+)?(?:"([^"]+)"|([A-Z][^":]*?))(?:(?<!\s)\s+extends\s+(?:"([^"]+)"|([A-Z][^":]*?)))?(?:(?<!\s)\s+implements\s+(?:"([^"]+)"|([A-Z][^":]*?)))?(?:(?<!\s)\s+\[(abstract|interface|enum)\])?(?:(?<!\s)\s+(red|orange|yellow|green|blue|purple|teal|cyan|gray|black|white))?(?:(?<!\s)\s+as\s+([A-Za-z][A-Za-z0-9_]{0,11}))?(?<!\s)\s*$/;
+  /^(?:(abstract|interface|enum)\s+)?(?:"([^"]+)"|([\p{Lu}\p{Lo}\p{Lt}][^":]*?))(?:(?<!\s)\s+extends\s+(?:"([^"]+)"|([\p{Lu}\p{Lo}\p{Lt}][^":]*?)))?(?:(?<!\s)\s+implements\s+(?:"([^"]+)"|([\p{Lu}\p{Lo}\p{Lt}][^":]*?)))?(?:(?<!\s)\s+\[(abstract|interface|enum)\])?(?:(?<!\s)\s+(red|orange|yellow|green|blue|purple|teal|cyan|gray|black|white))?(?:(?<!\s)\s+as\s+([A-Za-z][A-Za-z0-9_]{0,11}))?(?<!\s)\s*$/u;
 
 // Relationship — arrow syntax (indented under source class).
 // Arrows: --|>  ..|>  *--  o--  ..>  ->
@@ -85,12 +85,12 @@ const CLASS_DECL_RE =
 // Bare target accepts both `[A-Z]…` (canonical class name) and
 // `[a-z]…` (TD-18 alias literal) so alias references resolve here.
 const INDENT_REL_ARROW_RE =
-  /^(--\|>|\.\.\|>|\*--|o--|\.\.>|->)\s*(?:"([^"]+)"|([A-Za-z][^":]*?))(?:(?<!\s)\s+:?\s*(.+))?$/;
+  /^(--\|>|\.\.\|>|\*--|o--|\.\.>|->)\s*(?:"([^"]+)"|([\p{L}][^":]*?))(?:(?<!\s)\s+:?\s*(.+))?$/u;
 
 // Legacy top-level relationship regex (used only for detection/rejection)
 // Captures: [1]=qSrc [2]=bareSrc [3]=arrow [4]=qTarget [5]=bareTarget [6]=label
 const REL_ARROW_RE =
-  /^(?:"([^"]+)"|([A-Z][^":]*?))(?<!\s)\s*(--\|>|\.\.\|>|\*--|o--|\.\.>|->)\s*(?:"([^"]+)"|([A-Z][^":]*?))(?:(?<!\s)\s+:?\s*(.+))?$/;
+  /^(?:"([^"]+)"|([\p{Lu}\p{Lo}\p{Lt}][^":]*?))(?<!\s)\s*(--\|>|\.\.\|>|\*--|o--|\.\.>|->)\s*(?:"([^"]+)"|([\p{Lu}\p{Lo}\p{Lt}][^":]*?))(?:(?<!\s)\s+:?\s*(.+))?$/u;
 
 // Member line patterns
 // cspell:ignore interfce -- the typo the warning below exists to catch
@@ -114,7 +114,11 @@ function classKeywordTypo(
   const words = name.split(/\s+/);
   for (let i = 1; i < words.length - 1; i++) {
     const word = words[i]!;
-    if (!/^[a-z]+$/.test(word) || !/^[A-Z"]/.test(words[i + 1]!)) continue;
+    if (
+      !/^[a-z]+$/.test(word) ||
+      !/^[\p{Lu}\p{Lo}\p{Lt}"]/u.test(words[i + 1]!)
+    )
+      continue;
     const suggestion = closestCandidate(word, CLASS_RELATION_WORDS);
     if (suggestion) return { word, suggestion };
   }
@@ -687,19 +691,29 @@ export function looksLikeClassDiagram(content: string): boolean {
 
     if (indent === 0) {
       // Check for bare modifier keyword: `abstract ClassName`, `interface ClassName`, `enum ClassName`
-      if (/^(abstract|interface|enum)\s+[A-Z][A-Za-z0-9_]*/i.test(trimmed)) {
+      if (
+        /^(abstract|interface|enum)\s+[\p{Lu}\p{Lo}\p{Lt}][\p{L}\p{N}\p{M}_]*/iu.test(
+          trimmed
+        )
+      ) {
         hasModifier = true;
         hasClassDecl = true;
       }
       // Check for old modifier pattern: ClassName [abstract|interface|enum]
       if (
-        /^[A-Z][A-Za-z0-9_]*\s+\[(abstract|interface|enum)\]/i.test(trimmed)
+        /^[\p{Lu}\p{Lo}\p{Lt}][\p{L}\p{N}\p{M}_]*\s+\[(abstract|interface|enum)\]/iu.test(
+          trimmed
+        )
       ) {
         hasModifier = true;
         hasClassDecl = true;
       }
       // Check for inline extends/implements in class declaration
-      if (/^[A-Z][A-Za-z0-9_]*\s+(extends|implements)\s+[A-Z]/.test(trimmed)) {
+      if (
+        /^[\p{Lu}\p{Lo}\p{Lt}][\p{L}\p{N}\p{M}_]*\s+(extends|implements)\s+[\p{Lu}\p{Lo}\p{Lt}]/u.test(
+          trimmed
+        )
+      ) {
         hasRelationship = true;
         hasClassDecl = true;
       }
