@@ -106,11 +106,14 @@ async function installDom(state: DomGlobalsState): Promise<void> {
     win.document.head.replaceChildren();
     win.document.body.replaceChildren();
   } else {
-    const { JSDOM } = await loadJsdom();
+    const { JSDOM, VirtualConsole } = await loadJsdom();
     // Concrete URL → non-opaque origin, so host code that touches
     // window.localStorage during a same-process render doesn't throw.
     win = new JSDOM('<!DOCTYPE html><html><body></body></html>', {
       url: 'http://localhost/',
+      // Silent console: jsdom prints "Not implemented: ..." (e.g. the wordcloud
+      // canvas probe) to process stderr by default. Real errors still throw.
+      virtualConsole: new VirtualConsole(),
     }).window;
     state.window = win;
   }

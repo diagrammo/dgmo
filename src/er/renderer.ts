@@ -70,7 +70,7 @@ const MEMBER_PADDING_X = 10;
 function constraintIcon(constraint: ERConstraint): string {
   switch (constraint) {
     case 'pk':
-      return '\u2666'; // ♦
+      return '\u25CF'; // ● (♦ is not in Inter)
     case 'fk':
       return '\u2192'; // →
     case 'unique':

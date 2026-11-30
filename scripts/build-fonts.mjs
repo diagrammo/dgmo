@@ -89,7 +89,7 @@ const inRanges = (cp, ranges) => ranges.some(([s, e]) => cp >= s && cp <= e);
  * from the source's real coverage. Handles the two cmap formats Inter ships:
  * 4 (BMP) and 12 (full range).
  */
-function readCoverage(buf) {
+export function readCoverage(buf) {
   const numTables = buf.readUInt16BE(4);
   let cmapOff = null;
   for (let i = 0; i < numTables; i++) {

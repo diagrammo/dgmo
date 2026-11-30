@@ -125,7 +125,7 @@ export function renderVersionControl(
 
   // ── per-node label strings ──
   const pfx = (n: VCNode): string =>
-    n.kind === 'cherry' ? '⇠ ' : n.kind === 'merge' ? '⇲ ' : '';
+    n.kind === 'cherry' ? '← ' : n.kind === 'merge' ? '↘ ' : '';
   const label = new Map<
     number,
     { sha: string | null; msg: string; lw: number }

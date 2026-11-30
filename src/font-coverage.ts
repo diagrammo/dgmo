@@ -137,6 +137,8 @@ export function uncoveredCharacters(
     seen.add(cp);
     if (cp < 0x20 || cp === 0x7f) continue;
     if (/\s/.test(char)) continue;
+    // Format characters (bidi isolates U+2068/2069, joiners) draw nothing.
+    if (/\p{Cf}/u.test(char)) continue;
     if (covered(cp, coverage.ranges)) continue;
 
     const script = scriptOf(cp);

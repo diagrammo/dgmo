@@ -1,6 +1,10 @@
 import { describe, it, expect } from 'vitest';
 // @ts-expect-error — plain .mjs build script, no types; only the range tables are read.
-import { TTF_DROP, WOFF2_KEEP } from '../scripts/build-fonts.mjs';
+import { TTF_DROP, WOFF2_KEEP, readCoverage } from '../scripts/build-fonts.mjs';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { uncoveredCharacters } from '../src/font-coverage';
 
 /**
  * Guards the coverage promise the font subsetting makes (issue #120).
@@ -89,5 +93,47 @@ describe('ttf subset (resvg — no system-font fallback)', () => {
       [0x1f00, 0x1fff],
       [0x0250, 0x02af],
     ]);
+  });
+});
+
+describe('glyphs the renderers draw are in Inter (#2510)', () => {
+  // The range tables name whole blocks; Inter lacks some glyphs inside them
+  // (U+2666, U+21F2, U+21E0). Read the real cmap of the tracked source font.
+  const inter = readCoverage(
+    readFileSync(
+      join(
+        dirname(fileURLToPath(import.meta.url)),
+        '../vendor/inter/Inter-Regular.ttf'
+      )
+    )
+  ) as Set<number>;
+  const shipped = (c: string) =>
+    inter.has(c.codePointAt(0)!) && covered(c.codePointAt(0)!, WOFF2_KEEP);
+
+  it('draws only covered ER constraint icons', () => {
+    // pk ● fk → unique ◆ nullable ○ (src/er/renderer.ts constraintIcon)
+    for (const c of '●→◆○') expect(shipped(c)).toBe(true);
+  });
+
+  it('draws only covered version-control merge and cherry prefixes', () => {
+    for (const c of '↘←') expect(shipped(c)).toBe(true);
+  });
+
+  it('the old glyphs really were uncovered', () => {
+    for (const c of '♦⇲⇠') expect(shipped(c)).toBe(false);
+  });
+
+  it('ER and version-control renderers use the covered glyphs', () => {
+    const er = readFileSync('src/er/renderer.ts', 'utf8');
+    const vc = readFileSync('src/version-control/renderer.ts', 'utf8');
+    expect(er).toContain('\\u25CF');
+    expect(er).not.toContain('\\u2666');
+    expect(vc).toContain("'← '");
+    expect(vc).toContain("'↘ '");
+  });
+
+  it('bidi isolates never warn', () => {
+    const cov = { ranges: [[0x20, 0x7e]] } as never;
+    expect(uncoveredCharacters('⁨x⁩', cov)).toEqual([]);
   });
 });
