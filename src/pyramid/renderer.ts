@@ -137,6 +137,7 @@ export function renderPyramid(
     hasDescription: hasAnyDescription,
     alternate: false,
     shareScale: 1,
+    nameColumn: 0,
   });
 
   const anyOverflow = singleProbe.wraps.some((w) => w.overflows);
