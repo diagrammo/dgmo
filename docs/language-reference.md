@@ -1733,14 +1733,14 @@ enum ShipType
 
 ### 9.4 Relationships (Indented Under Source Class)
 
-| Relationship | Arrow |
+| Relationship   | Arrow   |
 | -------------- | ------- | --- |
-| Inheritance | `--     | >` |
+| Inheritance    | `--     | >`  |
 | Implementation | `..\|>` |
-| Composition | `*--` |
-| Aggregation | `o--` |
-| Dependency | `..>` |
-| Association | `->` |
+| Composition    | `*--`   |
+| Aggregation    | `o--`   |
+| Dependency     | `..>`   |
+| Association    | `->`    |
 
 Relationships are indented under the source class:
 
@@ -5686,15 +5686,15 @@ UTC           as Servers
 
 ### Directives
 
-| Directive | Effect |
+| Directive                                      | Effect                                                                                                                                                                                                                                                                                                                                                         |
 | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| `analog` | Analog dials for the WHOLE board. Digital is the default face. |
-| `hours <start>-<end>` | Working window (e.g. `9-17`, `8:30-17:15`, or am/pm); drives the status chip, evaluated in each row's own zone. |
-| `workweek <range\|list>` | Working days: `mon-fri` or `mon,wed,fri`. Default Mon–Fri. No effect without `hours`. |
-| `no-sun` | Hide the sundown/sunrise line (on by default when the zone's city coordinates are known). |
-| `time-24` | 24-hour readout (12-hour am/pm is the default). |
-| `no-title` | Suppress the board title. |
-| `direction-lr` | Lay the panels out in a row (columns) instead of stacked; `direction-tb` restates the default rows. Key+value `direction lr                                                                                                                                                                                                                                    | tb`(and`direction columns`) accepted legacy. |
+| `analog`                                       | Analog dials for the WHOLE board. Digital is the default face.                                                                                                                                                                                                                                                                                                 |
+| `hours <start>-<end>`                          | Working window (e.g. `9-17`, `8:30-17:15`, or am/pm); drives the status chip, evaluated in each row's own zone.                                                                                                                                                                                                                                                |
+| `workweek <range\|list>`                       | Working days: `mon-fri` or `mon,wed,fri`. Default Mon–Fri. No effect without `hours`.                                                                                                                                                                                                                                                                          |
+| `no-sun`                                       | Hide the sundown/sunrise line (on by default when the zone's city coordinates are known).                                                                                                                                                                                                                                                                      |
+| `time-24`                                      | 24-hour readout (12-hour am/pm is the default).                                                                                                                                                                                                                                                                                                                |
+| `no-title`                                     | Suppress the board title.                                                                                                                                                                                                                                                                                                                                      |
+| `direction-lr`                                 | Lay the panels out in a row (columns) instead of stacked; `direction-tb` restates the default rows. Key+value `direction lr                                                                                                                                                                                                                                    | tb`(and`direction columns`) accepted legacy. |
 | `color-by <place\|work\|daylight\|time\|none>` | Which dimension colors the zones. Default `place`; `color-by none` goes neutral. `place` = identity accent per place; `work` = green/amber/grey by the `hours` window; `daylight` = warm sun-up / cool sun-down; `time` = local-hour dawn→night ramp (order zones west→east). A hand-set (**defined**) per-zone trailing color always wins over the dimension. |
 
 ### Entry grammar
@@ -6586,9 +6586,9 @@ Designer 141
 
 ### Colons OPTIONAL
 
-| Construct | Diagram Type | Example |
+| Construct                | Diagram Type | Example |
 | ------------------------ | ------------ | ------- | ------------------------ | ----------------- |
-| Class relationship label | class | `--     | > Vessel : extends`or`-- | > Vessel extends` |
+| Class relationship label | class        | `--     | > Vessel : extends`or`-- | > Vessel extends` |
 
 ### Colons NOT USED
 
