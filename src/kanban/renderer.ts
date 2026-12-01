@@ -892,14 +892,24 @@ function drawKanban(
         .attr('text-anchor', 'middle')
         .text(String(col.cards.length));
 
+      // The name reads bottom-to-top, its last letter just under the header.
+      // Drawn as horizontal text turned by a transform, never `writing-mode`:
+      // engines disagree on that attribute's direction and on which axis
+      // `text-anchor` runs along, so the app preview, an exported PNG and
+      // resvg each drew it differently (#2573). Every engine agrees on a
+      // rotation. Anchor `end` at the top edge keeps the whole name below it.
+      const nameX = colLayout.x + sCollapsedColumnWidth / 2;
+      const nameY = colLayout.y + sColumnHeaderHeight + sColumnPadding;
       g.append('text')
-        .attr('x', colLayout.x + sCollapsedColumnWidth / 2)
-        .attr('y', colLayout.y + sColumnHeaderHeight + sColumnPadding)
+        .attr('class', 'kanban-collapsed-name')
+        .attr('x', nameX)
+        .attr('y', nameY)
+        .attr('transform', `rotate(-90, ${nameX}, ${nameY})`)
         .attr('font-size', sCardTitleFontSize)
         .attr('font-weight', 'bold')
         .attr('fill', palette.text)
-        .attr('text-anchor', 'middle')
-        .attr('writing-mode', 'tb')
+        .attr('text-anchor', 'end')
+        .attr('dominant-baseline', 'central')
         .text(col.name);
 
       // The collapse bar along the folded column's bottom edge (conventions

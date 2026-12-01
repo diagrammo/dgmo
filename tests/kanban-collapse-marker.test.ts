@@ -44,4 +44,20 @@ describe('kanban `[Column] collapsed: true` marker', () => {
     expect(collapsed.svg).not.toContain('>Task 1<');
     expect(collapsed.svg).toContain('>Task 2<'); // Done stays expanded
   });
+
+  // #2573: `writing-mode` drew the name in a different direction in the app
+  // preview and in an exported PNG, and centred it into the header. A
+  // rotation is drawn the same by every engine.
+  it('collapsed column name is a rotated text, not writing-mode', async () => {
+    const { svg } = await render(SRC, { palette: 'slate' });
+    expect(svg).not.toContain('writing-mode');
+    const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
+    const name = doc.querySelector('text.kanban-collapsed-name')!;
+    expect(name.textContent).toBe('To Do');
+    const x = name.getAttribute('x');
+    const y = name.getAttribute('y');
+    expect(name.getAttribute('transform')).toBe(`rotate(-90, ${x}, ${y})`);
+    // `end` at the top edge: the name hangs below the header, never into it.
+    expect(name.getAttribute('text-anchor')).toBe('end');
+  });
 });

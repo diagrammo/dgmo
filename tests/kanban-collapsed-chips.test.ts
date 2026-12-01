@@ -132,9 +132,9 @@ active-tag Who
     // The rotated names all start at the same y; the longest reaches furthest
     // down, and the chips must clear it. "Needs triage" is the longest here.
     const nameY = Number(
-      /<text [^>]*writing-mode="tb"[^>]*y="([\d.]+)"/.exec(svg)?.[1] ??
-        /y="([\d.]+)"[^>]*writing-mode="tb"/.exec(svg)?.[1]
+      /<text class="kanban-collapsed-name"[^>]* y="([\d.]+)"/.exec(svg)?.[1]
     );
+    expect(nameY).toBeGreaterThan(0);
     expect(firstChipY).toBeGreaterThan(nameY);
   });
 
