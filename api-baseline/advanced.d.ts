@@ -3897,6 +3897,11 @@ interface SitemapLayoutNode {
     readonly hiddenCount?: number;
     /** True if node has children (expanded or collapsed) — drives toggle UI */
     readonly hasChildren?: boolean;
+    /**
+     * Set on a group drawn as a box around its pages (#2554): the height of its
+     * title band. `height` is then the whole box.
+     */
+    readonly headerHeight?: number;
     /** 1-based position inside a `steps` group (#1861) */
     readonly step?: number;
     /**
