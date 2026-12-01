@@ -26,6 +26,7 @@ import {
 } from './node-metrics';
 import { measureText, wrapTextToWidth } from '../utils/text-measure';
 import { LABEL_REACH_WIDE, placeEdgeLabels } from './label-placement';
+import { clearTitleCrossings, type TitleStrip } from './title-crossings';
 import {
   fitGroupTitle,
   groupTitleExtraHeight,
@@ -569,21 +570,25 @@ function reserveGroupTitleRoom(
 }
 
 /**
- * Move an edge's final drop off the group title it would run through (#2299).
- * The routers aim an edge at its box's port, and nothing keeps that port out
- * from under a group title — a single-column group puts it right below the
- * centred title. Runs once on the final layout, after sub-layouts are merged
- * (their frames exist only then), so every engine and both direction cases get
- * it. The tail moves sideways to the nearer side of the title that still lands
- * on the box, with a jog above the strip: three trailing points on the new x
- * keep the B-spline the renderer draws straight through the strip.
+ * Keep edges off expanded group titles. First the #2299 shape — an edge's
+ * final vertical drop — then any other crossing anywhere along the drawn
+ * curve (#2582, title-crossings.ts).
  */
 function clearGroupTitles(
   layout: BLLayoutResult,
   parsed: ParsedBoxesAndLines
 ): BLLayoutResult {
+  const strips = titleStrips(layout, parsed);
+  return clearTitleCrossings(clearTrailingDrops(layout, strips), strips);
+}
+
+/** Each expanded group's title, widened by TITLE_CLEAR, as an edge sees it. */
+function titleStrips(
+  layout: BLLayoutResult,
+  parsed: ParsedBoxesAndLines
+): TitleStrip[] {
   const hasSub = parentGroupLabels(parsed);
-  const strips = layout.groups
+  return layout.groups
     .filter((g) => !g.collapsed)
     .map((g) => {
       const title = fitGroupTitle(g.label, g.width);
@@ -597,6 +602,22 @@ function clearGroupTitles(
         y1: y0 + GROUP_LABEL_ZONE + groupTitleExtraHeight(title),
       };
     });
+}
+
+/**
+ * Move an edge's final drop off the group title it would run through (#2299).
+ * The routers aim an edge at its box's port, and nothing keeps that port out
+ * from under a group title — a single-column group puts it right below the
+ * centred title. Runs once on the final layout, after sub-layouts are merged
+ * (their frames exist only then), so every engine and both direction cases get
+ * it. The tail moves sideways to the nearer side of the title that still lands
+ * on the box, with a jog above the strip: three trailing points on the new x
+ * keep the B-spline the renderer draws straight through the strip.
+ */
+function clearTrailingDrops(
+  layout: BLLayoutResult,
+  strips: readonly TitleStrip[]
+): BLLayoutResult {
   if (strips.length === 0) return layout;
   const boxes = new Map<string, { x: number; w: number }>();
   for (const g of layout.groups)

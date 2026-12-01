@@ -1,6 +1,5 @@
 boxes-and-lines Storefront Rebuild
 // stress: grouped-flow — three groups in a chain, eight unlinked boxes in one, every collapse state
-// known: diagrammo/diagrammo#2582
 
 tag Status as s
   todo red

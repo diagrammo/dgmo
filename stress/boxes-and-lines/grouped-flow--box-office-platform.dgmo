@@ -1,6 +1,5 @@
 boxes-and-lines Box Office Platform
 // stress: grouped-flow — five groups, two linked both ways, many arrows into one box
-// known: diagrammo/diagrammo#2582
 
 tag Type as t
   Web red

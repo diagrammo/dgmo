@@ -237,7 +237,7 @@ function findClearPosition(
 
 /** The curve the renderer draws for an edge (curveBasis over its points),
  *  flattened to a dense run of points. */
-function sampleDrawnCurve(points: ReadonlyArray<Pt>): Pt[] {
+export function sampleDrawnCurve(points: ReadonlyArray<Pt>): Pt[] {
   const out: Pt[] = [];
   if (points.length < 2) return out;
   let cx = 0;
