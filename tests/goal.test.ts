@@ -59,10 +59,18 @@ function barFill(container: HTMLDivElement): SVGRectElement {
   return rects[0] as SVGRectElement;
 }
 
-/** The level edge, or null at 100% where the track's own end is the level. */
-function barLevel(container: HTMLDivElement): SVGRectElement | null {
-  const rects = container.querySelectorAll('.goal-bar g[clip-path] rect');
-  return rects.length > 1 ? (rects[1] as SVGRectElement) : null;
+/** The level edge (the fill's rounded end, stroked), or null at 100%. */
+function barLevel(container: HTMLDivElement): SVGPathElement | null {
+  return container.querySelector(
+    '.goal-bar g[clip-path] path'
+  ) as SVGPathElement | null;
+}
+
+/** How far the fill reaches along the track, in px from the track's left. */
+function fillReach(container: HTMLDivElement, fill?: Element): number {
+  const f = fill ?? barFill(container);
+  const trackX = Number(barTrack(container).getAttribute('x'));
+  return Number(f.getAttribute('x')) + Number(f.getAttribute('width')) - trackX;
 }
 
 // ============================================================
@@ -267,7 +275,7 @@ describe('goal renderer — faces', () => {
     expect(all).toContain('5');
   });
 
-  // ── The fill is clipped, never rounded ────────────────────────────────
+  // ── The fill is clipped, and its right end rounded without a lens ─────
   //
   // A goal bar at 3 of 250 used to draw its fill as a vertical LENS floating at
   // the left of the track. The fill rect asked for the track's `rx 26` at
@@ -276,9 +284,11 @@ describe('goal renderer — faces', () => {
   // rect came out `rx 3.72, ry 26`. Anything under `2r` did it, which is 8.4% of
   // target, so it was a band of ordinary values rather than an edge case.
   //
-  // These assert the SHAPE, not the picture: a fill carrying no radius of its
-  // own cannot degenerate at any width, which is the whole point of clipping.
-  it('bar: the fill carries no corner radius at any value', () => {
+  // The fill now rounds its right end like the track, so it carries `rx` AND
+  // `ry` explicitly and starts `2r` left of the track: never narrower than
+  // `2r`, so the clamp that made the lens never engages. These assert that
+  // shape at every width, including the 1-of-250 sliver.
+  it('bar: the rounded fill is never narrower than 2r, at any value', () => {
     for (const now of [1, 3, 25, 125, 249, 250]) {
       const c = makeContainer();
       renderGoal(
@@ -288,9 +298,15 @@ describe('goal renderer — faces', () => {
         false
       );
       const fill = barFill(c);
-      // The lens came from this attribute existing. It must not.
-      expect(fill.getAttribute('rx'), `now ${now}`).toBeNull();
-      expect(fill.getAttribute('ry'), `now ${now}`).toBeNull();
+      expect(fill.getAttribute('rx'), `now ${now}`).toBe('26');
+      expect(fill.getAttribute('ry'), `now ${now}`).toBe('26');
+      expect(Number(fill.getAttribute('width')), `now ${now}`).toBeGreaterThan(
+        52
+      );
+      expect(fillReach(c, fill), `now ${now}`).toBeCloseTo(
+        (620 * now) / 250,
+        5
+      );
     }
   });
 
@@ -339,7 +355,9 @@ describe('goal renderer — faces', () => {
     expect(value.getAttribute('text-anchor')).toBe('end');
     expect(Number(value.getAttribute('x'))).toBeLessThan(fillRight);
     // Same paint as the level edge — the fill's own accent.
-    expect(value.getAttribute('fill')).toBe(barLevel(c)!.getAttribute('fill'));
+    expect(value.getAttribute('fill')).toBe(
+      barLevel(c)!.getAttribute('stroke')
+    );
   });
 
   it('bar: at a low fill the value moves outside and drops the accent', () => {
@@ -353,7 +371,7 @@ describe('goal renderer — faces', () => {
     expect(Number(value.getAttribute('x'))).toBeGreaterThan(fillRight);
     // On the track now, so NOT the accent the fill was painted in.
     expect(value.getAttribute('fill')).not.toBe(
-      barLevel(c)!.getAttribute('fill')
+      barLevel(c)!.getAttribute('stroke')
     );
   });
 
@@ -392,13 +410,15 @@ describe('goal renderer — faces', () => {
       nordLight,
       false
     );
-    const rects = partial.querySelectorAll('.goal-bar g[clip-path] rect');
-    expect(rects.length).toBe(2); // fill + level
-    // The level sits at the fill's right end, inset so it stays inside it.
-    const fillW = Number(rects[0]!.getAttribute('width'));
-    const levelX = Number(rects[1]!.getAttribute('x'));
-    const levelW = Number(rects[1]!.getAttribute('width'));
-    expect(levelX + levelW).toBeCloseTo(fillW, 5);
+    // The level traces the fill's rounded right end: its arc starts at the
+    // cap's centre line, one radius left of how far the fill reaches.
+    const level = barLevel(partial)!;
+    expect(level).not.toBeNull();
+    const fillRight =
+      Number(barFill(partial).getAttribute('x')) +
+      Number(barFill(partial).getAttribute('width'));
+    const startX = Number(/^M\s*([-\d.]+)/.exec(level.getAttribute('d')!)![1]);
+    expect(startX).toBeCloseTo(fillRight - 26, 5);
 
     // At 100% the level IS the track's own end; a line there would ride the
     // rounding, so there must not be one.
@@ -409,7 +429,7 @@ describe('goal renderer — faces', () => {
       nordLight,
       false
     );
-    expect(full.querySelectorAll('.goal-bar g[clip-path] rect').length).toBe(1);
+    expect(barLevel(full)).toBeNull();
   });
 
   it('bar: outline mode keeps a hollow fill and still marks the level', () => {
@@ -420,13 +440,13 @@ describe('goal renderer — faces', () => {
       nordLight,
       false
     );
-    const rects = c.querySelectorAll('.goal-bar g[clip-path] rect');
-    expect(rects.length).toBe(2);
+    const level = barLevel(c);
+    expect(level).not.toBeNull();
     // In outline mode advancement reads from the region's extent against the
     // gray track, so the level marker is the only colored thing — and it must
     // not be the same color as the hollow region behind it.
-    expect(rects[1]!.getAttribute('fill')).not.toBe(
-      rects[0]!.getAttribute('fill')
+    expect(level!.getAttribute('stroke')).not.toBe(
+      barFill(c).getAttribute('fill')
     );
   });
 
@@ -654,7 +674,7 @@ describe('goal renderer — faces', () => {
     const c = makeContainer();
     renderGoal(c, parsed, nordLight, false);
     const svg = c.querySelector('svg')!;
-    expect(parseFloat(barFill(c).getAttribute('width')!)).toBeLessThanOrEqual(
+    expect(fillReach(c)).toBeLessThanOrEqual(
       parseFloat(barTrack(c).getAttribute('width')!) + 0.5
     );
     expect(texts(svg).join(' ')).toContain('6'); // raw now value, uncapped
@@ -694,8 +714,8 @@ describe('goal renderer — faces', () => {
     // halves along the track edge.
     expect(barFill(c).getAttribute('fill')).toBe(themeBaseBg(nordLight, false));
     expect(barFill(c).getAttribute('stroke')).toBeNull();
-    expect(barLevel(c)!.getAttribute('fill')).toBe(band);
-    expect(barLevel(c)!.getAttribute('width')).toBe('1.5');
+    expect(barLevel(c)!.getAttribute('stroke')).toBe(band);
+    expect(barLevel(c)!.getAttribute('stroke-width')).toBe('1.5');
   });
 
   it('bar default (no fill directive) keeps the 25%-tint meter unchanged', () => {
@@ -706,8 +726,8 @@ describe('goal renderer — faces', () => {
     expect(barFill(c).getAttribute('fill')).toBe(
       mix(band, themeBaseBg(nordLight, false), 25)
     );
-    expect(barLevel(c)!.getAttribute('fill')).toBe(band);
-    expect(barLevel(c)!.getAttribute('width')).toBe('2');
+    expect(barLevel(c)!.getAttribute('stroke')).toBe(band);
+    expect(barLevel(c)!.getAttribute('stroke-width')).toBe('2');
   });
 
   it('thermometer fill-outline: mercury renders hollow, band color on the stroke', () => {
@@ -1245,7 +1265,17 @@ target 12`;
     const fills = Array.from(
       svg.querySelectorAll('g[clip-path] rect:first-child')
     );
-    const w = fills.map((f) => Number(f.getAttribute('width')));
+    // The rounded fill starts `2r` left of the track; the reach is what scales.
+    const w = fills.map(
+      (f) => Number(f.getAttribute('x')) + Number(f.getAttribute('width'))
+    );
+    const trackX = Number(
+      svg
+        .querySelector('g[clip-path]')!
+        .parentElement!.querySelector('rect')!
+        .getAttribute('x')
+    );
+    w.forEach((_, i) => (w[i] = w[i]! - trackX));
     // 50 of a 200 scale is a quarter of 100 of 200.
     expect(w[0]! * 2).toBeCloseTo(w[1]!, 5);
   });

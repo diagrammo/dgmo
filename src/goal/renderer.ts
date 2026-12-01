@@ -741,27 +741,36 @@ function drawBarTrack(
     // No stroke on the fill itself: a clipped stroke loses the left arc and
     // halves along the track edge, which is worse than none. What the outline
     // was carrying is the LEVEL, so the level is what gets drawn.
+    // The right end is rounded like the track's. The rect starts `2r` left of
+    // the track so it is never narrower than `2r` — the lens above cannot
+    // form — and the clip squares away the overhang.
     clipped
       .append('rect')
-      .attr('x', x)
+      .attr('x', x - 2 * r)
       .attr('y', y)
-      .attr('width', fillW)
+      .attr('width', fillW + 2 * r)
       .attr('height', trackH)
+      .attr('rx', r)
+      .attr('ry', r)
       .attr('fill', paint.fill);
 
-    // The level edge — the one line that says how far the fill has come. Inset
-    // by half its width so it sits wholly inside the fill, and skipped at 100%,
-    // where the level IS the track's own end and a line there would ride the
-    // rounding.
+    // The level edge — the one line that says how far the fill has come: the
+    // rounded end itself, inset by half its width so it sits wholly inside the
+    // fill. Skipped at 100%, where the level IS the track's own end.
     const levelW = parsed.options.fillMode === 'outline' ? 1.5 : 2;
     if (fillW < trackW - 0.5) {
+      const er = r - levelW / 2;
+      const ex = x + fillW - r;
       clipped
-        .append('rect')
-        .attr('x', x + fillW - levelW)
-        .attr('y', y)
-        .attr('width', levelW)
-        .attr('height', trackH)
-        .attr('fill', paint.base);
+        .append('path')
+        .attr(
+          'd',
+          `M ${ex} ${y + levelW / 2} A ${er} ${er} 0 0 1 ${ex} ${y + trackH - levelW / 2}`
+        )
+        .attr('fill', 'none')
+        .attr('stroke', paint.base)
+        .attr('stroke-width', levelW)
+        .attr('stroke-linecap', 'round');
     }
   }
 
@@ -773,6 +782,7 @@ function drawBarTrack(
       .attr('y', y - 4)
       .attr('width', 3)
       .attr('height', trackH + 8)
+      .attr('rx', 1.5)
       .attr('fill', paint.text);
   }
 
@@ -1267,8 +1277,10 @@ function renderThermometer(
 
   // Mercury: bulb reservoir always full; the column rises to `fillTopY` with a
   // FLAT top. Single path, single stroke.
+  // Rounded top like the glass, its apex at the level; flat only when the
+  // level sits so low that the dome would reach into the bulb.
   g.append('path')
-    .attr('d', bodyPath(fillTopY, mHalf, mBulb, false))
+    .attr('d', bodyPath(fillTopY, mHalf, mBulb, fillTopY + mHalf <= yBase))
     // Solid band colour: the tint read as empty glass (#2095). Outline mode
     // keeps its hollow mercury.
     .attr(
@@ -1284,6 +1296,17 @@ function renderThermometer(
     const rx = cx - r - RIBBON_GAP - RIBBON_W;
     const rg = g.append('g').attr('class', 'goal-ribbon');
     const first = v.zones[0]!;
+    // Segments meet flush; the strip's two outer ends get a dot of its width.
+    const endDot = (y: number, color: string) => {
+      rg.append('circle')
+        .attr('cx', rx + RIBBON_W / 2)
+        .attr('cy', y)
+        .attr('r', RIBBON_W / 2)
+        .attr('fill', color);
+    };
+    endDot(yForFrac(0), first.start > 0 ? paint.track : first.color);
+    const last = v.zones[v.zones.length - 1]!;
+    endDot(yForFrac(last.end / v.scaleEnd), last.color);
     if (first.start > 0) {
       // Below the first edge: a neutral segment in the glass colour, so the
       // strip runs unbroken from 0 (#2095).
@@ -1364,7 +1387,8 @@ function renderThermometer(
           .attr('x2', edgeX)
           .attr('y2', y)
           .attr('stroke', paint.text)
-          .attr('stroke-width', 4);
+          .attr('stroke-width', 4)
+          .attr('stroke-linecap', 'round');
       } else {
         g.append('line')
           .attr('x1', edgeX)
@@ -1372,7 +1396,8 @@ function renderThermometer(
           .attr('x2', edgeX - (isTarget ? 26 : major ? 18 : 10))
           .attr('y2', y)
           .attr('stroke', isTarget ? paint.base : paint.muted)
-          .attr('stroke-width', isTarget ? 4 : major ? 2 : 1.5);
+          .attr('stroke-width', isTarget ? 4 : major ? 2 : 1.5)
+          .attr('stroke-linecap', 'round');
       }
     }
 
@@ -1689,7 +1714,18 @@ function renderGauge(
     const rg = g.append('g').attr('class', 'goal-ribbon');
     const ribbonR = r + stroke / 2 + RIBBON_GAP + RIBBON_W / 2;
     const labelR = r + stroke / 2 + ribbonOut + labelOut;
-    for (const z of v.zones) {
+    // Zones meet flush (butt caps); only the ribbon's two outer ends are
+    // rounded, by a dot of the ribbon's width — a round cap on every zone
+    // would poke each one's colour into its neighbour.
+    const endDot = (t: number, color: string) => {
+      const ang = Math.PI - t * Math.PI;
+      rg.append('circle')
+        .attr('cx', cx + ribbonR * Math.cos(ang))
+        .attr('cy', cy - ribbonR * Math.sin(ang))
+        .attr('r', RIBBON_W / 2)
+        .attr('fill', color);
+    };
+    v.zones.forEach((z, i) => {
       const t0 = z.start / v.scaleEnd;
       const t1 = z.end / v.scaleEnd;
       rg.append('path')
@@ -1698,6 +1734,8 @@ function renderGauge(
         .attr('stroke', z.color)
         .attr('stroke-width', RIBBON_W)
         .attr('stroke-linecap', 'butt');
+      if (i === 0) endDot(t0, z.color);
+      if (i === v.zones.length - 1) endDot(t1, z.color);
       if (v.ribbonLabels && z.label) {
         const ang = Math.PI - ((t0 + t1) / 2) * Math.PI;
         const ca = Math.cos(ang);
@@ -1729,7 +1767,7 @@ function renderGauge(
           )
         );
       }
-    }
+    });
   }
 
   // No needle: the fill arc is the reading (#2096). Every label below is
@@ -1786,7 +1824,8 @@ function renderGauge(
       .attr('x2', cx + to * Math.cos(ang))
       .attr('y2', cy - to * Math.sin(ang))
       .attr('stroke', color)
-      .attr('stroke-width', w);
+      .attr('stroke-width', w)
+      .attr('stroke-linecap', 'round');
   };
 
   // The band name under the dial's centre (#1973 rule 9). The gauge shows no
