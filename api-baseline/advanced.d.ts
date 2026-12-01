@@ -5231,6 +5231,13 @@ interface MindmapNode {
      * reads this so folding a branch never moves branches between sides (#2544).
      */
     readonly hiddenLeaves?: number;
+    /**
+     * Set beside `hiddenLeaves`: how many levels the hidden subtree holds
+     * (1 = only leaves). Layout reads it to decide, as if the branch were open,
+     * whether it may sit above or below the root, so folding never moves it
+     * there or back (#2565).
+     */
+    readonly hiddenLevels?: number;
 }
 interface ParsedMindmap {
     readonly title: string | null;
@@ -5308,6 +5315,18 @@ declare function layoutMindmap(parsed: ParsedMindmap, _palette: PaletteColors, o
     activeTagGroup?: string | null;
     hideDescriptions?: boolean;
     ctx?: ScaleContext;
+    /**
+     * Above 1: how much wider than its base width a node may grow to keep
+     * its text on fewer lines. Below 1: the base widths narrow by this much,
+     * trading width for height. Two-sided only; default 1 = fixed widths.
+     * The renderer picks it for the canvas (#2565).
+     */
+    widthFactor?: number;
+    /**
+     * Whether small branches may sit above and below the root (two-sided
+     * only; default true). The renderer turns it off where it costs scale.
+     */
+    vertical?: boolean;
 }): MindmapLayoutResult;
 
 declare function renderMindmap(container: HTMLDivElement, parsed: ParsedMindmap, layout: MindmapLayoutResult, palette: PaletteColors, isDark: boolean, onClickItem?: (lineNumber: number) => void, exportDims?: {

@@ -19,6 +19,13 @@ export interface MindmapNode {
    * reads this so folding a branch never moves branches between sides (#2544).
    */
   readonly hiddenLeaves?: number;
+  /**
+   * Set beside `hiddenLeaves`: how many levels the hidden subtree holds
+   * (1 = only leaves). Layout reads it to decide, as if the branch were open,
+   * whether it may sit above or below the root, so folding never moves it
+   * there or back (#2565).
+   */
+  readonly hiddenLevels?: number;
 }
 
 export interface ParsedMindmap {
