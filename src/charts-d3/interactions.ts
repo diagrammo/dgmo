@@ -685,20 +685,14 @@ export function attachDataChartInteractions(
   // A cell carries data-row-key / data-col-key; the names are the axis labels
   // filtering on those attributes. Hovering a cell bolds both names at full
   // length — drawing a thinned (hidden) one for the moment — fades the other
-  // names on each axis, and draws a faint crosshair along its row and column.
+  // names on each axis. No crosshair: the lit cell and its two bold names
+  // already say where it sits.
   const rowNames = axisLabels.filter(
     (l) => l.getAttribute('data-filter-attr') === 'data-row-key'
   );
   const colNames = axisLabels.filter(
     (l) => l.getAttribute('data-filter-attr') === 'data-col-key'
   );
-  const cellRects = datums.filter(
-    (d) =>
-      d.tagName.toLowerCase() === 'rect' &&
-      d.hasAttribute('data-row-key') &&
-      d.hasAttribute('data-col-key')
-  );
-  const num = (el: Element, a: string) => parseFloat(el.getAttribute(a) ?? '0');
   let markedNames: { el: SVGElement; text: string | null; hidden: boolean }[] =
     [];
   const unmarkCell = () => {
@@ -715,7 +709,7 @@ export function attachDataChartInteractions(
   const markCell = (el: SVGElement) => {
     const row = el.getAttribute('data-row-key');
     const col = el.getAttribute('data-col-key');
-    if (row === null || col === null || cellRects.length === 0) return;
+    if (row === null || col === null) return;
     for (const [names, key] of [
       [rowNames, row],
       [colNames, col],
@@ -735,27 +729,6 @@ export function attachDataChartInteractions(
       hit.classList.add('dgmo-axis-active');
       markedNames.push({ el: hit, text, hidden });
     }
-    const inRow = cellRects.find((c) => c.getAttribute('data-row-key') === row);
-    const inCol = cellRects.find((c) => c.getAttribute('data-col-key') === col);
-    if (!inRow || !inCol) return;
-    let x0 = Infinity;
-    let x1 = -Infinity;
-    let y0 = Infinity;
-    let y1 = -Infinity;
-    for (const c of cellRects) {
-      x0 = Math.min(x0, num(c, 'x'));
-      x1 = Math.max(x1, num(c, 'x') + num(c, 'width'));
-      y0 = Math.min(y0, num(c, 'y'));
-      y1 = Math.max(y1, num(c, 'y') + num(c, 'height'));
-    }
-    const cy = num(inRow, 'y') + num(inRow, 'height') / 2;
-    const cx = num(inCol, 'x') + num(inCol, 'width') / 2;
-    const prev = drawSpace;
-    drawSpace = (inRow.parentNode ?? svg) as SVGGraphicsElement;
-    clearOverlay();
-    dottedLine(x0, cy, x1, cy);
-    dottedLine(cx, y0, cx, y1);
-    drawSpace = prev;
   };
 
   // ── element hover (projection for points w/ axis values, else emphasis) ─

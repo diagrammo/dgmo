@@ -166,7 +166,7 @@ describe('heatmap cell hover marks its row and column (#2445)', () => {
       `.dgmo-axis-label[data-filter-value="${value}"]`
     )!;
 
-  it('bolds both names, shows a thinned one, fades the others, draws a crosshair; leaving restores', async () => {
+  it('bolds both names, shows a thinned one, fades the others, draws no crosshair; leaving restores', async () => {
     const svg = await mount(grid(100, 100));
     // R1 and C1 are thinned out at this density.
     expect(name(svg, 'R1').getAttribute('visibility')).toBe('hidden');
@@ -182,7 +182,7 @@ describe('heatmap cell hover marks its row and column (#2445)', () => {
     expect(name(svg, 'R0').classList.contains('dgmo-faded')).toBe(true);
     expect(name(svg, 'C0').classList.contains('dgmo-faded')).toBe(true);
     const lines = svg.querySelectorAll('.dgmo-overlay line.dgmo-axline');
-    expect(lines.length).toBe(2);
+    expect(lines.length).toBe(0);
     // The hovered cell keeps its own emphasis; others dim.
     expect(cell(svg, 'R1', 'C1').classList.contains('dgmo-dim')).toBe(false);
     expect(cell(svg, 'R0', 'C0').classList.contains('dgmo-dim')).toBe(true);
