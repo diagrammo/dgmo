@@ -127,8 +127,56 @@ describe('faceted line notes (#2491)', () => {
     const css = [...doc.querySelectorAll('style')]
       .map((s) => s.textContent)
       .join('');
-    expect(css).toContain('.dgmo-note-tick:hover .dgmo-note-tip{opacity:1}');
+    expect(css).toContain(
+      'svg:has(.dgmo-note-tick[data-note-key="n1"]:hover) [data-note-tip="n1"]{opacity:1}'
+    );
     expect(css).toContain('[data-note-key="n1"]:hover');
+  });
+
+  // The second reporter's source, byte for byte, at their preview width.
+  it('draws every tooltip in one layer over the drawing, inside the canvas (#2555)', async () => {
+    const report = readFileSync(
+      join(__dirname, 'fixtures', 'line-note-tips-2555.dgmo'),
+      'utf8'
+    );
+    const width = 958;
+    const doc = parse(
+      await renderDataChartD3(report, 'light', palette, { width, height: 900 })
+    );
+    const root = doc.documentElement;
+    const ticks = [...doc.querySelectorAll('g.dgmo-note-tick')];
+    expect(ticks).toHaveLength(10);
+    // No tooltip sits inside a tick, where a later tick would paint over it.
+    expect(doc.querySelectorAll('.dgmo-note-tick .dgmo-note-tip')).toHaveLength(
+      0
+    );
+    const layer = doc.querySelector('g.dgmo-note-tips')!;
+    expect(layer.parentElement).toBe(root);
+    // Nothing that draws comes after the layer.
+    for (let e = layer.nextElementSibling; e; e = e.nextElementSibling)
+      expect(e.tagName).toBe('style');
+    const tips = [...layer.querySelectorAll('.dgmo-note-tip')];
+    expect(tips.map((t) => t.getAttribute('data-note-tip')).sort()).toEqual(
+      ticks.map((t) => t.getAttribute('data-note-key')).sort()
+    );
+    for (const tip of tips) {
+      const r = tip.querySelector('rect');
+      expect(num(r, 'x')).toBeGreaterThanOrEqual(0);
+      expect(num(r, 'x') + num(r, 'width')).toBeLessThanOrEqual(width);
+      expect(num(r, 'y')).toBeGreaterThanOrEqual(0);
+      // Beside its own square, never across it.
+      const key = tip.getAttribute('data-note-tip');
+      const tick = doc.querySelector(
+        'g.dgmo-note-tick[data-note-key="' + key + '"]'
+      )!;
+      const cell = tick.closest('svg')!;
+      const box = tick.querySelector('.dgmo-note-tick-box');
+      const bx = num(cell, 'x') + num(box, 'x');
+      const apart =
+        num(r, 'x') >= bx + NOTE_TICK_SIZE ||
+        num(r, 'x') + num(r, 'width') <= bx;
+      expect(apart).toBe(true);
+    }
   });
 
   const long = [

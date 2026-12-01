@@ -27,6 +27,7 @@ import { renderBar } from './bar';
 import { renderLine } from './line';
 import {
   drawNotesList,
+  drawNoteTips,
   planNotesList,
   splitNoteText,
   type NoteTickItem,
@@ -430,4 +431,13 @@ export function renderFacet(
     root.setAttribute('data-notes-h', String(Math.round(plan.h)));
     root.setAttribute('data-chart-h', String(Math.round(listTop)));
   }
+  // Last, so a tooltip lies over every panel, tick and list row (#2555).
+  if (listPlan)
+    drawNoteTips(
+      svg,
+      tickItems,
+      Number(root?.getAttribute('width') ?? width),
+      { text: textColor, muted: palette.textMuted, bg: bgColor },
+      palette
+    );
 }

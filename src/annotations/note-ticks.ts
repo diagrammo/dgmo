@@ -12,7 +12,8 @@
 //
 // Hover is CSS baked into the SVG, so an embed gets it with no script: a
 // tick shows a dashed rule through the plot, a ring on the point and a
-// tooltip; a list row lights its tick, rule and ring. Every hover-only mark
+// tooltip; a list row lights its tick, rule and ring. The tooltips are one
+// layer drawn last, over every panel (#2555). Every hover-only mark
 // also carries `opacity="0"`, so an image export that ignores the stylesheet
 // draws the same layout without them.
 
@@ -109,8 +110,7 @@ export function drawNoteTicks(
     readonly text: string;
     readonly muted: string;
     readonly bg: string;
-  },
-  palette: PaletteColors
+  }
 ): void {
   if (ticks.length === 0) return;
   const half = NOTE_TICK_SIZE / 2;
@@ -190,18 +190,63 @@ export function drawNoteTicks(
       .attr('font-family', FONT_FAMILY)
       .attr('pointer-events', 'none')
       .text(String(t.num));
-    drawTip(tick, t, x, top, geom, colors, palette);
   });
 }
 
-/** The tooltip over a tick: its headline and body, opening away from the
- *  nearer edge. Hidden until hovered. */
+/** Least space between a tooltip and the canvas edge. */
+const TIP_EDGE = 2;
+
+/**
+ * Draws every tick's tooltip in one layer over the whole drawing, so no later
+ * panel or tick paints across one (#2555). Call it last. A tick sits in its
+ * panel's nested `<svg>`; its square is read back and moved to canvas
+ * coordinates. `canvasW` is the drawing's width.
+ */
+export function drawNoteTips(
+  svg: Svg,
+  items: readonly NoteTickItem[],
+  canvasW: number,
+  colors: {
+    readonly text: string;
+    readonly muted: string;
+    readonly bg: string;
+  },
+  palette: PaletteColors
+): void {
+  const root = svg.node();
+  if (!root || items.length === 0) return;
+  const layer = svg
+    .append('g')
+    .attr('class', 'dgmo-note-tips')
+    .attr('pointer-events', 'none');
+  const n = (e: Element | null, a: string) => Number(e?.getAttribute(a) ?? 0);
+  for (const item of items) {
+    const tick = root.querySelector(
+      `.dgmo-note-tick[data-note-key="${noteTickKey(item.num)}"]`
+    );
+    const box = tick?.querySelector('.dgmo-note-tick-box') ?? null;
+    if (!tick || !box) continue;
+    const near = tick.closest('svg');
+    const cell = near && near !== root ? near : null;
+    const ox = n(cell, 'x');
+    const oy = n(cell, 'y');
+    const x = ox + n(box, 'x') + NOTE_TICK_SIZE / 2;
+    const mid = cell ? ox + n(cell, 'width') / 2 : canvasW / 2;
+    drawTip(layer, item, x, oy + n(box, 'y'), mid, canvasW, colors, palette);
+  }
+}
+
+/** One tooltip: its headline and body, beside the tick's square. It opens
+ *  away from the nearer panel edge, takes the other side when that one runs
+ *  off the canvas, and is held inside the canvas when neither fits. Hidden
+ *  until hovered. */
 function drawTip(
-  tick: Selection<SVGGElement, unknown, null, undefined>,
+  layer: Selection<SVGGElement, unknown, null, undefined>,
   t: NoteTickItem,
   x: number,
   top: number,
-  geom: { readonly left: number; readonly right: number },
+  mid: number,
+  canvasW: number,
   colors: {
     readonly text: string;
     readonly muted: string;
@@ -225,16 +270,22 @@ function drawTip(
     ? (body[body.length - 1]!.dy ?? 0) + FOOTER_LINE_HEIGHT
     : 0;
   const h = heads.length * FOOTER_LINE_HEIGHT + bodyH + 2 * TIP_PAD - 3;
-  const leftward = x > (geom.left + geom.right) / 2;
-  const tx = leftward
-    ? x - NOTE_TICK_SIZE / 2 - 4 - w
-    : x + NOTE_TICK_SIZE / 2 + 4;
-  const ty = top + NOTE_TICK_SIZE - h;
-  const tip = tick
+  const off = NOTE_TICK_SIZE / 2 + 4;
+  const toLeft = x - off - w;
+  const toRight = x + off;
+  const fits = (at: number) => at >= TIP_EDGE && at + w <= canvasW - TIP_EDGE;
+  const [first, second] = x > mid ? [toLeft, toRight] : [toRight, toLeft];
+  const tx = fits(first)
+    ? first
+    : fits(second)
+      ? second
+      : Math.max(TIP_EDGE, Math.min(first, canvasW - TIP_EDGE - w));
+  const ty = Math.max(TIP_EDGE, top + NOTE_TICK_SIZE - h);
+  const tip = layer
     .append('g')
     .attr('class', 'dgmo-note-hover dgmo-note-tip')
-    .attr('opacity', 0)
-    .attr('pointer-events', 'none');
+    .attr('data-note-tip', noteTickKey(t.num))
+    .attr('opacity', 0);
   tip
     .append('rect')
     .attr('x', tx)
@@ -428,15 +479,12 @@ export function drawNotesList(
       const k = noteTickKey(num);
       const on = `svg:has([data-note-key="${k}"]:hover) [data-note-key="${k}"]`;
       return (
+        `svg:has(.dgmo-note-tick[data-note-key="${k}"]:hover) [data-note-tip="${k}"]{opacity:1}` +
         `${on} .dgmo-note-rule,${on} .dgmo-note-ring{opacity:1}` +
         `${on} .dgmo-note-tick-box{fill:currentColor}` +
         `${on} .dgmo-note-tick-num{fill:${colors.bg}}`
       );
     })
     .join('');
-  svg
-    .append('style')
-    .text(
-      `[data-note-key]{cursor:default}.dgmo-note-tick:hover .dgmo-note-tip{opacity:1}${rules}`
-    );
+  svg.append('style').text(`[data-note-key]{cursor:default}${rules}`);
 }

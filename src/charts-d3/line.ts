@@ -1377,8 +1377,7 @@ export function renderLine(
         left: m.left,
         right: m.left + plotW,
       },
-      { text: textColor, muted: palette.textMuted, bg: bgColor },
-      palette
+      { text: textColor, muted: palette.textMuted, bg: bgColor }
     );
   } else if (chart.notes?.length && !chart.noNotes) {
     const notes: PlacedNoteDatum[] = chart.notes.flatMap((n) => {
