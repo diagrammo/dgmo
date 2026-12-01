@@ -49,8 +49,11 @@ import {
   layoutC4Deployment,
   collectCardMetadata,
 } from './layout';
-import { LEGEND_HEIGHT, LEGEND_INK_BOTTOM } from '../utils/legend-constants';
-import { renderIntegratedLegend } from '../utils/legend-integration';
+import { LEGEND_HEIGHT, legendInkBottom } from '../utils/legend-constants';
+import {
+  integratedLegendHeight,
+  renderIntegratedLegend,
+} from '../utils/legend-integration';
 import { growChartFrame, type ChartFrame } from '../utils/chart-frame';
 import {
   TITLE_FONT_SIZE,
@@ -410,7 +413,11 @@ export function renderC4Context(
   const LEGEND_FIXED_GAP = 8;
   const fixedLegend = !exportDims && hasLegend;
   const legendLayoutSpace = C4_LAYOUT_MARGIN + LEGEND_HEIGHT;
-  const legendReserveH = fixedLegend ? LEGEND_HEIGHT + LEGEND_FIXED_GAP : 0;
+  // The fixed legend wraps at the pane width; reserve every row it can take.
+  const legendH = fixedLegend
+    ? c4LegendHeight(layout, width, parsed.frame)
+    : LEGEND_HEIGHT;
+  const legendReserveH = fixedLegend ? legendH + LEGEND_FIXED_GAP : 0;
   const diagramH = fixedLegend
     ? layout.height - legendLayoutSpace
     : layout.height;
@@ -421,7 +428,10 @@ export function renderC4Context(
     titleHeight === 0
       ? null
       : hasLegend
-        ? DIAGRAM_PADDING + titleHeight + LEGEND_INK_BOTTOM + LEGEND_BODY_GAP
+        ? DIAGRAM_PADDING +
+          titleHeight +
+          legendInkBottom(legendH) +
+          LEGEND_BODY_GAP
         : FRAME_BODY_TOP + titleExtra;
   const availH = height - titleHeight - legendReserveH;
   const scaleX = (width - DIAGRAM_PADDING * 2) / diagramW;
@@ -711,7 +721,7 @@ export function renderC4Context(
           // drawing, which starts C4_LAYOUT_MARGIN down in the content (#1838).
           .attr(
             'transform',
-            `translate(0, ${bodyTop === null ? 0 : C4_LAYOUT_MARGIN - LEGEND_INK_BOTTOM - LEGEND_BODY_GAP})`
+            `translate(0, ${bodyTop === null ? 0 : C4_LAYOUT_MARGIN - legendInkBottom(legendH) - LEGEND_BODY_GAP})`
           );
     if (activeTagGroup) {
       legendParent.attr('data-legend-active', tagAttrKey(activeTagGroup));
@@ -1257,6 +1267,28 @@ function placeEdgeLabels(
   }
 }
 
+function c4LegendGroups(layout: C4LayoutResult) {
+  return layout.legend.map((g) => ({
+    name: g.name,
+    entries: g.entries.map((e) => ({ value: e.value, color: e.color })),
+  }));
+}
+
+/** Height of the app-mode fixed legend `renderLegend` draws at `width`. */
+function c4LegendHeight(
+  layout: C4LayoutResult,
+  width: number,
+  frame?: ChartFrame
+): number {
+  return integratedLegendHeight({
+    frame,
+    groups: c4LegendGroups(layout),
+    mode: 'preview',
+    showInactivePills: true,
+    width,
+  });
+}
+
 function renderLegend(
   parent: GSelection,
   layout: C4LayoutResult,
@@ -1267,10 +1299,7 @@ function renderLegend(
   exportMode?: boolean,
   frame?: ChartFrame
 ): void {
-  const groups = layout.legend.map((g) => ({
-    name: g.name,
-    entries: g.entries.map((e) => ({ value: e.value, color: e.color })),
-  }));
+  const groups = c4LegendGroups(layout);
   const containerWidth = fixedWidth ?? layout.width;
   renderIntegratedLegend(parent, {
     frame,
@@ -1334,7 +1363,11 @@ export function renderC4Containers(
   const LEGEND_FIXED_GAP = 8;
   const fixedLegend = !exportDims && hasLegend;
   const legendLayoutSpace = C4_LAYOUT_MARGIN + LEGEND_HEIGHT;
-  const legendReserveH = fixedLegend ? LEGEND_HEIGHT + LEGEND_FIXED_GAP : 0;
+  // The fixed legend wraps at the pane width; reserve every row it can take.
+  const legendH = fixedLegend
+    ? c4LegendHeight(layout, width, parsed.frame)
+    : LEGEND_HEIGHT;
+  const legendReserveH = fixedLegend ? legendH + LEGEND_FIXED_GAP : 0;
   const diagramH = fixedLegend
     ? layout.height - legendLayoutSpace
     : layout.height;
@@ -1345,7 +1378,10 @@ export function renderC4Containers(
     titleHeight === 0
       ? null
       : hasLegend
-        ? DIAGRAM_PADDING + titleHeight + LEGEND_INK_BOTTOM + LEGEND_BODY_GAP
+        ? DIAGRAM_PADDING +
+          titleHeight +
+          legendInkBottom(legendH) +
+          LEGEND_BODY_GAP
         : FRAME_BODY_TOP + titleExtra;
   const availH = height - titleHeight - legendReserveH;
   const scaleX = (width - DIAGRAM_PADDING * 2) / diagramW;
@@ -1815,7 +1851,7 @@ export function renderC4Containers(
           // drawing, which starts C4_LAYOUT_MARGIN down in the content (#1838).
           .attr(
             'transform',
-            `translate(0, ${bodyTop === null ? 0 : C4_LAYOUT_MARGIN - LEGEND_INK_BOTTOM - LEGEND_BODY_GAP})`
+            `translate(0, ${bodyTop === null ? 0 : C4_LAYOUT_MARGIN - legendInkBottom(legendH) - LEGEND_BODY_GAP})`
           );
     if (activeTagGroup) {
       legendParent.attr('data-legend-active', tagAttrKey(activeTagGroup));

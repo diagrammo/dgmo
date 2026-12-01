@@ -56,6 +56,7 @@ import {
   legendChromeColors,
 } from '../utils/legend-constants';
 import {
+  integratedLegendHeight,
   renderIntegratedLegend,
   keepSwimlaneToggleFocus,
   wireSwimlaneToggle,
@@ -869,6 +870,9 @@ type TimelineSetup = {
  *
  * Side effects: clears the container and creates the tooltip element.
  */
+/** Swimlane icon area beside a legend pill (icon + surrounding space). */
+const TL_SWIMLANE_ICON_W = 20;
+
 function setupTimeline(
   container: HTMLDivElement,
   parsed: ParsedTimeline,
@@ -1021,8 +1025,28 @@ function setupTimeline(
   const datePadding = (maxDate - minDate) * 0.05 || 0.5;
 
   // `no-legend` (#48) also collapses the band reserved for the legend.
+  // The legend is drawn at full size and wraps at the canvas width, so the
+  // band grows by every row past the first it can take (#2572). The swimlane
+  // icon addon is always counted; view mode drops it, so it only overshoots.
   const tagLegendReserve =
-    parsed.timelineTagGroups.length > 0 && !parsed.noLegend ? 36 : 0;
+    parsed.timelineTagGroups.length > 0 && !parsed.noLegend
+      ? 36 -
+        TL_LEGEND_HEIGHT +
+        integratedLegendHeight({
+          frame: parsed.frame,
+          groups: keepUsedTagValues(
+            parsed.timelineTagGroups,
+            parsed.timelineTagGroups,
+            timelineEvents.map((ev) => ev.metadata)
+          ).map((g) => ({
+            name: g.name,
+            entries: g.entries.map((e) => ({ value: e.value, color: e.color })),
+          })),
+          mode: exportDims ? 'export' : 'preview',
+          capsulePillAddonWidth: TL_SWIMLANE_ICON_W,
+          width,
+        })
+      : 0;
 
   const idealWidth = isVertical
     ? 500
@@ -1267,7 +1291,7 @@ function renderTimelineTagLegendOverlay(
   const LG_ENTRY_DOT_GAP = TL_LEGEND_ENTRY_DOT_GAP;
   const LG_ENTRY_TRAIL = TL_LEGEND_ENTRY_TRAIL;
   // LG_GROUP_GAP no longer needed — centralized legend handles spacing
-  const LG_ICON_W = 20; // swimlane icon area (icon + surrounding space) — local
+  const LG_ICON_W = TL_SWIMLANE_ICON_W;
 
   const mainSvg = d3Selection.select(container).select<SVGSVGElement>('svg');
   const mainG = mainSvg.select<SVGGElement>('g');

@@ -15,11 +15,13 @@
 // position default matches the value every D3 renderer used.
 
 import { renderLegendD3 } from './legend-d3';
+import { getMaxLegendReservedHeight } from './legend-layout';
 import { frameAlign, type ChartFrame } from './chart-frame-parse';
 import type {
   ControlsGroupConfig,
   D3Sel,
   LegendCallbacks,
+  LegendConfig,
   LegendControl,
   LegendGroupData,
   LegendHandle,
@@ -69,38 +71,48 @@ export interface IntegratedLegendOptions {
  * Build the legend config/state and render it into `container` (the renderer's
  * wrapper `<g>`). Returns the `LegendHandle` from `renderLegendD3`.
  */
+function integratedLegendConfig(
+  opts: Omit<IntegratedLegendOptions, 'palette' | 'isDark'>
+): LegendConfig {
+  return {
+    groups: opts.groups,
+    position: opts.position ?? DEFAULT_POSITION,
+    mode: opts.mode,
+    align: frameAlign(opts.frame, 'legend'),
+    ...(opts.frame?.legendStyle !== undefined && {
+      keyStyle: opts.frame.legendStyle,
+    }),
+    ...(opts.controls !== undefined && { controls: opts.controls }),
+    ...(opts.controlsGroup !== undefined && {
+      controlsGroup: opts.controlsGroup,
+    }),
+    ...(opts.controlsHost !== undefined && {
+      controlsHost: opts.controlsHost,
+    }),
+    ...(opts.titleWidth !== undefined && { titleWidth: opts.titleWidth }),
+    ...(opts.capsulePillAddonWidth !== undefined && {
+      capsulePillAddonWidth: opts.capsulePillAddonWidth,
+    }),
+    ...(opts.showEmptyGroups !== undefined && {
+      showEmptyGroups: opts.showEmptyGroups,
+    }),
+    ...(opts.showInactivePills !== undefined && {
+      showInactivePills: opts.showInactivePills,
+    }),
+  };
+}
+
+/**
+ * Build the legend config/state and render it into `container` (the renderer's
+ * wrapper `<g>`). Returns the `LegendHandle` from `renderLegendD3`.
+ */
 export function renderIntegratedLegend(
   container: D3Sel,
   opts: IntegratedLegendOptions
 ): LegendHandle {
   return renderLegendD3(
     container,
-    {
-      groups: opts.groups,
-      position: opts.position ?? DEFAULT_POSITION,
-      mode: opts.mode,
-      align: frameAlign(opts.frame, 'legend'),
-      ...(opts.frame?.legendStyle !== undefined && {
-        keyStyle: opts.frame.legendStyle,
-      }),
-      ...(opts.controls !== undefined && { controls: opts.controls }),
-      ...(opts.controlsGroup !== undefined && {
-        controlsGroup: opts.controlsGroup,
-      }),
-      ...(opts.controlsHost !== undefined && {
-        controlsHost: opts.controlsHost,
-      }),
-      ...(opts.titleWidth !== undefined && { titleWidth: opts.titleWidth }),
-      ...(opts.capsulePillAddonWidth !== undefined && {
-        capsulePillAddonWidth: opts.capsulePillAddonWidth,
-      }),
-      ...(opts.showEmptyGroups !== undefined && {
-        showEmptyGroups: opts.showEmptyGroups,
-      }),
-      ...(opts.showInactivePills !== undefined && {
-        showInactivePills: opts.showInactivePills,
-      }),
-    },
+    integratedLegendConfig(opts),
     {
       activeGroup: opts.activeGroup ?? null,
       ...(opts.hiddenAttributes !== undefined && {
@@ -115,6 +127,18 @@ export function renderIntegratedLegend(
     opts.callbacks,
     opts.width
   );
+}
+
+/**
+ * The height to reserve for a legend `renderIntegratedLegend` will draw with
+ * the same options: the tallest it gets under any group a click can make
+ * active, wrapped rows included (#2572). A renderer that reserves a fixed
+ * LEGEND_HEIGHT draws every wrapped row over its diagram.
+ */
+export function integratedLegendHeight(
+  opts: Omit<IntegratedLegendOptions, 'palette' | 'isDark'>
+): number {
+  return getMaxLegendReservedHeight(integratedLegendConfig(opts), opts.width);
 }
 
 /** Marks an interactive swimlane icon, so a re-render can find it again. */

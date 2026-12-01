@@ -23,8 +23,10 @@ import {
   themeBaseBg,
 } from '../palettes/color-utils';
 import { resolveColor } from '../colors';
+import { keepUsedTagValues } from '../utils/tag-groups';
 import { CHAR_WIDTH_RATIO, wrapTextToWidth } from '../utils/text-measure';
-import { LEGEND_INK_BOTTOM } from '../utils/legend-constants';
+import { LEGEND_HEIGHT, LEGEND_INK_BOTTOM } from '../utils/legend-constants';
+import { integratedLegendHeight } from '../utils/legend-integration';
 import {
   LEGEND_BODY_GAP,
   TITLE_FONT_SIZE,
@@ -822,7 +824,23 @@ function layoutHeader(
     activeGroup !== null &&
     !parsed.options.noLegend;
   const titleH = showTitle ? TITLE_AREA : 0;
-  const legendH = hasLegend ? LEGEND_BAND : 0;
+  // The legend wraps at the panel width; every row past the first deepens
+  // the band (#2572). `width` is never wider than the drawn `contentW`.
+  const legendH = hasLegend
+    ? LEGEND_BAND +
+      integratedLegendHeight({
+        frame: parsed.frame,
+        groups: keepUsedTagValues(
+          parsed.tagGroups,
+          parsed.tagGroups,
+          parsed.events.map((ev) => ev.metadata)
+        ),
+        mode: exportMode ? 'export' : 'preview',
+        activeGroup,
+        width,
+      }) -
+      LEGEND_HEIGHT
+    : 0;
   const inlineRequested = parsed.options.legendInline === true;
   const legendExtent =
     inlineRequested && hasLegend

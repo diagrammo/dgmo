@@ -592,7 +592,7 @@ export function computeLegendLayoutWith(
   // truncation), so in export the band is as tall as the key actually is.
   const keyBottom =
     isExport && activeCapsule ? activeCapsule.y + activeCapsule.height : 0;
-  const height = Math.max(rows.length * LEGEND_HEIGHT, keyBottom);
+  const height = Math.max(legendRowsBottom(rows), keyBottom);
   const width = containerWidth;
 
   return {
@@ -819,6 +819,20 @@ function buildCapsuleLayout(
 
 // ── Row layout ──────────────────────────────────────────────
 
+/** Bottom edge of the last row: each row is at least one LEGEND_HEIGHT and as
+ *  tall as its tallest item (a wrapped capsule spans several). */
+function legendRowsBottom(
+  rows: ReadonlyArray<{ y: number; items: ReadonlyArray<{ height: number }> }>
+): number {
+  let bottom = 0;
+  for (const row of rows) {
+    let h = LEGEND_HEIGHT;
+    for (const it of row.items) h = Math.max(h, it.height);
+    bottom = Math.max(bottom, row.y + h);
+  }
+  return bottom;
+}
+
 function layoutRows(
   activeCapsule: LegendCapsuleLayout | undefined,
   pills: LegendPillLayout[],
@@ -851,6 +865,9 @@ function layoutRows(
   > = [];
   let currentRowW = 0;
   let rowY = 0;
+  // A row is as tall as its tallest item: an active capsule whose entries
+  // wrap is several LEGEND_HEIGHTs, and the next row starts under it (#2572).
+  let currentRowH = LEGEND_HEIGHT;
 
   for (const item of groupItems) {
     const itemW = item.width + LEGEND_GROUP_GAP;
@@ -867,14 +884,16 @@ function layoutRows(
         );
       }
       rows.push({ y: rowY, items: currentRowItems });
-      rowY += LEGEND_HEIGHT;
+      rowY += currentRowH;
       currentRowItems = [];
       currentRowW = 0;
+      currentRowH = LEGEND_HEIGHT;
     }
     item.x = currentRowW;
     item.y = rowY;
     currentRowItems.push(item);
     currentRowW += itemW;
+    currentRowH = Math.max(currentRowH, item.height);
   }
 
   // Add controls to first row (right-aligned)
@@ -979,20 +998,26 @@ export function getMaxLegendReservedHeight(
   config: LegendConfig,
   containerWidth: number
 ): number {
-  const groups = config.groups;
-  if (groups.length === 0) return LEGEND_HEIGHT;
-  const addon = config.capsulePillAddonWidth ?? 0;
-  const trail = config.capsuleTrailingAddonWidth ?? 0;
-  const fitW = legendFitWidth(containerWidth, config);
+  // The tallest the legend can get under any state a click can reach: no
+  // group active, or any one group active, with the controls open or shut.
+  // Measured with the real layout, so inactive pills that wrap onto a row of
+  // their own are counted, not only the active capsule's entry rows (#2572).
+  // Reserving the maximum keeps the diagram still while groups are toggled.
+  if (config.groups.length === 0) return LEGEND_HEIGHT;
+  const candidates: Array<string | null> = [
+    null,
+    ...config.groups.map((g) => g.name),
+  ];
   let max = LEGEND_HEIGHT;
-  for (const g of groups) {
-    if (g.entries.length === 0) continue;
-    const h =
-      config.mode === 'export'
-        ? buildStaticKeyLayout(g, fitW, true).height
-        : capsuleWidth(g.name, g.entries, fitW, addon, trail).entryRows *
-          LEGEND_HEIGHT;
-    if (h > max) max = h;
+  for (const activeGroup of candidates) {
+    for (const controlsExpanded of [false, true]) {
+      const h = computeLegendLayout(
+        config,
+        { activeGroup, controlsExpanded },
+        containerWidth
+      ).height;
+      if (h > max) max = h;
+    }
   }
   return max;
 }

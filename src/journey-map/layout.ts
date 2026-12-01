@@ -4,6 +4,8 @@ import { mix, shapeFill } from '../palettes/color-utils';
 import { LEGEND_HEIGHT } from '../utils/legend-constants';
 import { FRAME_BODY_TOP, LEGEND_BODY_GAP } from '../utils/title-constants';
 import { frameAlign } from '../utils/chart-frame-parse';
+import { integratedLegendHeight } from '../utils/legend-integration';
+import { keepUsedTagValues } from '../utils/tag-groups';
 import { measureText, wrapTextToWidth } from '../utils/text-measure';
 import { cardAnnotations, planJourneyThoughts } from './thoughts';
 import type {
@@ -148,7 +150,16 @@ export function layoutJourneyMap(
 ): JourneyMapLayout {
   // Pass 1 at the hover headroom; if the static (export) bubbles reach above
   // the title/persona band, pass 2 adds the shortfall.
-  const first = layoutOnce(parsed, palette, options, 0);
+  let first = layoutOnce(parsed, palette, options, 0, 0);
+  // The tag legend wraps at the content width, which pass 1 settles; a legend
+  // taller than one row pushes the band under it down (#2572).
+  const legendExtra = journeyLegendExtra(
+    parsed,
+    first.layout,
+    !!options?.exportDims
+  );
+  if (legendExtra > 0)
+    first = layoutOnce(parsed, palette, options, 0, legendExtra);
   if (!first.layout.hasThoughts) return first.layout;
   const steps =
     parsed.phases.length > 0
@@ -164,7 +175,38 @@ export function layoutJourneyMap(
   const topEdge = Math.min(...bubbles.map((b) => b.y));
   const shortfall = first.thoughtTopLimit - topEdge;
   if (shortfall <= 0) return first.layout;
-  return layoutOnce(parsed, palette, options, shortfall).layout;
+  return layoutOnce(parsed, palette, options, shortfall, legendExtra).layout;
+}
+
+/** Rows the tag legend takes past its first, in px, at the width the
+ *  renderer gives it (`renderer.ts` legend block: full width less padding,
+ *  less the persona panel when it sits beside the title). */
+function journeyLegendExtra(
+  parsed: ParsedJourneyMap,
+  layout: JourneyMapLayout,
+  exportMode: boolean
+): number {
+  if (parsed.tagGroups.length === 0 || parsed.options['no-legend'] === 'on')
+    return 0;
+  const width =
+    layout.totalWidth -
+    PADDING * 2 -
+    (parsed.persona && !layout.personaBelowTitle ? 280 + PADDING : 0);
+  const h = integratedLegendHeight({
+    frame: parsed.frame,
+    groups: keepUsedTagValues(
+      parsed.tagGroups,
+      parsed.tagGroups,
+      [...parsed.steps, ...parsed.phases.flatMap((ph) => ph.steps)].map(
+        (st) => st.tags
+      )
+    ),
+    mode: exportMode ? 'export' : 'preview',
+    position: { placement: 'top-center', titleRelation: 'inline-with-title' },
+    titleWidth: 0,
+    width,
+  });
+  return Math.max(0, h - LEGEND_HEIGHT);
 }
 
 function layoutOnce(
@@ -177,7 +219,8 @@ function layoutOnce(
         isDark?: boolean;
       }
     | undefined,
-  extraHeadroom: number
+  extraHeadroom: number,
+  legendExtra: number
 ): { layout: JourneyMapLayout; thoughtTopLimit: number } {
   const isDark = options?.isDark ?? false;
   const hasTitle = !!parsed.title && parsed.options['no-title'] !== 'on';
@@ -208,7 +251,8 @@ function layoutOnce(
     LEGEND_TOP_PAD +
     LEGEND_TITLE_FONT_SIZE +
     8 +
-    LEGEND_HEIGHT -
+    LEGEND_HEIGHT +
+    legendExtra -
     LEGEND_BOX_SLACK;
   // A centred or right-aligned title would land under the persona panel in
   // the top-right corner (#2305), so the panel drops to its own row below

@@ -15,7 +15,10 @@ import {
 } from '../utils/title-constants';
 import { LEGEND_HEIGHT } from '../utils/legend-constants';
 import { ARROWHEAD_HEIGHT, ARROWHEAD_WIDTH } from '../utils/visual-conventions';
-import { renderIntegratedLegend } from '../utils/legend-integration';
+import {
+  integratedLegendHeight,
+  renderIntegratedLegend,
+} from '../utils/legend-integration';
 import type {
   LegendCallbacks,
   ControlsGroupToggle,
@@ -121,7 +124,6 @@ export function renderCycle(
   const sTitleFontSize = sctx.text(TITLE_FONT_SIZE);
   const sTitleY = sctx.structural(TITLE_Y);
   const sTitleAreaHeight = sctx.structural(TITLE_AREA_HEIGHT);
-  const sLegendHeight = sctx.structural(LEGEND_HEIGHT);
 
   const hideDescriptions =
     (renderOptions?.hideDescriptions ?? false) ||
@@ -149,6 +151,58 @@ export function renderCycle(
     hasDescriptions &&
     !!renderOptions?.onToggleDescriptions;
   const hasLegend = hasControlsLegend || hasTagLegend;
+
+  const controlsGroup: { toggles: ControlsGroupToggle[] } = {
+    toggles: [
+      {
+        id: 'descriptions',
+        type: 'toggle',
+        label: 'Descriptions',
+        active: !hideDescriptions,
+        onToggle: () => {},
+      },
+    ],
+  };
+  const tagLegendGroups: LegendGroupData[] = hasTagLegend
+    ? keepUsedTagValues(
+        parsed.tagGroups.map((g) => ({
+          name: g.name,
+          entries: g.entries.map((e) => ({
+            value: e.value,
+            color: resolveColor(e.color, palette) ?? e.color,
+          })),
+        })),
+        parsed.tagGroups,
+        [...parsed.nodes, ...parsed.edges].map((x) => x.metadata)
+      )
+    : [];
+  const legendBase = {
+    frame: parsed.frame,
+    groups: tagLegendGroups,
+    activeGroup: hasTagLegend ? activeGroup : null,
+    mode: renderOptions?.exportMode
+      ? ('export' as const)
+      : ('preview' as const),
+    // Every other group as a pill beside the active capsule, so a click can
+    // switch to it, as swot, family and c4 do. Export shows only the active
+    // group (legend-layout drops the rest).
+    showInactivePills: true,
+    ...(hasControlsLegend && { controlsGroup }),
+    ...(hasControlsLegend &&
+      renderOptions?.controlsHost !== undefined && {
+        controlsHost: renderOptions.controlsHost,
+      }),
+    ...(hasControlsLegend &&
+      renderOptions?.controlsExpanded !== undefined && {
+        controlsExpanded: renderOptions.controlsExpanded,
+      }),
+    width,
+  };
+  // The legend is drawn at full size and wraps at the canvas width, so its
+  // band is the measured height of every row it can take (#2572).
+  const sLegendHeight = hasLegend
+    ? integratedLegendHeight(legendBase)
+    : LEGEND_HEIGHT;
 
   const showTitle = !!parsed.title && parsed.options['no-title'] !== 'on';
   const legendOffset = hasLegend ? sLegendHeight : 0;
@@ -198,30 +252,6 @@ export function renderCycle(
 
   // Legend (controls toggle for descriptions)
   if (hasLegend) {
-    const controlsGroup: { toggles: ControlsGroupToggle[] } = {
-      toggles: [
-        {
-          id: 'descriptions',
-          type: 'toggle',
-          label: 'Descriptions',
-          active: !hideDescriptions,
-          onToggle: () => {},
-        },
-      ],
-    };
-    const tagLegendGroups: LegendGroupData[] = hasTagLegend
-      ? keepUsedTagValues(
-          parsed.tagGroups.map((g) => ({
-            name: g.name,
-            entries: g.entries.map((e) => ({
-              value: e.value,
-              color: resolveColor(e.color, palette) ?? e.color,
-            })),
-          })),
-          parsed.tagGroups,
-          [...parsed.nodes, ...parsed.edges].map((x) => x.metadata)
-        )
-      : [];
     const legendCallbacks: LegendCallbacks = {
       ...(renderOptions?.onToggleControlsExpand !== undefined && {
         onControlsExpand: renderOptions.onToggleControlsExpand,
@@ -240,27 +270,10 @@ export function renderCycle(
       .append('g')
       .attr('transform', `translate(0, ${titleOffsetForLegend + 4})`);
     renderIntegratedLegend(legendG, {
-      frame: parsed.frame,
-      groups: tagLegendGroups,
-      activeGroup: hasTagLegend ? activeGroup : null,
-      mode: renderOptions?.exportMode ? 'export' : 'preview',
-      // Every other group as a pill beside the active capsule, so a click can
-      // switch to it, as swot, family and c4 do. Export shows only the active
-      // group (legend-layout drops the rest).
-      showInactivePills: true,
-      ...(hasControlsLegend && { controlsGroup }),
-      ...(hasControlsLegend &&
-        renderOptions?.controlsHost !== undefined && {
-          controlsHost: renderOptions.controlsHost,
-        }),
-      ...(hasControlsLegend &&
-        renderOptions?.controlsExpanded !== undefined && {
-          controlsExpanded: renderOptions.controlsExpanded,
-        }),
+      ...legendBase,
       callbacks: legendCallbacks,
       palette,
       isDark,
-      width,
     });
   }
 
