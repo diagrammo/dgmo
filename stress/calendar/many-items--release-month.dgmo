@@ -1,0 +1,52 @@
+calendar Release train, March 2027
+// stress: many-items — forty events in one wall-calendar month, five or six on the busiest days
+
+layout month
+
+tag Team as t
+  Platform blue
+  Mobile green
+  Web purple
+  Support orange
+
+2027-03
+  1 Sprint 41 planning t: Platform
+  1 Design review t: Web
+  2 iOS beta cut t: Mobile
+  3 Database upgrade t: Platform
+  3 Pricing page copy t: Web
+  4 Help centre sweep t: Support
+  5 Android beta cut t: Mobile
+  8 On-call handover t: Platform
+  9 Accessibility audit t: Web
+  10 App Store submission t: Mobile
+  11 Macro cleanup t: Support
+  12 Load test t: Platform
+  15 Sprint 42 planning t: Platform
+  15 Release 6.4 code freeze t: Platform
+  15 Marketing site refresh t: Web
+  15 Android staged rollout t: Mobile
+  15 Support training t: Support
+  15 Security patch window t: Platform
+  16 Smoke tests t: Web
+  16 Crash triage t: Mobile
+  17 Release 6.4 ships t: Platform
+  17 Web launch banner t: Web
+  17 iOS phased release t: Mobile
+  17 Launch day coverage t: Support
+  17 Status page watch t: Platform
+  18 Hotfix window t: Platform
+  19 Retro t: Web
+  22 Quarterly planning t: Platform
+  23 Roadmap review t: Web
+  24 Mobile guild t: Mobile
+  25 Queue review t: Support
+  26 Backup restore drill t: Platform
+  29 Sprint 43 planning t: Platform
+  29 Analytics migration t: Web
+  30 Beta feedback triage t: Mobile
+  31 Month-end report t: Support
+  31 Certificate rotation t: Platform
+  31 Dependency updates t: Web
+  31 iOS 6.5 beta cut t: Mobile
+  31 Capacity review t: Platform

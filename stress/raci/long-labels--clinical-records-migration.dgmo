@@ -1,0 +1,32 @@
+raci Moving patient records to the new clinical system
+// stress: long-labels — task, role and phase names of 40–90 characters
+
+roles
+  Chief Medical Information Officer  red
+  Clinical Informatics Nurse Lead  orange
+  Health Records Compliance Manager  yellow
+  Integration Engineering Team  blue
+  Ward Super-User Representatives  gray
+
+[Before the weekend cutover: data cleansing and rehearsal] teal
+  Reconcile duplicate patient identifiers across the three legacy registration systems
+    Chief Medical Information Officer: A
+    Integration Engineering Team: R
+    Health Records Compliance Manager: C
+  Rehearse the allergy and medication list import against a masked copy of production
+    Clinical Informatics Nurse Lead: A
+    Integration Engineering Team: R
+    Ward Super-User Representatives: C
+  Sign off the retention schedule for scanned consent forms older than seven years
+    Health Records Compliance Manager: A R
+    Chief Medical Information Officer: I
+
+[Cutover weekend and the first seventy-two hours on the wards] purple
+  Verify high-risk medication orders by hand for every admitted patient before go-live
+    Clinical Informatics Nurse Lead: A R
+    Ward Super-User Representatives: R
+    Chief Medical Information Officer: C
+  Decide whether to fall back to paper downtime procedures if the interface queue stalls
+    Chief Medical Information Officer: A R
+    Integration Engineering Team: C
+    Ward Super-User Representatives: I

@@ -1,0 +1,76 @@
+tech-radar Platform Group Tech Radar 2027
+// stress: many-items — sixty blips, fifteen in each quadrant, most of them in the two inner rings
+
+rings
+  Adopt
+  Trial
+  Assess
+  Hold
+
+Techniques quadrant: top-right
+  Trunk-Based Development ring: Adopt, trend: stable
+  Infrastructure as Code ring: Adopt, trend: stable
+  Continuous Delivery ring: Adopt, trend: stable
+  Blameless Postmortems ring: Adopt, trend: stable
+  Contract Testing ring: Adopt, trend: stable
+  Feature Flags ring: Trial, trend: stable
+  Event Sourcing ring: Trial, trend: stable
+  Chaos Engineering ring: Trial, trend: stable
+  Mutation Testing ring: Trial, trend: stable
+  Mob Programming ring: Trial, trend: stable
+  Progressive Delivery ring: Assess, trend: stable
+  Micro Frontends ring: Assess, trend: stable
+  Data Mesh ring: Assess, trend: stable
+  Long-Lived Branches ring: Hold, trend: stable
+  Manual Release Checklists ring: Hold, trend: stable
+
+Tools quadrant: top-left
+  GitHub Actions ring: Adopt, trend: stable
+  Playwright ring: Adopt, trend: stable
+  Vite ring: Adopt, trend: stable
+  Terraform ring: Adopt, trend: stable
+  Grafana ring: Adopt, trend: stable
+  Renovate ring: Trial, trend: stable
+  Turborepo ring: Trial, trend: stable
+  OpenTofu ring: Trial, trend: stable
+  k6 Load Testing ring: Trial, trend: stable
+  Backstage ring: Trial, trend: stable
+  Dagger ring: Assess, trend: stable
+  Bruno ring: Assess, trend: stable
+  Earthly ring: Assess, trend: stable
+  Jenkins ring: Hold, trend: stable
+  Webpack ring: Hold, trend: stable
+
+Platforms quadrant: bottom-left
+  Kubernetes ring: Adopt, trend: stable
+  Cloudflare Workers ring: Adopt, trend: stable
+  PostgreSQL ring: Adopt, trend: stable
+  Object Storage ring: Adopt, trend: stable
+  OpenTelemetry ring: Adopt, trend: stable
+  Argo CD ring: Trial, trend: stable
+  ClickHouse ring: Trial, trend: stable
+  Temporal ring: Trial, trend: stable
+  NATS JetStream ring: Trial, trend: stable
+  DuckDB ring: Trial, trend: stable
+  WebAssembly Edge ring: Assess, trend: stable
+  Service Mesh ring: Assess, trend: stable
+  Serverless GPUs ring: Assess, trend: stable
+  Self-Hosted Kafka ring: Hold, trend: stable
+  Bare-Metal CI ring: Hold, trend: stable
+
+Languages & Frameworks quadrant: bottom-right
+  TypeScript ring: Adopt, trend: stable
+  React ring: Adopt, trend: stable
+  Go ring: Adopt, trend: stable
+  Python ring: Adopt, trend: stable
+  Hono ring: Adopt, trend: stable
+  Tailwind CSS ring: Trial, trend: stable
+  Rust ring: Trial, trend: stable
+  Svelte ring: Trial, trend: stable
+  Zod ring: Trial, trend: stable
+  Drizzle ORM ring: Trial, trend: stable
+  Effect ring: Assess, trend: stable
+  Zig ring: Assess, trend: stable
+  Gleam ring: Assess, trend: stable
+  CoffeeScript ring: Hold, trend: stable
+  AngularJS ring: Hold, trend: stable

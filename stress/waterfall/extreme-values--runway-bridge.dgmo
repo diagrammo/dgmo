@@ -1,0 +1,15 @@
+waterfall Cash bridge, opening → closing ($)
+// stress: extreme-values — steps from $40 to $48,000,000, a zero step, and a walk that crosses zero
+
+Opening cash 1200000 total
+Series B +48000000
+Acquisition -52500000
+Tax refund +850000
+Bank fees -40
+Stamp duty -325
+FX revaluation 0
+Interest +12
+Below zero total
+Bridge loan +9000000
+Payroll -2100000
+Closing cash total

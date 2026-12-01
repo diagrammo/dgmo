@@ -1,0 +1,15 @@
+cycle How an incident changes the way the whole platform organisation works
+// stress: long-labels — stage names and edge labels of 40–80 characters
+
+center Learn before the next one
+
+Someone notices that customers are seeing errors blue
+  -Page the on-call engineer and open an incident channel-> color: blue
+The incident commander works out how far it reaches orange
+  -Agree a severity and tell support what to say to customers-> color: orange
+Responders stop the damage before explaining it red
+  -Roll back, fail over or switch the feature off entirely-> color: red
+The team writes a blameless account of what happened purple
+  -Turn each contributing cause into an owned, dated action-> color: purple
+Actions are reviewed until every one of them has landed green
+  -Feed the pattern back into alerts, runbooks and reviews-> color: green
