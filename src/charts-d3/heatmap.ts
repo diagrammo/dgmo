@@ -141,6 +141,10 @@ const COL_ANGLE = (40 * Math.PI) / 180;
 const ROW_FONT = 13;
 const COL_FONT = 12;
 const EDGE_GAP = 4;
+// Cell corner radius: the waffle's share of the cell side, capped so the
+// large cells of a small grid stay subtly rounded rather than pill-shaped.
+const CELL_RADIUS_SHARE = 0.12;
+const CELL_RADIUS_MAX = 4;
 /** One label line, as a multiple of its font size: the least pitch at which
  *  neighbouring row (or rotated column) names do not touch. */
 const LABEL_LINE = 1.25;
@@ -306,6 +310,10 @@ export function renderHeatmap(
     }
   });
 
+  const cellRadius = Math.min(
+    Math.min(cw, ch) * CELL_RADIUS_SHARE,
+    CELL_RADIUS_MAX
+  );
   rows.forEach((row, ri) => {
     // row label — hover/click emphasizes the row
     const rowLabel = svg
@@ -343,6 +351,7 @@ export function renderHeatmap(
         .attr('y', top + ri * ch)
         .attr('width', cw)
         .attr('height', ch)
+        .attr('rx', cellRadius)
         .attr('fill', cell)
         .attr('stroke', outline ? ramp : bgColor)
         .attr('stroke-width', outline ? 1.5 : 2)
