@@ -3,12 +3,16 @@ org Engineering Division
 Alex Chen
   role: CTO
 
+  Grace Lee
+    role: Chief of Staff
+
   [Platform Team]
     goal: Core infrastructure and APIs
     charter: Platform reliability and developer experience
 
     Alice Park role: Senior Engineer, location: NY
-    Bob Torres role: Junior Engineer, location: CO
+      Bob Torres role: Junior Engineer, location: CO
+      Hana Sato role: Engineer, location: NY
 
   [Frontend Team]
     goal: Ship new design system by Q3

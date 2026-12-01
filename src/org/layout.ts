@@ -292,11 +292,35 @@ function centerHeavyChildren(node: TreeNode): void {
   }
   if (node.children.length <= 2) return;
 
-  const weighted = node.children
-    .map((child) => ({ child, weight: countDescendants(child) }))
+  // People on no team sit beside the team boxes as one run, in source order
+  // (#2556): grouped into a single unit here so the centring never splits them.
+  const hasTeam = node.children.some((c) => c.orgNode.isContainer);
+  type Unit = { members: TreeNode[]; weight: number };
+  const units: Unit[] = [];
+  let loose: Unit | undefined;
+  for (const child of node.children) {
+    const weight = 1 + countDescendants(child);
+    if (hasTeam && !child.orgNode.isContainer) {
+      if (!loose) {
+        loose = { members: [], weight: 0 };
+        units.push(loose);
+      }
+      loose.members.push(child);
+      loose.weight += weight;
+    } else {
+      units.push({ members: [child], weight });
+    }
+  }
+  if (units.length <= 2) {
+    node.children = units.flatMap((u) => u.members);
+    return;
+  }
+
+  const weighted = units
+    .map((unit) => ({ child: unit, weight: unit.weight }))
     .sort((a, b) => b.weight - a.weight);
 
-  const result: TreeNode[] = new Array(weighted.length);
+  const result: Unit[] = new Array(weighted.length);
   const mid = Math.floor((weighted.length - 1) / 2);
   let left = mid;
   let right = mid;
@@ -315,7 +339,7 @@ function centerHeavyChildren(node: TreeNode): void {
     }
   }
 
-  node.children = result;
+  node.children = result.flatMap((u) => u.members);
 }
 
 // ============================================================
@@ -895,6 +919,25 @@ function layoutOrgPass(
       },
     ];
   };
+  // A team box stacks its people (#2556): when a team's one lead has only
+  // leaf reports, the lead and those reports become one column of plain
+  // cards — lead on top, no trunk, no indent. Only the tree is flattened;
+  // each card's own node keeps its reports, so a sub-node count still
+  // counts them.
+  const stackTeams = (tn: TreeNode): void => {
+    for (const child of tn.children) stackTeams(child);
+    if (!tn.orgNode.isContainer) return;
+    const leads = tn.children.filter((c) => c.children.length > 0);
+    if (leads.length !== 1) return;
+    const lead = leads[0]!;
+    if (lead.orgNode.isContainer) return;
+    if (!lead.children.every((c) => c.children.length === 0)) return;
+    if (lead.children.some((c) => c.orgNode.isContainer)) return;
+    tn.children = tn.children.flatMap((c) =>
+      c === lead ? [{ ...lead, children: [] }, ...lead.children] : [c]
+    );
+  };
+  stackTeams(root);
   applyHang(root);
   collapseLeafContainers(root);
 
@@ -1562,8 +1605,12 @@ function layoutOrgPass(
         const stack = leafStacks.get(cid);
         const hung = hangCards.get(desc.data.orgNode.id);
         if (stack || hung) {
+          // A stacked team holds its lead's reports too (#2556), so match
+          // the stack's own members, not the container as parent.
+          const members =
+            stack && new Set(stack.children.map((c) => c.orgNode));
           for (const ec of hung ?? expandedChildren) {
-            if (!hung && ec.orgNode.parentId !== cid) continue;
+            if (!hung && !members!.has(ec.orgNode)) continue;
             const r = screenRect(ec.cx, ec.cy, ec.width, ec.height);
             growDesc(
               r.left + offsetX,
