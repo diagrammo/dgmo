@@ -366,7 +366,9 @@ interface LabelBox {
  *  old renderer pass. Runs after node-collision resolution; the caller re-checks
  *  node overlap afterwards. */
 function resolveLabelOverlaps(boxes: LabelBox[]): void {
-  const MAX_PASSES = 8;
+  // 8 left one pair stacked in a column of fourteen nested arcs (gallery
+  // sitemap-full, #2554); a pass that moves nothing ends the loop early.
+  const MAX_PASSES = 16;
   const PAD = 4;
   for (let pass = 0; pass < MAX_PASSES; pass++) {
     let moved = false;

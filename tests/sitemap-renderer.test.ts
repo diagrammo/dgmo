@@ -39,10 +39,38 @@ describe('renderSitemap', () => {
     document.body.removeChild(container);
   });
 
-  it('renders a group as a dashed section node over its pages (#1861)', () => {
-    const { container } = renderToContainer('[Group]\n  Page A\n  Page B');
+  it('renders a group as a dashed box under its pages and arrows (#2554)', () => {
+    const { container } = renderToContainer(
+      [
+        '[Group]',
+        '  Page A',
+        '    -later-> Page C',
+        '  Page B',
+        '  Page C',
+      ].join('\n')
+    );
     expect(container.querySelectorAll('.sitemap-section').length).toBe(1);
-    expect(container.querySelectorAll('.sitemap-node').length).toBe(3);
+    expect(container.querySelectorAll('.sitemap-node').length).toBe(4);
+    // The box draws no line to its pages.
+    expect(container.querySelectorAll('[data-edge-kind="tree"]').length).toBe(
+      0
+    );
+    // Paint order: box, then the arrow, then the page cards.
+    const box = container.querySelector('.sitemap-boxes .sitemap-container')!;
+    const edge = container.querySelector('.sitemap-edge-group')!;
+    const page = container.querySelector(
+      '.sitemap-node:not(.sitemap-container)'
+    )!;
+    const FOLLOWING = Node.DOCUMENT_POSITION_FOLLOWING;
+    expect(box.compareDocumentPosition(edge) & FOLLOWING).toBeTruthy();
+    expect(edge.compareDocumentPosition(page) & FOLLOWING).toBeTruthy();
+    document.body.removeChild(container);
+  });
+
+  it('a root page still draws a headless grey line to each group (#1861)', () => {
+    const { container } = renderToContainer(
+      ['Home', '[A]', '  One', '[B]', '  Two'].join('\n')
+    );
     const tree = container.querySelectorAll('[data-edge-kind="tree"] path');
     expect(tree.length).toBe(2);
     for (const p of tree) expect(p.getAttribute('marker-end')).toBeNull();

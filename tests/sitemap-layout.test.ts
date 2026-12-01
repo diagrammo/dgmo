@@ -6,7 +6,13 @@ import {
   unionCollapsedSitemapNodes,
 } from '../src/sitemap/collapse';
 
-type Box = { x: number; y: number; width: number; height: number };
+type Box = {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  headerHeight?: number;
+};
 /** Cards are placed by top-centre; no two may share any area. */
 function expectNoOverlap(nodes: readonly Box[]): void {
   for (let i = 0; i < nodes.length; i++)
@@ -17,6 +23,10 @@ function expectNoOverlap(nodes: readonly Box[]): void {
         a.x - a.width / 2 < b.x + b.width / 2 &&
         b.x - b.width / 2 < a.x + a.width / 2;
       const y = a.y < b.y + b.height && b.y < a.y + a.height;
+      // A group box holds its pages (#2554): only its title band must be
+      // clear of them, and of the boxes nested in it.
+      const band = (n: Box) => ('headerHeight' in n ? n : null);
+      if (band(a) || band(b)) continue;
       expect(x && y).toBe(false);
     }
 }
@@ -65,14 +75,38 @@ describe('layoutSitemap', () => {
     }
   });
 
-  it('draws a group as a section node with its pages under it (#1861)', () => {
+  it('draws a group as a box that holds its pages (#2554)', () => {
     const { layout: result } = layout('[Group]\n  Page A\n  Page B');
     expect(result.nodes).toHaveLength(3);
     const group = result.nodes.find((n) => n.isContainer)!;
     expect(group.label).toBe('Group');
-    for (const page of result.nodes.filter((n) => !n.isContainer))
-      expect(page.y).toBeGreaterThan(group.y + group.height);
-    expect(result.edges.filter((e) => e.kind === 'tree')).toHaveLength(2);
+    expect(group.headerHeight).toBeGreaterThan(0);
+    const pages = result.nodes.filter((n) => !n.isContainer);
+    for (const page of pages) {
+      // Under the title band, inside the box on every side.
+      expect(page.y).toBeGreaterThan(group.y + group.headerHeight!);
+      expect(page.y + page.height).toBeLessThan(group.y + group.height);
+      expect(page.x - page.width / 2).toBeGreaterThan(
+        group.x - group.width / 2
+      );
+      expect(page.x + page.width / 2).toBeLessThan(group.x + group.width / 2);
+    }
+    // Pages stack down, and the box draws no line to them.
+    expect(pages[0]!.x).toBe(pages[1]!.x);
+    expect(pages[1]!.y).toBeGreaterThan(pages[0]!.y + pages[0]!.height);
+    expect(result.edges).toHaveLength(0);
+  });
+
+  it('a folded group stays a title card, not a box', () => {
+    const parsed = parseSitemap('[Group] collapsed\n  Page A');
+    const { parsed: pruned, hiddenCounts } = collapseSitemapTree(
+      parsed,
+      unionCollapsedSitemapNodes(parsed)
+    );
+    const folded = layoutSitemap(pruned, hiddenCounts);
+    expect(folded.nodes).toHaveLength(1);
+    expect(folded.nodes[0]!.headerHeight).toBeUndefined();
+    expect(folded.nodes[0]!.hiddenCount).toBe(1);
   });
 
   it('routes edges between nodes', () => {
@@ -273,7 +307,7 @@ describe('sitemap page tree (#1861)', () => {
     expect(pos(linked)).toEqual(pos(plain));
   });
 
-  it('a steps group draws its pages as a numbered row joined by step arrows', () => {
+  it('a steps group numbers its pages down the box, joined by step arrows (#2554)', () => {
     const { layout: r } = layout(
       [
         'Home',
@@ -286,9 +320,10 @@ describe('sitemap page tree (#1861)', () => {
     );
     const steps = ['Cart', 'Pay', 'Done'].map((l) => byLabel(r, l));
     expect(steps.map((n) => n.step)).toEqual([1, 2, 3]);
-    expect(new Set(steps.map((n) => n.y)).size).toBe(1);
-    expect(steps[0]!.x).toBeLessThan(steps[1]!.x);
-    expect(steps[1]!.x).toBeLessThan(steps[2]!.x);
+    // `steps` changes the connector, never the direction: one column.
+    expect(new Set(steps.map((n) => n.x)).size).toBe(1);
+    expect(steps[0]!.y).toBeLessThan(steps[1]!.y);
+    expect(steps[1]!.y).toBeLessThan(steps[2]!.y);
     const stepEdges = r.edges.filter((e) => e.kind === 'step');
     expect(stepEdges.map((e) => [e.sourceId, e.targetId])).toEqual([
       [steps[0]!.id, steps[1]!.id],
@@ -296,6 +331,121 @@ describe('sitemap page tree (#1861)', () => {
     ]);
     // The written back arrow stays a link.
     expect(r.edges.filter((e) => e.kind === 'link')).toHaveLength(1);
+  });
+
+  const FORK = [
+    'Home',
+    '[Purchase] steps',
+    '  Seat',
+    '    -skip-> Pay A',
+    '  Choose',
+    '    -member-> Pay A',
+    '    -guest-> Pay B',
+    '  [Member] steps',
+    '    Pay A',
+    '    Done A',
+    '  [Guest] steps',
+    '    Pay B',
+    '    Done B',
+  ].join('\n');
+
+  it('a group nested in a group is a box in the box, under its pages (#2554)', () => {
+    const { layout: r } = layout(FORK);
+    const outer = byLabel(r, 'Purchase');
+    const choose = byLabel(r, 'Choose');
+    const member = byLabel(r, 'Member');
+    const guest = byLabel(r, 'Guest');
+    for (const inner of [member, guest]) {
+      expect(inner.y).toBeGreaterThan(choose.y + choose.height);
+      expect(inner.y + inner.height).toBeLessThan(outer.y + outer.height);
+      expect(inner.x - inner.width / 2).toBeGreaterThan(
+        outer.x - outer.width / 2
+      );
+      expect(inner.x + inner.width / 2).toBeLessThan(outer.x + outer.width / 2);
+    }
+    // Across is choice: the two branches sit side by side.
+    expect(member.y).toBe(guest.y);
+    expect(member.x + member.width / 2).toBeLessThan(guest.x - guest.width / 2);
+    // Nested groups are branches, not steps: only the pages are numbered.
+    expect(byLabel(r, 'Seat').step).toBe(1);
+    expect(choose.step).toBe(2);
+    expect(member.step).toBeUndefined();
+    expect(byLabel(r, 'Pay A').step).toBe(1);
+  });
+
+  it('an arrow to the branch below ends on its page; one that skips ahead leaves by the side', () => {
+    const { layout: r } = layout(FORK);
+    const link = (label: string) =>
+      r.edges.find((e) => e.kind === 'link' && e.label === label)!;
+    const choose = byLabel(r, 'Choose');
+    const payA = byLabel(r, 'Pay A');
+    const seat = byLabel(r, 'Seat');
+    const member = link('member').points;
+    expect(member[0]!.y).toBe(choose.y + choose.height);
+    expect(member[member.length - 1]).toEqual({ x: payA.x, y: payA.y });
+    const skip = link('skip').points;
+    // Out of the card's left or right edge, at its middle.
+    expect(skip[0]!.y).toBe(seat.y + seat.height / 2);
+    expect([seat.x - seat.width / 2, seat.x + seat.width / 2]).toContain(
+      skip[0]!.x
+    );
+    expect(skip[skip.length - 1]!.y).toBe(payA.y);
+  });
+
+  it('an arrow from a page to the group box under it is one straight line', () => {
+    const { layout: r } = layout(
+      [
+        '[Tickets]',
+        '  Hub',
+        '    -> [Actions]',
+        '  [Actions]',
+        '    Forward',
+        '    Sell',
+      ].join('\n')
+    );
+    const links = r.edges.filter((e) => e.kind === 'link');
+    expect(links).toHaveLength(1);
+    const hub = byLabel(r, 'Hub');
+    const actions = byLabel(r, 'Actions');
+    expect(links[0]!.points).toEqual([
+      { x: hub.x, y: hub.y + hub.height },
+      { x: hub.x, y: actions.y },
+    ]);
+  });
+
+  it('an unlabelled arrow that repeats a step is not drawn twice', () => {
+    const { layout: r } = layout(
+      [
+        '[Flow] steps',
+        '  One',
+        '    -> Two',
+        '  Two',
+        '    -again-> Three',
+        '  Three',
+      ].join('\n')
+    );
+    expect(r.edges.filter((e) => e.kind === 'step')).toHaveLength(2);
+    const links = r.edges.filter((e) => e.kind === 'link');
+    expect(links.map((e) => e.label)).toEqual(['again']);
+  });
+
+  it('direction-lr swaps the axes: pages run right, nested groups stack', () => {
+    const { layout: r } = layout(
+      ['sitemap', 'direction-lr', ...FORK.split('\n')].join('\n')
+    );
+    const seat = byLabel(r, 'Seat');
+    const choose = byLabel(r, 'Choose');
+    expect(seat.y + seat.height / 2).toBe(choose.y + choose.height / 2);
+    expect(seat.x).toBeLessThan(choose.x);
+    const member = byLabel(r, 'Member');
+    const guest = byLabel(r, 'Guest');
+    expect(member.x).toBe(guest.x);
+    expect(member.y + member.height).toBeLessThan(guest.y);
+    expect(member.x - member.width / 2).toBeGreaterThan(
+      choose.x + choose.width / 2
+    );
+    const step = r.edges.find((e) => e.kind === 'step')!;
+    expect(step.points[0]!.y).toBe(step.points[1]!.y);
   });
 
   it('direction-lr lays the tree on its side', () => {

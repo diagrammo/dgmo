@@ -1818,7 +1818,7 @@ Home
   Blog
 ```
 
-A sitemap draws as a top-down **page tree**. Indentation is the tree: a page indented under a page is its child, joined by a grey elbow line. Top-level `[Group]` sections hang under the **first** top-level page, so `Home` followed by `[Shop]` and `[Account]` is one tree. Each later top-level page starts its own tree beside the first; with no top-level page, the groups stand side by side. A page's metadata draws as chips under its name, tinted by tag colour.
+A sitemap draws as a top-down **page tree**. Indentation is the tree: a page indented under a page is its child, joined by a grey elbow line. Top-level `[Group]` boxes hang under the **first** top-level page, so `Home` followed by `[Shop]` and `[Account]` is one tree — put the entry page first. Each later top-level page starts its own tree beside the first; with no top-level page, the groups stand side by side. A page's metadata draws as chips under its name, tinted by tag colour.
 
 ### 11.3 Arrows
 
@@ -1842,7 +1842,7 @@ Home
 
 All permutations supported: node→group, group→node, group→group. Brackets required to distinguish group targets from page targets.
 
-Arrows are **not** the tree. Every arrow draws as a thin dashed curve over the finished tree and never moves a card; an arrow aimed at a group ends at its section node.
+Arrows are **not** the tree. Every arrow draws as a thin dashed line over the finished tree and never moves a card. An arrow aimed at a group ends at the edge of its box, and means "links to every page in it": one `-> [Actions]` under a hub page replaces an arrow to each page.
 
 ### 11.4 Containers
 
@@ -1851,9 +1851,19 @@ Arrows are **not** the tree. Every arrow draws as a thin dashed curve over the f
   Pricing Auth: Public
 ```
 
-A container draws as a dashed **section node** in the tree, with its pages stacked under it.
+A container draws as a dashed **box that holds its pages**, with its title at the top. **Down is order, across is choice:** the pages stack down inside the box, and a container nested in a container draws as a box in the box, side by side with its siblings under the parent's pages. A page in a container takes no child pages; nest a container instead.
 
-**Steps:** a bare `steps` flag on the container line says its pages come in order. Source order is the step order; the pages draw as a numbered row joined by bold arrows, so the main path needs no written arrows. Arrows you do write (a `back`, a `declined`) stay dashed.
+```
+[My Tickets]
+  Tickets Home
+    -> [Actions]
+  [Actions]
+    Forward
+    Sell
+    Donate
+```
+
+**Steps:** a bare `steps` flag on the container line says its pages come in order. Source order is the step order; the pages are numbered and joined by bold arrows down the box, so the main path needs no written arrows. `steps` changes the connector, never the direction. Arrows you do write (a `back`, a `declined`) stay dashed; an unlabelled arrow that only repeats a step is not drawn twice.
 
 ```
 [Checkout] steps
@@ -1861,6 +1871,22 @@ A container draws as a dashed **section node** in the tree, with its pages stack
   Payment
     -declined-> Cart
   Confirmation
+```
+
+**A fork** is containers nested in a `steps` container: they are branches under the last step, not further steps, and each can be `steps` itself. An arrow from the last step to a branch's first page draws as a short line down to it.
+
+```
+[Purchase] steps
+  Pick Seat
+  Guest Or Member
+    -member-> Member Payment
+    -guest-> Guest Payment
+  [Member] steps
+    Member Payment
+    Member Receipt
+  [Guest] steps
+    Guest Payment
+    Guest Receipt
 ```
 
 `steps` and `collapsed` combine in either order: `[Checkout] steps collapsed`.
@@ -1890,7 +1916,7 @@ Blog
 
 ### 11.6 Options
 
-- `direction-lr` / `direction-tb` (booleans, last one wins; default is LR)
+- `direction-lr` / `direction-tb` (booleans, last one wins; default is TB). `direction-lr` turns the tree on its side and swaps a box's axes: its pages run right, and nested containers stack to their right
 
 ---
 
@@ -6607,7 +6633,7 @@ Some constructs _look_ universal but are scoped to specific chart types. Don't t
 | Construct                                     | Scope                                                                                                                                                                                                                                                                                       |
 | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Bare `collapsed` trailing flag (§1.8)         | sequence (groups, sections, multi-line notes), infra, gantt, kanban, mindmap, pert, state, event-line (eras), block, wireframe, sitemap, boxes-and-lines, timeline (lanes), journey-map, raci. c4 parses it but draws nothing (c4 folds by drill level). Legacy: `collapsed: true` metadata |
-| Bare `steps` trailing flag (§12)              | sitemap `[Group]` lines only — the group's pages are an ordered, numbered row                                                                                                                                                                                                               |
+| Bare `steps` trailing flag (§12)              | sitemap `[Group]` lines only — the group's pages are ordered and numbered                                                                                                                                                                                                                   |
 | Same-line / indented metadata on declarations | all chart types except flowchart, state, data charts (§1.4)                                                                                                                                                                                                                                 |
 | Trailing-keyword flag list                    | wireframe only (§19)                                                                                                                                                                                                                                                                        |
 | `progress: <N>` key                           | gantt only (§13)                                                                                                                                                                                                                                                                            |

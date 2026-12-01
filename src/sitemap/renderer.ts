@@ -207,16 +207,19 @@ function placeSitemapEdgeLabels(
   layout: SitemapLayoutResult,
   fontSize: number
 ): Map<number, { x: number; y: number }> {
-  // Page cards are positioned by top-centre; a container's header (its title
-  // and metadata rows) is the part of it a label must not cover.
+  // Page cards are positioned by top-centre. A group box (#2554) holds the
+  // arrows between its pages, so only its title band is kept clear of labels.
   const nodes = [
-    ...layout.nodes.map((n) => ({
-      label: n.id,
-      x: n.x,
-      y: n.y + n.height / 2,
-      width: n.width,
-      height: n.height,
-    })),
+    ...layout.nodes.map((n) => {
+      const h = n.headerHeight ?? n.height;
+      return {
+        label: n.id,
+        x: n.x,
+        y: n.y + h / 2,
+        width: n.width,
+        height: h,
+      };
+    }),
   ];
   const adapted: BLLayoutResult = {
     nodes,
@@ -509,6 +512,10 @@ export function renderSitemap(
     }
   }
 
+  // Group boxes go under everything (#2554): an arrow between two pages
+  // crosses the boxes that hold them, and must stay readable there.
+  const boxG = contentG.append('g').attr('class', 'sitemap-boxes');
+
   // --- Render edges (middle layer) ---
   const labelCentres = placeSitemapEdgeLabels(layout, sEdgeLabelFontSize);
   for (const [edgeIdx, edge] of layout.edges.entries()) {
@@ -585,7 +592,7 @@ export function renderSitemap(
 
   // --- Render page cards (top layer) ---
   for (const node of layout.nodes) {
-    const nodeG = contentG
+    const nodeG = (node.headerHeight !== undefined ? boxG : contentG)
       .append('g')
       .attr('transform', `translate(${node.x - node.width / 2}, ${node.y})`)
       .attr(
