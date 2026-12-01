@@ -40,6 +40,7 @@ function cloneNode(node: SitemapNode): Writable<SitemapNode> {
     ...(node.color !== undefined && { color: node.color }),
     ...(node.collapsed !== undefined && { collapsed: node.collapsed }),
     ...(node.steps && { steps: true }),
+    ...(node.global && { global: true }),
   };
 }
 

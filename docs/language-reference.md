@@ -1891,6 +1891,17 @@ A container draws as a dashed **box that holds its pages**, with its title at th
 
 `steps` and `collapsed` combine in either order: `[Checkout] steps collapsed`.
 
+**On every page:** a bare `global` flag at the end of a page line or a container line marks pages that every page links to — a logout, a sign-in, an account bar. They leave the tree, wherever they are written, and draw together in one box titled "On every page", with no line from the tree and no arrows. Do not write an arrow from each page to them. Arrows you do write to or from them still draw. `global` combines with `steps` and `collapsed` in any order. A page named `global` stays a page.
+
+```
+Home
+[Shop]
+  Catalog
+  Cart
+Login global
+Logout global
+```
+
 **Collapse:** a bare `collapsed` flag at the end of a page line or a `[Container]` line (`Products collapsed`, `[Shop] collapsed`; legacy `collapsed: true`) starts it folded. Every render path draws the fold with the collapse bar and a hidden-page count. Only a page with children or a container with pages folds.
 
 ### 11.5 Node Descriptions
@@ -6634,6 +6645,7 @@ Some constructs _look_ universal but are scoped to specific chart types. Don't t
 | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Bare `collapsed` trailing flag (§1.8)         | sequence (groups, sections, multi-line notes), infra, gantt, kanban, mindmap, pert, state, event-line (eras), block, wireframe, sitemap, boxes-and-lines, timeline (lanes), journey-map, raci. c4 parses it but draws nothing (c4 folds by drill level). Legacy: `collapsed: true` metadata |
 | Bare `steps` trailing flag (§12)              | sitemap `[Group]` lines only — the group's pages are ordered and numbered                                                                                                                                                                                                                   |
+| Bare `global` trailing flag (§12)             | sitemap page and `[Group]` lines — every page links here; drawn in the "On every page" box, apart from the tree                                                                                                                                                                             |
 | Same-line / indented metadata on declarations | all chart types except flowchart, state, data charts (§1.4)                                                                                                                                                                                                                                 |
 | Trailing-keyword flag list                    | wireframe only (§19)                                                                                                                                                                                                                                                                        |
 | `progress: <N>` key                           | gantt only (§13)                                                                                                                                                                                                                                                                            |

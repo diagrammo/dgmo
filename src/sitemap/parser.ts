@@ -354,8 +354,9 @@ function parseSitemapRaw(
       !trimmed.includes('|') &&
       !trimmed.includes('->') &&
       !trimmed.includes(':') &&
-      // `Home collapsed` is a page carrying the bare fold flag, not an option.
-      !/[ \t]collapsed$/.test(trimmed)
+      // `Home collapsed` is a page carrying the bare fold flag, not an option;
+      // so is `Logout global` (#2564).
+      !/[ \t](?:collapsed|global)$/.test(trimmed)
     ) {
       // Bare booleans: direction-lr / direction-tb (§1.9, last one wins;
       // direction-tb restates the TB default)
@@ -456,9 +457,13 @@ function parseSitemapRaw(
       // Parse the tail after `]`: an optional trailing bare `collapsed` flag
       // (§1.8, decision #48: `[Shop] collapsed`, `[Shop] owner: Ann collapsed`),
       // then optional same-line metadata per §1.4.
-      const barePeel = peelTrailingCollapsedFlag(
-        (containerMatch[2] ?? '').trim()
+      // A trailing bare `global` flag (#2564) peels first, from either side
+      // of `collapsed`.
+      const globalPeel = peelTrailingGlobalFlag(
+        (containerMatch[2] ?? '').trim(),
+        true
       );
+      const barePeel = peelTrailingCollapsedFlag(globalPeel.rest);
       // A trailing bare `steps` flag (#1861), in either order with collapsed.
       let tail = barePeel.rest.trim();
       let steps = false;
@@ -502,6 +507,7 @@ function parseSitemapRaw(
           collapsed: containerCollapsed,
         }),
         ...(steps && { steps: true }),
+        ...(globalPeel.global && { global: true }),
       };
 
       attachNode(node, indent, indentStack, result);
@@ -709,6 +715,9 @@ function parseNodeLabel(
   // Canonical bare `collapsed` trailing flag (§1.8, decision #48) — peeled
   // before the metadata split. Lowercase only, and never empties the name:
   // a page called `collapsed` stays a page.
+  // The bare `global` flag (#2564) peels first, from either side of it.
+  const globalPeel = peelTrailingGlobalFlag(trimmed, false);
+  trimmed = globalPeel.rest;
   const barePeel = peelTrailingCollapsedFlag(trimmed);
   const bareCollapsed = barePeel.collapsed && barePeel.rest.trim() !== '';
   const split = splitNameAndMeta(
@@ -763,11 +772,30 @@ function parseNodeLabel(
     ...(color !== undefined && { color }),
     ...(collapsed !== undefined && { collapsed }),
     ...(description !== undefined && { description }),
+    ...(globalPeel.global && { global: true }),
     children: [],
     parentId: null,
     isContainer: false,
     lineNumber,
   };
+}
+
+/**
+ * Peel a trailing bare `global` flag (#2564), which may stand before or after
+ * `collapsed`. Lowercase only. On a page line it never empties the name (a
+ * page called `global` stays a page) and never eats a metadata value
+ * (`scope: global`); a `[Group]` tail may be the flag alone.
+ */
+function peelTrailingGlobalFlag(
+  text: string,
+  mayBeAlone: boolean
+): { rest: string; global: boolean } {
+  const m = text.match(/^(.*?)(?:^|[ \t]+)global((?:[ \t]+collapsed)?)$/);
+  if (!m) return { rest: text, global: false };
+  const before = m[1]!;
+  if (before === '' ? !mayBeAlone : before.endsWith(':'))
+    return { rest: text, global: false };
+  return { rest: `${before}${m[2]!}`.trim(), global: true };
 }
 
 /**

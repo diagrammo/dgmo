@@ -481,4 +481,54 @@ describe('sitemap page tree (#1861)', () => {
     const link = r.edges.find((e) => e.kind === 'link')!;
     expect(link.targetId).toBe(account.id);
   });
+  const GLOBAL = [
+    'Home',
+    '  -> Shop',
+    '[Store]',
+    '  Shop',
+    '  Help global',
+    'Login global',
+    'Logout global',
+    '  -bye-> Home',
+  ].join('\n');
+
+  it('global pages leave the tree for one box of their own (#2564)', () => {
+    const { layout: r } = layout(GLOBAL);
+    const box = byLabel(r, 'On every page');
+    expect(box.isContainer).toBe(true);
+    expect(box.hasChildren).toBeUndefined();
+    const within = (n: (typeof r.nodes)[number]) =>
+      n.x - n.width / 2 > box.x - box.width / 2 &&
+      n.x + n.width / 2 < box.x + box.width / 2 &&
+      n.y > box.y &&
+      n.y + n.height < box.y + box.height;
+    // Wherever they were written: Help sat in [Store].
+    for (const l of ['Help', 'Login', 'Logout'])
+      expect(within(byLabel(r, l))).toBe(true);
+    expect(within(byLabel(r, 'Shop'))).toBe(false);
+    const store = byLabel(r, 'Store');
+    const help = byLabel(r, 'Help');
+    expect(help.x - help.width / 2).toBeGreaterThan(store.x + store.width / 2);
+  });
+
+  it('the box takes no line from the tree, and written arrows still draw', () => {
+    const { layout: r } = layout(GLOBAL);
+    const box = byLabel(r, 'On every page');
+    const inBox = new Set(
+      ['On every page', 'Help', 'Login', 'Logout'].map((l) => byLabel(r, l).id)
+    );
+    expect(box.x - box.width / 2).toBeGreaterThan(
+      byLabel(r, 'Store').x + byLabel(r, 'Store').width / 2
+    );
+    for (const e of r.edges.filter((e) => e.kind === 'tree'))
+      expect(inBox.has(e.sourceId) || inBox.has(e.targetId)).toBe(false);
+    expect(
+      r.edges.filter((e) => e.kind === 'link').map((e) => e.label)
+    ).toEqual([undefined, 'bye']);
+  });
+
+  it('with no global page there is no box', () => {
+    const { layout: r } = layout('Home\n[Store]\n  Shop');
+    expect(r.nodes.map((n) => n.label)).not.toContain('On every page');
+  });
 });

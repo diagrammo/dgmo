@@ -833,3 +833,76 @@ describe('indented description: lines', () => {
     expect(home.metadata.description).toBeUndefined();
   });
 });
+
+describe('sitemap `global` flag (#2564)', () => {
+  it('reads the bare flag on a page line and peels it from the name', () => {
+    const r = parseSitemap('sitemap\nHome\nLogout global');
+    expect(r.diagnostics).toEqual([]);
+    const logout = r.roots[1]!;
+    expect(logout.label).toBe('Logout');
+    expect(logout.global).toBe(true);
+    expect(r.roots[0]!.global).toBeUndefined();
+  });
+
+  it('reads it on a group line, alone or with the other flags', () => {
+    const r = parseSitemap(
+      [
+        'sitemap',
+        '[Account bar] global',
+        '  Login',
+        '[Help] steps global',
+        '  Ask',
+        '[Legal] global collapsed',
+        '  Terms',
+      ].join('\n')
+    );
+    expect(r.diagnostics).toEqual([]);
+    expect(r.roots.map((g) => [g.label, g.global])).toEqual([
+      ['Account bar', true],
+      ['Help', true],
+      ['Legal', true],
+    ]);
+    expect(r.roots[1]!.steps).toBe(true);
+    expect(r.roots[2]!.collapsed).toBe(true);
+  });
+
+  it('takes it with same-line metadata and with collapsed on either side', () => {
+    const r = parseSitemap(
+      [
+        'sitemap',
+        'tag Auth',
+        '  Protected red',
+        'Logout Auth: Protected global',
+        'Help collapsed global',
+        '  FAQ',
+        'Docs global collapsed',
+        '  API',
+      ].join('\n')
+    );
+    const [logout, help, docs] = r.roots;
+    expect(logout!.label).toBe('Logout');
+    expect(logout!.metadata).toEqual({ auth: 'Protected' });
+    expect(logout!.global).toBe(true);
+    for (const n of [help!, docs!]) {
+      expect(n.global).toBe(true);
+      expect(n.collapsed).toBe(true);
+    }
+  });
+
+  it('leaves a page called global, and a metadata value global, alone', () => {
+    const r = parseSitemap(
+      [
+        'sitemap',
+        'tag Scope',
+        '  global blue',
+        'global',
+        'Nav Scope: global',
+      ].join('\n')
+    );
+    expect(r.roots[0]!.label).toBe('global');
+    expect(r.roots[0]!.global).toBeUndefined();
+    expect(r.roots[1]!.label).toBe('Nav');
+    expect(r.roots[1]!.metadata).toEqual({ scope: 'global' });
+    expect(r.roots[1]!.global).toBeUndefined();
+  });
+});

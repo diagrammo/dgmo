@@ -28,6 +28,11 @@ export interface SitemapNode {
    * as a numbered row joined by bold arrows. Containers only.
    */
   readonly steps?: boolean;
+  /**
+   * Bare trailing `global` flag (#2564): every page links here (Logout, an
+   * account bar). Drawn in the "On every page" box, apart from the tree.
+   */
+  readonly global?: boolean;
 }
 
 export interface SitemapEdge {

@@ -157,6 +157,9 @@ const BOX_HEAD_GAP = 6;
 const BOX_FORK_GAP = 56;
 /** Between nested groups laid side by side (or stacked, direction-lr). */
 const BOX_GAP = 24;
+/** The box that holds every `global` page (#2564). Not a source node. */
+export const GLOBAL_BOX_ID = '__sitemap-global';
+const GLOBAL_BOX_LABEL = 'On every page';
 /** A written arrow to a card this close below (or beside) is a short straight line. */
 const NEAR_GAP = 150;
 /** direction-lr: room over a box's row of pages for the arcs of links among them. */
@@ -448,8 +451,11 @@ interface BoxParts {
 }
 
 function boxParts(n: TNode, links: LinkIndex, lr: boolean): BoxParts {
-  const pages = n.kids.filter((k) => !k.src.isContainer);
-  const subs = n.kids.filter((k) => k.src.isContainer);
+  // A page with child pages (only a `global` one can sit in a box, #2564) is
+  // a small tree of its own, so it is placed like a nested group.
+  const isSub = (k: TNode): boolean => k.src.isContainer || k.kids.length > 0;
+  const pages = n.kids.filter((k) => !isSub(k));
+  const subs = n.kids.filter(isSub);
   const gap = n.src.steps ? STEP_GAP : STACK_GAP;
   // Offsets of the pages along the box's order axis, for the arcs' reach.
   const mid = new Map<string, number>();
@@ -492,11 +498,8 @@ const isNextPage = (pages: readonly TNode[], a: string, b: string): boolean => {
 function sizeBox(n: TNode, links: LinkIndex, lr: boolean): void {
   const p = boxParts(n, links, lr);
   for (const k of p.subs) {
-    if (isBox(k)) sizeBox(k, links, lr);
-    else {
-      k.subW = k.w;
-      k.subH = k.h;
-    }
+    if (lr) sizeLR(k, links);
+    else sizeTB(k, links);
   }
   for (const k of p.pages) {
     k.subW = k.w;
@@ -551,11 +554,8 @@ function placeBox(
   const innerTop = top + n.h + BOX_HEAD_GAP;
   const innerH = fullH(n) - n.h - BOX_HEAD_GAP - BOX_PAD;
   const placeSub = (k: TNode, x: number, y: number): void => {
-    if (isBox(k)) placeBox(k, x, y, links, lr, edges);
-    else {
-      k.x = x;
-      k.y = y;
-    }
+    if (lr) placeLR(k, x, y, links, edges);
+    else placeTB(k, x, y, links, edges);
   };
   if (lr) {
     // Pages run right along the box's middle line; nested groups stack to
@@ -1002,19 +1002,48 @@ export function layoutSitemap(
     (e) => (e as SitemapNode).isContainer
   );
 
+  // Pages every page links to (#2564) leave the tree, wherever they were
+  // written, for one box of their own.
+  const globals: SitemapNode[] = [];
+  const withoutGlobals = (nodes: readonly SitemapNode[]): SitemapNode[] =>
+    nodes.flatMap((n) => {
+      if (n.global) {
+        globals.push(n);
+        return [];
+      }
+      return [{ ...n, children: withoutGlobals(n.children) }];
+    });
+  const roots = withoutGlobals(parsed.roots);
+
   // The forest: top-level groups join the first top-level page.
-  const firstPage = parsed.roots.find((r) => !r.isContainer);
-  const topGroups = parsed.roots.filter((r) => r.isContainer);
+  const firstPage = roots.find((r) => !r.isContainer);
+  const topGroups = roots.filter((r) => r.isContainer);
   // A card never repeats the value its colour already shows: the active
   // group's chip is dropped like an eye-hidden one (#2312).
   const chipHidden = activeTagGroup
     ? new Set([...(hiddenAttributes ?? []), tagAttrKey(activeTagGroup)])
     : hiddenAttributes;
   const trees: TNode[] = firstPage
-    ? parsed.roots
+    ? roots
         .filter((r) => !r.isContainer)
         .map((r) => buildTNode(r, r === firstPage ? topGroups : [], chipHidden))
     : topGroups.map((g) => buildTNode(g, [], chipHidden));
+  if (globals.length > 0)
+    trees.push(
+      buildTNode(
+        {
+          id: GLOBAL_BOX_ID,
+          label: GLOBAL_BOX_LABEL,
+          metadata: {},
+          children: globals,
+          parentId: null,
+          isContainer: true,
+          lineNumber: globals[0]!.lineNumber,
+        },
+        [],
+        chipHidden
+      )
+    );
 
   const linkIndex = new Map<string, { targetId: string; label?: string }[]>();
   for (const e of parsed.edges) {
@@ -1112,9 +1141,11 @@ export function layoutSitemap(
       height: fullH(n),
       ...(n.boxH !== undefined && { headerHeight: n.h }),
       ...(hc !== undefined && { hiddenCount: hc }),
-      ...((node.children.length > 0 || (hc != null && hc > 0)) && {
-        hasChildren: true,
-      }),
+      // The "On every page" box is not in the source, so it cannot fold.
+      ...(node.id !== GLOBAL_BOX_ID &&
+        (node.children.length > 0 || (hc != null && hc > 0)) && {
+          hasChildren: true,
+        }),
       ...(n.step !== undefined && { step: n.step }),
       neighbors: [],
     });
