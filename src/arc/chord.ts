@@ -59,7 +59,7 @@ const CHORD_HEADING_LINE = 1.2;
  * wraps onto a second line, and a canvas too small for that tries the next.
  */
 const CHORD_HEADING_WRAPS = [170, 120, 90] as const;
-/** Nodes outside a hovered group fade to this (the linear layout's fade). */
+/** Nodes no lit ribbon touches fade to this on hover (the linear layout's fade). */
 const CHORD_NODE_FADE_OPACITY = 0.1;
 
 interface ChordSpan {
@@ -892,12 +892,26 @@ export function renderArcChord(args: ChordRenderArgs): void {
     .attr('paint-order', 'stroke')
     .style('pointer-events', 'none');
 
-  function setRibbons(pred: (src: string, tgt: string) => boolean) {
+  /**
+   * Light the ribbons `pred` picks and fade the rest. The ring follows: a node
+   * stays lit when a lit ribbon touches it or it is in `always` (#2571).
+   */
+  function setFocus(
+    pred: (src: string, tgt: string) => boolean,
+    always?: ReadonlySet<string>
+  ) {
+    const lit = new Set<string>(always);
     ribbonLayer
       .selectAll<SVGPathElement, unknown>('.arc-chord-ribbon')
       .each(function () {
         const el = d3Selection.select(this);
-        const on = pred(el.attr('data-source'), el.attr('data-target'));
+        const src = el.attr('data-source');
+        const tgt = el.attr('data-target');
+        const on = pred(src, tgt);
+        if (on) {
+          lit.add(src);
+          lit.add(tgt);
+        }
         if (fillMode !== 'outline')
           el.attr(
             'fill-opacity',
@@ -905,24 +919,24 @@ export function renderArcChord(args: ChordRenderArgs): void {
           );
         el.attr('stroke-opacity', on ? 0.9 : RIBBON_FADE_OPACITY);
       });
-  }
-  function focusRibbon(l: ArcLink, name: string) {
-    setRibbons((src, tgt) => src === l.source && tgt === l.target);
-    readout.text(name);
-  }
-  function focusNode(nm: string) {
-    setRibbons((src, tgt) => src === nm || tgt === nm);
-  }
-  /** A group heading or bracket: its ribbons and its nodes, as the linear layout's. */
-  function focusGroup(members: Set<string>) {
-    setRibbons((src, tgt) => members.has(src) || members.has(tgt));
     nodeLayer.selectAll<SVGGElement, unknown>('.arc-node').each(function () {
       const el = d3Selection.select(this);
       el.attr(
         'opacity',
-        members.has(el.attr('data-node')) ? 1 : CHORD_NODE_FADE_OPACITY
+        lit.has(el.attr('data-node')) ? 1 : CHORD_NODE_FADE_OPACITY
       );
     });
+  }
+  function focusRibbon(l: ArcLink, name: string) {
+    setFocus((src, tgt) => src === l.source && tgt === l.target);
+    readout.text(name);
+  }
+  function focusNode(nm: string) {
+    setFocus((src, tgt) => src === nm || tgt === nm, new Set([nm]));
+  }
+  /** A group heading or bracket: its nodes, its ribbons, and their far ends. */
+  function focusGroup(members: Set<string>) {
+    setFocus((src, tgt) => members.has(src) || members.has(tgt), members);
   }
   function clearFocus() {
     nodeLayer.selectAll('.arc-node').attr('opacity', null);

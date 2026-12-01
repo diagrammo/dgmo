@@ -596,7 +596,7 @@ Roberts    -> Bonnet   2
     expect(svg).not.toContain(`>${long}<`);
   });
 
-  it('hovering a heading highlights its nodes and ribbons, and leaving restores them', () => {
+  it('hovering a heading highlights its nodes, its ribbons and their far ends, and leaving restores them', () => {
     const container = document.createElement('div');
     Object.defineProperty(container, 'clientWidth', { value: 900 });
     Object.defineProperty(container, 'clientHeight', { value: 680 });
@@ -609,7 +609,9 @@ Roberts    -> Bonnet   2
         .querySelector(`.arc-node[data-node="${n}"]`)!
         .getAttribute('opacity');
     expect(op('A')).toBe('1');
-    expect(op('C')).not.toBe('1');
+    // B -> C is lit, so its far end C stays lit; D touches no lit ribbon (#2571).
+    expect(op('C')).toBe('1');
+    expect(op('D')).not.toBe('1');
     const ribbon = (s: string) =>
       container
         .querySelector(`.arc-chord-ribbon[data-source="${s}"]`)!
@@ -617,7 +619,35 @@ Roberts    -> Bonnet   2
     expect(ribbon('A')).toBe('0.9');
     expect(ribbon('C')).not.toBe('0.9');
     grp.dispatchEvent(new MouseEvent('mouseleave'));
-    expect(op('C')).toBeNull();
+    expect(op('D')).toBeNull();
+    container.remove();
+  });
+
+  it('hovering a node or a ribbon keeps only the nodes its lit ribbons touch (#2571)', () => {
+    const container = document.createElement('div');
+    Object.defineProperty(container, 'clientWidth', { value: 900 });
+    Object.defineProperty(container, 'clientHeight', { value: 680 });
+    document.body.appendChild(container);
+    renderArcDiagram(container, parseArc(GROUPED), palette, false);
+    const node = (n: string) =>
+      container.querySelector(`.arc-node[data-node="${n}"]`)!;
+    const lit = () =>
+      ['A', 'B', 'C', 'D'].filter(
+        (n) => node(n).getAttribute('opacity') === '1'
+      );
+
+    node('B').dispatchEvent(new MouseEvent('mouseenter'));
+    expect(lit()).toEqual(['A', 'B', 'C']);
+    node('B').dispatchEvent(new MouseEvent('mouseleave'));
+    expect(node('D').getAttribute('opacity')).toBeNull();
+
+    const ribbon = container.querySelector(
+      '.arc-chord-ribbon[data-source="C"][data-target="D"]'
+    )!;
+    ribbon.dispatchEvent(new MouseEvent('mouseenter'));
+    expect(lit()).toEqual(['C', 'D']);
+    ribbon.dispatchEvent(new MouseEvent('mouseleave'));
+    expect(lit()).toEqual([]);
     container.remove();
   });
 });
