@@ -28,4 +28,5 @@ Launch p: Must, o: Product
   Support
     Help articles p: Should
     Onboarding call
+    **Status page** at `status_page` with [live updates](https://example.com)
     FAQ p: Could

@@ -4257,6 +4257,16 @@ mindmap Root
   Branch B
 ```
 
+### Markdown in a label
+
+A node label takes the same inline markdown as a description: `**bold**`, `*italic*`, `` `code` ``, `[links](url)`. The label wraps as the text it draws, and a styled phrase keeps its style on each line it wraps onto. An underscore between two letters or digits is text, never a marker, so `user_id` draws as typed; this holds wherever inline markdown is read (#2563).
+
+```
+Charts
+  **Soundings** in `fathoms`
+  Tide tables from [the almanac](https://example.com)
+```
+
 ### Descriptions
 
 Nodes accept a `description` field as either same-line metadata or an indented sub-line. Both populate the same field; same-line wins if both are present.

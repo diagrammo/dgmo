@@ -116,6 +116,32 @@ describe('parseInlineMarkdown', () => {
     ]);
   });
 
+  it('keeps an underscore inside a word as text (#2563)', () => {
+    expect(parseInlineMarkdown('Join user_id to order_id')).toEqual([
+      { text: 'Join user' },
+      { text: '_' },
+      { text: 'id to order' },
+      { text: '_' },
+      { text: 'id' },
+    ]);
+  });
+
+  it('keeps every underscore of a snake_case name (#2563)', () => {
+    for (const line of ['a_b', 'MAX_RETRY_COUNT is 3', 'x_1 and x_2']) {
+      const spans = parseInlineMarkdown(line);
+      expect(spans.map((s) => s.text).join('')).toBe(line);
+      expect(spans.some((s) => s.italic)).toBe(false);
+    }
+  });
+
+  it('still marks _italic_ beside punctuation', () => {
+    expect(parseInlineMarkdown('(_soon_).')).toEqual([
+      { text: '(' },
+      { text: 'soon', italic: true },
+      { text: ').' },
+    ]);
+  });
+
   it('keeps one balanced pair of parentheses in a link URL', () => {
     expect(
       parseInlineMarkdown('[Foo](https://en.wikipedia.org/wiki/Foo_(bar))')
@@ -132,6 +158,8 @@ describe('inline markdown on a line of unmatched link openers', () => {
   // [unit, small and large line length in characters]
   const lines: [string, number, number][] = [
     ['[', 2_000, 20_000],
+    // An italic opener with no closer (#2563).
+    ['_a ', 2_000, 20_000],
     ['[](', 375, 3_000],
     ['[a](', 375, 3_000],
     ['[a](x(', 375, 3_000],

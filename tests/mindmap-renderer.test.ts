@@ -152,4 +152,30 @@ describe('mindmap renderer', () => {
     expect(importantNode?.color).toBeUndefined();
     expect(normalNode?.color).toBeUndefined();
   });
+
+  describe('inline markdown in a node label (#2563)', () => {
+    const content =
+      'mindmap\nCharts\n  Foo _bar_ **baz** [link](http://example.com)\n  user_id to order_id\n  `depth` in fathoms\n    Leaf\n';
+    const svg = renderMindmapForExport(content, 'light', palette);
+
+    it('draws italic, bold, code and a link, with no markers', () => {
+      expect(svg).toMatch(/<tspan font-style="italic">bar<\/tspan>/);
+      expect(svg).toMatch(/<tspan font-weight="bold">baz<\/tspan>/);
+      expect(svg).toMatch(
+        /<a href="http:\/\/example\.com"><tspan[^>]*>link<\/tspan><\/a>/
+      );
+      expect(svg).toMatch(/<tspan font-family="[^"]*"[^>]*>depth<\/tspan>/);
+      expect(svg).not.toContain('**baz**');
+      expect(svg).not.toContain('_bar_');
+      expect(svg).not.toContain('](http');
+    });
+
+    it('draws a name with underscores inside words as typed', () => {
+      expect(svg).toContain('>user_id to order_id<');
+    });
+
+    it('names a folding node by its drawn text', () => {
+      expect(svg).toContain('aria-label="depth in fathoms"');
+    });
+  });
 });

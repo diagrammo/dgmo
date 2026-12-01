@@ -31,8 +31,8 @@ import {
   layoutMindmap,
   MARGIN as LAYOUT_MARGIN,
 } from './layout';
-import { computeNodeText } from './text-wrap';
-import { renderInlineText } from '../utils/inline-markdown';
+import { computeNodeText, labelPlainText } from './text-wrap';
+import { renderInlineSpans, renderInlineText } from '../utils/inline-markdown';
 import { preprocessDescriptionLine } from '../utils/description-helpers';
 import { renderIntegratedLegend } from '../utils/legend-integration';
 import type {
@@ -567,7 +567,7 @@ export function renderMindmap(
           'aria-expanded',
           node.hiddenCount != null && node.hiddenCount > 0 ? 'false' : 'true'
         )
-        .attr('aria-label', node.label);
+        .attr('aria-label', labelPlainText(node.label));
     }
 
     // Node pill — a leaf keeps an unpainted one as its hit area.
@@ -597,6 +597,8 @@ export function renderMindmap(
     );
     const {
       labelLines,
+      labelText,
+      labelRuns,
       labelFontSize: fontSize,
       descLines,
       descFontSize,
@@ -634,16 +636,18 @@ export function renderMindmap(
       const labelY = isLeaf
         ? node.y + fontSize
         : node.y + labelZoneHeight / 2 + fontSize * 0.35;
-      nodeG
+      const textEl = nodeG
         .append('text')
         .attr('x', centerX)
         .attr('y', labelY)
         .attr('text-anchor', textAnchor)
         .attr('font-size', fontSize)
         .attr('font-weight', fontWeight)
-        .attr('fill', onFillText)
-        // labelLineCount <= 1 implies labelLines has exactly one element here.
-        .text(labelLines[0]!);
+        .attr('fill', onFillText);
+      // labelLineCount <= 1 implies exactly one line (and one run list) here.
+      if (labelRuns)
+        renderInlineSpans(textEl, labelRuns[0]!, palette, fontSize);
+      else textEl.text(labelLines[0]!);
     } else {
       // Multi-line — use tspan elements
       // Visual text block spans from first baseline to last baseline:
@@ -662,28 +666,30 @@ export function renderMindmap(
         .attr('fill', onFillText);
 
       for (let i = 0; i < labelLines.length; i++) {
-        textEl
+        const lineEl = textEl
           .append('tspan')
           .attr('x', centerX)
-          .attr('y', firstBaselineY + i * LABEL_LINE_HEIGHT)
-          // In-bounds by loop guard (i < labelLines.length).
-          .text(labelLines[i]!);
+          .attr('y', firstBaselineY + i * LABEL_LINE_HEIGHT);
+        // In-bounds by loop guard: labelRuns holds one run list a line.
+        if (labelRuns)
+          renderInlineSpans(lineEl, labelRuns[i]!, palette, fontSize);
+        else lineEl.text(labelLines[i]!);
       }
     }
 
     // Hover tooltip for truncated/wrapped labels — on the <g>, not on <text>
-    if (labelLines.length > 1 || labelLines[0] !== node.label) {
-      nodeG.append('title').text(node.label);
+    if (labelLines.length > 1 || labelLines[0] !== labelText) {
+      nodeG.append('title').text(labelText);
     }
 
     // Full text on the node when the label or description is cut short —
     // wrapping alone is not a cut.
     const drawnDesc = showDesc ? (node.description ?? []) : [];
     if (
-      isCutShort(labelLines, [node.label]) ||
+      isCutShort(labelLines, [labelText]) ||
       isCutShort(descLines, drawnDesc.map(preprocessDescriptionLine))
     ) {
-      nodeG.attr(FULL_TEXT_ATTR, fullNodeText(node.label, drawnDesc));
+      nodeG.attr(FULL_TEXT_ATTR, fullNodeText(labelText, drawnDesc));
     }
 
     // Description — separator line + muted text below label

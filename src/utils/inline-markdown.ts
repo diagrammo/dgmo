@@ -22,8 +22,14 @@ export function parseInlineMarkdown(text: string): InlineSpan[] {
   // pass. With lazy `.+?` in both parts it scanned the rest of the line again from
   // every `[` and every `](` — quadratic for `[`, cubic for `[](` (#1557). A
   // `[` that opens no link is kept as text (the last alternative of group 9).
+  // An underscore between two letters or digits is never a marker: it is
+  // kept as text (the last alternative of group 9), so `user_id to order_id`
+  // draws as typed (#2563). Italic text between underscores stops at the next
+  // underscore, so a line of openers with no closer still costs one pass. Any
+  // other marker that opens no span is dropped, as before: a renderer that
+  // wraps a bold phrase onto two lines relies on that to hide the two halves.
   const regex =
-    /\*\*(.+?)\*\*|__(.+?)__|\*(.+?)\*|_(.+?)_|`(.+?)`|\[([^[\]\n\r]+)\]\(((?:[^()\n\r]|\([^()\n\r]*\))+)\)|(https?:\/\/[^\s)>\]]+|www\.[^\s)>\]]+)|([^*_`[]+?(?=https?:\/\/|www\.|$)|[^*_`[]+|\[)/g;
+    /\*\*(.+?)\*\*|__(.+?)__|\*(.+?)\*|(?<![\p{L}\p{N}])_([^_]+?)_(?![\p{L}\p{N}])|`(.+?)`|\[([^[\]\n\r]+)\]\(((?:[^()\n\r]|\([^()\n\r]*\))+)\)|(https?:\/\/[^\s)>\]]+|www\.[^\s)>\]]+)|([^*_`[]+?(?=https?:\/\/|www\.|$)|[^*_`[]+|\[|(?<=[\p{L}\p{N}])_(?=[\p{L}\p{N}]))/gu;
   let match;
   while ((match = regex.exec(text)) !== null) {
     if (match[1])
@@ -80,13 +86,29 @@ export function stripInlineMarkdown(text: string): string {
     .replace(/\*\*|__|[*_`]/g, '');
 }
 
+type InlineTextHost = d3Selection.Selection<
+  SVGTextElement | SVGTSpanElement,
+  unknown,
+  null,
+  undefined
+>;
+
 export function renderInlineText(
-  textEl: d3Selection.Selection<SVGTextElement, unknown, null, undefined>,
+  textEl: InlineTextHost,
   text: string,
   palette: PaletteColors,
   fontSize?: number
 ): void {
-  const spans = parseInlineMarkdown(text);
+  renderInlineSpans(textEl, parseInlineMarkdown(text), palette, fontSize);
+}
+
+/** Draw already-parsed spans into a `<text>` or a line's `<tspan>`. */
+export function renderInlineSpans(
+  textEl: InlineTextHost,
+  spans: readonly InlineSpan[],
+  palette: PaletteColors,
+  fontSize?: number
+): void {
   for (const span of spans) {
     if (span.href) {
       // Bare URLs (text === href or href with https:// prepended) get truncated display;

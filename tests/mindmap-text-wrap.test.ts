@@ -171,3 +171,66 @@ describe('computeNodeText', () => {
     expect(descLines[descLines.length - 1]).toContain('\u2026');
   });
 });
+
+describe('computeNodeText on a label with inline markdown (#2563)', () => {
+  it('leaves a plain label as it was, with no runs', () => {
+    const result = computeNodeText(
+      'user_id to order_id',
+      undefined,
+      1,
+      180,
+      false
+    );
+    expect(result.labelText).toBe('user_id to order_id');
+    expect(result.labelRuns).toBeUndefined();
+    expect(result.labelLines.join(' ')).toBe('user_id to order_id');
+  });
+
+  it('wraps the drawn text, not the markers or the link target', () => {
+    const result = computeNodeText(
+      'Foo _bar_ **baz** [link](http://example.com)',
+      undefined,
+      2,
+      180,
+      false
+    );
+    expect(result.labelText).toBe('Foo bar baz link');
+    expect(result.labelLines).toEqual(['Foo bar baz link']);
+    expect(result.labelRuns).toEqual([
+      [
+        { text: 'Foo ' },
+        { text: 'bar', italic: true },
+        { text: ' ' },
+        { text: 'baz', bold: true },
+        { text: ' ' },
+        { text: 'link', href: 'http://example.com' },
+      ],
+    ]);
+  });
+
+  it('keeps a bold phrase bold on every line it wraps onto', () => {
+    const result = computeNodeText(
+      'Before **a bold phrase long enough that it has to wrap** after',
+      undefined,
+      2,
+      120,
+      false
+    );
+    expect(result.labelLines.length).toBeGreaterThan(1);
+    const runs = result.labelRuns!;
+    expect(runs).toHaveLength(result.labelLines.length);
+    // Each line's runs spell that line, and every bold word sits in a bold run.
+    runs.forEach((line, i) => {
+      expect(line.map((r) => r.text).join('')).toBe(result.labelLines[i]);
+    });
+    const bold = runs
+      .flat()
+      .filter((r) => r.bold)
+      .map((r) => r.text.trim())
+      .join(' ');
+    expect(bold).toBe('a bold phrase long enough that it has to wrap');
+    expect(runs.flat().some((r) => !r.bold && /bold|wrap/.test(r.text))).toBe(
+      false
+    );
+  });
+});

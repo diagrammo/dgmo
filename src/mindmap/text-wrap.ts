@@ -7,6 +7,11 @@
 // (for drawing). Ensures both agree on line breaks and font size.
 
 import { preprocessDescriptionLine } from '../utils/description-helpers';
+import {
+  parseInlineMarkdown,
+  truncateBareUrl,
+  type InlineSpan,
+} from '../utils/inline-markdown';
 import { measureText, truncateText } from '../utils/text-measure';
 
 const H_PAD = 16; // 8px padding each side
@@ -224,10 +229,92 @@ function labelFontSize(depth: number): number {
 }
 
 interface NodeTextLayout {
+  /** The label as drawn, one string a line, with no markdown markers. */
   labelLines: string[];
+  /** The label's whole drawn text: the source with its markdown markers and
+   *  link targets removed. Equal to the source for a label without markdown. */
+  labelText: string;
+  /** Per line, the styled runs to draw. Absent for a label without markdown. */
+  labelRuns?: InlineSpan[][];
   labelFontSize: number;
   descLines: string[];
   descFontSize: number;
+}
+
+const isStyled = (s: InlineSpan): boolean =>
+  s.bold === true ||
+  s.italic === true ||
+  s.code === true ||
+  s.href !== undefined;
+
+/**
+ * The spans a label draws, or null when it carries no inline markdown. A bare
+ * URL takes its shortened display text here, so wrapping measures what is
+ * drawn.
+ */
+function labelSpans(label: string): InlineSpan[] | null {
+  const spans = parseInlineMarkdown(label);
+  if (!spans.some(isStyled)) return null;
+  return spans.map((s) => {
+    const bareUrl =
+      s.href !== undefined &&
+      (s.text === s.href || `https://${s.text}` === s.href);
+    return bareUrl ? { ...s, text: truncateBareUrl(s.text) } : s;
+  });
+}
+
+/** The text a label draws: its source with markdown markers and link targets removed. */
+export function labelPlainText(label: string): string {
+  const spans = labelSpans(label);
+  return spans ? spans.map((s) => s.text).join('') : label;
+}
+
+/**
+ * Give each wrapped line back the styles of the spans its characters came
+ * from. Wrapping only moves characters between lines and collapses spaces, so
+ * the lines are walked against the span text in order; an ellipsis added by a
+ * cut takes the style of the character before it.
+ */
+function runsForLines(
+  lines: readonly string[],
+  spans: readonly InlineSpan[]
+): InlineSpan[][] {
+  const stream: { ch: string; span: number }[] = [];
+  spans.forEach((s, span) => {
+    for (const ch of Array.from(s.text)) stream.push({ ch, span });
+  });
+  const isSpace = (ch: string): boolean => /\s/.test(ch);
+  let pos = 0;
+  let last = 0;
+  return lines.map((line) => {
+    const runs: InlineSpan[] = [];
+    let runSpan = -1;
+    const push = (ch: string, span: number): void => {
+      const open = runs[runs.length - 1];
+      if (open && runSpan === span) {
+        open.text += ch;
+        return;
+      }
+      // In-bounds: span indexes come from `stream`, built from `spans`.
+      runs.push({ ...spans[span]!, text: ch });
+      runSpan = span;
+    };
+    for (const ch of Array.from(line)) {
+      const at = stream[pos];
+      if (isSpace(ch)) {
+        push(ch, at && isSpace(at.ch) ? at.span : last);
+        continue;
+      }
+      while (pos < stream.length && isSpace(stream[pos]!.ch)) pos++;
+      const next = stream[pos];
+      if (next?.ch === ch) {
+        last = next.span;
+        pos++;
+      }
+      push(ch, last);
+    }
+    return runs;
+  });
 }
 
 /**
@@ -242,15 +329,20 @@ export function computeNodeText(
   hideDescriptions: boolean
 ): NodeTextLayout {
   const baseFontSize = labelFontSize(depth);
+  // A label takes the same inline markdown as a description (#2563). It is
+  // wrapped as the text it draws, so markers and link targets take no width.
+  const spans = labelSpans(label);
+  const labelText = spans ? spans.map((s) => s.text).join('') : label;
   const labelResult = wrapText(
-    label,
+    labelText,
     nodeWidth,
     baseFontSize,
     MIN_FONT_SIZE,
     MAX_LABEL_LINES,
     // The renderer draws the root node's label bold and every other label
-    // normal, and a mindmap has exactly one node at depth 0.
-    depth === 0,
+    // normal, and a mindmap has exactly one node at depth 0. A label with a
+    // bold span is measured bold throughout, so the bold words cannot overrun.
+    depth === 0 || !!spans?.some((s) => s.bold),
     // Past MAX_LABEL_LINES at the smallest type a label grows taller rather
     // than being cut, up to MAX_WRAPPED_LABEL_LINES (#1843). Descriptions
     // keep their cap.
@@ -281,6 +373,8 @@ export function computeNodeText(
 
   return {
     labelLines: labelResult.lines,
+    labelText,
+    ...(spans && { labelRuns: runsForLines(labelResult.lines, spans) }),
     labelFontSize: labelResult.fontSize,
     descLines,
     descFontSize,
