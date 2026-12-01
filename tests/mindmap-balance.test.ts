@@ -238,6 +238,13 @@ describe('mindmap fits its shape to the canvas (#2565)', () => {
     }
   });
 
+  it('still draws on a canvas too short to leave the map any room', () => {
+    const nodes = LOPSIDED.split('\n').length;
+    expect(render(150, 60).querySelectorAll('.mindmap-node').length).toBe(
+      nodes
+    );
+  });
+
   it('draws the dot of a leaf above the root under its text, centred', () => {
     const c = render(2400, 1600);
     const leaf = [...c.querySelectorAll('.mindmap-node')].find((g) =>

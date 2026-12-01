@@ -299,8 +299,12 @@ export function renderMindmap(
   let renderLayout = layout;
   let ctx = ScaleContext.identity();
   if (overflows && !radialMap) {
+    // A canvas shorter than the title and legend leaves no room at all;
+    // a floor keeps the comparison meaningful there.
+    const roomW = Math.max(1, availWidth);
+    const roomH = Math.max(1, availHeight);
     const fit = (l: MindmapLayoutResult): number =>
-      Math.min(1, availWidth / l.width, availHeight / l.height);
+      Math.min(1, roomW / l.width, roomH / l.height);
     const tried = MINDMAP_SHAPES.map((candidate) => {
       shape = candidate;
       const l = relayout(ScaleContext.identity());
@@ -373,7 +377,9 @@ export function renderMindmap(
       `translate(${offsetX}, ${offsetY})${fitScale < 1 ? ` scale(${fitScale})` : ''}`
     );
 
-  if (ctx.isBelowFloor) {
+  // The two-sided map is never re-laid-out smaller, so its floor is read
+  // off the uniform scale it ends up drawn at.
+  if (ctx.isBelowFloor || ScaleContext.fromFactor(fitScale).isBelowFloor) {
     svg.attr('width', '100%');
   }
 
