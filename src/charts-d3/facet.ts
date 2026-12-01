@@ -436,7 +436,10 @@ export function renderFacet(
     drawNoteTips(
       svg,
       tickItems,
-      Number(root?.getAttribute('width') ?? width),
+      {
+        w: Number(root?.getAttribute('width') ?? width),
+        h: Number(root?.getAttribute('height') ?? height),
+      },
       { text: textColor, muted: palette.textMuted, bg: bgColor },
       palette
     );

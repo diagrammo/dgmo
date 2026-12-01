@@ -164,18 +164,30 @@ describe('faceted line notes (#2491)', () => {
       expect(num(r, 'x')).toBeGreaterThanOrEqual(0);
       expect(num(r, 'x') + num(r, 'width')).toBeLessThanOrEqual(width);
       expect(num(r, 'y')).toBeGreaterThanOrEqual(0);
-      // Beside its own square, never across it.
+      // Under its own square, so no axis label or square is covered.
       const key = tip.getAttribute('data-note-tip');
       const tick = doc.querySelector(
         'g.dgmo-note-tick[data-note-key="' + key + '"]'
       )!;
       const cell = tick.closest('svg')!;
       const box = tick.querySelector('.dgmo-note-tick-box');
-      const bx = num(cell, 'x') + num(box, 'x');
-      const apart =
-        num(r, 'x') >= bx + NOTE_TICK_SIZE ||
-        num(r, 'x') + num(r, 'width') <= bx;
-      expect(apart).toBe(true);
+      const squareBottom = num(cell, 'y') + num(box, 'y') + NOTE_TICK_SIZE;
+      expect(num(r, 'y')).toBeGreaterThan(squareBottom);
+      expect(num(r, 'y') + num(r, 'height')).toBeLessThanOrEqual(
+        num(root, 'height')
+      );
+      for (const other of ticks) {
+        const oc = other.closest('svg')!;
+        const ob = other.querySelector('.dgmo-note-tick-box');
+        const oy = num(oc, 'y') + num(ob, 'y');
+        const ox = num(oc, 'x') + num(ob, 'x');
+        const clear =
+          num(r, 'y') >= oy + NOTE_TICK_SIZE ||
+          num(r, 'y') + num(r, 'height') <= oy ||
+          num(r, 'x') >= ox + NOTE_TICK_SIZE ||
+          num(r, 'x') + num(r, 'width') <= ox;
+        expect(clear).toBe(true);
+      }
     }
   });
 

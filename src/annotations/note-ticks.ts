@@ -195,17 +195,19 @@ export function drawNoteTicks(
 
 /** Least space between a tooltip and the canvas edge. */
 const TIP_EDGE = 2;
+/** Space between a tick's square and its tooltip. */
+const TIP_GAP = 4;
 
 /**
  * Draws every tick's tooltip in one layer over the whole drawing, so no later
  * panel or tick paints across one (#2555). Call it last. A tick sits in its
  * panel's nested `<svg>`; its square is read back and moved to canvas
- * coordinates. `canvasW` is the drawing's width.
+ * coordinates. `canvas` is the drawing's final size.
  */
 export function drawNoteTips(
   svg: Svg,
   items: readonly NoteTickItem[],
-  canvasW: number,
+  canvas: { readonly w: number; readonly h: number },
   colors: {
     readonly text: string;
     readonly muted: string;
@@ -231,22 +233,18 @@ export function drawNoteTips(
     const ox = n(cell, 'x');
     const oy = n(cell, 'y');
     const x = ox + n(box, 'x') + NOTE_TICK_SIZE / 2;
-    const mid = cell ? ox + n(cell, 'width') / 2 : canvasW / 2;
-    drawTip(layer, item, x, oy + n(box, 'y'), mid, canvasW, colors, palette);
+    drawTip(layer, item, x, oy + n(box, 'y'), canvas, colors, palette);
   }
 }
 
-/** One tooltip: its headline and body, beside the tick's square. It opens
- *  away from the nearer panel edge, takes the other side when that one runs
- *  off the canvas, and is held inside the canvas when neither fits. Hidden
- *  until hovered. */
+/** One tooltip: its headline and body, under the tick's square and inside
+ *  the canvas. Hidden until hovered. */
 function drawTip(
   layer: Selection<SVGGElement, unknown, null, undefined>,
   t: NoteTickItem,
   x: number,
   top: number,
-  mid: number,
-  canvasW: number,
+  canvas: { readonly w: number; readonly h: number },
   colors: {
     readonly text: string;
     readonly muted: string;
@@ -270,17 +268,21 @@ function drawTip(
     ? (body[body.length - 1]!.dy ?? 0) + FOOTER_LINE_HEIGHT
     : 0;
   const h = heads.length * FOOTER_LINE_HEIGHT + bodyH + 2 * TIP_PAD - 3;
-  const off = NOTE_TICK_SIZE / 2 + 4;
-  const toLeft = x - off - w;
-  const toRight = x + off;
-  const fits = (at: number) => at >= TIP_EDGE && at + w <= canvasW - TIP_EDGE;
-  const [first, second] = x > mid ? [toLeft, toRight] : [toRight, toLeft];
-  const tx = fits(first)
-    ? first
-    : fits(second)
-      ? second
-      : Math.max(TIP_EDGE, Math.min(first, canvasW - TIP_EDGE - w));
-  const ty = Math.max(TIP_EDGE, top + NOTE_TICK_SIZE - h);
+  // Under the square, so it covers no axis label and no other square. Its
+  // left edge starts at the square's; one that would leave the canvas ends
+  // at the square's right edge, and is held inside when neither fits.
+  const half = NOTE_TICK_SIZE / 2;
+  const fits = (at: number) => at >= TIP_EDGE && at + w <= canvas.w - TIP_EDGE;
+  const tx = fits(x - half)
+    ? x - half
+    : fits(x + half - w)
+      ? x + half - w
+      : Math.max(TIP_EDGE, Math.min(x - half, canvas.w - TIP_EDGE - w));
+  // With no room under it, it goes as low as the canvas allows.
+  const ty = Math.max(
+    TIP_EDGE,
+    Math.min(top + NOTE_TICK_SIZE + TIP_GAP, canvas.h - TIP_EDGE - h)
+  );
   const tip = layer
     .append('g')
     .attr('class', 'dgmo-note-hover dgmo-note-tip')
