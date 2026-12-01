@@ -339,10 +339,10 @@ tag Location as loc
 Sean Curtis t: CTO, loc: NY`;
     const svg = renderOrgForExport(input, 'light', palette.light);
     // Should show "Title: " and "Location: " (original group casing), not "title: " or "t: "
-    expect(svg).toContain('Title: ');
-    expect(svg).toContain('Location: ');
-    expect(svg).not.toContain('>t: <');
-    expect(svg).not.toContain('>loc: <');
+    expect(svg).toContain('>Title<');
+    expect(svg).toContain('>Location<');
+    expect(svg).not.toContain('>t<');
+    expect(svg).not.toContain('>loc<');
   });
 
   it('includes data-line-number attributes', () => {

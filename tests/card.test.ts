@@ -119,9 +119,9 @@ describe('renderNodeCard', () => {
     expect(g.selectAll('text').size()).toBe(5);
 
     const texts = g.selectAll('text').nodes() as Element[];
-    expect(texts[1]!.textContent).toBe('Owner: ');
+    expect(texts[1]!.textContent).toBe('Owner');
     expect(texts[2]!.textContent).toBe('Ada');
-    expect(texts[3]!.textContent).toBe('Team: ');
+    expect(texts[3]!.textContent).toBe('Team');
     expect(texts[4]!.textContent).toBe('Core');
 
     // First meta baseline = headerHeight + separatorGap + fontSize = 28 + 6 + 11
@@ -185,7 +185,7 @@ describe('renderContainerCard', () => {
     expect(g.select('line').empty()).toBe(true);
     const texts = g.selectAll('text').nodes() as Element[];
     expect(texts).toHaveLength(5);
-    expect(texts[1]!.textContent).toBe('Lead: ');
+    expect(texts[1]!.textContent).toBe('Lead');
     expect(texts[1]!.getAttribute('fill')).toBe('#777777');
     expect(texts[2]!.textContent).toBe('Ada');
     expect(texts[2]!.getAttribute('fill')).toBe('#aa0000');

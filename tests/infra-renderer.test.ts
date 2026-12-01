@@ -70,7 +70,7 @@ edge
   -> CDN
 CDN
   -> API`);
-    expect(svg).toContain('RPS: ');
+    expect(svg).toContain('>RPS<');
     expect(svg).toContain('1.0k');
   });
 
@@ -89,7 +89,7 @@ API
       'API'
     );
     // Key-value style: "latency: " then "45ms"
-    expect(svg).toContain('latency: ');
+    expect(svg).toContain('>latency<');
     expect(svg).toContain('>45ms<');
     // Instance count badge
     expect(svg).toContain('3x');
@@ -122,11 +122,11 @@ API
       'API'
     );
     // CB threshold shown as key-value row
-    expect(svg).toContain('CB error threshold: ');
+    expect(svg).toContain('>CB error threshold<');
     expect(svg).toContain('>50%<');
     // max-rps label
-    expect(svg).toContain('max RPS: ');
-    expect(svg).not.toContain('capacity: ');
+    expect(svg).toContain('>max RPS<');
+    expect(svg).not.toContain('>capacity<');
   });
 
   it('renders ratelimit-rps and cb-latency-threshold-ms with correct labels', () => {
@@ -141,10 +141,10 @@ API
       'light',
       'API'
     );
-    expect(svg).toContain('rate limit RPS: ');
-    expect(svg).toContain('CB latency threshold: ');
-    expect(svg).not.toContain('rate limit: ');
-    expect(svg).not.toContain('cb latency threshold: ');
+    expect(svg).toContain('>rate limit RPS<');
+    expect(svg).toContain('>CB latency threshold<');
+    expect(svg).not.toContain('>rate limit<');
+    expect(svg).not.toContain('>cb latency threshold<');
   });
 
   it('renders Capabilities legend pill; dots only when active', () => {
@@ -438,7 +438,7 @@ API
     );
     const svg = container.innerHTML;
     // Should show CB key and OPEN value as inverted pill with palette text on red background
-    expect(svg).toContain('CB: ');
+    expect(svg).toContain('>CB<');
     expect(svg).toContain('OPEN');
     expect(svg).toContain(palette.text);
     expect(svg).toContain('#ef4444');
@@ -470,7 +470,7 @@ API
     );
     const svg = container.innerHTML;
     // Availability < 95% should render as inverted pill with palette text color
-    expect(svg).toContain('availability:');
+    expect(svg).toContain('>availability<');
     expect(svg).toContain(palette.text);
   });
 

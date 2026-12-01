@@ -111,7 +111,7 @@ function findTexts(container: HTMLElement, text: string): Element[] {
 function findP90SloColor(container: HTMLElement): string | null {
   for (const textEl of Array.from(container.querySelectorAll('text'))) {
     // Key text is rendered as "p90: " (with colon+space)
-    if (textEl.textContent !== 'p90: ') continue;
+    if (textEl.textContent !== 'p90') continue;
     const parent = textEl.parentElement;
     if (!parent) continue;
     // Case 1: inverted pill — a rect sibling whose outline is the SLO color (fill is a tint)

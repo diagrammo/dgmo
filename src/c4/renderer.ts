@@ -24,6 +24,7 @@ import {
 import { renderInlineText } from '../utils/inline-markdown';
 import { preprocessDescriptionLine } from '../utils/description-helpers';
 import { measureText, wrapTextToWidth } from '../utils/text-measure';
+import { appendMetaKey } from '../utils/card';
 import { FULL_TEXT_ATTR, fullNodeText } from '../utils/full-text';
 import type { FittedLabel } from '../utils/fit-label';
 import {
@@ -1742,15 +1743,13 @@ export function renderC4Containers(
 
         for (const entry of metaEntries) {
           // Key — contrast against fill (textMuted is illegible on solid fills)
-          nodeG
-            .append('text')
-            .attr('x', keyX)
-            .attr('y', yPos + META_FONT_SIZE / 2)
-            .attr('text-anchor', 'start')
-            .attr('dominant-baseline', 'central')
-            .attr('fill', onFillText)
-            .attr('font-size', META_FONT_SIZE)
-            .text(`${entry.key}:`);
+          appendMetaKey(nodeG, {
+            valueX,
+            y: yPos + META_FONT_SIZE / 2,
+            text: entry.key,
+            fill: onFillText,
+            fontSize: META_FONT_SIZE,
+          }).attr('dominant-baseline', 'central');
 
           // Value (normal) — contrast against card fill
           nodeG

@@ -708,7 +708,7 @@ describe('renderC4Containers', () => {
 
     // Technology should appear as metadata row (org-chart style "Technology:" + value)
     const allTexts = Array.from(el.querySelectorAll('text'));
-    const techKeyText = allTexts.find((t) => t.textContent === 'Technology:');
+    const techKeyText = allTexts.find((t) => t.textContent === 'Technology');
     expect(techKeyText).toBeDefined();
 
     document.body.removeChild(el);
@@ -1140,7 +1140,7 @@ describe('renderC4Components via renderC4Containers', () => {
     });
 
     const allTexts = Array.from(el.querySelectorAll('text'));
-    const techKeyText = allTexts.find((t) => t.textContent === 'Technology:');
+    const techKeyText = allTexts.find((t) => t.textContent === 'Technology');
     expect(techKeyText).toBeDefined();
 
     document.body.removeChild(el);
@@ -1695,7 +1695,7 @@ Compass is a component
     return { node, g, texts };
   }
 
-  const KEYS = ['Technology:', 'Crew:', 'Risk:'];
+  const KEYS = ['Technology', 'Crew', 'Risk'];
 
   function expectRowsInside(source: string, view: View, name: string) {
     const { node, g, texts } = card(source, view, name);
@@ -1774,8 +1774,15 @@ Chart is a ${type}
       expect(t.x - half).toBeGreaterThanOrEqual(left);
       expect(t.x + half).toBeLessThanOrEqual(right);
     }
-    for (const t of texts.filter((t) => KEYS.includes(t.text))) {
-      expect(t.x).toBe(left + 20);
+    // Keys are right-aligned against the value column (#2576): each ends at
+    // the same x and none starts left of the text inset.
+    const keys = texts.filter((t) => KEYS.includes(t.text));
+    expect(new Set(keys.map((t) => t.x)).size).toBe(1);
+    for (const t of keys) {
+      expect(t.anchor).toBe('end');
+      expect(t.x - measureText(t.text, 11)).toBeGreaterThanOrEqual(
+        left + 20 - 0.5
+      );
     }
     for (const t of texts.filter((t) => t.anchor === 'start')) {
       expect(t.x + measureText(t.text, 11)).toBeLessThanOrEqual(right);

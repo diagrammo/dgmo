@@ -96,7 +96,7 @@ import {
   ARROWHEAD_HEIGHT,
   EDGE_DASH,
 } from '../utils/visual-conventions'; // shared (Story 111.1)
-import { renderCollapseBar } from '../utils/card';
+import { appendMetaKey, renderCollapseBar } from '../utils/card';
 const OVERLOAD_STROKE_WIDTH = 3;
 const ROLE_DOT_RADIUS = 3;
 const NODE_HEADER_HEIGHT = 28;
@@ -2094,15 +2094,16 @@ function renderNodes(
               .attr('stroke', row.invertedBg)
               .attr('stroke-width', 1);
             const pillTextColor = pill.text;
-            // Key — same x as normal rows
-            g.append('text')
-              .attr('x', x + 10)
-              .attr('y', rowY)
+            appendMetaKey(g, {
+              valueX,
+              y: rowY,
+              text: row.key,
+              fill: pillTextColor,
+              fontSize: sc.sMetaFontSize,
+              bold: true,
+            })
               .attr('font-family', FONT_FAMILY)
-              .attr('font-size', sc.sMetaFontSize)
-              .attr('font-weight', 'bold')
-              .attr('fill', pillTextColor)
-              .text(`${row.key}: `);
+              .attr('font-weight', 'bold');
             g.append('text')
               .attr('x', valueX)
               .attr('y', rowY)
@@ -2112,13 +2113,13 @@ function renderNodes(
               .attr('fill', pillTextColor)
               .text(row.value);
           } else {
-            g.append('text')
-              .attr('x', x + 10)
-              .attr('y', rowY)
-              .attr('font-family', FONT_FAMILY)
-              .attr('font-size', sc.sMetaFontSize)
-              .attr('fill', textFill)
-              .text(`${row.key}: `);
+            appendMetaKey(g, {
+              valueX,
+              y: rowY,
+              text: row.key,
+              fill: textFill,
+              fontSize: sc.sMetaFontSize,
+            }).attr('font-family', FONT_FAMILY);
 
             g.append('text')
               .attr('x', valueX)

@@ -52,6 +52,7 @@ import {
 import { LEGEND_GROUP_GAP, legendInkBottom } from '../utils/legend-constants';
 import type { LegendConfig } from '../utils/legend-types';
 import { measureText } from '../utils/text-measure';
+import { appendMetaKey } from '../utils/card';
 import {
   HEADER_HEIGHT,
   LABEL_FONT_SIZE,
@@ -595,12 +596,13 @@ export function renderFamilyForExport(
           .attr('font-size', META_FONT_SIZE)
           .text(r.value);
       } else {
-        g.append('text')
-          .attr('x', KEY_X)
-          .attr('y', rowY)
-          .attr('fill', labelColor)
-          .attr('font-size', META_FONT_SIZE)
-          .text(`${r.key}: `);
+        appendMetaKey(g, {
+          valueX: valueX - KEY_VALUE_GAP,
+          y: rowY,
+          text: r.key,
+          fill: labelColor,
+          fontSize: META_FONT_SIZE,
+        });
         g.append('text')
           .attr('x', valueX)
           .attr('y', rowY)

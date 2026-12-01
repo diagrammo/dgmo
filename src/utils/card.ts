@@ -10,13 +10,47 @@
 // resolves geometry + colors (scaling and palette stay the renderer's job — see
 // ScaleContext / 111.3), then makes one call.
 //
-// Output is byte-identical to the prior inline code: same element order, same
-// attributes, same values. Scaled numbers are passed IN (the door never calls
+// Element order matches the prior inline code; metadata keys are right-aligned
+// and muted since #2576. Scaled numbers are passed IN (the door never calls
 // ScaleContext), so rounding order is unchanged.
 
 import { COLLAPSE_BAR_HEIGHT, EDGE_DASH } from './visual-conventions';
 import type { D3Sel } from './legend-types';
 import { measureText } from './text-measure';
+
+/** Opacity of a metadata key: keys recede so values carry the row (#2576). */
+export const META_KEY_OPACITY = 0.7;
+
+export interface MetaKeyOptions {
+  /** x where the row's value starts; the key ends one `": "` width before it. */
+  valueX: number;
+  y: number;
+  /** The key without a colon. */
+  text: string;
+  fill: string;
+  fontSize: number;
+  /** Measure the gap in the bold face (rows drawn bold). */
+  bold?: boolean;
+}
+
+/**
+ * Draw a metadata key right-aligned against the value column, muted, with no
+ * colon (#2576). The gap equals the `": "` the key used to carry, so card
+ * widths measured from `"${key}: "` stay correct. Returns the text selection
+ * so callers can add baseline, weight or font-family attributes.
+ */
+export function appendMetaKey(container: D3Sel, opts: MetaKeyOptions): D3Sel {
+  const gap = measureText(': ', opts.fontSize, { bold: Boolean(opts.bold) });
+  return container
+    .append('text')
+    .attr('x', opts.valueX - gap)
+    .attr('y', opts.y)
+    .attr('text-anchor', 'end')
+    .attr('fill', opts.fill)
+    .attr('fill-opacity', META_KEY_OPACITY)
+    .attr('font-size', opts.fontSize)
+    .text(opts.text);
+}
 
 /** One resolved metadata row: a display key (already mapped) and its value. */
 export type CardMetaRow = readonly [displayKey: string, value: string];
@@ -145,13 +179,13 @@ export function renderNodeCard(container: D3Sel, opts: NodeCardOptions): void {
     const [displayKey, value] = meta.rows[i]!;
     const rowY = metaStartY + i * meta.lineHeight;
 
-    container
-      .append('text')
-      .attr('x', keyX)
-      .attr('y', rowY)
-      .attr('fill', meta.textColor)
-      .attr('font-size', meta.fontSize)
-      .text(`${displayKey}: `);
+    appendMetaKey(container, {
+      valueX,
+      y: rowY,
+      text: displayKey,
+      fill: meta.textColor,
+      fontSize: meta.fontSize,
+    });
 
     container
       .append('text')
@@ -204,7 +238,7 @@ export interface ContainerCardOptions {
 /**
  * Draw a container card (rect at 0.35 stroke opacity → header label →
  * metadata rows, no separator) into `container`, the org and sitemap
- * container recipe. Byte-identical to the inline code it replaced.
+ * container recipe.
  */
 export function renderContainerCard(
   container: D3Sel,
@@ -244,13 +278,13 @@ export function renderContainerCard(
     const [displayKey, value, valueColor] = opts.rows[i]!;
     const rowY = metaStartY + i * opts.metaLineHeight;
 
-    container
-      .append('text')
-      .attr('x', 10)
-      .attr('y', rowY)
-      .attr('fill', opts.keyColor)
-      .attr('font-size', opts.metaFontSize)
-      .text(`${displayKey}: `);
+    appendMetaKey(container, {
+      valueX,
+      y: rowY,
+      text: displayKey,
+      fill: opts.keyColor,
+      fontSize: opts.metaFontSize,
+    });
 
     container
       .append('text')
