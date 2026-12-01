@@ -223,6 +223,30 @@ function labelFontSize(depth: number): number {
   return Math.max(MIN_FONT_SIZE, ROOT_FONT_SIZE - depth * FONT_STEP);
 }
 
+/**
+ * The width a node needs to draw its label and description on one line each:
+ * the widest of them plus the node's side padding. Layout lets a node grow
+ * toward this, up to a cap, when the canvas has width to spare (#2565).
+ */
+export function naturalNodeWidth(
+  label: string,
+  description: readonly string[] | undefined,
+  depth: number,
+  hideDescriptions: boolean
+): number {
+  let widest = measureText(label, labelFontSize(depth), { bold: depth === 0 });
+  if (!hideDescriptions && description) {
+    for (const raw of description) {
+      widest = Math.max(
+        widest,
+        measureText(preprocessDescriptionLine(raw), DESC_FONT_SIZE)
+      );
+    }
+  }
+  // One spare pixel: a label that measures exactly the box must not wrap.
+  return Math.ceil(widest) + H_PAD + 1;
+}
+
 interface NodeTextLayout {
   labelLines: string[];
   labelFontSize: number;

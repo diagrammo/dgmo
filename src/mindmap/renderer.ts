@@ -28,6 +28,7 @@ import { parseMindmap, resolveMindmapHighlight } from './parser';
 import { storyGround } from '../utils/emphasis';
 import {
   BARE_LEAF_MID_EM,
+  VERTICAL_LEAF_DOT_PAD,
   layoutMindmap,
   MARGIN as LAYOUT_MARGIN,
 } from './layout';
@@ -149,6 +150,24 @@ function depthColor(depth: number, palette: PaletteColors): string {
 // Main renderer
 // ============================================================
 
+/** A layout variant the renderer may pick for the canvas (#2565). */
+interface MindmapShape {
+  widthFactor: number;
+  vertical: boolean;
+}
+/** Tried in this order: the fixed widths first, slots before no slots. */
+const MINDMAP_SHAPES: readonly MindmapShape[] = [true, false].flatMap(
+  (vertical) =>
+    [1, 1.5, 2, 2.5, 3, 0.8, 0.6].map((widthFactor) => ({
+      widthFactor,
+      vertical,
+    }))
+);
+/** Branches above and below the root stay while they keep this share of the best scale. */
+const SLOT_FIT_TOLERANCE = 0.9;
+/** Wider nodes must buy at least this much scale to be chosen. */
+const WIDTH_FIT_TOLERANCE = 0.98;
+
 export function renderMindmap(
   container: HTMLDivElement,
   parsed: ParsedMindmap,
@@ -253,33 +272,64 @@ export function renderMindmap(
     (header.inline ? 0 : legendReserve) -
     titleReserve;
 
-  // Fit to BOTH axes so a tall tree shrinks to fit a short canvas instead of
-  // overflowing vertically (export sizes its own canvas, so it stays identity).
-  let ctx = isExport
-    ? ScaleContext.identity()
-    : ScaleContext.fromBox(
-        availWidth,
-        layout.width,
-        availHeight,
-        layout.height
-      );
-
-  let renderLayout = layout;
-  if (ctx.factor < 1) {
-    const hiddenCounts = new Map<string, number>();
-    for (const n of layout.nodes) {
-      if (n.hiddenCount != null && n.hiddenCount > 0) {
-        hiddenCounts.set(n.id, n.hiddenCount);
-      }
+  const hiddenCounts = new Map<string, number>();
+  for (const n of layout.nodes) {
+    if (n.hiddenCount != null && n.hiddenCount > 0) {
+      hiddenCounts.set(n.id, n.hiddenCount);
     }
-    const relayout = (c: ScaleContext): MindmapLayoutResult =>
-      layoutMindmap(parsed, palette, {
-        interactive: !isExport,
-        ...(hiddenCounts.size > 0 && { hiddenCounts }),
-        activeTagGroup: activeTagGroup ?? null,
-        ...(hideDescriptions !== undefined && { hideDescriptions }),
-        ctx: c,
-      });
+  }
+  let shape: MindmapShape = { widthFactor: 1, vertical: true };
+  const relayout = (c: ScaleContext): MindmapLayoutResult =>
+    layoutMindmap(parsed, palette, {
+      interactive: !isExport,
+      ...(hiddenCounts.size > 0 && { hiddenCounts }),
+      activeTagGroup: activeTagGroup ?? null,
+      ...(hideDescriptions !== undefined && { hideDescriptions }),
+      ctx: c,
+      ...shape,
+    });
+
+  // A map that does not fit as laid out is reshaped for this canvas before
+  // anything shrinks (#2565). Wider nodes wrap less and make the map shorter,
+  // which a wide pane has room for; narrower nodes do the reverse for a tall
+  // one. Export sizes its own canvas.
+  const radialMap = parsed.options['radial'] === 'on';
+  const overflows =
+    !isExport && (layout.width > availWidth || layout.height > availHeight);
+  let renderLayout = layout;
+  let ctx = ScaleContext.identity();
+  if (overflows && !radialMap) {
+    const fit = (l: MindmapLayoutResult): number =>
+      Math.min(1, availWidth / l.width, availHeight / l.height);
+    const tried = MINDMAP_SHAPES.map((candidate) => {
+      shape = candidate;
+      const l = relayout(ScaleContext.identity());
+      return { candidate, layout: l, fit: fit(l) };
+    });
+    const bestFit = Math.max(...tried.map((t) => t.fit));
+    // Branches above and below the root are kept unless they cost real
+    // scale; among near-equals the first tried wins, the least change.
+    const near = (pool: typeof tried, tolerance: number) =>
+      pool.find((t) => t.fit >= bestFit * tolerance);
+    const chosen =
+      near(
+        tried.filter((t) => t.candidate.vertical),
+        SLOT_FIT_TOLERANCE
+      ) ?? near(tried, WIDTH_FIT_TOLERANCE)!;
+    shape = chosen.candidate;
+    renderLayout = chosen.layout;
+    // What still overflows is scaled as one piece below. The two-sided map
+    // is never re-laid-out at a smaller scale: that narrows the boxes while
+    // the text keeps its size, so every label wraps more and the map grows
+    // taller with each pass — the narrow column this replaces.
+  } else if (overflows) {
+    // Radial: fit to BOTH axes so a tall map shrinks to a short canvas.
+    ctx = ScaleContext.fromBox(
+      availWidth,
+      layout.width,
+      availHeight,
+      layout.height
+    );
     renderLayout = relayout(ctx);
     // Scaling is non-linear, so one pass can still overflow. Re-measure the
     // laid-out result and tighten until it fits both axes or hits the floor.
@@ -294,8 +344,8 @@ export function renderMindmap(
     }
   }
 
-  // Re-layout keeps text readable but is floor-limited, so a dense tree can
-  // still exceed the canvas. Apply a final uniform scale as a hard guarantee
+  // A reshaped or re-laid-out map can still exceed the canvas. Apply a final
+  // uniform scale as a hard guarantee
   // that the diagram always fits within the canvas (no overflow), regardless
   // of how small the canvas is. Export sizes its own canvas, so this is a no-op
   // there (fitScale === 1).
@@ -543,6 +593,19 @@ export function renderMindmap(
       isLeaf &&
       parentNode !== undefined &&
       parentNode.x + parentNode.width / 2 > node.x + node.width / 2;
+    // A leaf of a branch above or below the root stands over or under its
+    // parent instead of beside it (#2565): dot on the facing edge, text
+    // centred beyond it.
+    const stacked =
+      isLeaf &&
+      parentNode !== undefined &&
+      node.x < parentNode.x + parentNode.width &&
+      parentNode.x < node.x + node.width;
+    const leafAbove = stacked && node.y + node.height <= parentNode.y;
+    const leafBelow = stacked && node.y >= parentNode.y + parentNode.height;
+    const leafVertical = leafAbove || leafBelow;
+    // Text of a leaf below starts under its dot.
+    const leafTop = node.y + (leafBelow ? VERTICAL_LEAF_DOT_PAD : 0);
 
     const nodeG = mainG
       .append('g')
@@ -614,25 +677,41 @@ export function renderMindmap(
       nodeG
         .append('circle')
         .attr('class', 'mindmap-leaf-dot')
-        .attr('cx', leafOnLeft ? node.x + node.width : node.x)
-        .attr('cy', node.y + fontSize * BARE_LEAF_MID_EM)
+        .attr(
+          'cx',
+          leafVertical
+            ? node.x + node.width / 2
+            : leafOnLeft
+              ? node.x + node.width
+              : node.x
+        )
+        .attr(
+          'cy',
+          leafAbove
+            ? node.y + node.height - LEAF_DOT_RADIUS
+            : leafBelow
+              ? node.y + LEAF_DOT_RADIUS
+              : node.y + fontSize * BARE_LEAF_MID_EM
+        )
         .attr('r', LEAF_DOT_RADIUS)
         .attr('fill', receded ? ground.groundStroke : hue);
     }
 
     // Label text — vertically centered in the label zone
-    const centerX = !isLeaf
-      ? node.x + node.width / 2
-      : leafOnLeft
-        ? node.x + node.width - LEAF_TEXT_INSET
-        : node.x + LEAF_TEXT_INSET;
-    const textAnchor = !isLeaf ? 'middle' : leafOnLeft ? 'end' : 'start';
+    const centerX =
+      !isLeaf || leafVertical
+        ? node.x + node.width / 2
+        : leafOnLeft
+          ? node.x + node.width - LEAF_TEXT_INSET
+          : node.x + LEAF_TEXT_INSET;
+    const textAnchor =
+      !isLeaf || leafVertical ? 'middle' : leafOnLeft ? 'end' : 'start';
     const fontWeight = isRoot ? 'bold' : node.depth === 1 ? '600' : 'normal';
     if (labelLineCount <= 1) {
       // Single line — simple centering
       // A bare leaf's ink starts on its top edge; a card centres its label.
       const labelY = isLeaf
-        ? node.y + fontSize
+        ? leafTop + fontSize
         : node.y + labelZoneHeight / 2 + fontSize * 0.35;
       nodeG
         .append('text')
@@ -651,7 +730,7 @@ export function renderMindmap(
       // Center that block in the zone, then offset each baseline by fontSize * 0.35
       const blockH = LABEL_LINE_HEIGHT * (labelLineCount - 1);
       const firstBaselineY = isLeaf
-        ? node.y + fontSize
+        ? leafTop + fontSize
         : node.y + labelZoneHeight / 2 - blockH / 2 + fontSize * 0.35;
       const textEl = nodeG
         .append('text')
@@ -688,7 +767,7 @@ export function renderMindmap(
 
     // Description — separator line + muted text below label
     if (showDesc && descLines.length > 0) {
-      const separatorY = node.y + labelZoneH;
+      const separatorY = (isLeaf ? leafTop : node.y) + labelZoneH;
 
       // Separator line — a leaf has no card to divide
       if (!isLeaf)
