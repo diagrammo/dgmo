@@ -542,3 +542,92 @@ describe('swimlane renderer — labels stay inside their space (#2313)', () => {
     ).toMatchSnapshot();
   });
 });
+
+describe('swimlane renderer — edge labels keep off node boxes (#2581)', () => {
+  /**
+   * The box each edge label draws, read back from the rendered SVG: its width
+   * measured from the text it shows, its height one 11px line per line, set
+   * from its text-anchor and dominant-baseline.
+   */
+  function labelBoxes(svg: SVGSVGElement): (Rect & { text: string })[] {
+    return [...svg.querySelectorAll('.dgmo-swimlane-edges > text')].map((t) => {
+      const fs = Number(t.getAttribute('font-size'));
+      const spans = [...t.querySelectorAll('tspan')];
+      const lines = spans.length
+        ? spans.map((s) => s.textContent ?? '')
+        : [
+            [...t.childNodes]
+              .filter((c) => c.nodeType === 3)
+              .map((c) => c.textContent)
+              .join(''),
+          ];
+      const w = Math.max(...lines.map((l) => measureText(l, fs)));
+      const h = lines.length * fs * 1.2;
+      const x = Number(t.getAttribute('x'));
+      const y = Number(t.getAttribute('y'));
+      const anchor = t.getAttribute('text-anchor');
+      const base = t.getAttribute('dominant-baseline');
+      const x1 = anchor === 'start' ? x : anchor === 'end' ? x - w : x - w / 2;
+      const y1 =
+        base === 'hanging'
+          ? y
+          : base === 'middle'
+            ? y - h / 2
+            : y - h + fs * 0.25;
+      return { id: '', text: lines.join(' '), x1, y1, x2: x1 + w, y2: y1 + h };
+    });
+  }
+
+  function labelsOnNodes(src: string): string[] {
+    const palette = getPalette('nord').light;
+    const parsed = parseSwimlane(src, palette);
+    const layout = layoutSwimlane(parsed);
+    const el = document.createElement('div');
+    renderSwimlaneForExport(el, parsed, layout, palette, false, {
+      exportDims: { width: layout.width + 40, height: layout.height + 80 },
+    });
+    const svg = el.querySelector('svg')!;
+    const nodes = nodeBoxes(svg);
+    const out: string[] = [];
+    for (const l of labelBoxes(svg))
+      for (const n of nodes)
+        if (l.x1 < n.x2 && l.x2 > n.x1 && l.y1 < n.y2 && l.y2 > n.y1)
+          out.push(`'${l.text}' on '${n.id}'`);
+    return out;
+  }
+
+  const STRESS = (name: string): string =>
+    readFileSync(join(__dirname, '..', 'stress', 'swimlane', name), 'utf8');
+
+  it('no edge label in the claims-handling stress fixture covers a node box', () => {
+    const src = STRESS('long-labels--claims-handling.dgmo');
+    expect(labelsOnNodes(src)).toEqual([]);
+    // The label is moved, not cut: the full text is still drawn.
+    const palette = getPalette('nord').light;
+    const parsed = parseSwimlane(src, palette);
+    const layout = layoutSwimlane(parsed);
+    const el = document.createElement('div');
+    renderSwimlaneForExport(el, parsed, layout, palette, false);
+    const texts = [...el.querySelectorAll('.dgmo-swimlane-edges > text')].map(
+      (t) => t.textContent
+    );
+    expect(texts).toContain('estimate is within the limit');
+  });
+
+  it('no edge label covers a node box in any swimlane fixture', () => {
+    for (const f of [
+      'swimlane-insurance.dgmo',
+      'swimlane-publishing.dgmo',
+      'swimlane-backedge.dgmo',
+      'swimlane-tb.dgmo',
+      'swimlane-bpmn.dgmo',
+      'swimlane-pool-ring.dgmo',
+      'swimlane-pool-tb.dgmo',
+      'swimlane-long-labels-2313.dgmo',
+    ])
+      expect([f, labelsOnNodes(FIX(f))]).toEqual([f, []]);
+    expect(
+      labelsOnNodes(STRESS('wide-or-tall--top-down-watch-change.dgmo'))
+    ).toEqual([]);
+  });
+});

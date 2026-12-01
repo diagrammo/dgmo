@@ -118,6 +118,155 @@ function roundedPolyline(
   return d;
 }
 
+interface Pt {
+  x: number;
+  y: number;
+}
+interface Box {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+/** Where an edge label's text is anchored, as the renderer draws it. */
+interface LabelPlacement {
+  x: number;
+  y: number;
+  anchor: string;
+  baseline: string;
+}
+
+/** Clear space an edge label keeps from a node, line or label once moved (#2581). */
+const EDGE_LABEL_CLEAR = 2;
+/** Step, in px of arc length, between the spots tried for a moved label. */
+const EDGE_LABEL_SEARCH_STEP = 4;
+
+/**
+ * The box an edge label of `lines` lines, `w` wide, draws at `p`. Vertical
+ * extents follow the baselines the renderer uses: `middle` centres one line,
+ * `hanging` hangs the block from y, `auto` ends the block's last baseline at y.
+ */
+function edgeLabelBox(p: LabelPlacement, w: number, lines: number): Box {
+  const fs = EDGE_LABEL_FONT;
+  const extra = (lines - 1) * fs * EDGE_LABEL_LINE_HEIGHT;
+  const x0 =
+    p.anchor === 'start' ? p.x : p.anchor === 'end' ? p.x - w : p.x - w / 2;
+  let y0: number;
+  let y1: number;
+  if (p.baseline === 'hanging') {
+    y0 = p.y;
+    y1 = p.y + extra + fs * 1.15;
+  } else if (p.baseline === 'middle') {
+    y0 = p.y - fs * 0.6 - extra / 2;
+    y1 = p.y + fs * 0.6 + extra / 2;
+  } else {
+    y0 = p.y - extra - fs * 0.9;
+    y1 = p.y + fs * 0.25;
+  }
+  return { x0, y0, x1: x0 + w, y1 };
+}
+
+function overlapsAny(box: Box, others: Box[], pad: number): boolean {
+  return others.some(
+    (o) =>
+      box.x0 < o.x1 + pad &&
+      box.x1 > o.x0 - pad &&
+      box.y0 < o.y1 + pad &&
+      box.y1 > o.y0 - pad
+  );
+}
+
+/** Whether any line segment passes within `pad` of the box. */
+function linesCross(
+  box: Box,
+  segs: readonly (readonly [Pt, Pt])[],
+  pad: number
+): boolean {
+  const cx = (box.x0 + box.x1) / 2;
+  const cy = (box.y0 + box.y1) / 2;
+  const hw = (box.x1 - box.x0) / 2 + pad;
+  const hh = (box.y1 - box.y0) / 2 + pad;
+  for (const [a, b] of segs) {
+    // Liang–Barsky clip of the segment against the padded box.
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    let t0 = 0;
+    let t1 = 1;
+    const clip = (p: number, q: number): boolean => {
+      if (p === 0) return q >= 0;
+      const r = q / p;
+      if (p < 0) {
+        if (r > t1) return false;
+        if (r > t0) t0 = r;
+      } else {
+        if (r < t0) return false;
+        if (r < t1) t1 = r;
+      }
+      return true;
+    };
+    if (
+      clip(-dx, a.x - (cx - hw)) &&
+      clip(dx, cx + hw - a.x) &&
+      clip(-dy, a.y - (cy - hh)) &&
+      clip(dy, cy + hh - a.y) &&
+      t0 <= t1
+    )
+      return true;
+  }
+  return false;
+}
+
+/**
+ * The clear spot for an edge label nearest its arc-length midpoint `mid`:
+ * beside a vertical segment (either side) or above/below a horizontal one,
+ * stepping outward along the edge's own path. `null` when none is clear.
+ */
+function findClearEdgeLabelSpot(
+  points: readonly Pt[],
+  mid: number,
+  gap: number,
+  clear: (p: LabelPlacement) => boolean
+): LabelPlacement | null {
+  const spots: { s: number; p: LabelPlacement }[] = [];
+  let s0 = 0;
+  for (let k = 0; k + 1 < points.length; k++) {
+    const a = points[k]!;
+    const b = points[k + 1]!;
+    const len = Math.abs(b.x - a.x) + Math.abs(b.y - a.y);
+    const horizontal = Math.abs(b.x - a.x) >= Math.abs(b.y - a.y);
+    for (let d = 0; d <= len; d += EDGE_LABEL_SEARCH_STEP) {
+      const t = len > 0 ? d / len : 0;
+      const x = a.x + (b.x - a.x) * t;
+      const y = a.y + (b.y - a.y) * t;
+      const s = s0 + d;
+      if (horizontal) {
+        spots.push({
+          s,
+          p: { x, y: y - gap, anchor: 'middle', baseline: 'auto' },
+        });
+        spots.push({
+          s,
+          p: { x, y: y + gap, anchor: 'middle', baseline: 'hanging' },
+        });
+      } else {
+        spots.push({
+          s,
+          p: { x: x + gap, y, anchor: 'start', baseline: 'middle' },
+        });
+        spots.push({
+          s,
+          p: { x: x - gap, y, anchor: 'end', baseline: 'middle' },
+        });
+      }
+    }
+    s0 += len;
+  }
+  // Stable sort: equal distance keeps the default side (above / right) first.
+  spots.sort((u, v) => Math.abs(u.s - mid) - Math.abs(v.s - mid));
+  for (const { p } of spots) if (clear(p)) return p;
+  return null;
+}
+
 /** Shortest distance from a point to a line segment. */
 function distToSeg(
   px: number,
@@ -587,6 +736,28 @@ export function renderSwimlaneForExport(
         h: fs,
       };
     });
+  /** Boxes an edge label may not cover: every node and gateway caption (#2581). */
+  const nodeObstacles: Box[] = [
+    ...layout.nodes.map((n) => ({
+      x0: n.x - n.width / 2,
+      y0: n.y - n.height / 2,
+      x1: n.x + n.width / 2,
+      y1: n.y + n.height / 2,
+    })),
+    ...gatewayCaptions.map((c) => ({
+      x0: c.x - c.w / 2,
+      y0: c.y - c.h / 2,
+      x1: c.x + c.w / 2,
+      y1: c.y + c.h / 2,
+    })),
+  ];
+  const lineSegments: [Pt, Pt][] = [
+    ...layout.edges,
+    ...layout.messages,
+  ].flatMap((le) =>
+    le.points.slice(0, -1).map((p, k) => [p, le.points[k + 1]!] as [Pt, Pt])
+  );
+  const placedEdgeLabels: Box[] = [];
   for (const e of layout.edges) {
     const tgt = nodeById.get(e.target);
     let stroke = palette.textMuted;
@@ -700,7 +871,7 @@ export function renderSwimlaneForExport(
             {}
           ).lines;
       }
-      const truncated = lines.join(' ') !== e.label;
+      let truncated = lines.join(' ') !== e.label;
       const estW =
         lines.length > 1
           ? Math.max(...lines.map((l) => measureText(l, EDGE_LABEL_FONT)))
@@ -749,6 +920,59 @@ export function renderSwimlaneForExport(
         anchor = toLeft ? 'end' : 'start';
         baseline = 'middle';
       }
+      // The side test above samples one row of the label at one point of the
+      // edge, so when both sides of that point are crowded it keeps the
+      // default side even if the label's box lands on a node (#2581). Check
+      // the box the label really draws; if it strikes a node or a gateway
+      // caption, slide it along its own edge to the nearest clear spot.
+      const measuredW = Math.max(
+        ...lines.map((l) => measureText(l, EDGE_LABEL_FONT))
+      );
+      const boxAt = (p: LabelPlacement, w = measuredW): Box =>
+        edgeLabelBox(p, w, lines.length);
+      const placed: LabelPlacement = { x: tx, y: ty, anchor, baseline };
+      if (overlapsAny(boxAt(placed), nodeObstacles, 0)) {
+        const spot = findClearEdgeLabelSpot(
+          e.points,
+          total / 2,
+          LABEL_GAP,
+          (p) => {
+            const box = boxAt(p);
+            return (
+              box.x0 >= 0 &&
+              box.y0 >= 0 &&
+              box.x1 <= layout.width &&
+              box.y1 <= layout.height &&
+              !overlapsAny(box, nodeObstacles, EDGE_LABEL_CLEAR) &&
+              !overlapsAny(box, placedEdgeLabels, EDGE_LABEL_CLEAR) &&
+              !linesCross(box, lineSegments, EDGE_LABEL_CLEAR)
+            );
+          }
+        );
+        if (spot) {
+          ({ x: tx, y: ty, anchor, baseline } = spot);
+        } else if (lines.length === 1) {
+          // Nowhere along the edge is clear: cut the label with … to the
+          // width that clears the nodes where it stands; full text in <title>.
+          const full = e.label;
+          for (let n = full.length - 1; n > 0; n--) {
+            const cut = full.slice(0, n).trimEnd() + '…';
+            const w = measureText(cut, EDGE_LABEL_FONT);
+            if (w < EDGE_LABEL_MIN_WIDTH) break;
+            if (!overlapsAny(boxAt(placed, w), nodeObstacles, 0)) {
+              lines = [cut];
+              truncated = true;
+              break;
+            }
+          }
+        }
+      }
+      placedEdgeLabels.push(
+        boxAt(
+          { x: tx, y: ty, anchor, baseline },
+          Math.max(...lines.map((l) => measureText(l, EDGE_LABEL_FONT)))
+        )
+      );
       const text = edgeG
         .append('text')
         .attr('x', tx)
