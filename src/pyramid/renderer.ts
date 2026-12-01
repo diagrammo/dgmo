@@ -748,7 +748,13 @@ function placeLabel(
   const opts = { bold: true };
   for (let f = layout.labelFont; f >= LABEL_FONT_MIN; f--) {
     const lines = wrapTextToWidth(layer.label, f, room, opts);
+    // A smaller font beats a name taller than its band, which runs into the
+    // next name or up under the title. The smallest font is taken as it is.
+    const inBand =
+      f === LABEL_FONT_MIN ||
+      lines.length * LABEL_LINE_HEIGHT * f <= layout.layerH;
     if (
+      inBand &&
       lines.length <= LABEL_MAX_LINES &&
       lines.every((l) => measureText(l, f, opts) <= room)
     ) {
