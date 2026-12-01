@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
 import { parsePyramid } from '../src/pyramid/parser';
 import { renderPyramid } from '../src/pyramid/renderer';
@@ -234,6 +235,54 @@ describe('pyramid renderer — long tier names', () => {
     expect(anchorX - widest).toBeGreaterThanOrEqual(0);
     expect(anchorX).toBeLessThanOrEqual(1143);
   });
+
+  // diagrammo/diagrammo#2580: the room beside a lower tier shrank to nothing.
+  it.each([
+    ['with descriptions', true],
+    ['without descriptions', false],
+  ])(
+    'shows the first two words of all five long tier names, %s',
+    (_, described) => {
+      const fixture = readFileSync(
+        'stress/pyramid/long-labels--governance-tiers.dgmo',
+        'utf8'
+      );
+      const src = described
+        ? fixture
+        : fixture
+            .split('\n')
+            .filter((l) => !l.startsWith('  '))
+            .join('\n');
+      const parsed = parsePyramid(src);
+      expect(parsed.layers).toHaveLength(5);
+      const c = document.createElement('div');
+      renderPyramid(c, parsed, nordLight, false, undefined, {
+        width: 1200,
+        height: 800,
+      });
+
+      for (const layer of parsed.layers) {
+        const text = [...c.querySelectorAll('text > title')].find(
+          (x) => x.textContent === layer.label
+        )!.parentElement!;
+        const lines = [...text.querySelectorAll('tspan')].map(
+          (l) => l.textContent!
+        );
+        expect(lines.every((l) => l.length > 0)).toBe(true);
+        // A line that ends on a hyphen runs straight into the next one.
+        const drawn = lines.join(' ').replace(/- /g, '-');
+        const firstTwo = layer.label.split(' ').slice(0, 2).join(' ');
+        expect(drawn.startsWith(`${firstTwo} `)).toBe(true);
+        const size = Number(text.getAttribute('font-size'));
+        const anchorX = Number(text.querySelector('tspan')!.getAttribute('x'));
+        for (const line of lines) {
+          expect(
+            anchorX - measureText(line, size, { bold: true })
+          ).toBeGreaterThanOrEqual(0);
+        }
+      }
+    }
+  );
 
   it('draws a short tier name as a single untitled line', () => {
     const parsed = parsePyramid('pyramid P\n\nTop\nMiddle\nBase');

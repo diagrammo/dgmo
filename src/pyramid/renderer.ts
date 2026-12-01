@@ -60,6 +60,10 @@ const BULLET_BODY_INDENT = 10;
 const LABEL_FIT_PAD = 12;
 /** Length of the leader line from a band edge to an outside label. */
 const LEADER_LEN = 14;
+/** Gap between a leader line's end and the outside name. */
+const LEADER_TEXT_GAP = 6;
+/** Chart-width share reserved for tier names that still do not fit outside. */
+const NAME_COL_FRAC = 0.18;
 const LABEL_FONT_MIN = 12;
 const LABEL_FONT_MAX = 22;
 /** Most lines an outside tier name wraps onto. */
@@ -138,7 +142,11 @@ export function renderPyramid(
   const anyOverflow = singleProbe.wraps.some((w) => w.overflows);
   const useAlternate = anyOverflow && hasAnyDescription && N >= 2;
 
-  const layoutFor = (alternate: boolean, shareScale: number): PyramidLayout =>
+  const layoutFor = (
+    alternate: boolean,
+    shareScale: number,
+    nameColumn = 0
+  ): PyramidLayout =>
     computeLayout({
       width,
       usableWidth,
@@ -149,18 +157,26 @@ export function renderPyramid(
       hasDescription: alternate ? true : hasAnyDescription,
       alternate,
       shareScale,
+      nameColumn,
     });
   // An outside label that cannot fit its room even at the minimum font
   // shrinks the pyramid a step so the label column grows.
-  let layout = layoutFor(useAlternate, 1);
-  for (const scale of SHRINK_STEPS) {
-    const fits = parsed.layers.every(
+  const allNamesFit = (candidate: PyramidLayout): boolean =>
+    parsed.layers.every(
       (_, i) =>
-        !placeLabel(layout, parsed, i, useAlternate, width, sideMargin)
+        !placeLabel(candidate, parsed, i, useAlternate, width, sideMargin)
           .truncated
     );
-    if (fits) break;
+  let layout = layoutFor(useAlternate, 1);
+  for (const scale of SHRINK_STEPS) {
+    if (allNamesFit(layout)) break;
     layout = layoutFor(useAlternate, scale);
+  }
+  // Off centre, the pyramid's base sits at the left margin, so shrinking it
+  // never widens the room beside the lowest tiers. Reserve a name column and
+  // place the pyramid after it. An alternating pyramid is centred already.
+  if (!useAlternate && !allNamesFit(layout)) {
+    layout = layoutFor(false, 1, width * NAME_COL_FRAC);
   }
 
   // ── SVG root ────────────────────────────────────────────────
@@ -297,7 +313,9 @@ export function renderPyramid(
       .append('text')
       .attr(
         'x',
-        labelFitsInside ? layout.pyramidCx : edgeX + sign * (LEADER_LEN + 6)
+        labelFitsInside
+          ? layout.pyramidCx
+          : edgeX + sign * (LEADER_LEN + LEADER_TEXT_GAP)
       )
       .attr('y', midY)
       .attr('dy', '0.35em')
@@ -310,7 +328,7 @@ export function renderPyramid(
       .attr('font-size', pl.font)
       .attr('font-weight', 'bold');
     if (pl.lines) {
-      const lx = edgeX + sign * (LEADER_LEN + 6);
+      const lx = edgeX + sign * (LEADER_LEN + LEADER_TEXT_GAP);
       labelText.attr('dy', null);
       labelText.append('title').text(layer.label);
       pl.lines.forEach((ln, k) => {
@@ -404,6 +422,8 @@ interface LayoutInput {
   hasDescription: boolean;
   alternate: boolean;
   shareScale: number;
+  /** Width kept clear on the left for outside tier names; 0 for none. */
+  nameColumn: number;
 }
 
 interface PyramidLayout {
@@ -437,6 +457,7 @@ function computeLayout(input: LayoutInput): PyramidLayout {
     hasDescription,
     alternate,
     shareScale,
+    nameColumn,
   } = input;
   const N = layers.length;
 
@@ -445,7 +466,16 @@ function computeLayout(input: LayoutInput): PyramidLayout {
       ? PYRAMID_SHARE_ALTERNATE
       : PYRAMID_SHARE_WITH_DESC
     : BASE_WIDTH_FRAC_NO_DESC;
-  const pyramidBandWidth = usableWidth * pyramidShareFrac * shareScale;
+  // The column plus the leader that reaches into it.
+  const nameReserve =
+    nameColumn > 0 ? nameColumn + LEADER_LEN + LEADER_TEXT_GAP : 0;
+  // With descriptions the pyramid gives up the reserve, so their column stays.
+  const pyramidBandWidth = hasDescription
+    ? usableWidth * pyramidShareFrac * shareScale - nameReserve
+    : Math.min(
+        usableWidth * pyramidShareFrac * shareScale,
+        usableWidth - nameReserve
+      );
 
   const maxBaseByHeight = bodyHeight / PITCH_RATIO;
   const baseWidth = Math.min(pyramidBandWidth, maxBaseByHeight);
@@ -453,11 +483,11 @@ function computeLayout(input: LayoutInput): PyramidLayout {
 
   let pyramidCx: number;
   if (!hasDescription) {
-    pyramidCx = width / 2;
+    pyramidCx = width / 2 + nameReserve / 2;
   } else if (alternate) {
     pyramidCx = width / 2;
   } else {
-    pyramidCx = sideMargin + pyramidBandWidth / 2;
+    pyramidCx = sideMargin + nameReserve + pyramidBandWidth / 2;
   }
 
   // Top-aligned: centring a height-slack pyramid leaves a dead band under the title.
@@ -711,7 +741,7 @@ function placeLabel(
     truncated: false,
   };
   if (labelFitsInside) return base;
-  const textX = edgeX + sign * (LEADER_LEN + 6);
+  const textX = edgeX + sign * (LEADER_LEN + LEADER_TEXT_GAP);
   const room = sign === 1 ? width - sideMargin - textX : textX - sideMargin;
   if (labelW <= room) return base;
   const opts = { bold: true };
