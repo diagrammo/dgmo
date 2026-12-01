@@ -1,6 +1,5 @@
 mindmap Armada Orders
-// Try: one deep skinny branch, one wide shallow branch, one single leaf, one leafless-collapsed node; compare ring spacing per depth.
-radial
+// Try: one deep skinny branch, one wide shallow branch, one single leaf, one leafless-collapsed node; compare spacing per depth.
 
 Deep Orders
   Order A

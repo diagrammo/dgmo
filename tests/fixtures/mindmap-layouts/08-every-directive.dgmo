@@ -1,6 +1,5 @@
 mindmap Regatta Plan
-// Try: radial plus every mindmap directive at once - frame lines, palette, tags, color-by-depth, active-tag, descriptions, collapsed, highlight.
-radial
+// Try: every mindmap directive at once - frame lines, palette, tags, color-by-depth, active-tag, descriptions, collapsed, highlight.
 color-by-depth
 palette nord
 subtitle Spring season, three stages

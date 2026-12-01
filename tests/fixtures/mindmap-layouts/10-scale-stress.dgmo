@@ -1,6 +1,5 @@
 mindmap Pirate Atlas
-// Try: about 100 nodes, unbalanced (one 40-leaf branch, mid branches, singletons, a deep tail) - pan and zoom, check ring overlap.
-radial
+// Try: about 100 nodes, unbalanced (one 40-leaf branch, mid branches, singletons, a deep tail) - pan and zoom, check overlap.
 color-by-depth
 
 Caribbean

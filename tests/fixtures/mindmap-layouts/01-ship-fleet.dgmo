@@ -1,6 +1,5 @@
 mindmap Our Fleet
-// Try: bare `radial` lays the map on rings; toggle it off to compare with the default layout.
-radial
+// Try: a plain fleet of branches in the default two-sided layout.
 
 Galleons
   Black Pearl

@@ -1096,10 +1096,6 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
     withGlobals({
       'no-legend': SHARED_DIRECTIVES.noLegend,
       'active-tag': SHARED_DIRECTIVES.activeTag,
-      radial: {
-        description:
-          'Radial layout: the root at the centre, branches around it',
-      },
     }),
   ],
   [

@@ -1,6 +1,5 @@
 mindmap 海賊の航海 Voyage
-// Try: CJK, Arabic, accented and Cyrillic labels on rings, including long wrapped ones in deeper rings.
-radial
+// Try: CJK, Arabic, accented and Cyrillic labels, including long wrapped ones at deeper levels.
 subtitle Ports of call, any script
 
 日本の港

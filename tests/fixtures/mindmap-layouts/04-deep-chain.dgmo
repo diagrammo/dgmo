@@ -1,6 +1,5 @@
 mindmap Davy Jones Descent
-// Try: a single chain 14 levels deep plus a shallow sibling; rings should stay readable and not overlap.
-radial
+// Try: a single chain 14 levels deep plus a shallow sibling; levels should stay readable and not overlap.
 
 Surface
   Shallows

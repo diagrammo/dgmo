@@ -17,7 +17,6 @@ export const fixture: ConformanceFixture = {
     ...FRAME_DIRECTIVES,
     'no-legend',
     'active-tag',
-    'radial',
     'fill-tint',
     'fill-solid',
     'fill-outline', // working but not documented in §18.7

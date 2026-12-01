@@ -1,6 +1,5 @@
 mindmap Crew of the Salty Marlin
-// Try: radial with tag colours; each rank colours its branch on the rings.
-radial
+// Try: tag colours; each rank colours its branch.
 subtitle Who answers to whom
 active-tag Rank
 

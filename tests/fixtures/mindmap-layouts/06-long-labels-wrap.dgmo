@@ -1,6 +1,5 @@
 mindmap Ship's Log Entries
 // Try: long labels wrap onto several lines instead of ending in "…"; the last node is a 100-character run of W (widest glyph), the wrap limit case.
-radial
 
 The Captain's very detailed account of the storm that carried us three hundred leagues off course
   Mizzen mast splintered during the second night of the gale, repairs took until Thursday

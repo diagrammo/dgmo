@@ -1,6 +1,6 @@
 ### Changed
 
-- **mindmap: small branches sit above and below the root.** With four or more first-level branches, the two smallest (a branch with at most two leaves) leave the sides: the earlier one in the source sits above the root, the later one below, with its leaves in a row beyond it. Folding a branch never moves it. The radial layout is unchanged (diagrammo/diagrammo#2565).
+- **mindmap: small branches sit above and below the root.** With four or more first-level branches, the two smallest (a branch with at most two leaves) leave the sides: the earlier one in the source sits above the root, the later one below, with its leaves in a row beyond it. Folding a branch never moves it (diagrammo/diagrammo#2565).
 
 ### Fixed
 

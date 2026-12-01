@@ -945,7 +945,6 @@ mindmap	legend-box	{"description":"Draw a thin box round the exported legend"}
 mindmap	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
 mindmap	no-legend	{"description":"Hide the legend"}
 mindmap	active-tag	{"description":"Active tag group name"}
-mindmap	radial	{"description":"Radial layout: the root at the centre, branches around it"}
 mindmap	fill-solid	{"description":"Render shapes with full intent color instead of the default 25% tint"}
 mindmap	fill-outline	{"description":"No fill — theme-background shapes with the color carried by the outline"}
 mindmap	fill-tint	{"description":"The default 25% tint fill, spelled explicitly (overrides an earlier fill-solid/fill-outline)"}

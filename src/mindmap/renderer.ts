@@ -293,12 +293,11 @@ export function renderMindmap(
   // anything shrinks (#2565). Wider nodes wrap less and make the map shorter,
   // which a wide pane has room for; narrower nodes do the reverse for a tall
   // one. Export sizes its own canvas.
-  const radialMap = parsed.options['radial'] === 'on';
   const overflows =
     !isExport && (layout.width > availWidth || layout.height > availHeight);
   let renderLayout = layout;
-  let ctx = ScaleContext.identity();
-  if (overflows && !radialMap) {
+  const ctx = ScaleContext.identity();
+  if (overflows) {
     // A canvas shorter than the title and legend leaves no room at all;
     // a floor keeps the comparison meaningful there.
     const roomW = Math.max(1, availWidth);
@@ -326,26 +325,6 @@ export function renderMindmap(
     // is never re-laid-out at a smaller scale: that narrows the boxes while
     // the text keeps its size, so every label wraps more and the map grows
     // taller with each pass — the narrow column this replaces.
-  } else if (overflows) {
-    // Radial: fit to BOTH axes so a tall map shrinks to a short canvas.
-    ctx = ScaleContext.fromBox(
-      availWidth,
-      layout.width,
-      availHeight,
-      layout.height
-    );
-    renderLayout = relayout(ctx);
-    // Scaling is non-linear, so one pass can still overflow. Re-measure the
-    // laid-out result and tighten until it fits both axes or hits the floor.
-    for (let i = 0; i < 3 && !ctx.isBelowFloor; i++) {
-      const refit = Math.min(
-        availWidth / renderLayout.width,
-        availHeight / renderLayout.height
-      );
-      if (refit >= 0.999) break; // already fits
-      ctx = ScaleContext.fromFactor(ctx.factor * refit);
-      renderLayout = relayout(ctx);
-    }
   }
 
   // A reshaped or re-laid-out map can still exceed the canvas. Apply a final
@@ -523,8 +502,6 @@ export function renderMindmap(
 
   // Branch hues and node shapes (#2100). Two-sided: branches are tinted
   // pills, deeper inner nodes pale pills, leaves plain text with a dot.
-  // Radial: branches are solid pills, every deeper node a pale pill.
-  const radial = parsed.options['radial'] === 'on';
   const { parent: parentOf, hue: branchHue } = branchHues(
     renderLayout,
     palette
@@ -564,7 +541,7 @@ export function renderMindmap(
   // Render nodes (foreground layer)
   for (const node of renderLayout.nodes) {
     const isRoot = node.depth === 0;
-    const isLeaf = !radial && node.depth >= 2 && !node.hasChildren;
+    const isLeaf = node.depth >= 2 && !node.hasChildren;
     const hue = hueOf(node);
     const receded = ground !== null && !story.litIds.has(node.id);
     let fill: string;
@@ -576,7 +553,7 @@ export function renderMindmap(
       stroke = fill;
       strokeW = ROOT_STROKE_WIDTH;
     } else if (node.depth === 1) {
-      fill = radial ? hue : shapeFill(palette, hue, isDark, { mode: fillMode });
+      fill = shapeFill(palette, hue, isDark, { mode: fillMode });
       stroke = hue;
     } else {
       fill = mix(hue, base, 12);

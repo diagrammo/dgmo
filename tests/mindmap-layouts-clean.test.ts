@@ -119,54 +119,45 @@ describe('mindmap layouts lay out clean (#2100)', () => {
 
   for (const file of files) {
     const src = readFileSync(join(DIR, file), 'utf8');
-    const withoutRadial = src.replace(/^radial\s*$/m, '');
-    const withRadial = /^radial\s*$/m.test(src)
-      ? src
-      : src.replace('\n', '\nradial\n');
-    for (const [mode, text] of [
-      ['two-sided', withoutRadial],
-      ['radial', withRadial],
-    ] as const) {
-      it(`${file} — ${mode}`, () => {
-        const r = layout(text);
-        const label = new Map(r.nodes.map((n) => [n.id, n.label]));
-        for (let i = 0; i < r.nodes.length; i++) {
-          for (let j = i + 1; j < r.nodes.length; j++) {
-            const a = r.nodes[i]!,
-              b = r.nodes[j]!;
-            const overlap =
-              a.x < b.x + b.width &&
-              b.x < a.x + a.width &&
-              a.y < b.y + b.height &&
-              b.y < a.y + a.height;
-            expect(overlap, `${a.label} / ${b.label}`).toBe(false);
-          }
+    it(file, () => {
+      const r = layout(src);
+      const label = new Map(r.nodes.map((n) => [n.id, n.label]));
+      for (let i = 0; i < r.nodes.length; i++) {
+        for (let j = i + 1; j < r.nodes.length; j++) {
+          const a = r.nodes[i]!,
+            b = r.nodes[j]!;
+          const overlap =
+            a.x < b.x + b.width &&
+            b.x < a.x + a.width &&
+            a.y < b.y + b.height &&
+            b.y < a.y + a.height;
+          expect(overlap, `${a.label} / ${b.label}`).toBe(false);
         }
-        const segs = r.edges.map((e) => segments(e.path));
-        r.edges.forEach((e, i) => {
-          for (const s of segs[i]!) {
-            for (const n of r.nodes) {
-              if (n.id === e.sourceId || n.id === e.targetId) continue;
-              expect(
-                hitsBox(s, n),
-                `${label.get(e.sourceId)}→${label.get(e.targetId)} crosses ${n.label}`
-              ).toBe(false);
-            }
-          }
-          for (let j = i + 1; j < r.edges.length; j++) {
-            const f = r.edges[j]!;
-            const shared = [e.sourceId, e.targetId].some(
-              (id) => id === f.sourceId || id === f.targetId
-            );
-            if (shared) continue;
-            const hit = segs[i]!.some((s) => segs[j]!.some((t) => cross(s, t)));
+      }
+      const segs = r.edges.map((e) => segments(e.path));
+      r.edges.forEach((e, i) => {
+        for (const s of segs[i]!) {
+          for (const n of r.nodes) {
+            if (n.id === e.sourceId || n.id === e.targetId) continue;
             expect(
-              hit,
-              `${label.get(e.sourceId)}→${label.get(e.targetId)} crosses ${label.get(f.sourceId)}→${label.get(f.targetId)}`
+              hitsBox(s, n),
+              `${label.get(e.sourceId)}→${label.get(e.targetId)} crosses ${n.label}`
             ).toBe(false);
           }
-        });
+        }
+        for (let j = i + 1; j < r.edges.length; j++) {
+          const f = r.edges[j]!;
+          const shared = [e.sourceId, e.targetId].some(
+            (id) => id === f.sourceId || id === f.targetId
+          );
+          if (shared) continue;
+          const hit = segs[i]!.some((s) => segs[j]!.some((t) => cross(s, t)));
+          expect(
+            hit,
+            `${label.get(e.sourceId)}→${label.get(e.targetId)} crosses ${label.get(f.sourceId)}→${label.get(f.targetId)}`
+          ).toBe(false);
+        }
       });
-    }
+    });
   }
 });

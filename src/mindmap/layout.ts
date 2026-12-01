@@ -1,14 +1,11 @@
 // ============================================================
-// Mindmap Layout — two-sided horizontal tree, or radial
+// Mindmap Layout — two-sided horizontal tree
 // ============================================================
 //
 // Classic mindmap layout: root centered, children branch left and right.
 // Each side is a recursive vertical stacking — no D3 tree layout needed.
 // Nodes at the same depth share the same X column. Hierarchy reads
 // left→right (right branches) or right→left (left branches).
-//
-// The bare `radial` flag swaps in `layoutRadial` (below): the root at the
-// centre, one ring per depth.
 
 import { HEADER_HEIGHT } from '../utils/visual-conventions';
 import type { MindmapNode } from './types';
@@ -132,8 +129,7 @@ export function layoutMindmap(
   const hideDescriptions = options?.hideDescriptions ?? false;
   const ctx = options?.ctx ?? ScaleContext.identity();
 
-  const radial = parsed.options['radial'] === 'on';
-  const widthFactor = radial ? 1 : (options?.widthFactor ?? 1);
+  const widthFactor = options?.widthFactor ?? 1;
   // Below 1 the base widths themselves narrow; above 1 only the caps rise.
   const narrow = Math.min(1, widthFactor);
   const sc: ScaledConstants = {
@@ -144,7 +140,7 @@ export function layoutMindmap(
       DEPTH1_WIDTH * Math.min(widthFactor, DEPTH1_MAX_GROWTH)
     ),
     leafMaxWidth: ctx.structural(LEAF_WIDTH * widthFactor),
-    vertical: !radial && (options?.vertical ?? true),
+    vertical: options?.vertical ?? true,
     hGap: ctx.aesthetic(H_GAP),
     vGap: ctx.aesthetic(V_GAP),
     margin: ctx.aesthetic(MARGIN),
@@ -153,19 +149,17 @@ export function layoutMindmap(
   };
 
   populateDepthCache(roots);
-  if (parsed.options['radial'] !== 'on') {
-    const bare = sc.bareLeaves as Set<string>;
-    const walk = (n: MindmapNode): void => {
-      if (
-        n.children.length === 0 &&
-        !hiddenCounts.has(n.id) &&
-        getNodeDepth(n) >= 2
-      )
-        bare.add(n.id);
-      n.children.forEach(walk);
-    };
-    roots.forEach(walk);
-  }
+  const bare = sc.bareLeaves as Set<string>;
+  const walk = (n: MindmapNode): void => {
+    if (
+      n.children.length === 0 &&
+      !hiddenCounts.has(n.id) &&
+      getNodeDepth(n) >= 2
+    )
+      bare.add(n.id);
+    n.children.forEach(walk);
+  };
+  roots.forEach(walk);
 
   const allNodes: MindmapNode[] = [];
   const collectAll = (nodes: readonly MindmapNode[]) => {
@@ -178,12 +172,10 @@ export function layoutMindmap(
   injectDefaultTagMetadata(allNodes, parsed.tagGroups);
 
   const tagGroups = parsed.tagGroups;
-  const layoutRoot =
-    parsed.options['radial'] === 'on' ? layoutRadial : layoutSingleRoot;
 
   const result =
     roots.length === 1
-      ? layoutRoot(
+      ? layoutSingleRoot(
           roots[0]!,
           hiddenCounts,
           hideDescriptions,
@@ -193,7 +185,7 @@ export function layoutMindmap(
         )
       : layoutMultiRoot(
           roots,
-          layoutRoot,
+          layoutSingleRoot,
           hiddenCounts,
           hideDescriptions,
           tagGroups,
@@ -542,370 +534,6 @@ function layoutMultiRoot(
 }
 
 // ============================================================
-// Radial — the root at the centre, one ring per depth (#1843)
-// ============================================================
-//
-// The bare `radial` flag. Every node owns an angular span in proportion to
-// its leaf count, and sits at the middle of it; its children share that span
-// out the same way. So a dominant trunk spreads its children around the root
-// instead of stacking them in one tall column.
-//
-// Depth d sits on ring d. Between ring d-1 and ring d runs a band no node
-// enters (the bus ring, `busRadius[d]`): each ring's radius is the smallest
-// that keeps its nodes clear of that band and of one another. Every edge is
-// a straight spoke from parent centre to child centre (#2100); the free band
-// is what keeps a spoke off the nodes of the ring it crosses.
-
-/** Smallest radius step when a ring grows to clear its nodes. */
-const RADIAL_RING_STEP = 4;
-/** Growth per step as a share of the radius, so big rings converge fast. */
-const RADIAL_RING_GROWTH = 0.02;
-/** Bound on ring-growth steps; a ring that fits sooner stops sooner. */
-const RADIAL_MAX_STEPS = 2000;
-/** Turns of the whole picture tried for the most compact one (15° apart). */
-const RADIAL_TURNS = 24;
-
-interface RadialNode {
-  node: MindmapNode;
-  depth: number;
-  width: number;
-  height: number;
-  /** Middle of the node's angular span, radians, clockwise from +x. */
-  angle: number;
-  radius: number;
-  cx: number;
-  cy: number;
-  children: RadialNode[];
-}
-
-type Point = readonly [number, number];
-
-function layoutRadial(
-  root: MindmapNode,
-  hiddenCounts: Map<string, number>,
-  hideDescriptions: boolean,
-  tagGroups: readonly TagGroup[] = [],
-  activeTagGroup: string | null = null,
-  sc: ScaledConstants
-): MindmapLayoutResult {
-  // 1. Spans: leaf count shares out each parent's span among its children.
-  const leaves = new Map<string, number>();
-  const countLeaves = (n: MindmapNode): number => {
-    let c = 0;
-    for (const child of n.children) c += countLeaves(child);
-    const total = Math.max(c, 1);
-    leaves.set(n.id, total);
-    return total;
-  };
-  const rootLeaves = countLeaves(root);
-  const firstShare =
-    root.children.length > 0
-      ? (2 * Math.PI * leaves.get(root.children[0]!.id)!) / rootLeaves
-      : 0;
-  // Before the turn in step 2, the first branch is centred straight above
-  // the root; the rest follow clockwise in source order.
-  const start = -Math.PI / 2 - firstShare / 2;
-
-  const rings: RadialNode[][] = [];
-  const all: RadialNode[] = [];
-  const place = (
-    n: MindmapNode,
-    depth: number,
-    from: number,
-    to: number
-  ): RadialNode => {
-    const r: RadialNode = {
-      node: n,
-      depth,
-      width: depthWidthS(depth, sc),
-      height: nodeHeightS(n, hideDescriptions, sc),
-      angle: (from + to) / 2,
-      radius: 0,
-      cx: 0,
-      cy: 0,
-      children: [],
-    };
-    all.push(r);
-    (rings[depth] ??= []).push(r);
-    const total = leaves.get(n.id)!;
-    let s = from;
-    for (const child of n.children) {
-      const e = s + ((to - from) * leaves.get(child.id)!) / total;
-      r.children.push(place(child, depth + 1, s, e));
-      s = e;
-    }
-    return r;
-  };
-  place(root, 0, start, start + 2 * Math.PI);
-  const baseAngles = all.map((p) => p.angle);
-
-  // 2. Rings, at the most compact turn of the whole picture. A wide box
-  // needs more of a ring at the top and bottom than at the sides, so where
-  // the small branches land changes the size; the first turn wins a tie.
-  let best = { area: Infinity, turn: 0 };
-  for (let k = 0; k < RADIAL_TURNS; k++) {
-    const turn = (2 * Math.PI * k) / RADIAL_TURNS;
-    all.forEach((p, i) => (p.angle = baseAngles[i]! + turn));
-    placeRings(rings, sc.vGap);
-    const area = boxBounds(all).area;
-    if (area < best.area - 1e-6) best = { area, turn };
-  }
-  all.forEach((p, i) => (p.angle = baseAngles[i]! + best.turn));
-  const busRadius = placeRings(rings, sc.vGap);
-
-  // 3. Edges, as point lists (offset once the bounds are known): a straight
-  // spoke from each parent's centre to each child's (#2100). A child far
-  // round its parent's span would put that spoke through another node, the
-  // root most often; that edge bends instead — out from the parent, round in
-  // the free band, then in to the child — as one smooth curve.
-  const lines: { sourceId: string; targetId: string; points: Point[] }[] = [];
-  for (const p of all) {
-    for (const c of p.children) {
-      const spoke: Point[] = [
-        [p.cx, p.cy],
-        [c.cx, c.cy],
-      ];
-      const clear = (pts: readonly Point[]): boolean =>
-        all.every(
-          (n) =>
-            n === p ||
-            n === c ||
-            pts.every((a, i) => i === 0 || !segmentHitsNode(pts[i - 1]!, a, n))
-        );
-      lines.push({
-        sourceId: p.node.id,
-        targetId: c.node.id,
-        points: clear(spoke)
-          ? spoke
-          : (RADIAL_BEND_ROUNDING.map((o) =>
-              radialBend(p, c, busRadius[c.depth]!, o)
-            ).find(clear) ?? radialBend(p, c, busRadius[c.depth]!, 0)),
-      });
-    }
-  }
-
-  // 4. Normalize to the margin.
-  let minX = Infinity,
-    minY = Infinity,
-    maxX = -Infinity,
-    maxY = -Infinity;
-  for (const p of all) {
-    minX = Math.min(minX, p.cx - p.width / 2);
-    minY = Math.min(minY, p.cy - p.height / 2);
-    maxX = Math.max(maxX, p.cx + p.width / 2);
-    maxY = Math.max(maxY, p.cy + p.height / 2);
-  }
-  for (const l of lines) {
-    for (const [x, y] of l.points) {
-      minX = Math.min(minX, x);
-      minY = Math.min(minY, y);
-      maxX = Math.max(maxX, x);
-      maxY = Math.max(maxY, y);
-    }
-  }
-  const dx = -minX + sc.margin;
-  const dy = -minY + sc.margin;
-
-  const nodes = all.map((p) =>
-    toLayoutNode(
-      p.node,
-      {
-        x: p.cx - p.width / 2 + dx,
-        y: p.cy - p.height / 2 + dy,
-        width: p.width,
-        height: p.height,
-      },
-      p.depth,
-      { angle: p.angle, radius: p.radius },
-      hiddenCounts,
-      tagGroups,
-      activeTagGroup
-    )
-  );
-  const edges: MindmapLayoutEdge[] = lines.map((l) => ({
-    sourceId: l.sourceId,
-    targetId: l.targetId,
-    path: l.points
-      .map(([x, y], i) => `${i === 0 ? 'M' : 'L'} ${x + dx} ${y + dy}`)
-      .join(' '),
-  }));
-
-  return {
-    nodes,
-    edges,
-    width: maxX - minX + sc.margin * 2,
-    height: maxY - minY + sc.margin * 2,
-  };
-}
-
-/**
- * Set each ring's radius, inside out, from the nodes' angles: the smallest
- * that keeps a ring's boxes clear of one another and of a free band of
- * `band` on each side of its bus ring. Returns the bus ring radii by depth.
- */
-function placeRings(rings: readonly RadialNode[][], band: number): number[] {
-  const root = rings[0]![0]!;
-  setPolar(root, 0);
-  const busRadius: number[] = [0];
-  let outer = farthestFromCentre(root);
-  for (let d = 1; d < rings.length; d++) {
-    const ring = rings[d]!;
-    const bus = outer + band;
-    busRadius[d] = bus;
-    let radius =
-      bus +
-      band +
-      Math.min(...ring.map((p) => Math.min(p.width, p.height) / 2));
-    for (let step = 0; step < RADIAL_MAX_STEPS; step++) {
-      for (const p of ring) setPolar(p, radius);
-      if (
-        ring.every((p) => nearestToCentre(p) >= bus + band) &&
-        !ringOverlaps(ring, band) &&
-        spokesClear(ring, bus)
-      ) {
-        break;
-      }
-      radius += Math.max(RADIAL_RING_STEP, radius * RADIAL_RING_GROWTH);
-    }
-    outer = Math.max(...ring.map(farthestFromCentre));
-  }
-  return busRadius;
-}
-
-function boxBounds(all: readonly RadialNode[]): { area: number } {
-  let minX = Infinity,
-    minY = Infinity,
-    maxX = -Infinity,
-    maxY = -Infinity;
-  for (const p of all) {
-    minX = Math.min(minX, p.cx - p.width / 2);
-    minY = Math.min(minY, p.cy - p.height / 2);
-    maxX = Math.max(maxX, p.cx + p.width / 2);
-    maxY = Math.max(maxY, p.cy + p.height / 2);
-  }
-  return { area: (maxX - minX) * (maxY - minY) };
-}
-
-/** Samples along a bent radial edge. */
-const RADIAL_BEND_STEPS = 32;
-/** Corner rounding values tried for a bent edge, roundest first; 0 is square. */
-const RADIAL_BEND_ROUNDING = [0.15, 0.1, 0.05];
-
-/**
- * A bent radial edge: outward from the parent into the free band before the
- * child's ring, round the band, then outward into the child. The three moves
- * ease, and overlap by `rounding` of the way, which rounds the corners; the
- * roundest that clears every node wins.
- */
-function radialBend(
-  p: RadialNode,
-  c: RadialNode,
-  band: number,
-  rounding: number
-): Point[] {
-  const ease = (t: number, from: number, to: number): number => {
-    const u = Math.min(1, Math.max(0, (t - from) / (to - from)));
-    return u * u * (3 - 2 * u);
-  };
-  const pts: Point[] = [[p.cx, p.cy]];
-  for (let i = 1; i < RADIAL_BEND_STEPS; i++) {
-    const t = i / RADIAL_BEND_STEPS;
-    const r =
-      p.radius +
-      (band - p.radius) * ease(t, 0, 0.3) +
-      (c.radius - band) * ease(t, 0.7, 1);
-    const a =
-      p.angle + (c.angle - p.angle) * ease(t, 0.3 - rounding, 0.7 + rounding);
-    pts.push([r * Math.cos(a), r * Math.sin(a)]);
-  }
-  pts.push([c.cx, c.cy]);
-  return pts;
-}
-
-/** Liang–Barsky: does segment a→b enter the node's box (shrunk by 1)? */
-function segmentHitsNode(a: Point, b: Point, n: RadialNode): boolean {
-  const xmin = n.cx - n.width / 2 + 1,
-    xmax = n.cx + n.width / 2 - 1,
-    ymin = n.cy - n.height / 2 + 1,
-    ymax = n.cy + n.height / 2 - 1;
-  const dx = b[0] - a[0],
-    dy = b[1] - a[1];
-  let t0 = 0,
-    t1 = 1;
-  const clip = (q: number, r: number): boolean => {
-    if (q === 0) return r >= 0;
-    const t = r / q;
-    if (q < 0) {
-      if (t > t1) return false;
-      if (t > t0) t0 = t;
-    } else {
-      if (t < t0) return false;
-      if (t < t1) t1 = t;
-    }
-    return true;
-  };
-  return (
-    clip(-dx, a[0] - xmin) &&
-    clip(dx, xmax - a[0]) &&
-    clip(-dy, a[1] - ymin) &&
-    clip(dy, ymax - a[1]) &&
-    t0 < t1
-  );
-}
-
-/**
- * Does the ray into each node of the ring, from the bus ring to its centre,
- * miss every other node of the ring? Wide boxes near the top and bottom can
- * reach across a neighbour's ray before the ring grows enough (#2100).
- */
-function spokesClear(ring: readonly RadialNode[], bus: number): boolean {
-  return ring.every((p) => {
-    const from: Point = [bus * Math.cos(p.angle), bus * Math.sin(p.angle)];
-    return ring.every(
-      (n) => n === p || !segmentHitsNode(from, [p.cx, p.cy], n)
-    );
-  });
-}
-
-function setPolar(p: RadialNode, radius: number): void {
-  p.radius = radius;
-  p.cx = radius * Math.cos(p.angle);
-  p.cy = radius * Math.sin(p.angle);
-}
-
-/** Distance from the centre to the nearest point of the node's box. */
-function nearestToCentre(p: RadialNode): number {
-  const gx = Math.max(0, Math.abs(p.cx) - p.width / 2);
-  const gy = Math.max(0, Math.abs(p.cy) - p.height / 2);
-  return Math.hypot(gx, gy);
-}
-
-/** Distance from the centre to the farthest corner of the node's box. */
-function farthestFromCentre(p: RadialNode): number {
-  return Math.hypot(
-    Math.abs(p.cx) + p.width / 2,
-    Math.abs(p.cy) + p.height / 2
-  );
-}
-
-/** True when two boxes on one ring come within `gap` of each other. */
-function ringOverlaps(ring: readonly RadialNode[], gap: number): boolean {
-  for (let i = 0; i < ring.length; i++) {
-    const a = ring[i]!;
-    for (let j = i + 1; j < ring.length; j++) {
-      const b = ring[j]!;
-      if (
-        Math.abs(a.cx - b.cx) < (a.width + b.width) / 2 + gap &&
-        Math.abs(a.cy - b.cy) < (a.height + b.height) / 2 + gap
-      ) {
-        return true;
-      }
-    }
-  }
-  return false;
-}
-
-// ============================================================
 // Recursive side layout
 // ============================================================
 
@@ -1223,7 +851,7 @@ function offsetPath(path: string, dx: number, dy: number): string {
 // Node sizing
 // ============================================================
 
-/** A radial node's width: fixed for its depth. */
+/** A node's base width for its depth. */
 function depthWidthS(depth: number, sc: ScaledConstants): number {
   if (depth === 0) return sc.rootWidth;
   if (depth === 1) return sc.depth1Width;
