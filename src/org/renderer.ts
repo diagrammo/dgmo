@@ -2,6 +2,7 @@
 // Org Chart SVG Renderer
 // ============================================================
 
+import { unitizeMeta } from '../utils/meta-units';
 import { tagAttrKey } from '../utils/tag-groups';
 import { fillModeFromOptions } from '../utils/parsing';
 import * as d3Selection from 'd3-selection';
@@ -409,14 +410,14 @@ export function renderOrg(
       labelColor: cReceded ? ground.groundText : palette.text,
       labelFontSize: sContainerLabelFontSize,
       headerHeight: sContainerHeaderHeight,
-      rows: Object.entries(c.metadata).map(
-        ([k, value]) =>
-          [
-            displayNames.get(k) ?? k,
-            value,
-            cReceded ? ground.groundText : palette.text,
-          ] as const
-      ),
+      rows: Object.entries(c.metadata).map(([k, v]) => {
+        const row = unitizeMeta(displayNames.get(k) ?? k, v);
+        return [
+          row.key,
+          row.value,
+          cReceded ? ground.groundText : palette.text,
+        ] as const;
+      }),
       keyColor: cReceded ? ground.groundText : palette.textMuted,
       metaFontSize: sContainerMetaFontSize,
       metaLineHeight: sContainerMetaLineHeight,
@@ -583,9 +584,10 @@ export function renderOrg(
       headerHeight: sHeaderHeight,
       ...(metaEntries.length > 0 && {
         meta: {
-          rows: metaEntries.map(
-            ([k, value]) => [displayNames.get(k) ?? k, value] as const
-          ),
+          rows: metaEntries.map(([k, v]) => {
+            const row = unitizeMeta(displayNames.get(k) ?? k, v);
+            return [row.key, row.value] as const;
+          }),
           fontSize: sMetaFontSize,
           lineHeight: sMetaLineHeight,
           separatorGap: sSeparatorGap,

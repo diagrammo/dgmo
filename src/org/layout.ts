@@ -2,6 +2,7 @@
 // Org Chart Tree Layout Engine (d3-hierarchy)
 // ============================================================
 
+import { unitizeMeta } from '../utils/meta-units';
 import {
   HEADER_HEIGHT,
   LABEL_FONT_SIZE,
@@ -194,7 +195,8 @@ function computeCardWidth(label: string, meta: Record<string, string>): number {
   let maxTextWidth = measureText(label, LABEL_FONT_SIZE, { bold: true });
 
   for (const [key, value] of Object.entries(meta)) {
-    const lineWidth = measureText(`${key}: ${value}`, META_FONT_SIZE);
+    const row = unitizeMeta(key, value);
+    const lineWidth = measureText(`${row.key}: ${row.value}`, META_FONT_SIZE);
     if (lineWidth > maxTextWidth) maxTextWidth = lineWidth;
   }
 

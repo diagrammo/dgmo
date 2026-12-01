@@ -2,6 +2,7 @@
 // C4 Context Diagram Layout Engine (dagre)
 // ============================================================
 
+import { unitizeMeta } from '../utils/meta-units';
 import { CLOUD_BUMP, QUEUE_CAP } from '../shape-caps';
 import { Bounds, translateInPlace } from '../utils/bounds';
 import { META_FONT_SIZE, META_LINE_HEIGHT } from '../utils/visual-conventions';
@@ -736,7 +737,7 @@ export function collectCardMetadata(
     if (META_EXCLUDE_KEYS.has(k.toLowerCase())) continue;
     // Capitalize key for display
     const displayKey = k.charAt(0).toUpperCase() + k.slice(1);
-    entries.push({ key: displayKey, value: v });
+    entries.push(unitizeMeta(displayKey, v));
   }
   return entries;
 }
