@@ -1,0 +1,3 @@
+### Added
+
+- Mindmap source edits for editing on the canvas (diagrammo/diagrammo#2575), from `@diagrammo/dgmo/advanced`: `insertMindmapChild`, `insertMindmapSibling`, `deleteMindmapNode`, `renameMindmapNode`, `moveMindmapNode`, `setMindmapNodeColor`, `setMindmapNodeTag` and `renameMindmapTagValue`. Each takes the text and a node's source line and returns the new text plus the line to select, or refuses with a reason when the result would not read back as written (a label ending in a colour word, past `MAX_MINDMAP_NODES` or `MAX_MINDMAP_DEPTH`). Renaming a tag value also rewrites every node that names it.

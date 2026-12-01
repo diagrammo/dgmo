@@ -629,6 +629,17 @@ export { layoutMindmap } from './mindmap/layout';
 export { renderMindmap, renderMindmapForExport } from './mindmap/renderer';
 export { collapseMindmapTree } from './mindmap/collapse';
 export type { CollapsedMindmapResult } from './mindmap/collapse';
+export {
+  deleteMindmapNode,
+  insertMindmapChild,
+  insertMindmapSibling,
+  moveMindmapNode,
+  renameMindmapNode,
+  renameMindmapTagValue,
+  setMindmapNodeColor,
+  setMindmapNodeTag,
+} from './mindmap/edit';
+export type { MindmapEditResult, MindmapMoveTarget } from './mindmap/edit';
 
 export { parseWireframe } from './wireframe/parser';
 export type {
