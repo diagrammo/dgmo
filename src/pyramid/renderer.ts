@@ -429,6 +429,8 @@ interface LayoutInput {
 
 interface PyramidLayout {
   alternate: boolean;
+  /** True when a name column is reserved on the left. */
+  hasNameColumn: boolean;
   baseWidth: number;
   pyramidCx: number;
   pyramidTop: number;
@@ -542,6 +544,7 @@ function computeLayout(input: LayoutInput): PyramidLayout {
 
   return {
     alternate,
+    hasNameColumn: nameColumn > 0,
     baseWidth,
     pyramidCx,
     pyramidTop,
@@ -748,9 +751,11 @@ function placeLabel(
   const opts = { bold: true };
   for (let f = layout.labelFont; f >= LABEL_FONT_MIN; f--) {
     const lines = wrapTextToWidth(layer.label, f, room, opts);
-    // A smaller font beats a name taller than its band, which runs into the
-    // next name or up under the title. The smallest font is taken as it is.
+    // The name column leaves a smaller pyramid. There a smaller font beats a
+    // name taller than its band, which runs into the next name or up under the
+    // title. The smallest font is taken as it is.
     const inBand =
+      !layout.hasNameColumn ||
       f === LABEL_FONT_MIN ||
       lines.length * LABEL_LINE_HEIGHT * f <= layout.layerH;
     if (
