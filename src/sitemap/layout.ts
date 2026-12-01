@@ -878,8 +878,8 @@ function linkPoints(
     }
   }
   // Target beside the source, and one of them a group box or the next column.
-  const hgap = t.x >= s.x + s.w ? t.x - (s.x + s.w) : s.x - (t.x + t.w);
-  if (hgap >= 0 && hgap < NEAR_GAP && yOverlap > 0 && (s.box || t.box)) {
+  const sideGap = t.x >= s.x + s.w ? t.x - (s.x + s.w) : s.x - (t.x + t.w);
+  if (sideGap >= 0 && sideGap < NEAR_GAP && yOverlap > 0 && (s.box || t.box)) {
     const y = clamp(
       s.box ? tcy : scy,
       Math.max(s.y, t.y) + 10,
