@@ -67,6 +67,7 @@ import { monthGeometry } from './month';
 import type { MonthGeometry } from './month';
 import { drawMonthDays, showAt, STEP_TINT } from './month-render';
 import { resolveCalendarActiveGroup } from './parser';
+import { naturalCanvasWidth } from '../utils/fit-canvas';
 import type {
   CalendarGroupRef,
   CalendarNumberGroup,
@@ -555,9 +556,17 @@ export function renderCalendar(
     : showTitle
       ? FRAME_BODY_TOP + titleExtra
       : DIAGRAM_PADDING;
-  const geo = geometryFor(parsed, DIAGRAM_PADDING, bodyTop, exportMode);
+  const naturalWidth = Math.ceil(probe.right + DIAGRAM_PADDING);
+  // A wider pane takes the pane's width so the calendar centres in it (#2569).
+  const width = naturalCanvasWidth(container, naturalWidth, exportMode);
+  const bodyShift = Math.floor((width - naturalWidth) / 2);
+  const geo = geometryFor(
+    parsed,
+    DIAGRAM_PADDING + bodyShift,
+    bodyTop,
+    exportMode
+  );
 
-  const width = Math.ceil(geo.right + DIAGRAM_PADDING);
   const height = Math.ceil(geo.bottom + DIAGRAM_PADDING);
 
   container.innerHTML = '';
@@ -575,7 +584,7 @@ export function renderCalendar(
 
   // Fit a narrow container rather than overflow it.
   const containerWidth = container.getBoundingClientRect().width;
-  if (containerWidth > 0 && containerWidth < width) {
+  if (containerWidth > 0 && containerWidth < naturalWidth) {
     svg.attr('width', '100%').attr('height', null);
   }
 

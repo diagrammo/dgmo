@@ -669,3 +669,40 @@ describe('ownership legend and shape key (#2102)', () => {
     expect(legend.getAttribute('transform')).toMatch(/^translate\(0,-/);
   });
 });
+
+describe('pane wider than the diagram (#2569)', () => {
+  const SRC = ['ownership Group', 'Parent', '  100% Child'].join('\n');
+  function inPane(width: number, exportMode = false): HTMLElement {
+    const parsed = parseOwnership(SRC);
+    const container = document.createElement('div');
+    vi.spyOn(container, 'getBoundingClientRect').mockReturnValue({
+      width,
+    } as DOMRect);
+    renderOwnership(container, parsed, palette, false, { exportMode });
+    return container;
+  }
+  const bodyX = (c: HTMLElement) =>
+    Number(
+      /translate\(([^,]+),/.exec(
+        c.querySelector('.ownership-body')!.getAttribute('transform')!
+      )![1]
+    );
+
+  it('takes the pane width and centres the body in it', () => {
+    const natural = inPane(0);
+    const w = Number(natural.querySelector('svg')!.getAttribute('width'));
+    const wide = inPane(w + 600);
+    expect(wide.querySelector('svg')!.getAttribute('width')).toBe(
+      String(w + 600)
+    );
+    expect(bodyX(wide)).toBeCloseTo(bodyX(natural) + 300, 5);
+  });
+
+  it('an export keeps the natural width', () => {
+    const natural = inPane(0);
+    const exported = inPane(5000, true);
+    expect(exported.querySelector('svg')!.getAttribute('width')).toBe(
+      natural.querySelector('svg')!.getAttribute('width')
+    );
+  });
+});

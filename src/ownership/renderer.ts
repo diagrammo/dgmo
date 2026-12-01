@@ -70,6 +70,7 @@ import {
 import type { EntityShape, LayoutEntity } from './layout';
 import { ENTITY_TYPES } from './types';
 import type { EntityType, ParsedOwnership } from './types';
+import { naturalCanvasWidth } from '../utils/fit-canvas';
 
 export interface OwnershipRenderOptions {
   activeTagGroup?: string | null;
@@ -156,10 +157,12 @@ export function renderOwnership(
   const headerWidth =
     (showTitle ? titleWidth + TITLE_LEGEND_GAP : 0) +
     (showLegend ? legendNatural + keyBeside : 0);
-  const width = Math.ceil(
+  const naturalWidth = Math.ceil(
     2 * DIAGRAM_PADDING +
       Math.max(layout.width, headerWidth, keyInline ? 0 : keyWidth)
   );
+  // A wider pane takes the pane's width so the body centres in it (#2569).
+  const width = naturalCanvasWidth(container, naturalWidth, exportMode);
   const legendX =
     DIAGRAM_PADDING + (showTitle ? titleWidth + TITLE_LEGEND_GAP : 0);
   const tagX = legendX + keyBeside;
@@ -206,7 +209,7 @@ export function renderOwnership(
     .attr('font-family', FONT_FAMILY)
     .style('background', palette.bg);
   const containerWidth = container.getBoundingClientRect().width;
-  if (containerWidth > 0 && containerWidth < width) {
+  if (containerWidth > 0 && containerWidth < naturalWidth) {
     svg.attr('width', '100%').attr('height', null);
   }
 

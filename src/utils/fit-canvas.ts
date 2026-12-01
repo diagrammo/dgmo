@@ -109,3 +109,21 @@ export function fitDiagramToCanvas(p: FitDiagramParams): CanvasFit {
     canvasWidth,
   };
 }
+
+/**
+ * Canvas width for a renderer drawn at its natural size (no scaling). In a
+ * preview pane wider than the content the canvas takes the pane's width, so
+ * the renderer can centre its body in the pane the way fitted charts do,
+ * with the title and legend still at the left padding (diagrammo/diagrammo#2569).
+ * Exports, and a detached container (width 0), keep the natural width. A pane
+ * NARROWER than the content is the caller's `width: 100%` shrink, not this.
+ */
+export function naturalCanvasWidth(
+  container: Element,
+  naturalWidth: number,
+  exportMode: boolean
+): number {
+  if (exportMode) return naturalWidth;
+  const paneWidth = Math.floor(container.getBoundingClientRect().width);
+  return Math.max(naturalWidth, paneWidth);
+}

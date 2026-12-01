@@ -22,6 +22,7 @@ import {
   TITLE_Y,
 } from '../utils/title-constants';
 import type { ParsedSwot, SwotItem, SwotSection } from './types';
+import { naturalCanvasWidth } from '../utils/fit-canvas';
 
 export interface SwotRenderOptions {
   activeTagGroup?: string | null;
@@ -164,9 +165,16 @@ export function renderSwot(
   const titleWidth = showTitle
     ? measureText(parsed.title, TITLE_FONT_SIZE, { bold: true })
     : 0;
-  const width = Math.ceil(
+  const naturalWidth = Math.ceil(
     2 * DIAGRAM_PADDING + Math.max(axisBand + gridWidth, titleWidth)
   );
+  // A wider pane takes the pane's width so the grid centres in it (#2569).
+  const width = naturalCanvasWidth(
+    container,
+    naturalWidth,
+    options?.exportMode ?? false
+  );
+  const bodyShift = Math.floor((width - naturalWidth) / 2);
 
   const legendX = DIAGRAM_PADDING + (showTitle ? titleWidth + 16 : 0);
   const legendWidth = Math.max(
@@ -201,7 +209,7 @@ export function renderSwot(
       ? FRAME_BODY_TOP
       : DIAGRAM_PADDING;
   const gridTop = headerBottom + axisBand;
-  const gridLeft = DIAGRAM_PADDING + axisBand;
+  const gridLeft = DIAGRAM_PADDING + axisBand + bodyShift;
 
   const panels = parsed.sections.map(layoutPanel);
   const topHeight = Math.max(panels[0]!.height, panels[1]!.height);
@@ -224,7 +232,7 @@ export function renderSwot(
 
   // Stays 2×2 on a phone: the same layout, scaled whole by its viewBox.
   const containerWidth = container.getBoundingClientRect().width;
-  if (containerWidth > 0 && containerWidth < width) {
+  if (containerWidth > 0 && containerWidth < naturalWidth) {
     svg.attr('width', '100%').attr('height', null);
   }
 

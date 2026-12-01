@@ -229,7 +229,7 @@ strengths
   });
 
   it('stays 2×2 at phone width and scales as a whole', () => {
-    const wide = draw(FULL, 1200);
+    const wide = draw(FULL);
     const phone = draw(FULL, 320);
     const svg = phone.querySelector('svg')!;
     expect(svg.getAttribute('width')).toBe('100%');
@@ -240,6 +240,32 @@ strengths
     for (const key of ['strengths', 'weaknesses', 'opportunities', 'threats']) {
       expect(rectOf(phone, key)).toEqual(rectOf(wide, key));
     }
+  });
+
+  it('a pane wider than the grid takes its width and centres the grid (#2569)', () => {
+    const natural = draw(FULL);
+    const wide = draw(FULL, 2000);
+    const svg = wide.querySelector('svg')!;
+    expect(svg.getAttribute('viewBox')).toMatch(/^0 0 2000 /);
+    const naturalW = Number(
+      natural.querySelector('svg')!.getAttribute('width')
+    );
+    const shift = Math.floor((2000 - naturalW) / 2);
+    expect(rectOf(wide, 'strengths').x).toBe(
+      rectOf(natural, 'strengths').x + shift
+    );
+    // The frame puts the title on the drawing's left edge (#1838), so it
+    // travels with the grid.
+    const titled = (w: number) => draw(`swot Plan\nstrengths\n  A\n`, w);
+    const titleX = (c: HTMLElement) =>
+      Number(c.querySelector('.chart-title')!.getAttribute('x'));
+    const small = titled(0);
+    const smallW = Number(small.querySelector('svg')!.getAttribute('width'));
+    const moved = titleX(titled(2000)) - titleX(small);
+    // Within a pixel: the frame measures the drawing's ink edge.
+    expect(
+      Math.abs(moved - Math.floor((2000 - smallW) / 2))
+    ).toBeLessThanOrEqual(1);
   });
 
   it('a long title widens the sheet rather than being cut', () => {

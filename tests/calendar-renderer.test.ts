@@ -429,3 +429,32 @@ describe('calendar heat colours', () => {
     expect(new Set(s).size).toBe(5);
   });
 });
+
+describe('pane wider than the calendar (#2569)', () => {
+  function inPane(src: string, width: number): HTMLElement {
+    const parsed = parseCalendar(src);
+    const container = document.createElement('div');
+    vi.spyOn(container, 'getBoundingClientRect').mockReturnValue({
+      width,
+    } as DOMRect);
+    renderCalendar(container, parsed, palette, false, {});
+    return container;
+  }
+
+  it('takes the pane width and centres the grid; exports keep natural size', () => {
+    const natural = draw(YEAR);
+    const naturalW = Number(
+      natural.querySelector('svg')!.getAttribute('width')
+    );
+    const pane = naturalW + 400;
+    const wide = inPane(YEAR, pane);
+    expect(wide.querySelector('svg')!.getAttribute('width')).toBe(String(pane));
+    expect(xy(day(wide, '2026-01-01')).x).toBe(
+      xy(day(natural, '2026-01-01')).x + 200
+    );
+    const exported = draw(YEAR, true);
+    expect(exported.querySelector('svg')!.getAttribute('width')).toBe(
+      String(naturalW)
+    );
+  });
+});
