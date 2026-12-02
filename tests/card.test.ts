@@ -194,6 +194,23 @@ describe('renderContainerCard', () => {
     expect(texts[3]!.getAttribute('y')).toBe('55');
     expect(Number(texts[2]!.getAttribute('x'))).toBeGreaterThan(10);
   });
+
+  it('draws a single row as its value alone, centred and italic (#2605)', () => {
+    const g = makeGroup();
+    renderContainerCard(g, {
+      ...CONTAINER,
+      rows: [['goal', 'Sails and helm', '#aa0000']],
+    });
+
+    const texts = g.selectAll('text').nodes() as Element[];
+    expect(texts).toHaveLength(2);
+    expect(texts[1]!.textContent).toBe('Sails and helm');
+    expect(texts[1]!.getAttribute('x')).toBe('100');
+    expect(texts[1]!.getAttribute('text-anchor')).toBe('middle');
+    expect(texts[1]!.getAttribute('font-style')).toBe('italic');
+    expect(texts[1]!.getAttribute('fill')).toBe('#aa0000');
+    expect(texts[1]!.getAttribute('y')).toBe('39');
+  });
 });
 
 describe('renderCollapseBar', () => {

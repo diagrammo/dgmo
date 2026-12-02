@@ -268,6 +268,24 @@ export function renderContainerCard(
     .text(opts.label);
 
   if (opts.rows.length === 0) return;
+
+  // One row (an org group's `goal`, say) needs no key to be read: draw the
+  // value alone, centred and italic, under the name (#2605). Two or more rows
+  // keep their keys, or the rows would be ambiguous.
+  if (opts.rows.length === 1) {
+    const [, value, valueColor] = opts.rows[0]!;
+    container
+      .append('text')
+      .attr('x', opts.width / 2)
+      .attr('y', opts.headerHeight + opts.metaFontSize - 2)
+      .attr('text-anchor', 'middle')
+      .attr('fill', valueColor)
+      .attr('font-size', opts.metaFontSize)
+      .attr('font-style', 'italic')
+      .text(value);
+    return;
+  }
+
   const maxKeyWidth = Math.max(
     ...opts.rows.map(([key]) => measureText(`${key}: `, opts.metaFontSize))
   );
