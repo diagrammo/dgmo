@@ -543,12 +543,18 @@ export function renderMindmap(
       ground !== null &&
       !story.litEdges.has(`${edge.sourceId}>${edge.targetId}`);
     const child = nodeById.get(edge.targetId);
+    const parent = nodeById.get(edge.sourceId);
     const edgeHue =
       child && !options?.colorByDepth
         ? (branchHue.get(child.id) ?? palette.textMuted)
         : palette.textMuted;
-    mainG
-      .append('path')
+    const edgeEl = mainG.append('path');
+    // Endpoints as source line numbers — the key a node already carries
+    // (`data-line-number`), so the app can match edges across a collapse
+    // re-render and animate them (#2604).
+    if (parent) edgeEl.attr('data-from', parent.lineNumber);
+    if (child) edgeEl.attr('data-to', child.lineNumber);
+    edgeEl
       .attr('class', 'mindmap-edge')
       .attr('d', edge.path)
       .attr('fill', 'none')

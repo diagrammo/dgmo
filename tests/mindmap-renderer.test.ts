@@ -94,6 +94,26 @@ describe('mindmap renderer', () => {
     expect(svg).toMatch(/class="mindmap-edge" d="M [^"]* C [^"]*"/);
   });
 
+  it('keys each edge by its endpoints’ line numbers (#2604)', () => {
+    const content = readFileSync(resolve(FIXTURE_DIR, 'basic.dgmo'), 'utf-8');
+    const svg = renderMindmapForExport(content, 'light', palette);
+    const nodeLines = new Set(
+      [...svg.matchAll(/class="mindmap-node" data-line-number="(\d+)"/g)].map(
+        (m) => m[1]
+      )
+    );
+    const edges = [
+      ...svg.matchAll(
+        /<path data-from="(\d+)" data-to="(\d+)" class="mindmap-edge"/g
+      ),
+    ];
+    expect(edges.length).toBe(svg.match(/class="mindmap-edge"/g)!.length);
+    for (const [, from, to] of edges) {
+      expect(nodeLines.has(from)).toBe(true);
+      expect(nodeLines.has(to)).toBe(true);
+    }
+  });
+
   it('renders with dark theme', () => {
     const darkPalette = getPalette('bold').dark;
     const content = readFileSync(resolve(FIXTURE_DIR, 'basic.dgmo'), 'utf-8');
