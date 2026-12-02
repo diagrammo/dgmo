@@ -5309,7 +5309,7 @@ declare class ScaleContext {
     text(fontSize: number, floor?: number): number;
 }
 
-declare function layoutMindmap(parsed: ParsedMindmap, _palette: PaletteColors, options?: {
+declare function layoutMindmap(parsed: ParsedMindmap, palette: PaletteColors, options?: {
     interactive?: boolean;
     hiddenCounts?: Map<string, number>;
     activeTagGroup?: string | null;
