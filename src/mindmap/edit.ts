@@ -22,6 +22,7 @@
 
 import { RECOGNIZED_COLOR_NAMES } from '../colors';
 import { measureIndent } from '../utils/parsing';
+import { tagAttrKey } from '../utils/tag-groups';
 import { placeMindmapBranches } from './layout';
 import { MAX_MINDMAP_DEPTH, MAX_MINDMAP_NODES } from './limits';
 import { parseMindmap } from './parser';
@@ -735,5 +736,108 @@ export function renameMindmapTagValue(
   if (!after?.entries.some((e) => e.value === clean)) {
     return fail('The value would not read back as written.');
   }
+  return done(next, null);
+}
+
+/**
+ * Rename tag group `group` (its name or alias) to `to`: its `tag` heading,
+ * every node key that names it in full, and an `active-tag` line that does.
+ * Keys written with the alias stay as they are. A name with a space is
+ * written quoted (diagrammo/diagrammo#2629).
+ */
+export function renameMindmapTagGroup(
+  text: string,
+  group: string,
+  to: string
+): MindmapEditResult {
+  const clean = to.replace(/"/g, '').trim();
+  if (clean === '') return fail('A tag group needs a name.');
+  if (/[\r\n]/.test(clean)) return fail('A name is one line.');
+  const parsed = parse(text);
+  const g = parsed.tagGroups.find(
+    (t) =>
+      t.name.toLowerCase() === group.toLowerCase() ||
+      t.alias?.toLowerCase() === group.toLowerCase()
+  );
+  if (!g) return fail(`No tag group "${group}".`);
+  if (clean === g.name) return done(text, null);
+  const oldKey = tagAttrKey(g.name);
+  const newKey = tagAttrKey(clean);
+  if (newKey === '') return fail('A tag group needs a name.');
+  if (parsed.tagGroups.some((t) => t !== g && tagAttrKey(t.name) === newKey)) {
+    return fail(`There is already a tag group "${clean}".`);
+  }
+
+  const lines = text.split('\n');
+  const head = lines[g.lineNumber - 1] ?? '';
+  const m = /^(\s*tag\s+)(.*)$/i.exec(head);
+  if (!m) return fail('The tag heading could not be found.');
+  const after = m[2]!;
+  const label = /\s/.test(clean) ? `"${clean}"` : clean;
+  const quoted = `"${g.name}"`;
+  const span = after.toLowerCase().startsWith(quoted.toLowerCase())
+    ? quoted.length
+    : after.toLowerCase().startsWith(g.name.toLowerCase())
+      ? g.name.length
+      : -1;
+  if (span < 0) return fail('The group name could not be found on its line.');
+  lines[g.lineNumber - 1] = m[1]! + label + after.slice(span);
+
+  // A node key names the group when it reads as the group's own key. The
+  // key keeps its writing: lower-case stays lower-case.
+  const rekey = (key: string): string =>
+    key === key.toLowerCase() ? newKey : clean.replace(/\s+/g, '-');
+  const keyRe = /(^|,)(\s*)([^,:"]+?)(\s*:)/g;
+  const renameKeys = (meta: string): string => {
+    let out = '';
+    let last = 0;
+    for (const k of meta.matchAll(keyRe)) {
+      const at = k.index ?? 0;
+      // A comma inside a quoted value starts no key.
+      const before = meta.slice(0, at);
+      if ((before.match(/"/g)?.length ?? 0) % 2 === 1) continue;
+      if (tagAttrKey(k[3]!) !== oldKey) continue;
+      out += meta.slice(last, at) + k[1]! + k[2]! + rekey(k[3]!) + k[4]!;
+      last = at + k[0].length;
+    }
+    return out + meta.slice(last);
+  };
+  const was = new Map<number, string>();
+  const visit = (n: MindmapNode): void => {
+    if (!isTitleRoot(n)) {
+      const v = n.metadata[oldKey];
+      if (v !== undefined) was.set(n.lineNumber, v);
+      const i = n.lineNumber - 1;
+      const parts = splitNodeLine(lines[i] ?? '', n.label);
+      if (parts?.meta) {
+        const meta = renameKeys(parts.meta);
+        if (meta !== parts.meta) lines[i] = joinNodeLine({ ...parts, meta });
+      }
+    }
+    n.children.forEach(visit);
+  };
+  parsed.roots.forEach(visit);
+
+  for (let i = 0; i < lines.length; i++) {
+    const a = /^(\s*active-tag\s+)(.+?)\s*$/i.exec(lines[i]!);
+    if (a && tagAttrKey(a[2]!.replace(/"/g, '')) === oldKey) {
+      lines[i] = a[1]! + clean;
+    }
+  }
+
+  const next = lines.join('\n');
+  const after2 = parse(next);
+  const ng = after2.tagGroups.find((t) => tagAttrKey(t.name) === newKey);
+  if (ng?.entries.length !== g.entries.length) {
+    return fail('The group would not read back as written.');
+  }
+  let kept = true;
+  const check = (n: MindmapNode): void => {
+    const v = was.get(n.lineNumber);
+    if (v !== undefined && n.metadata[newKey] !== v) kept = false;
+    n.children.forEach(check);
+  };
+  after2.roots.forEach(check);
+  if (!kept) return fail('A node would lose its value in the group.');
   return done(next, null);
 }

@@ -244,6 +244,9 @@ export function renderMindmap(
       readonly value: string;
       readonly color: string;
     }) => string | undefined;
+    /** What the active group's pill shows in place of its name while its
+     *  name field is open (diagrammo#2629). `undefined` keeps the name. */
+    legendGroupLabel?: (name: string) => string | undefined;
   }
 ): void {
   const isExport = !!exportDims;
@@ -302,12 +305,17 @@ export function renderMindmap(
             : []),
         ],
       }));
-  const legendSource: LegendGroupData[] = options?.legendLabel
-    ? rawLegendSource.map((g) => ({
-        ...g,
-        entries: g.entries.map(labelled),
-      }))
-    : rawLegendSource;
+  const legendSource: LegendGroupData[] =
+    options?.legendLabel || options?.legendGroupLabel
+      ? rawLegendSource.map((g) => {
+          const label = options.legendGroupLabel?.(g.name);
+          return {
+            ...g,
+            ...(label !== undefined && { label }),
+            entries: options.legendLabel ? g.entries.map(labelled) : g.entries,
+          };
+        })
+      : rawLegendSource;
   const legendActive = unnamedOnly ? LEGEND_DEFAULT_GROUP : tagActive;
   const hasLegend =
     (parsed.tagGroups.length > 0 ||

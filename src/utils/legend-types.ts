@@ -77,6 +77,9 @@ export interface ControlsGroupConfig {
 
 export interface LegendGroupData {
   readonly name: string;
+  /** What the group's pill shows and is laid out by while it is active, in
+   *  place of `name`, which stays its identity (diagrammo#2629). */
+  readonly label?: string;
   readonly entries: ReadonlyArray<{
     readonly value: string;
     readonly color: string;

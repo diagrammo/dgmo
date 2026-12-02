@@ -722,10 +722,11 @@ function buildCapsuleLayout(
   trailWidth = 0
 ): LegendCapsuleLayout {
   if (group.gradient) return buildGradientCapsuleLayout(group, group.gradient);
-  const fitted = fitPill(group.name, containerWidth);
+  const shownName = group.label ?? group.name;
+  const fitted = fitPill(shownName, containerWidth);
   const pw = fitted.width;
   const info = capsuleWidth(
-    group.name,
+    shownName,
     group.entries,
     containerWidth,
     addonWidth,
@@ -739,8 +740,8 @@ function buildCapsuleLayout(
     width: pw,
     height: LEGEND_HEIGHT - LEGEND_CAPSULE_PAD * 2,
     isActive: true,
-    ...(fitted.displayName !== undefined && {
-      displayName: fitted.displayName,
+    ...((fitted.displayName ?? group.label) !== undefined && {
+      displayName: fitted.displayName ?? group.label,
     }),
   };
 

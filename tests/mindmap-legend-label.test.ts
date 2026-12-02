@@ -28,7 +28,8 @@ Map green
 Rum purple`;
 
 function preview(
-  legendLabel?: (e: { value: string; color: string }) => string | undefined
+  legendLabel?: (e: { value: string; color: string }) => string | undefined,
+  legendGroupLabel?: (name: string) => string | undefined
 ): HTMLDivElement {
   const parsed = parseMindmap(SRC, palette);
   const container = doc.createElement('div') as unknown as HTMLDivElement;
@@ -46,7 +47,10 @@ function preview(
     undefined,
     undefined,
     'Worth',
-    { ...(legendLabel && { legendLabel }) }
+    {
+      ...(legendLabel && { legendLabel }),
+      ...(legendGroupLabel && { legendGroupLabel }),
+    }
   );
   return container;
 }
@@ -90,5 +94,16 @@ describe('mindmap legend labels (#2629)', () => {
       '',
       '',
     ]);
+  });
+
+  it('shows a group label in the active pill, keeping the group key', () => {
+    const c = preview(undefined, (n) =>
+      n === 'Worth' ? ' Street value ' : undefined
+    );
+    const g = c.querySelector('[data-legend-group="worth"]');
+    expect(g).not.toBeNull();
+    expect(g!.querySelector(':scope > text')!.textContent).toBe(
+      ' Street value '
+    );
   });
 });

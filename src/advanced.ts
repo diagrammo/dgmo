@@ -636,6 +636,7 @@ export {
   moveMindmapNode,
   placeMindmapBranch,
   renameMindmapNode,
+  renameMindmapTagGroup,
   renameMindmapTagValue,
   setMindmapNodeColor,
   setMindmapNodeSide,
