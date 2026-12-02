@@ -630,11 +630,14 @@ export { renderMindmap, renderMindmapForExport } from './mindmap/renderer';
 export { collapseMindmapTree } from './mindmap/collapse';
 export type { CollapsedMindmapResult } from './mindmap/collapse';
 export {
+  copyMindmapSubtree,
   deleteMindmapNode,
   insertMindmapChild,
   insertMindmapSibling,
+  insertMindmapSubtree,
   moveMindmapNode,
   placeMindmapBranch,
+  readMindmapOutline,
   renameMindmapNode,
   renameMindmapTagGroup,
   renameMindmapTagValue,

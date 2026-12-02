@@ -4,7 +4,7 @@
 //
 // Pure `text → text` operations a host runs when someone edits a mindmap in
 // its preview: add a child or a sibling, delete, rename, move, recolour, tag,
-// and rename a tag value. Each names its node by the 1-based source line the
+// copy and paste branches, and rename a tag value. Each names its node by the 1-based source line the
 // parser gives it (`MindmapNode.lineNumber`), so a host can go straight from a
 // clicked `data-line-number` to an edit.
 //
@@ -21,6 +21,7 @@
 // colour word (§1.5), `key: value` tag metadata (§1.4), the `tag` block.
 
 import { RECOGNIZED_COLOR_NAMES } from '../colors';
+import { tryStripDescriptionKeyword } from '../utils/description-helpers';
 import { measureIndent } from '../utils/parsing';
 import { tagAttrKey } from '../utils/tag-groups';
 import { placeMindmapBranches } from './layout';
@@ -526,6 +527,290 @@ export function moveMindmapNode(
     },
     'The move would not read back as written.'
   );
+}
+
+// ------------------------------------------------------------------ clipboard (#2634)
+
+interface OutlineLine {
+  /** The line without its indent. */
+  readonly body: string;
+  /** 0 for a top. A description or comment takes the depth of a child. */
+  readonly depth: number;
+  readonly isNode: boolean;
+}
+
+/** Read lines as an outline by their indents, whatever steps they use. */
+function outline(lines: readonly string[]): OutlineLine[] {
+  const stack: number[] = [];
+  const out: OutlineLine[] = [];
+  for (const raw of lines) {
+    const body = raw.trim();
+    if (body === '') continue;
+    const indent = measureIndent(raw);
+    let depth = stack.length;
+    while (depth > 0 && stack[depth - 1]! >= indent) depth--;
+    const d = tryStripDescriptionKeyword(body);
+    const isNode =
+      !isComment(body) && !(depth > 0 && d.isKeyword && !d.needsColon);
+    if (isNode) {
+      stack.length = depth;
+      stack.push(indent);
+    }
+    out.push({ body, depth, isNode });
+  }
+  return out;
+}
+
+/** The map's `tag` blocks, so its tag keys read as they do in the map. */
+function tagLines(text: string, parsed: ParsedMindmap): string[] {
+  const lines = text.split('\n');
+  return parsed.tagGroups.flatMap((g) => [
+    ...lines.slice(
+      g.lineNumber - 1,
+      Math.max(g.lineNumber, ...g.entries.map((e) => e.lineNumber))
+    ),
+    '',
+  ]);
+}
+
+/** Outline lines parsed on their own, and the line their first one is on. */
+function parseOutline(
+  text: string,
+  parsed: ParsedMindmap,
+  items: readonly OutlineLine[]
+): { readonly roots: readonly MindmapNode[]; readonly first: number } {
+  const head = ['mindmap', '', ...tagLines(text, parsed)];
+  // Indented, so no top reads as an option or a `source` line.
+  const body = items.map((i) => '  '.repeat(i.depth + 1) + i.body);
+  return {
+    roots: parse([...head, ...body].join('\n')).roots,
+    first: head.length + 1,
+  };
+}
+
+function flatten(nodes: readonly MindmapNode[]): MindmapNode[] {
+  return nodes.flatMap((n) => [n, ...flatten(n.children)]);
+}
+
+/**
+ * Does `got` hold the tree `want` describes? `got` may carry more tags: what
+ * it inherits from its new parent.
+ */
+function sameTree(want: MindmapNode, got: MindmapNode): boolean {
+  return (
+    got.label === want.label &&
+    (got.collapsed ?? false) === (want.collapsed ?? false) &&
+    got.side === want.side &&
+    (got.metadata['color'] ?? null) === (want.metadata['color'] ?? null) &&
+    (got.description ?? []).join('\n') ===
+      (want.description ?? []).join('\n') &&
+    Object.entries(want.metadata).every(([k, v]) => got.metadata[k] === v) &&
+    got.children.length === want.children.length &&
+    want.children.every((c, i) => sameTree(c, got.children[i]!))
+  );
+}
+
+/**
+ * The node on `line` and its subtree as DGMO lines starting at column 0, for
+ * the clipboard; null when there is no such node. A title root gives its
+ * title as a node, with the branches under it.
+ */
+export function copyMindmapSubtree(text: string, line: number): string | null {
+  const parsed = parse(text);
+  const at = locate(parsed, line);
+  if (!at) return null;
+  const lines = text.split('\n');
+  const style = indentStyle(lines, parsed);
+  const block = (n: MindmapNode, base: number): string[] => {
+    const start = n.lineNumber - 1;
+    const own = lines.slice(start, subtreeEnd(lines, n) + 1);
+    const delta = base - measureIndent(own[0]!);
+    return own.map((l) => withIndent(l, measureIndent(l) + delta, style));
+  };
+  if (!isTitleRoot(at.node)) return block(at.node, 0).join('\n');
+  const title = escapeLabel(text, parsed, at.node.label) ?? at.node.label;
+  return [title, ...at.node.children.flatMap((c) => block(c, style.unit))].join(
+    '\n'
+  );
+}
+
+/** `label` written so that it reads back as a node's name, or null. */
+function escapeLabel(
+  text: string,
+  parsed: ParsedMindmap,
+  label: string
+): string | null {
+  const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+  const reads = (l: string): boolean => {
+    const { roots } = parseOutline(text, parsed, outline([l]));
+    return roots.length === 1 && roots[0]!.label === l;
+  };
+  const tries = [
+    label,
+    // A trailing colour word or `collapsed` is a name when capitalized.
+    label.replace(/\S+$/, capital),
+    // `Known as Ned` would read `as Ned` as an alias.
+    label.replace(/\bas(?=\s+\S+$)/, 'As'),
+  ];
+  return tries.find(reads) ?? null;
+}
+
+const BULLET = /^(?:[-*+•◦▪‣·–—]|\d{1,3}[.)])\s+(?:\[[ xX]\]\s+)?/;
+
+/**
+ * Text from anywhere as outline lines to insert in the map `text`. Indents
+ * (spaces, tabs) nest, and so do bullets under a plain line; every line is a
+ * name, escaped where a trailing word would read as a colour. Text that
+ * carries no bullets and uses the language (a tag of this map,
+ * `collapsed: true`, `side`) is taken as the mindmap lines it is.
+ */
+export function readMindmapOutline(
+  text: string,
+  clipboard: string
+):
+  | { readonly ok: true; readonly lines: readonly string[] }
+  | { readonly ok: false; readonly reason: string } {
+  const parsed = parse(text);
+  const raw = clipboard
+    .replace(/\r\n?/g, '\n')
+    .replace(/\u00a0/g, ' ')
+    .split('\n')
+    .filter((l) => !isBlank(l));
+  if (raw.length === 0) return { ok: false, reason: 'Nothing to paste.' };
+  if (!raw.some((l) => BULLET.test(l.trim()))) {
+    const asIs = parseOutline(text, parsed, outline(raw)).roots;
+    const written =
+      raw.some((l) => /\bcollapsed:\s*true\b/.test(l)) ||
+      flatten(asIs).some(
+        (n) =>
+          n.side !== undefined ||
+          parsed.tagGroups.some((g) => {
+            const v = n.metadata[tagAttrKey(g.name)]?.toLowerCase();
+            return g.entries.some((e) => e.value.toLowerCase() === v);
+          })
+      );
+    if (written) return { ok: true, lines: raw };
+  }
+  // Counted before any label is read, so a huge paste is refused at once.
+  const room = limitReason(parsed, raw.length, 1);
+  if (room) return { ok: false, reason: room };
+  const stack: number[] = [];
+  const lines: string[] = [];
+  for (const l of raw) {
+    const body = l.trim();
+    const bullet = BULLET.test(body);
+    // A bullet sits half a step inside a plain line at the same indent.
+    const indent = measureIndent(l) * 2 + (bullet ? 1 : 0);
+    while (stack.length > 0 && stack[stack.length - 1]! >= indent) stack.pop();
+    const label = body.replace(BULLET, '').trim();
+    const bad = checkLabel(label);
+    if (bad) return { ok: false, reason: bad };
+    const name = escapeLabel(text, parsed, label);
+    if (name === null) {
+      return {
+        ok: false,
+        reason: `"${label}" would not read back as written; capitalize a trailing colour word or drop a \`key:\`.`,
+      };
+    }
+    lines.push('  '.repeat(stack.length) + name);
+    stack.push(indent);
+  }
+  return { ok: true, lines };
+}
+
+/**
+ * Insert outline `lines` (as `copyMindmapSubtree` and `readMindmapOutline`
+ * give them) under the node on `parentLine`, its tops starting at sibling
+ * position `index`; `parentLine` null makes them roots of a title-less map.
+ * Their indents are rewritten in this file's step. `side` is kept only on a
+ * branch of the one root. Returns the first top's line.
+ */
+export function insertMindmapSubtree(
+  text: string,
+  parentLine: number | null,
+  index: number,
+  lines: readonly string[]
+): MindmapEditResult {
+  const parsed = parse(text);
+  const parent = parentLine === null ? null : locate(parsed, parentLine);
+  if (parentLine !== null && !parent)
+    return fail(`No node on line ${parentLine}.`);
+  if (!parent && hasTitle(parsed)) {
+    return fail('A titled mindmap has one root; paste under the title.');
+  }
+  const items = outline(lines);
+  const nodes = items.filter((i) => i.isNode);
+  if (nodes.length === 0) return fail('Nothing to paste.');
+  const limit = limitReason(
+    parsed,
+    nodes.length,
+    (parent?.depth ?? 0) + 1 + Math.max(...nodes.map((n) => n.depth))
+  );
+  if (limit) return fail(limit);
+
+  // What the lines mean on their own; `side` goes where it means nothing.
+  const keepsSide = parent?.depth === 1 && parsed.roots.length === 1;
+  const alone = parseOutline(text, parsed, items);
+  const bodies = items.map((i) => i.body);
+  const aloneNodes = flatten(alone.roots);
+  for (const n of aloneNodes) {
+    const i = n.lineNumber - alone.first;
+    const parts = splitNodeLine(bodies[i] ?? '', n.label);
+    if (!parts || (keepsSide && items[i]!.depth === 0)) continue;
+    const meta = setMeta(parts.meta, ['side'], 'side', null);
+    if (meta !== parts.meta) bodies[i] = joinNodeLine({ ...parts, meta });
+  }
+  const want = parseOutline(
+    text,
+    parsed,
+    items.map((i, k) => ({ ...i, body: bodies[k]! }))
+  ).roots;
+  if (flatten(want).length !== nodes.length) return fail(UNREADABLE_LABEL);
+
+  const src = text.split('\n');
+  const style = indentStyle(src, parsed);
+  const siblings = parent?.node.children ?? parsed.roots;
+  const slot = Math.max(0, Math.min(index, siblings.length));
+  const prev = siblings[slot - 1];
+  const next = siblings[slot];
+  let pos: number;
+  if (next) pos = next.lineNumber - 1;
+  else if (prev) pos = subtreeEnd(src, prev) + 1;
+  else if (parent) pos = subtreeEnd(src, parent.node) + 1;
+  else pos = src.length;
+  // Level with the sibling before, whose indent always closes its subtree.
+  let base = 0;
+  if (prev) base = measureIndent(src[prev.lineNumber - 1] ?? '');
+  else if (parent) base = childIndent(src, parsed, parent.node, style);
+  const result = insertLines(
+    src,
+    pos,
+    bodies.map(
+      (b, i) => whitespace(base + items[i]!.depth * style.unit, style) + b
+    )
+  );
+
+  const after = parse(result);
+  const line = pos + 1 + items.findIndex((i) => i.isNode);
+  const top = locate(after, line);
+  const kept = (n: MindmapNode): boolean =>
+    n.lineNumber <= pos || n.lineNumber > pos + bodies.length;
+  const others = flatten(after.roots).filter(kept);
+  const olds = flatten(parsed.roots);
+  const landed =
+    top !== null &&
+    (top.parent?.lineNumber ?? null) ===
+      (parent === null
+        ? null
+        : parent.node.lineNumber > pos
+          ? parent.node.lineNumber + bodies.length
+          : parent.node.lineNumber) &&
+    top.siblings.length === siblings.length + want.length &&
+    want.every((w, i) => sameTree(w, top.siblings[slot + i]!)) &&
+    others.length === olds.length &&
+    olds.every((o, i) => others[i]!.label === o.label);
+  if (!landed) return fail('The paste would not read back as written.');
+  return done(result, line);
 }
 
 /** Set the node's trailing colour word (§1.5), or remove it with `null`. */

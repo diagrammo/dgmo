@@ -1,9 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import {
+  copyMindmapSubtree,
   deleteMindmapNode,
   insertMindmapChild,
   insertMindmapSibling,
+  insertMindmapSubtree,
   moveMindmapNode,
+  readMindmapOutline,
   renameMindmapNode,
   renameMindmapTagValue,
   setMindmapNodeColor,
@@ -450,5 +453,204 @@ describe('renameMindmapTagValue', () => {
 
   it('refuses a name another value already has', () => {
     expect(renameMindmapTagValue(TAGGED, 'p', 'High', 'normal').ok).toBe(false);
+  });
+});
+
+describe('copy and paste (#2634)', () => {
+  const PIRATE = lines(
+    "mindmap A Pirate's Preferred Booty", // 1
+    '', //                                   2
+    'tag Worth as w', //                     3
+    '  Priceless red', //                    4
+    '  Prized orange', //                    5
+    '', //                                   6
+    'Treasure w: Priceless, collapsed: true', // 7
+    '  Gold yellow', //                      8
+    '  Gems', //                             9
+    'Spirits w: Prized, side: right', //     10
+    '  Rum w: Prized, collapsed', //         11
+    '    description: Dark, aged', //        12
+    '    Spiced', //                         13
+    '  // the rest', //                      14
+    '  Whiskey', //                          15
+    'Dry Goods side: left', //               16
+    '  Silk' //                              17
+  );
+  const copied = (text: string, line: number): string[] =>
+    copyMindmapSubtree(text, line)!.split('\n');
+  const node = (text: string, line: number): MindmapNode => {
+    const find = (ns: readonly MindmapNode[]): MindmapNode | undefined =>
+      ns
+        .flatMap((n) => [n, find(n.children)])
+        .find((n) => n?.lineNumber === line);
+    return find(parseMindmap(text).roots)!;
+  };
+  /** A subtree without what depends on where it sits. */
+  const bare = (n: MindmapNode): unknown => ({
+    label: n.label,
+    description: n.description,
+    collapsed: n.collapsed,
+    metadata: n.metadata,
+    children: n.children.map(bare),
+  });
+
+  it('copies a subtree at column 0, with everything on its lines', () => {
+    expect(copied(PIRATE, 11)).toEqual([
+      'Rum w: Prized, collapsed',
+      '  description: Dark, aged',
+      '  Spiced',
+    ]);
+    expect(copied(PIRATE, 10)).toHaveLength(6);
+    expect(copyMindmapSubtree(PIRATE, 3)).toBeNull();
+  });
+
+  it('copies the title root as a node, its name escaped', () => {
+    const text = lines(
+      'mindmap Deep blue',
+      '',
+      'A',
+      '  A1',
+      'source here',
+      'B'
+    );
+    expect(copied(text, 1)).toEqual(['Deep Blue', '  A', '    A1', '  B']);
+  });
+
+  it('round-trips tags, colours, collapsed and descriptions', () => {
+    for (const from of [7, 10, 11]) {
+      const r = ok(insertMindmapSubtree(PIRATE, 16, 1, copied(PIRATE, from)));
+      expect(bare(node(r.text, r.line!))).toEqual(bare(node(PIRATE, from)));
+      expect(node(r.text, r.line!).side).toBeUndefined();
+      // Taking the paste away again gives the file back.
+      expect(ok(deleteMindmapNode(r.text, r.line!)).text).toBe(PIRATE);
+    }
+  });
+
+  it('keeps side on a branch of the root, and drops it anywhere else', () => {
+    const cut = ok(deleteMindmapNode(PIRATE, 10)).text;
+    const back = ok(insertMindmapSubtree(cut, 1, 1, copied(PIRATE, 10)));
+    expect(back.text).toBe(PIRATE);
+    const deep = ok(insertMindmapSubtree(PIRATE, 7, 2, copied(PIRATE, 16)));
+    expect(deep.text.split('\n')[9]).toBe('  Dry Goods');
+    const whole = ok(insertMindmapSubtree(PIRATE, 1, 3, copied(PIRATE, 1)));
+    expect(whole.text.match(/side:/g)).toHaveLength(2);
+    const multi = lines('mindmap', '', 'One', '  A', 'Two');
+    const root = ok(
+      insertMindmapSubtree(multi, null, 1, ['B side: left', '  B1'])
+    );
+    expect(root.text).toBe(
+      lines('mindmap', '', 'One', '  A', 'B', '  B1', 'Two')
+    );
+    expect(root.line).toBe(5);
+  });
+
+  it('pastes into a multi-root map, as a child and as a root', () => {
+    const multi = lines('mindmap', '', 'One', '    A', 'Two', '');
+    const child = ok(insertMindmapSubtree(multi, 3, 1, ['X', '  Y']));
+    expect(child.text).toBe(
+      lines('mindmap', '', 'One', '    A', '    X', '        Y', 'Two', '')
+    );
+    const last = ok(insertMindmapSubtree(multi, null, 2, copied(multi, 3)));
+    expect(last.text).toBe(
+      lines('mindmap', '', 'One', '    A', 'Two', 'One', '    A', '')
+    );
+    expect(insertMindmapSubtree(PIRATE, null, 1, ['X']).ok).toBe(false);
+  });
+
+  it('takes the level of the sibling before it, whatever its step', () => {
+    const text = lines('mindmap R', '    A', '  B', '    B1');
+    const r = ok(insertMindmapSubtree(text, 1, 2, ['C', '\tC1']));
+    expect(shape(r.text)).toEqual([{ R: ['A', { B: ['B1'] }, { C: ['C1'] }] }]);
+    const first = ok(insertMindmapSubtree(text, 1, 0, ['C', '\tC1']));
+    expect(shape(first.text)).toEqual([
+      { R: [{ C: ['C1'] }, 'A', { B: ['B1'] }] },
+    ]);
+    const tabs = ok(insertMindmapSubtree('mindmap R\n\tA', 2, 0, ['B', '  C']));
+    expect(tabs.text).toBe('mindmap R\n\tA\n\t\tB\n\t\t\tC');
+  });
+
+  it('pastes several tops, selecting the first', () => {
+    const r = ok(insertMindmapSubtree(BASE, 8, 0, ['One', '  Two', 'Three']));
+    expect(r.line).toBe(9);
+    expect(shape(r.text)).toEqual([
+      {
+        'Launch plan': [
+          { Marketing: ['Blog post', 'Newsletter'] },
+          { Product: ['Beta invites', 'Pricing page'] },
+          { Support: [{ One: ['Two'] }, 'Three', 'FAQ'] },
+        ],
+      },
+    ]);
+  });
+
+  it('refuses past the limits, and what would not read back', () => {
+    const many = Array.from(
+      { length: MAX_MINDMAP_NODES + 50 },
+      (_, i) => `n${i}`
+    );
+    expect(insertMindmapSubtree('mindmap R', 1, 0, many)).toMatchObject({
+      ok: false,
+      reason: expect.stringContaining(String(MAX_MINDMAP_NODES)),
+    });
+    expect(readMindmapOutline('mindmap R', many.join('\n')).ok).toBe(false);
+    const deep = Array.from({ length: MAX_MINDMAP_DEPTH }, (_, i) =>
+      '  '.repeat(i).concat(`d${i}`)
+    );
+    expect(insertMindmapSubtree('mindmap R', 1, 0, deep).ok).toBe(false);
+    expect(ok(insertMindmapSubtree('mindmap\n\nR', null, 1, deep)).line).toBe(
+      4
+    );
+    expect(insertMindmapSubtree(BASE, 1, 0, []).ok).toBe(false);
+    expect(insertMindmapSubtree(BASE, 99, 0, ['X']).ok).toBe(false);
+    // At column 0 this line is the map's source, not a node.
+    const flat = lines('mindmap R', '', 'A');
+    expect(insertMindmapSubtree(flat, 1, 1, ['source the log']).ok).toBe(false);
+  });
+
+  const read = (text: string, clip: string): readonly string[] => {
+    const r = readMindmapOutline(text, clip);
+    if (!r.ok) throw new Error(r.reason);
+    return r.lines;
+  };
+
+  it('reads indents, tabs and bullets as a subtree', () => {
+    expect(read(BASE, 'One line\n')).toEqual(['One line']);
+    expect(read(BASE, 'A\r\n\tB\r\n\t\tC\r\n\tD\r\n\r\nE')).toEqual([
+      'A',
+      '  B',
+      '    C',
+      '  D',
+      'E',
+    ]);
+    expect(
+      read(BASE, '- A\n  * B\n  * C\n    1. D\n    2) E\n- [ ] F\n- [x] G')
+    ).toEqual(['A', '  B', '  C', '    D', '    E', 'F', 'G']);
+    expect(read(BASE, 'Shopping\n- milk\n- eggs\nCall Ned')).toEqual([
+      'Shopping',
+      '  milk',
+      '  eggs',
+      'Call Ned',
+    ]);
+    expect(read(BASE, '• Word\n\t◦ Nested')).toEqual(['Word', '  Nested']);
+  });
+
+  it('makes every line a name', () => {
+    expect(
+      read(BASE, '- Sky blue\n- The bridge collapsed\n- Known as Ned\n- red')
+    ).toEqual(['Sky Blue', 'The bridge Collapsed', 'Known As Ned', 'red']);
+    const bad = readMindmapOutline(PIRATE, '- ok\n- description: x');
+    expect(bad).toMatchObject({
+      ok: false,
+      reason: expect.stringContaining('"description: x"'),
+    });
+    expect(readMindmapOutline(BASE, ' \n').ok).toBe(false);
+  });
+
+  it('takes mindmap lines as they are when they say so', () => {
+    const src = 'Rum w: Prized\n  Spiced blue';
+    expect(read(PIRATE, src)).toEqual(src.split('\n'));
+    expect(read(BASE, 'The bridge collapsed')).toEqual([
+      'The bridge Collapsed',
+    ]);
   });
 });
