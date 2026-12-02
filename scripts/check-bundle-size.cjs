@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /* eslint-disable */
 /**
- * Bundle-size regression guard (deterministic — gzip level 9, no timing).
+ * Bundle-size regression guard (deterministic — raw bytes, no timing).
  *
- * Sums the gzipped size of every published JavaScript file in the three
+ * Sums the size of every published JavaScript file in the three
  * packages this repo builds — the library's dist/, standalone/dist/ and
  * cli/dist/ (all *.js + *.cjs, excluding the static map-data/ assets) — and
  * fails if the total has grown past the recorded baseline by more than
@@ -20,8 +20,13 @@
  * (diagrammo/diagrammo#1772). measure() refuses a missing directory for the
  * same reason.
  *
- * Deterministic on purpose: gzip size is stable across machines, unlike
- * runtime-timing benches (which flake in CI). This is the 1.0 perf guard.
+ * 🔴 The budget is on RAW bytes, not gzip. Gzip output depends on the zlib
+ * the running Node links: on 2026-12-02 the same tree gzipped to +44 KB on
+ * the Mac (Node 26.7, zlib 1.2.12) and +63 KB on anchor (Node 26.12, zlib
+ * 1.3.2), within 478 raw bytes of each other — so a baseline taken on one
+ * machine refused every landing gated on the other (diagrammo/diagrammo#2608).
+ * Raw size is what the build emits and is the same everywhere. Gzip is still
+ * printed, as information only.
  *
  *   node scripts/check-bundle-size.cjs           # check (CI); exit 1 if over budget
  *   node scripts/check-bundle-size.cjs --update   # rebaseline to current sizes
@@ -40,10 +45,11 @@ const OUT_DIRS = ['dist', 'standalone/dist', 'cli/dist'].map((d) =>
   path.join(repo, d)
 );
 
-// Growth (bytes, gzip) allowed above the baseline before CI fails. ~60 KB
-// absorbs normal churn; a whole chart-type's worth of growth trips it, which
-// is the intended signal to inspect + rebaseline.
-const DEFAULT_BUDGET = 61440;
+// Growth (raw bytes) allowed above the baseline before CI fails. 200 KB raw is
+// the old 60 KB gzip budget at this bundle's ~3.3:1 ratio: it absorbs normal
+// churn, and a whole chart type's worth of growth trips it, which is the
+// intended signal to inspect + rebaseline.
+const DEFAULT_BUDGET_RAW = 204800;
 
 function gzipLen(buf) {
   return zlib.gzipSync(buf, { level: 9 }).length;
@@ -117,16 +123,17 @@ function main() {
       totalGzip: m.gzipTotal,
       totalRaw: m.rawTotal,
       fileCount: m.fileCount,
-      budget: DEFAULT_BUDGET,
+      budgetRaw: DEFAULT_BUDGET_RAW,
       measuredAt: new Date().toISOString().slice(0, 10),
       notes:
-        'Sum of gzip(level 9) over {dist,standalone/dist,cli/dist}/**/*.{js,cjs} except map-data/. ' +
+        'Budget is on totalRaw: bytes over {dist,standalone/dist,cli/dist}/**/*.{js,cjs} except map-data/. ' +
+        'totalGzip (level 9) is information only: it varies with the machine zlib. ' +
         'Regenerate with `pnpm check:size:update` after an intended size change.',
     };
     fs.writeFileSync(baselinePath, JSON.stringify(baseline, null, 2) + '\n');
     console.log(`\nRebaselined → ${path.relative(repo, baselinePath)}`);
     console.log(
-      `  totalGzip=${fmt(m.gzipTotal)} budget=${fmt(DEFAULT_BUDGET)}`
+      `  totalRaw=${fmt(m.rawTotal)} budgetRaw=${fmt(DEFAULT_BUDGET_RAW)}`
     );
     return;
   }
@@ -139,16 +146,16 @@ function main() {
     process.exit(1);
   }
   const baseline = JSON.parse(fs.readFileSync(baselinePath, 'utf8'));
-  const budget = baseline.budget ?? DEFAULT_BUDGET;
-  const delta = m.gzipTotal - baseline.totalGzip;
+  const budget = baseline.budgetRaw ?? DEFAULT_BUDGET_RAW;
+  const delta = m.rawTotal - baseline.totalRaw;
 
   console.log(
-    `\nBaseline gzip ${fmt(baseline.totalGzip)} (measured ${
+    `\nBaseline raw ${fmt(baseline.totalRaw)} (measured ${
       baseline.measuredAt ?? '?'
     })`
   );
   console.log(
-    `Delta ${delta >= 0 ? '+' : ''}${fmt(delta)} | budget ${fmt(budget)}`
+    `Delta raw ${delta >= 0 ? '+' : ''}${fmt(delta)} | budget ${fmt(budget)}`
   );
 
   if (delta > budget) {
