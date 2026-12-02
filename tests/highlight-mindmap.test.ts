@@ -1,5 +1,5 @@
-// `highlight` on mindmap (#2041): a name lights that node and its whole
-// subtree; a chain lights exactly its path. Everything else takes the ground.
+// `highlight` on mindmap (#2041): a name lights that node, its whole
+// subtree and its path to the root (#2607); a chain lights exactly its path. Everything else takes the ground.
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { render } from '../src/render';
@@ -59,7 +59,20 @@ describe('highlight on mindmap', () => {
     expect(lit['Scope']![0]).toBe(ground.groundFill);
     expect(lit['Scope']![1]).toBe(ground.groundText);
     expect(lit['Core']![0]).toBe(ground.groundFill);
-    expect(lit['Plan']![0]).toBe(ground.groundFill);
+    expect(lit['Plan']).toEqual(plain['Plan']);
+  });
+
+  it('a deep name lights its path to the root, not its uncles', async () => {
+    const plain = nodes(await draw(SRC));
+    const host = await draw(`${SRC}\nhighlight Load testing`);
+    const lit = nodes(host);
+    expect(lit['Load testing']).toEqual(plain['Load testing']);
+    expect(lit['Readiness']).toEqual(plain['Readiness']);
+    expect(lit['Plan']).toEqual(plain['Plan']);
+    expect(lit['Rollback']![0]).toBe(ground.groundFill);
+    expect(lit['Scope']![0]).toBe(ground.groundFill);
+    const e = edges(host);
+    expect(e.filter((s) => s !== ground.groundStroke)).toHaveLength(2);
   });
 
   it('a branch keeps its own edges and recedes the others', async () => {

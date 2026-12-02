@@ -63,8 +63,9 @@ export interface MindmapHighlight {
 }
 
 /**
- * Resolves the map's `highlight` over the tree. A plain name lights the node
- * and its whole subtree; a chain lights exactly its path. Names are labels or
+ * Resolves the map's `highlight` over the tree. A plain name lights the node,
+ * its whole subtree and its path up to the root (#2607); a chain lights
+ * exactly its path. Names are labels or
  * ids; edges run parent to child.
  */
 export function resolveMindmapHighlight(
@@ -74,6 +75,7 @@ export function resolveMindmapHighlight(
   const names: string[] = [];
   const edges: { from: string; to: string }[] = [];
   const keys: string[] = [];
+  const parentOf = new Map<MindmapNode, MindmapNode>();
   const add = (n: MindmapNode) => {
     for (const nm of [n.label, n.id]) {
       if (!byName.has(nm)) {
@@ -85,6 +87,7 @@ export function resolveMindmapHighlight(
   const walk = (n: MindmapNode) => {
     add(n);
     for (const c of n.children) {
+      parentOf.set(c, n);
       for (const f of [n.label, n.id])
         for (const t of [c.label, c.id]) {
           edges.push({ from: f, to: t });
@@ -102,7 +105,10 @@ export function resolveMindmapHighlight(
     };
     for (const h of hits) {
       const n = byName.get(h);
-      if (n) down(n);
+      if (!n) continue;
+      down(n);
+      for (let p = parentOf.get(n); p; p = parentOf.get(p))
+        out.push(p.label, p.id);
     }
     return out;
   };
