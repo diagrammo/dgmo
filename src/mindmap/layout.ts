@@ -24,6 +24,7 @@ import { resolveTagColor, injectDefaultTagMetadata } from '../utils/tag-groups';
 import { computeNodeText, naturalNodeWidth } from './text-wrap';
 import { isTitleRoot } from './title-root';
 import { ScaleContext } from '../utils/scaling';
+import { resolveColor } from '../colors';
 
 // ============================================================
 // Constants
@@ -72,6 +73,11 @@ interface ScaledConstants {
    * is the text's own height, not a card's.
    */
   bareLeaves: ReadonlySet<string>;
+  /**
+   * Each node's trailing colour word in the palette's hue, by node id
+   * (#2579): the word wins over the active tag group's colour.
+   */
+  wordColors: ReadonlyMap<string, string>;
 }
 
 // ============================================================
@@ -101,7 +107,7 @@ interface PositionedNode {
 
 export function layoutMindmap(
   parsed: ParsedMindmap,
-  _palette: PaletteColors,
+  palette: PaletteColors,
   options?: {
     interactive?: boolean;
     hiddenCounts?: Map<string, number>;
@@ -150,6 +156,7 @@ export function layoutMindmap(
     margin: ctx.aesthetic(MARGIN),
     multiRootGap: ctx.aesthetic(MULTI_ROOT_GAP),
     bareLeaves: new Set<string>(),
+    wordColors: new Map<string, string>(),
   };
 
   populateDepthCache(roots);
@@ -176,6 +183,12 @@ export function layoutMindmap(
   };
   collectAll(roots);
   injectDefaultTagMetadata(allNodes, parsed.tagGroups);
+  const wordColors = sc.wordColors as Map<string, string>;
+  for (const n of allNodes) {
+    const word = n.metadata['color'];
+    const hex = word === undefined ? null : resolveColor(word, palette);
+    if (hex) wordColors.set(n.id, hex);
+  }
 
   const tagGroups = parsed.tagGroups;
   const layoutRoot =
@@ -719,7 +732,8 @@ function layoutRadial(
       { angle: p.angle, radius: p.radius },
       hiddenCounts,
       tagGroups,
-      activeTagGroup
+      activeTagGroup,
+      sc.wordColors.get(p.node.id)
     )
   );
   const edges: MindmapLayoutEdge[] = lines.map((l) => ({
@@ -1010,11 +1024,13 @@ function computeSubtreeHeightS(
 
 function resolveNodeColor(
   node: MindmapNode,
+  wordColor: string | undefined,
   tagGroups: readonly TagGroup[],
   activeGroupName: string | null
 ): string | undefined {
-  // Explicit inline (color) always wins
+  // Explicit inline (color) always wins, then the trailing colour word.
   if (node.color) return node.color;
+  if (wordColor) return wordColor;
   return resolveTagColor(node.metadata, [...tagGroups], activeGroupName);
 }
 
@@ -1025,9 +1041,15 @@ function toLayoutNode(
   polar: { angle: number; radius: number },
   hiddenCounts: Map<string, number>,
   tagGroups: readonly TagGroup[],
-  activeTagGroup: string | null
+  activeTagGroup: string | null,
+  wordColor: string | undefined
 ): MindmapLayoutNode {
-  const resolvedColor = resolveNodeColor(node, tagGroups, activeTagGroup);
+  const resolvedColor = resolveNodeColor(
+    node,
+    wordColor,
+    tagGroups,
+    activeTagGroup
+  );
   const hiddenCount = hiddenCounts.get(node.id);
   return {
     id: node.id,
@@ -1094,7 +1116,8 @@ function finalizeS(
         { angle: 0, radius: 0 },
         hiddenCounts,
         tagGroups,
-        activeTagGroup
+        activeTagGroup,
+        sc.wordColors.get(p.node.id)
       )
     );
   }

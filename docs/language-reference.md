@@ -4319,7 +4319,7 @@ Nice-to-haves p: Low collapsed
 
 ### Node color
 
-Color comes from **tag groups** (§1.3 of the spec), not from a trailing color token on the node label. Declare a tag, then reference it via its alias in same-line metadata:
+Color comes from **tag groups** (§1.3 of the spec). Declare a tag, then reference it via its alias in same-line metadata. A trailing color word on a node (`Ship MVP blue`) colours that node alone and wins over its tag (spec §17.7A). In the preview legend, a colour that no tag value names shows faint and unnamed, as on the whiteboard. With no `tag` block, this happens only when two or more colours are in use:
 
 ```
 mindmap Roadmap

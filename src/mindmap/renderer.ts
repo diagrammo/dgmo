@@ -22,7 +22,7 @@ import {
   shapeFill,
   themeBaseBg,
 } from '../palettes/color-utils';
-import type { ParsedMindmap } from './types';
+import type { MindmapNode, ParsedMindmap } from './types';
 import type { MindmapLayoutResult } from './types';
 import { parseMindmap, resolveMindmapHighlight } from './parser';
 import { storyGround } from '../utils/emphasis';
@@ -40,7 +40,9 @@ import type {
   ControlsGroupToggle,
   LegendCallbacks,
   LegendConfig,
+  LegendGroupData,
 } from '../utils/legend-types';
+import { CATEGORICAL_COLOR_ORDER, resolveColor } from '../colors';
 import { LEGEND_GROUP_GAP } from '../utils/legend-constants';
 import {
   getMaxLegendReservedHeight,
@@ -146,6 +148,51 @@ function depthColor(depth: number, palette: PaletteColors): string {
   return palette.colors.gray;
 }
 
+/** A legend entry's opacity while its colour has no name, as the whiteboard's. */
+const LEGEND_FAINT_OPACITY = 0.4;
+/** The group a map with no `tag` block shows its colours under (the whiteboard's). */
+const LEGEND_DEFAULT_GROUP = 'Meaning';
+
+/**
+ * The hues the map's colour words draw that no entry of the active `tag`
+ * group names (#2579), each once: `CATEGORICAL_COLOR_ORDER` first, then in
+ * order of first use. The legend shows them faint and unnamed, as the
+ * whiteboard's does, so the canvas can name them. A map with `tag` groups but
+ * none active, and depth colours, which draw no colour word, have none.
+ */
+function unnamedColors(
+  parsed: ParsedMindmap,
+  palette: PaletteColors,
+  activeGroup: string | null
+): string[] {
+  const group =
+    activeGroup === null
+      ? undefined
+      : parsed.tagGroups.find(
+          (g) => tagAttrKey(g.name) === tagAttrKey(activeGroup)
+        );
+  if (parsed.tagGroups.length > 0 && !group) return [];
+  const named = new Set(group?.entries.map((e) => e.color) ?? []);
+  const words: string[] = [];
+  const walk = (n: MindmapNode): void => {
+    const word = n.metadata['color'];
+    if (word) words.push(word.toLowerCase());
+    n.children.forEach(walk);
+  };
+  parsed.roots.forEach(walk);
+  const order: readonly string[] = CATEGORICAL_COLOR_ORDER;
+  const rank = (w: string): number => {
+    const i = order.indexOf(w);
+    return i === -1 ? order.length : i;
+  };
+  const hues: string[] = [];
+  for (const word of [...new Set(words)].sort((a, b) => rank(a) - rank(b))) {
+    const hex = resolveColor(word, palette);
+    if (hex && !named.has(hex) && !hues.includes(hex)) hues.push(hex);
+  }
+  return hues;
+}
+
 // ============================================================
 // Main renderer
 // ============================================================
@@ -214,14 +261,44 @@ export function renderMindmap(
   // controls-only legend (no tag groups) has nothing left to render.
   const hasControls =
     !!options?.onToggleColorByDepth || !!options?.onToggleDescriptions;
+  // The legend's active group: the one the nodes are coloured by.
+  const tagActive = options?.colorByDepth
+    ? null
+    : activeTagGroup !== undefined
+      ? activeTagGroup
+      : (parsed.options['active-tag'] ?? null);
+  // Colour words no `tag` entry names join the legend faint (#2579). With no
+  // `tag` block they stand under `Meaning`, two or more or nothing, as on the
+  // whiteboard; with one, beside the active group's values.
+  const unnamed = options?.colorByDepth
+    ? []
+    : unnamedColors(parsed, palette, tagActive);
+  const unnamedOnly = parsed.tagGroups.length === 0 && unnamed.length >= 2;
+  const unnamedEntries = unnamed.map((color) => ({ value: '', color }));
+  const legendSource: LegendGroupData[] = unnamedOnly
+    ? [{ name: LEGEND_DEFAULT_GROUP, entries: unnamedEntries }]
+    : parsed.tagGroups.map((tg) => ({
+        name: tg.name,
+        ...(tg.alias !== undefined && { alias: tg.alias }),
+        entries: [
+          ...tg.entries.map((e) => ({ value: e.value, color: e.color })),
+          ...(tagActive !== null &&
+          tagAttrKey(tg.name) === tagAttrKey(tagActive)
+            ? unnamedEntries
+            : []),
+        ],
+      }));
+  const legendActive = unnamedOnly ? LEGEND_DEFAULT_GROUP : tagActive;
   const hasLegend =
-    (parsed.tagGroups.length > 0 || (hasControls && !appHosted)) &&
+    (parsed.tagGroups.length > 0 ||
+      unnamedOnly ||
+      (hasControls && !appHosted)) &&
     !legendSuppressed(parsed.options);
   const fixedLegend = !isExport && hasLegend;
   const legendReserve = fixedLegend
     ? getMaxLegendReservedHeight(
         {
-          groups: parsed.tagGroups,
+          groups: legendSource,
           position: { placement: 'top-center', titleRelation: 'below-title' },
           mode: 'preview',
         },
@@ -241,14 +318,16 @@ export function renderMindmap(
     inlineRequested && fixedLegend
       ? getLegendExtent(
           {
-            groups: parsed.tagGroups,
+            groups: legendSource,
             position: {
               placement: 'top-center',
               titleRelation: 'inline-with-title',
             },
             mode: isExport ? 'export' : 'preview',
           },
-          { activeGroup: activeTagGroup ?? null },
+          {
+            activeGroup: unnamedOnly ? legendActive : (activeTagGroup ?? null),
+          },
           containerWidth
         )
       : { width: 0, height: 0 };
@@ -458,14 +537,14 @@ export function renderMindmap(
       toggles.length > 0 ? { toggles } : undefined;
 
     const legendConfig: LegendConfig = {
-      groups: parsed.tagGroups.map((tg) => {
-        const used = usedValues.get(tagAttrKey(tg.name));
+      groups: legendSource.map((g) => {
+        const used = usedValues.get(tagAttrKey(g.name));
         return {
-          name: tg.name,
-          ...(tg.alias !== undefined && { alias: tg.alias }),
-          entries: tg.entries
-            .filter((e) => used?.has(e.value.toLowerCase()))
-            .map((e) => ({ value: e.value, color: e.color })),
+          ...g,
+          // An unnamed colour ('') is drawn by a colour word, so it is in use.
+          entries: g.entries.filter(
+            (e) => e.value === '' || used?.has(e.value.toLowerCase())
+          ),
         };
       }),
       position: {
@@ -504,17 +583,21 @@ export function renderMindmap(
       palette: legendPalette,
       isDark,
       width: containerWidth,
-      activeGroup: options?.colorByDepth
-        ? null
-        : activeTagGroup !== undefined
-          ? activeTagGroup
-          : (parsed.options['active-tag'] ?? null),
+      activeGroup: legendActive,
       hiddenAttributes: new Set(),
       ...(options?.controlsExpanded !== undefined && {
         controlsExpanded: options.controlsExpanded,
       }),
       callbacks: legendCallbacks,
     });
+    // Faint until named, as the whiteboard's: the whole legend when no colour
+    // has a name yet, else each unnamed entry.
+    if (unnamedOnly) legendG.attr('opacity', LEGEND_FAINT_OPACITY);
+    else {
+      legendG
+        .selectAll('[data-legend-entry=""]')
+        .attr('opacity', LEGEND_FAINT_OPACITY);
+    }
   }
 
   // Story view (#2041): a `highlight` recedes everything not lit to the ground.
