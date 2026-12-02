@@ -236,6 +236,14 @@ export function renderMindmap(
     /** When 'app', controls (Descriptions / Depth Colors) are hosted by the app
      *  overlay strip — inline gear suppressed, controls row + anchor reserved. */
     controlsHost?: 'app' | 'inline';
+    /** What each legend entry shows in place of its value while the app's
+     *  name fields are open, so the legend is laid out around the drafts
+     *  (diagrammo#2629). `value` is `''` for an unnamed colour; `color` is
+     *  the entry's drawn colour. `undefined` keeps the value. */
+    legendLabel?: (entry: {
+      readonly value: string;
+      readonly color: string;
+    }) => string | undefined;
   }
 ): void {
   const isExport = !!exportDims;
@@ -275,7 +283,13 @@ export function renderMindmap(
     : unnamedColors(parsed, palette, tagActive);
   const unnamedOnly = parsed.tagGroups.length === 0 && unnamed.length >= 2;
   const unnamedEntries = unnamed.map((color) => ({ value: '', color }));
-  const legendSource: LegendGroupData[] = unnamedOnly
+  const labelled = <E extends { value: string; color: string }>(
+    e: E
+  ): E & { label?: string } => {
+    const label = options?.legendLabel?.(e);
+    return label === undefined ? e : { ...e, label };
+  };
+  const rawLegendSource: LegendGroupData[] = unnamedOnly
     ? [{ name: LEGEND_DEFAULT_GROUP, entries: unnamedEntries }]
     : parsed.tagGroups.map((tg) => ({
         name: tg.name,
@@ -288,6 +302,12 @@ export function renderMindmap(
             : []),
         ],
       }));
+  const legendSource: LegendGroupData[] = options?.legendLabel
+    ? rawLegendSource.map((g) => ({
+        ...g,
+        entries: g.entries.map(labelled),
+      }))
+    : rawLegendSource;
   const legendActive = unnamedOnly ? LEGEND_DEFAULT_GROUP : tagActive;
   const hasLegend =
     (parsed.tagGroups.length > 0 ||

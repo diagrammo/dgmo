@@ -901,6 +901,10 @@ interface LegendGroupData {
         /** The swatch shows the series' mark (#1852): a bar chip or a line
          *  stroke, in a chart that mixes the two. Absent ⇒ a dot. */
         readonly mark?: 'bar' | 'line';
+        /** What the entry shows and is laid out by, in place of `value`, which
+         *  stays its identity (`data-series-name`). The app's legend name fields
+         *  lay the legend out around what is being typed (diagrammo#2629). */
+        readonly label?: string;
     }>;
     /** Continuous (choropleth) groups carry a gradient ramp instead of discrete
      *  entries — its active capsule renders `min ▭gradient▭ max` rather than dots.
@@ -1004,6 +1008,8 @@ interface LegendEntryLayout {
     dotCy: number;
     textX: number;
     textY: number;
+    /** The entry's `label`, when it shows one in place of its value. */
+    label?: string;
     displayValue?: string;
     /** Full entry advance width (dot + gap + text + trail). Consumers draw a
      *  transparent hit-rect of this width so the whole pill is hoverable, not
@@ -5348,6 +5354,14 @@ declare function renderMindmap(container: HTMLDivElement, parsed: ParsedMindmap,
     /** When 'app', controls (Descriptions / Depth Colors) are hosted by the app
      *  overlay strip — inline gear suppressed, controls row + anchor reserved. */
     controlsHost?: 'app' | 'inline';
+    /** What each legend entry shows in place of its value while the app's
+     *  name fields are open, so the legend is laid out around the drafts
+     *  (diagrammo#2629). `value` is `''` for an unnamed colour; `color` is
+     *  the entry's drawn colour. `undefined` keeps the value. */
+    legendLabel?: (entry: {
+        readonly value: string;
+        readonly color: string;
+    }) => string | undefined;
 }): void;
 declare function renderMindmapForExport(content: string, theme: 'light' | 'dark' | 'transparent', palette: PaletteColors): string;
 

@@ -165,15 +165,21 @@ function fitPill(
 const entryTextRoom = (rowW: number): number =>
   rowW - (LEGEND_DOT_R * 2 + LEGEND_ENTRY_DOT_GAP + LEGEND_ENTRY_TRAIL);
 
+/** What an entry shows: its `label`, else its value. */
+const shownText = (e: {
+  readonly value: string;
+  readonly label?: string;
+}): string => e.label ?? e.value;
+
 function entriesWidth(
-  entries: ReadonlyArray<{ readonly value: string }>
+  entries: ReadonlyArray<{ readonly value: string; readonly label?: string }>
 ): number {
   let w = 0;
   for (const e of entries) {
     w +=
       LEGEND_DOT_R * 2 +
       LEGEND_ENTRY_DOT_GAP +
-      measureLegendText(e.value, LEGEND_ENTRY_FONT_SIZE) +
+      measureLegendText(shownText(e), LEGEND_ENTRY_FONT_SIZE) +
       LEGEND_ENTRY_TRAIL;
   }
   return w;
@@ -215,7 +221,7 @@ function controlWidth(control: LegendControl): number {
 
 function capsuleWidth(
   name: string,
-  entries: ReadonlyArray<{ readonly value: string }>,
+  entries: ReadonlyArray<{ readonly value: string; readonly label?: string }>,
   containerWidth: number,
   addonWidth = 0,
   trailWidth = 0
@@ -261,7 +267,7 @@ function capsuleWidth(
   let visible = 0;
 
   for (let i = 0; i < entries.length; i++) {
-    let ew2 = entryWidth(entries[i]!.value);
+    let ew2 = entryWidth(shownText(entries[i]!));
     const availW = rowWidth - rowX;
     if (ew2 > availW && i > 0) {
       row++;
@@ -653,12 +659,12 @@ function buildStaticKeyLayout(
   let row = 0;
   let widest = start;
   for (const entry of group.entries) {
-    let ew = entryWidth(entry.value);
+    let ew = entryWidth(shownText(entry));
     // A label wider than a whole row is cut with … to the row (#2421).
     let displayValue: string | undefined;
     if (ew > containerWidth - start + 0.5) {
       displayValue = truncateLegendText(
-        entry.value,
+        shownText(entry),
         LEGEND_ENTRY_FONT_SIZE,
         Math.max(0, entryTextRoom(containerWidth - start))
       );
@@ -674,6 +680,7 @@ function buildStaticKeyLayout(
       value: entry.value,
       color: entry.color,
       ...(entry.mark && { mark: entry.mark }),
+      ...(entry.label !== undefined && { label: entry.label }),
       x: rowX,
       y: ey,
       width: ew,
@@ -748,7 +755,7 @@ function buildCapsuleLayout(
 
   for (let i = 0; i < info.visibleEntries; i++) {
     const entry = group.entries[i]!;
-    let ew = entryWidth(entry.value);
+    let ew = entryWidth(shownText(entry));
 
     if (info.entryRows > 1 && rowX + ew > maxRowW && rowX > ex && i > 0) {
       currentRow++;
@@ -762,7 +769,7 @@ function buildCapsuleLayout(
       const textAvail = entryTextRoom(availW);
       if (textAvail > 0) {
         displayValue = truncateLegendText(
-          entry.value,
+          shownText(entry),
           LEGEND_ENTRY_FONT_SIZE,
           textAvail
         );
@@ -783,6 +790,7 @@ function buildCapsuleLayout(
       value: entry.value,
       color: entry.color,
       ...(entry.mark && { mark: entry.mark }),
+      ...(entry.label !== undefined && { label: entry.label }),
       x: rowX,
       y: ey,
       width: ew,

@@ -108,10 +108,10 @@ function emitEntries(
   const out: string[] = [];
   const cursor = interactive ? ' style="cursor:pointer"' : '';
   for (const entry of capsule.entries) {
-    const label = entry.displayValue ?? entry.value;
+    const label = entry.displayValue ?? entry.label ?? entry.value;
     const full =
       entry.displayValue !== undefined
-        ? ` ${FULL_TEXT_ATTR}="${esc(entry.value)}"`
+        ? ` ${FULL_TEXT_ATTR}="${esc(entry.label ?? entry.value)}"`
         : '';
     // Transparent hit-rect spanning the whole entry so hover/click land on the
     // full pill area, not only the dot/text glyphs (legend-hover emphasis in

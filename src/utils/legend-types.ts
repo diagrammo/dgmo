@@ -83,6 +83,10 @@ export interface LegendGroupData {
     /** The swatch shows the series' mark (#1852): a bar chip or a line
      *  stroke, in a chart that mixes the two. Absent ⇒ a dot. */
     readonly mark?: 'bar' | 'line';
+    /** What the entry shows and is laid out by, in place of `value`, which
+     *  stays its identity (`data-series-name`). The app's legend name fields
+     *  lay the legend out around what is being typed (diagrammo#2629). */
+    readonly label?: string;
   }>;
   /** Continuous (choropleth) groups carry a gradient ramp instead of discrete
    *  entries — its active capsule renders `min ▭gradient▭ max` rather than dots.
@@ -195,6 +199,8 @@ export interface LegendEntryLayout {
   dotCy: number;
   textX: number;
   textY: number;
+  /** The entry's `label`, when it shows one in place of its value. */
+  label?: string;
   displayValue?: string;
   /** Full entry advance width (dot + gap + text + trail). Consumers draw a
    *  transparent hit-rect of this width so the whole pill is hoverable, not

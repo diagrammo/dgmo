@@ -567,9 +567,9 @@ function renderEntries(
       .attr('font-family', FONT_FAMILY)
       .attr(
         FULL_TEXT_ATTR,
-        entry.displayValue !== undefined ? entry.value : null
+        entry.displayValue !== undefined ? (entry.label ?? entry.value) : null
       )
-      .text(entry.displayValue ?? entry.value);
+      .text(entry.displayValue ?? entry.label ?? entry.value);
 
     // Entry hover callback for chart-level highlighting
     if (callbacks?.onEntryHover) {
