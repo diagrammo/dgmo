@@ -206,6 +206,9 @@ step_spelling()     { receipt_run pnpm check:spelling; }
 step_circular()     { receipt_run pnpm check:circular; }
 step_dep_ranges()   { receipt_run pnpm check:dep-ranges; }
 step_legacy_alias() { receipt_run bash scripts/lint-no-legacy-alias.sh; }
+# TIPS drift from dgmo-content's registry.guidance reached main twice through dgmo commits and
+# refused every dgmo-content push after it (#1628, #2541). .githooks/tips-sync-check.sh says why.
+step_tips_sync()    { receipt_run bash .githooks/tips-sync-check.sh "$PWD"; }
 step_typecheck()    { receipt_run pnpm typecheck; }
 step_lint()         { receipt_run pnpm lint; }
 # The three after the build need dist/, which only the build produces, so the build is skipped
@@ -280,7 +283,7 @@ run_steps() {
 # stale baseline was the commonest refusal in the landing queue, found last (#2545).
 run_cheap_checks() {
   run_steps install_lock
-  run_steps format hygiene spelling circular dep_ranges legacy_alias typecheck lint
+  run_steps format hygiene spelling circular dep_ranges legacy_alias tips_sync typecheck lint
   run_steps build
   run_steps bundle_size api
 }
