@@ -14,6 +14,12 @@ export interface MindmapNode {
   readonly color?: string;
   readonly collapsed?: boolean;
   /**
+   * `side: left|right` on a branch of the root (#2628): the side it is drawn
+   * on. The layout balances only the branches without one, and never moves
+   * one with a side above or below the root.
+   */
+  readonly side?: 'left' | 'right';
+  /**
    * Set only on a collapsed node of a pruned tree: the leaves its hidden
    * subtree holds. The two-sided split weighs branches by leaf count, and
    * reads this so folding a branch never moves branches between sides (#2544).

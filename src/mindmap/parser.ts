@@ -536,6 +536,19 @@ export function parseMindmap(
     cascadeTagMetadata(result.roots, result.tagGroups);
   }
 
+  // `side` places a branch of the root; anywhere else it does nothing.
+  const warnSide = (nodes: readonly MindmapNode[], depth: number): void => {
+    for (const n of nodes) {
+      if (n.side !== undefined && depth !== 1)
+        pushWarning(
+          n.lineNumber,
+          'side only places a branch of the root; it does nothing here'
+        );
+      warnSide(n.children, depth + 1);
+    }
+  };
+  warnSide(result.roots, 0);
+
   // Check for empty mindmap
   if (result.roots.length === 0 && !result.error) {
     const diag = makeDgmoError(1, 'No nodes found in mindmap');
@@ -640,6 +653,22 @@ function parseNodeLine(
     delete metadata['collapsed'];
   }
 
+  // `side: left|right` pins a branch of the root to one side (#2628).
+  let side: 'left' | 'right' | undefined;
+  if ('side' in metadata) {
+    const v = metadata['side'].trim().toLowerCase();
+    if (v === 'left' || v === 'right') side = v;
+    else
+      diagnostics.push(
+        makeDgmoError(
+          lineNumber,
+          `side is left or right, not "${metadata['side'].trim()}"`,
+          'warning'
+        )
+      );
+    delete metadata['side'];
+  }
+
   return {
     id: `node-${counter}`,
     label,
@@ -649,6 +678,7 @@ function parseNodeLine(
     parentId: null,
     lineNumber,
     ...(collapsed !== undefined && { collapsed }),
+    ...(side !== undefined && { side }),
   };
 }
 

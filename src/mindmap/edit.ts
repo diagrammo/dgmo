@@ -14,12 +14,15 @@
 // `MAX_MINDMAP_NODES` — it refuses with a reason and leaves the text alone, so
 // a host never writes a file that parses to something else.
 //
-// Layout is never written: the two-sided layout places every node. The forms
+// Layout is written in one place only: a branch of the root dropped on a
+// side gets `side: left|right` (#2628), and so does any branch the drop would
+// otherwise move. Everything else the two-sided layout places. The forms
 // written are the ones the language already has — child lines, a trailing
 // colour word (§1.5), `key: value` tag metadata (§1.4), the `tag` block.
 
 import { RECOGNIZED_COLOR_NAMES } from '../colors';
 import { measureIndent } from '../utils/parsing';
+import { placeMindmapBranches } from './layout';
 import { MAX_MINDMAP_DEPTH, MAX_MINDMAP_NODES } from './limits';
 import { parseMindmap } from './parser';
 import { isTitleRoot } from './title-root';
@@ -547,6 +550,78 @@ export function setMindmapNodeColor(
     (n) => (n.metadata['color'] ?? null) === color,
     'The colour would not read back as written.'
   );
+}
+
+/**
+ * Place a branch of the root on one side (`side: left|right`, #2628), or
+ * let the layout choose again with `null`.
+ */
+export function setMindmapNodeSide(
+  text: string,
+  line: number,
+  side: 'left' | 'right' | null
+): MindmapEditResult {
+  const parsed = parse(text);
+  const at = locate(parsed, line);
+  if (!at) return fail(`No node on line ${line}.`);
+  const lines = text.split('\n');
+  const parts = splitNodeLine(lines[line - 1] ?? '', at.node.label);
+  if (!parts) return fail('The label could not be found on its line.');
+  const meta = setMeta(parts.meta, ['side'], 'side', side);
+  lines[line - 1] = joinNodeLine({ ...parts, meta });
+  return verifyNode(
+    lines.join('\n'),
+    line,
+    (n) => n.label === at.node.label && (n.side ?? null) === side,
+    'The side would not read back as written.'
+  );
+}
+
+/** The branches of the one root a single-root map has, else null. */
+function rootBranches(parsed: ParsedMindmap): readonly MindmapNode[] | null {
+  return parsed.roots.length === 1 ? parsed.roots[0]!.children : null;
+}
+
+/**
+ * Put the branch on `line` of `after` on `side`, and keep every other branch
+ * of the root where it was drawn in `before` (#2628). `after` is `before`
+ * with that branch added or moved in; `beforeLine` is where a moved branch
+ * stood in `before` (null for a new one). A branch the change would send to
+ * the other side is given its old `side`, and only that one, so a drop
+ * never moves anything but what was dropped.
+ */
+export function placeMindmapBranch(
+  before: string,
+  after: string,
+  line: number,
+  side: 'left' | 'right',
+  beforeLine: number | null = null
+): MindmapEditResult {
+  const placed = setMindmapNodeSide(after, line, side);
+  if (!placed.ok) return placed;
+  const old = rootBranches(parse(before));
+  if (!old) return placed;
+  const was = placeMindmapBranches(old);
+  const oldOthers = old.filter((n) => n.lineNumber !== beforeLine);
+  let text = placed.text;
+  // Pinning one branch can move another free one; settle in a few rounds.
+  for (let round = 0; round < oldOthers.length + 1; round++) {
+    const kids = rootBranches(parse(text));
+    if (!kids) return done(text, line);
+    const others = kids.filter((n) => n.lineNumber !== line);
+    if (others.length !== oldOthers.length) return done(text, line);
+    const now = placeMindmapBranches(kids);
+    const moved = others.findIndex((n, i) => {
+      const then = was.get(oldOthers[i]!.id);
+      return (then === 'left' || then === 'right') && now.get(n.id) !== then;
+    });
+    if (moved < 0) return done(text, line);
+    const then = was.get(oldOthers[moved]!.id) as 'left' | 'right';
+    const r = setMindmapNodeSide(text, others[moved]!.lineNumber, then);
+    if (!r.ok) return r;
+    text = r.text;
+  }
+  return done(text, line);
 }
 
 /**

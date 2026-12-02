@@ -350,7 +350,8 @@ function layoutSingleRoot(
 // than a pill and a couple of leaves leave the sides: the earlier one in the
 // source sits above the root, the later one below. Their leaves stand in a
 // row beyond the pill. Which branches qualify is read as if every branch
-// were open, so folding one never moves it (#2544).
+// were open, so folding one never moves it (#2544). A branch with a `side`
+// stays on that side (#2628).
 
 /** Leaves a branch holds, counted as if every folded node were open. */
 function openLeafCount(n: MindmapNode): number {
@@ -381,10 +382,12 @@ function pickSlots(
   sides: MindmapNode[];
 } {
   const none = { above: undefined, below: undefined, sides: [...children] };
-  if (!sc.vertical || children.length < SLOT_MIN_BRANCHES) return none;
+  // Branches with a `side` (#2628) neither take a slot nor count toward one.
+  const free = children.filter((c) => c.side === undefined).length;
+  if (!sc.vertical || free < SLOT_MIN_BRANCHES) return none;
   const picked = children
     .map((node, index) => ({ node, index, leaves: openLeafCount(node) }))
-    .filter((c) => fitsSlot(c.node))
+    .filter((c) => c.node.side === undefined && fitsSlot(c.node))
     .sort((a, b) => a.leaves - b.leaves || a.index - b.index)
     .slice(0, 2)
     .sort((a, b) => a.index - b.index);
@@ -395,6 +398,27 @@ function pickSlots(
     below: picked[1]?.node,
     sides: children.filter((c) => !taken.has(c.id)),
   };
+}
+
+/** Where a first-level branch is drawn around a single root. */
+export type BranchPlacement = 'right' | 'left' | 'above' | 'below';
+
+/**
+ * Where each branch of a single root is drawn, by node id: the same rules
+ * the layout applies (#2628). `vertical` mirrors the layout option.
+ */
+export function placeMindmapBranches(
+  children: readonly MindmapNode[],
+  vertical = true
+): Map<string, BranchPlacement> {
+  const slots = pickSlots(children, { vertical } as ScaledConstants);
+  const { right, left } = balancedSplitS(slots.sides);
+  const out = new Map<string, BranchPlacement>();
+  if (slots.above) out.set(slots.above.id, 'above');
+  if (slots.below) out.set(slots.below.id, 'below');
+  for (const n of right) out.set(n.id, 'right');
+  for (const n of left) out.set(n.id, 'left');
+  return out;
 }
 
 function layoutSlotS(
@@ -1167,13 +1191,34 @@ function finalizeS(
 }
 
 /**
- * Split children into right and left groups, balancing by leaf count.
+ * Split the root's branches into right and left (#2628). A branch with a
+ * `side` goes there; the rest are balanced among themselves exactly as if
+ * the placed ones were not there, so placing a branch never moves another.
  * Preserves source order on each side.
+ */
+function balancedSplitS(children: readonly MindmapNode[]): {
+  right: MindmapNode[];
+  left: MindmapNode[];
+} {
+  const free = balancedSplitFree(children.filter((c) => c.side === undefined));
+  const right = new Set(free.right);
+  return {
+    right: children.filter((c) => c.side === 'right' || right.has(c)),
+    left: children.filter(
+      (c) => c.side === 'left' || (c.side === undefined && !right.has(c))
+    ),
+  };
+}
+
+/**
+ * Split children into right and left groups, balancing by leaf count.
+ * Preserves source order on each side. Branches with a `side` are not
+ * passed in: see `balancedSplitS`.
  *
  * Leaves are counted as if every branch were open: a folded branch keeps its
  * weight, so folding never moves branches between sides (#2544).
  */
-function balancedSplitS(children: readonly MindmapNode[]): {
+function balancedSplitFree(children: readonly MindmapNode[]): {
   right: MindmapNode[];
   left: MindmapNode[];
 } {

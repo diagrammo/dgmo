@@ -634,9 +634,11 @@ export {
   insertMindmapChild,
   insertMindmapSibling,
   moveMindmapNode,
+  placeMindmapBranch,
   renameMindmapNode,
   renameMindmapTagValue,
   setMindmapNodeColor,
+  setMindmapNodeSide,
   setMindmapNodeTag,
 } from './mindmap/edit';
 export type { MindmapEditResult, MindmapMoveTarget } from './mindmap/edit';

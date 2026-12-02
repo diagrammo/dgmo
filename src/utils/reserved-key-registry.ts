@@ -238,6 +238,7 @@ export const MINDMAP_REGISTRY: ReservedKeyRegistry = staticRegistry([
   'color',
   'description',
   'collapsed',
+  'side',
 ]);
 
 export const TECH_RADAR_REGISTRY: ReservedKeyRegistry = staticRegistry([
