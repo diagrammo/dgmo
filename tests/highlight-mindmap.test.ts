@@ -4,7 +4,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { render } from '../src/render';
 import { parseDgmo } from '../src/dgmo-router';
-import { parseMindmap } from '../src/mindmap/parser';
+import { parseMindmap, resolveMindmapHighlight } from '../src/mindmap/parser';
 import { getPalette } from '../src/palettes';
 import { storyGround } from '../src/utils/emphasis';
 
@@ -124,5 +124,46 @@ describe('highlight on mindmap', () => {
       parseDgmo(src).diagnostics.filter((d) => d.severity === 'warning')
     ).toEqual([]);
     expect((await draw(src)).innerHTML).toContain(ground.groundFill);
+  });
+});
+
+describe('a chain names one node among several with its label (#2612)', () => {
+  const DUP = `mindmap Booty
+
+Treasure
+  Foo Bar
+    Baz
+  Gems
+Foo Bar
+  Qux`;
+  const lit = (h: string) => {
+    const p = parseMindmap(`${DUP}\nhighlight ${h}`);
+    const r = resolveMindmapHighlight(p);
+    const labelOf = new Map<string, string>();
+    const at = new Map<string, number>();
+    const walk = (n: (typeof p.roots)[number]) => {
+      labelOf.set(n.id, `${n.label}@${n.lineNumber}`);
+      at.set(n.id, n.lineNumber);
+      n.children.forEach(walk);
+    };
+    p.roots.forEach(walk);
+    return [...r.litIds].map((id) => labelOf.get(id)).sort();
+  };
+
+  it('a plain repeated name still takes the first', () => {
+    expect(lit('Foo Bar')).toContain('Foo Bar@4');
+    expect(lit('Foo Bar')).not.toContain('Foo Bar@7');
+  });
+
+  it('a chain from the title lights the top-level one, its subtree and path', () => {
+    expect(lit('Booty -> Foo Bar')).toEqual(
+      ['Booty@1', 'Foo Bar@7', 'Qux@8'].sort()
+    );
+  });
+
+  it('a chain through Treasure lights that one and its subtree', () => {
+    expect(lit('Treasure -> Foo Bar')).toEqual(
+      ['Baz@5', 'Booty@1', 'Foo Bar@4', 'Treasure@3'].sort()
+    );
   });
 });

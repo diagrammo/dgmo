@@ -42,6 +42,7 @@ import { markTitleRoot } from './title-root';
 import { MAX_MINDMAP_DEPTH, MAX_MINDMAP_NODES, MINDMAP_DX } from './limits';
 import {
   parseEmphasisDirective,
+  parseHighlightChain,
   resolveHighlightPaths,
   highlightPathWarnings,
 } from '../utils/emphasis';
@@ -64,9 +65,11 @@ export interface MindmapHighlight {
 
 /**
  * Resolves the map's `highlight` over the tree. A plain name lights the node,
- * its whole subtree and its path up to the root (#2607); a chain lights
- * exactly its path. Names are labels or
- * ids; edges run parent to child.
+ * its whole subtree and its path up to the root (#2607). A chain lights its
+ * path, and the node it ends on lights as a plain name would — so a chain
+ * names one node among several with the same label (`Treasure -> Foo Bar`),
+ * which is how Spotlight writes a click on such a node (#2612). Names are
+ * labels or ids; edges run parent to child.
  */
 export function resolveMindmapHighlight(
   parsed: Pick<ParsedMindmap, 'roots' | 'emphasis'>
@@ -96,7 +99,16 @@ export function resolveMindmapHighlight(
       walk(c);
     }
   };
+  // Parallel to `edges` and `keys`: the two nodes each edge joins.
+  const pairs: { parent: MindmapNode; child: MindmapNode }[] = [];
+  const walkPairs = (n: MindmapNode) => {
+    for (const c of n.children) {
+      for (let k = 0; k < 4; k++) pairs.push({ parent: n, child: c });
+      walkPairs(c);
+    }
+  };
   parsed.roots.forEach(walk);
+  parsed.roots.forEach(walkPairs);
   const expand = (hits: ReadonlySet<string>): string[] => {
     const out: string[] = [];
     const down = (n: MindmapNode) => {
@@ -122,11 +134,59 @@ export function resolveMindmapHighlight(
   const litIds = new Set<string>();
   const litEdges = new Set<string>();
   if (paths.active) {
+    // Nodes a chain passes through are lit by its edges, which know the
+    // node; by name they would resolve to the first node with that label.
+    const chainNames = new Set<string>();
+    const ends: { from: string; to: string }[] = [];
+    const links: { from: string; to: string }[] = [];
+    const norm = (t: string) => t.trim().toLowerCase().replace(/\s+/g, ' ');
+    for (const item of parsed.emphasis?.kind === 'highlight'
+      ? parsed.emphasis.names
+      : []) {
+      const chain = parseHighlightChain(item);
+      if (!chain) continue;
+      chain.nodes.forEach((nm) => chainNames.add(norm(nm)));
+      for (const l of chain.links)
+        links.push({ from: norm(l.from), to: norm(l.to) });
+      const last = chain.links[chain.links.length - 1]!;
+      ends.push({ from: norm(last.from), to: norm(last.to) });
+    }
     for (const nm of paths.litNodes) {
+      if (chainNames.has(norm(nm))) continue;
       const n = byName.get(nm);
       if (n) litIds.add(n.id);
     }
-    for (const i of paths.litEdges) litEdges.add(keys[i]!);
+    for (const i of paths.litEdges) {
+      litEdges.add(keys[i]!);
+      const pair = pairs[i]!;
+      const e = edges[i]!;
+      const on = (x: { from: string; to: string }) =>
+        x.from === norm(e.from) && x.to === norm(e.to);
+      // Only a chain's own links light their ends; a link lit because both
+      // its names are lit may join a different node with the same name.
+      if (!links.some(on)) continue;
+      litIds.add(pair.parent.id);
+      litIds.add(pair.child.id);
+      // The chain's last node lights its subtree, as a plain name does.
+      if (ends.some(on)) {
+        const down = (n: MindmapNode) => {
+          litIds.add(n.id);
+          for (const c of n.children) {
+            litEdges.add(`${n.id}>${c.id}`);
+            down(c);
+          }
+        };
+        down(pair.child);
+        for (
+          let c = pair.parent, p = parentOf.get(c);
+          p;
+          c = p, p = parentOf.get(p)
+        ) {
+          litIds.add(p.id);
+          litEdges.add(`${p.id}>${c.id}`);
+        }
+      }
+    }
   }
   return { paths, litIds, litEdges };
 }
