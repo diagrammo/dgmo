@@ -494,7 +494,10 @@ export function renderMindmap(
       );
   const scaledHeight = renderLayout.height * fitScale;
 
-  const offsetX = centreOnRoot(renderLayout, fitScale, availWidth);
+  // An export is trimmed to its drawing, so only the screen centres the root.
+  const offsetX = isExport
+    ? Math.max(0, (availWidth - renderLayout.width * fitScale) / 2)
+    : centreOnRoot(renderLayout, fitScale, availWidth);
   const offsetY =
     DIAGRAM_PADDING +
     (header.inline ? 0 : legendReserve) +
