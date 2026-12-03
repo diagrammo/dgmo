@@ -2,6 +2,9 @@ import { describe, it, expect } from 'vitest';
 import {
   copyMindmapSubtree,
   deleteMindmapNode,
+  deleteMindmapNodeKeepChildren,
+  insertMindmapParent,
+  insertMindmapSiblingAbove,
   insertMindmapChild,
   insertMindmapSibling,
   insertMindmapSubtree,
@@ -222,6 +225,197 @@ describe('deleteMindmapNode', () => {
 
   it('refuses the title root', () => {
     expect(deleteMindmapNode(BASE, 1).ok).toBe(false);
+  });
+});
+
+describe('insertMindmapSiblingAbove (#2636)', () => {
+  it('adds the previous sibling on the node’s own line', () => {
+    const r = ok(insertMindmapSiblingAbove(BASE, 5, 'Sales'));
+    expect(r.text.split('\n').slice(3, 6)).toEqual([
+      '    Newsletter',
+      '  Sales',
+      '  Product',
+    ]);
+    expect(r.line).toBe(5);
+  });
+
+  it('on the title root adds the first branch', () => {
+    const r = ok(insertMindmapSiblingAbove(BASE, 1, 'Sales'));
+    expect(r.text.split('\n')[1]).toBe('  Sales');
+    expect(r.line).toBe(2);
+    expect(parseMindmap(r.text).roots[0]!.children[0]!.label).toBe('Sales');
+  });
+
+  it('on an empty title adds its first branch', () => {
+    const r = ok(insertMindmapSiblingAbove('mindmap R', 1, 'A'));
+    expect(shape(r.text)).toEqual([{ R: ['A'] }]);
+  });
+
+  it('in a mindmap with no title adds a root above', () => {
+    const text = lines('mindmap', 'One', '  One a', 'Two');
+    const r = ok(insertMindmapSiblingAbove(text, 4, 'Half'));
+    expect(r.text).toBe(lines('mindmap', 'One', '  One a', 'Half', 'Two'));
+  });
+});
+
+describe('insertMindmapParent (#2636)', () => {
+  it('puts a new node between a deep node and its parent', () => {
+    const r = ok(insertMindmapParent(BASE, 6, 'Invites'));
+    expect(r.text.split('\n').slice(4, 8)).toEqual([
+      '  Product',
+      '    Invites',
+      '      Beta invites',
+      '    Pricing page',
+    ]);
+    expect(r.line).toBe(6);
+  });
+
+  it('carries the whole subtree and its descriptions down a level', () => {
+    const text = lines(
+      'mindmap R',
+      '  A',
+      '    description: about A',
+      '    A1',
+      '      A1a',
+      '  B'
+    );
+    const r = ok(insertMindmapParent(text, 2, 'Group'));
+    expect(r.text).toBe(
+      lines(
+        'mindmap R',
+        '  Group',
+        '    A',
+        '      description: about A',
+        '      A1',
+        '        A1a',
+        '  B'
+      )
+    );
+    const a = parseMindmap(r.text).roots[0]!.children[0]!.children[0]!;
+    expect(a.description).toEqual(['about A']);
+  });
+
+  it('hands a root branch’s side to the new branch', () => {
+    const text = lines('mindmap R', '  A side: left', '    A1', '  B');
+    const r = ok(insertMindmapParent(text, 2, 'Group'));
+    expect(r.text).toBe(
+      lines('mindmap R', '  Group side: left', '    A', '      A1', '  B')
+    );
+    expect(parseMindmap(r.text).diagnostics).toEqual([]);
+  });
+
+  it('keeps the node’s colour and tags on the node', () => {
+    const text = lines(
+      'mindmap R',
+      '',
+      'tag Priority as p',
+      '  High red',
+      '',
+      '  A blue p: High, side: right'
+    );
+    const r = ok(insertMindmapParent(text, 6, 'G'));
+    expect(r.text.split('\n').slice(5)).toEqual([
+      '  G side: right',
+      '    A blue p: High',
+    ]);
+  });
+
+  it('in a mindmap with no title makes a new root', () => {
+    const text = lines('mindmap', 'One', '  One a', 'Two');
+    const r = ok(insertMindmapParent(text, 4, 'Top'));
+    expect(shape(r.text)).toEqual([{ One: ['One a'] }, { Top: ['Two'] }]);
+  });
+
+  it('refuses the title root and a nesting past the limit', () => {
+    expect(insertMindmapParent(BASE, 1, 'X').ok).toBe(false);
+    const deep = [
+      'mindmap',
+      ...Array.from(
+        { length: MAX_MINDMAP_DEPTH },
+        (_, i) => '  '.repeat(i) + `N${i}`
+      ),
+    ].join('\n');
+    expect(insertMindmapParent(deep, 2, 'X').ok).toBe(false);
+  });
+});
+
+describe('deleteMindmapNodeKeepChildren (#2637)', () => {
+  it('lifts the children into the node’s place, in order', () => {
+    const r = ok(deleteMindmapNodeKeepChildren(BASE, 5));
+    expect(r.text).toBe(
+      lines(
+        'mindmap Launch plan',
+        '  Marketing',
+        '    Blog post',
+        '    Newsletter',
+        '  Beta invites',
+        '  Pricing page',
+        '  Support',
+        '    FAQ'
+      )
+    );
+    expect(r.line).toBe(2); // the previous sibling, as a delete selects
+  });
+
+  it('drops the node’s description and keeps grandchildren under their parent', () => {
+    const text = lines(
+      'mindmap R',
+      '  A',
+      '    description: about A',
+      '    A1',
+      '      A1a',
+      '    A2'
+    );
+    const r = ok(deleteMindmapNodeKeepChildren(text, 2));
+    expect(r.text).toBe(lines('mindmap R', '  A1', '    A1a', '  A2'));
+    expect(r.line).toBe(1); // no previous sibling: the parent
+  });
+
+  it('keeps the tag values the children showed, and their own colours', () => {
+    const text = lines(
+      'mindmap R',
+      '',
+      'tag Priority as p',
+      '  Low gray',
+      '  High red',
+      '',
+      '  A p: High',
+      '    A1 blue',
+      '    A2 p: Low'
+    );
+    const r = ok(deleteMindmapNodeKeepChildren(text, 7));
+    const kids = parseMindmap(r.text).roots[0]!.children;
+    expect(kids.map((k) => k.label)).toEqual(['A1', 'A2']);
+    expect(kids.map((k) => k.metadata['priority'])).toEqual(['High', 'Low']);
+    expect(kids[0]!.metadata['color']).toBe('blue');
+  });
+
+  it('gives lifted branches of the root the removed branch’s side', () => {
+    const text = lines(
+      'mindmap R',
+      '  A side: left',
+      '    A1',
+      '    A2',
+      '  B'
+    );
+    const r = ok(deleteMindmapNodeKeepChildren(text, 2));
+    expect(r.text).toBe(
+      lines('mindmap R', '  A1 side: left', '  A2 side: left', '  B')
+    );
+  });
+
+  it('on a root of a mindmap with no title makes its children roots', () => {
+    const text = lines('mindmap', 'One', '  One a', '  One b', 'Two');
+    const r = ok(deleteMindmapNodeKeepChildren(text, 2));
+    expect(r.text).toBe(lines('mindmap', 'One a', 'One b', 'Two'));
+    expect(r.line).toBe(2);
+  });
+
+  it('on a leaf is a plain delete; refuses the title root', () => {
+    expect(ok(deleteMindmapNodeKeepChildren(BASE, 4)).text).toBe(
+      ok(deleteMindmapNode(BASE, 4)).text
+    );
+    expect(deleteMindmapNodeKeepChildren(BASE, 1).ok).toBe(false);
   });
 });
 
