@@ -8,7 +8,9 @@ import {
   insertMindmapChild,
   insertMindmapSibling,
   insertMindmapSubtree,
+  mindmapGroupTops,
   moveMindmapNode,
+  moveMindmapNodes,
   readMindmapOutline,
   renameMindmapNode,
   renameMindmapTagValue,
@@ -549,6 +551,115 @@ describe('moveMindmapNode', () => {
     const text = lines('mindmap', 'One', '  Sub', 'Two');
     const r = ok(moveMindmapNode(text, 3, { parentLine: null, index: 2 }));
     expect(r.text).toBe(lines('mindmap', 'One', 'Two', 'Sub'));
+  });
+});
+
+describe('moveMindmapNodes (#2635)', () => {
+  it('moves several nodes from different parents, kept in source order', () => {
+    const r = moveMindmapNodes(BASE, [9, 3], { parentLine: 5, index: 1 });
+    if (!r.ok) throw new Error(r.reason);
+    expect(shape(r.text)).toEqual([
+      {
+        'Launch plan': [
+          { Marketing: ['Newsletter'] },
+          {
+            Product: ['Beta invites', 'Blog post', 'FAQ', 'Pricing page'],
+          },
+          'Support',
+        ],
+      },
+    ]);
+    const out = r.text.split('\n');
+    expect(r.lines.map((l) => out[l - 1])).toEqual([
+      '    Blog post',
+      '    FAQ',
+    ]);
+    expect(r.line).toBe(r.lines[0]);
+  });
+
+  it('carries subtrees and re-indents each by its own step', () => {
+    const r = moveMindmapNodes(BASE, [5, 9], { parentLine: 2, index: 0 });
+    if (!r.ok) throw new Error(r.reason);
+    expect(r.text).toBe(
+      lines(
+        'mindmap Launch plan',
+        '  Marketing',
+        '    Product',
+        '      Beta invites',
+        '      Pricing page',
+        '    FAQ',
+        '    Blog post',
+        '    Newsletter',
+        '  Support'
+      )
+    );
+    expect(r.lines).toEqual([3, 6]);
+  });
+
+  it('acts on the ancestor when a node and its descendant are both given', () => {
+    expect(mindmapGroupTops(BASE, [6, 5, 3])).toEqual([3, 5]);
+    const r = moveMindmapNodes(BASE, [6, 5], { parentLine: 8, index: 1 });
+    if (!r.ok) throw new Error(r.reason);
+    expect(shape(r.text)).toEqual([
+      {
+        'Launch plan': [
+          { Marketing: ['Blog post', 'Newsletter'] },
+          { Support: ['FAQ', { Product: ['Beta invites', 'Pricing page'] }] },
+        ],
+      },
+    ]);
+  });
+
+  it('counts the target index without the moved nodes', () => {
+    // Marketing (2) and Product (5) after Support, the one branch left.
+    const r = moveMindmapNodes(BASE, [2, 5], { parentLine: 1, index: 1 });
+    if (!r.ok) throw new Error(r.reason);
+    expect(
+      (shape(r.text) as [Record<string, { [k: string]: unknown }[]>])[0]![
+        'Launch plan'
+      ]!.map((b) => Object.keys(b)[0])
+    ).toEqual(['Support', 'Marketing', 'Product']);
+  });
+
+  it('gives one node the same text as moveMindmapNode', () => {
+    const one = moveMindmapNodes(BASE, [9], { parentLine: 5, index: 2 });
+    const single = ok(moveMindmapNode(BASE, 9, { parentLine: 5, index: 2 }));
+    if (!one.ok) throw new Error(one.reason);
+    expect(one.text).toBe(single.text);
+    expect(one.line).toBe(single.line);
+  });
+
+  it('refuses a move into a moved subtree, the title, or a missing line', () => {
+    expect(moveMindmapNodes(BASE, [2, 5], { parentLine: 3, index: 0 }).ok).toBe(
+      false
+    );
+    expect(moveMindmapNodes(BASE, [1, 5], { parentLine: 8, index: 0 }).ok).toBe(
+      false
+    );
+    expect(
+      moveMindmapNodes(BASE, [5, 99], { parentLine: 8, index: 0 }).ok
+    ).toBe(false);
+    expect(moveMindmapNodes(BASE, [], { parentLine: 8, index: 0 }).ok).toBe(
+      false
+    );
+  });
+
+  it('refuses a move that would nest past the depth limit', () => {
+    const deep = [
+      'mindmap Deep',
+      ...Array.from(
+        { length: MAX_MINDMAP_DEPTH - 1 },
+        (_, i) => '  '.repeat(i + 1) + `L${i + 1}`
+      ),
+      '  Other',
+      '    Child',
+    ].join('\n');
+    const otherLine = MAX_MINDMAP_DEPTH + 1;
+    const r = moveMindmapNodes(deep, [otherLine], {
+      parentLine: MAX_MINDMAP_DEPTH,
+      index: 0,
+    });
+    expect(r.ok).toBe(false);
   });
 });
 

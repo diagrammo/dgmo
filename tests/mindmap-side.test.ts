@@ -4,7 +4,9 @@ import { describe, expect, it } from 'vitest';
 import {
   insertMindmapChild,
   moveMindmapNode,
+  moveMindmapNodes,
   placeMindmapBranch,
+  placeMindmapBranchGroup,
   setMindmapNodeSide,
 } from '../src/mindmap/edit';
 import { layoutMindmap } from '../src/mindmap/layout';
@@ -184,5 +186,38 @@ describe('placeMindmapBranch', () => {
       'left'
     );
     expect(r.ok && r.text).toBe('mindmap R\nA\nB\nC side: left');
+  });
+});
+
+describe('placeMindmapBranchGroup (#2635)', () => {
+  it('puts every branch of a group on the side and keeps the others', () => {
+    const before = HARBOUR('').replace('\n\n', '\n');
+    const was = Object.fromEntries(
+      ['Ships', 'Armaments', 'Dry Goods'].map((l) => [
+        l,
+        where(layoutMindmap(parseMindmap(before), palette), l),
+      ])
+    );
+    // Galleons (3) and Cannons (7) become branches of the root on the left.
+    const moved = moveMindmapNodes(before, [3, 7], {
+      parentLine: 1,
+      index: 0,
+    });
+    if (!moved.ok) throw new Error(moved.reason);
+    const r = placeMindmapBranchGroup(before, moved.text, moved.lines, 'left');
+    if (!r.ok) throw new Error(r.reason);
+    const layout = layoutMindmap(parseMindmap(r.text), palette);
+    expect(where(layout, 'Galleons')).toBe('left');
+    expect(where(layout, 'Cannons')).toBe('left');
+    for (const l of ['Ships', 'Armaments', 'Dry Goods'])
+      expect(where(layout, l)).toBe(was[l]);
+    expect(r.lines).toEqual(moved.lines);
+  });
+
+  it('with one line writes what placeMindmapBranch writes', () => {
+    const text = 'mindmap R\nA\nB\nC';
+    const one = placeMindmapBranch(text, text, 2, 'left', 2);
+    const group = placeMindmapBranchGroup(text, text, [2], 'left', [2]);
+    expect(group.ok && group.text).toBe(one.ok && one.text);
   });
 });

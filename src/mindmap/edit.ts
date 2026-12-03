@@ -55,7 +55,9 @@ const TAB_WIDTH = 4; // measureIndent's width for a tab
 const UNREADABLE_LABEL =
   'The new label would not read back as written; capitalize a trailing colour word or drop a `key:`.';
 
-const fail = (reason: string): MindmapEditResult => ({ ok: false, reason });
+const fail = (
+  reason: string
+): { readonly ok: false; readonly reason: string } => ({ ok: false, reason });
 const done = (text: string, line: number | null): MindmapEditResult => ({
   ok: true,
   text,
@@ -722,6 +724,151 @@ export function moveMindmapNode(
   );
 }
 
+/** A group edit: as `MindmapEditResult`, with every node it placed. */
+export type MindmapGroupEditResult =
+  | {
+      readonly ok: true;
+      readonly text: string;
+      /** The first moved node, by its line in the NEW text. */
+      readonly line: number | null;
+      /** Every moved node, in source order, by its line in the NEW text. */
+      readonly lines: readonly number[];
+    }
+  | { readonly ok: false; readonly reason: string };
+
+/**
+ * The nodes on `lines` that are not under another of them, in source order:
+ * what a group acts on (#2635). A selection holding a node and its
+ * descendant acts on the node. Lines that name no node are dropped.
+ */
+export function mindmapGroupTops(
+  text: string,
+  lines: readonly number[]
+): number[] {
+  const parsed = parse(text);
+  const want = new Set(lines);
+  const out: number[] = [];
+  const walk = (nodes: readonly MindmapNode[]): void => {
+    for (const n of nodes) {
+      if (want.has(n.lineNumber)) out.push(n.lineNumber);
+      else walk(n.children);
+    }
+  };
+  walk(parsed.roots);
+  return out.sort((a, b) => a - b);
+}
+
+/**
+ * Move the nodes on `lines`, each with its subtree, under `target.parentLine`
+ * at sibling position `target.index`, kept in source order (#2635). A node
+ * under another moved node goes with it, not on its own. `target.index`
+ * counts the new parent's children without any moved node, as
+ * `MindmapMoveTarget` documents. Refuses as `moveMindmapNode` does.
+ */
+export function moveMindmapNodes(
+  text: string,
+  lines: readonly number[],
+  target: MindmapMoveTarget
+): MindmapGroupEditResult {
+  const parsed = parse(text);
+  for (const l of lines)
+    if (!locate(parsed, l)) return fail(`No node on line ${l}.`);
+  const tops = mindmapGroupTops(text, lines);
+  if (tops.length === 0) return fail('Nothing to move.');
+  const nodes = tops.map((l) => locate(parsed, l)!.node);
+  if (nodes.some(isTitleRoot)) return fail('The title root cannot move.');
+  if (
+    target.parentLine !== null &&
+    nodes.some((n) => contains(n, target.parentLine!))
+  ) {
+    return fail('A node cannot move into its own subtree.');
+  }
+  if (target.parentLine === null && hasTitle(parsed)) {
+    return fail('A titled mindmap has one root; move under the title instead.');
+  }
+  let newDepth = 1;
+  if (target.parentLine !== null) {
+    const p = locate(parsed, target.parentLine);
+    if (!p) return fail(`No node on line ${target.parentLine}.`);
+    newDepth = p.depth + 1;
+  }
+  const tallest = Math.max(...nodes.map(height));
+  const limit = limitReason(parsed, 0, newDepth + tallest - 1);
+  if (limit) return fail(limit);
+
+  const src = text.split('\n');
+  const style = indentStyle(src, parsed);
+  // Each block's 0-based [start, end]; blocks never overlap (tops only).
+  const spans = nodes.map((n) => ({
+    start: n.lineNumber - 1,
+    end: subtreeEnd(src, n),
+  }));
+  const cut = new Set<number>();
+  for (const s of spans) for (let i = s.start; i <= s.end; i++) cut.add(i);
+  const rest = src.filter((_, i) => !cut.has(i));
+  /** A 1-based line of `text` that is not cut, as a line of `rest`. */
+  const shift = (l: number): number => {
+    let gone = 0;
+    for (const s of spans) if (s.end < l - 1) gone += s.end - s.start + 1;
+    return l - gone;
+  };
+
+  const afterCut = parse(rest.join('\n'));
+  let siblings: readonly MindmapNode[];
+  let newIndent: number;
+  let parentNode: MindmapNode | null = null;
+  if (target.parentLine === null) {
+    siblings = afterCut.roots;
+    newIndent = 0;
+  } else {
+    const p = locate(afterCut, shift(target.parentLine));
+    if (!p) return fail(`No node on line ${target.parentLine}.`);
+    parentNode = p.node;
+    siblings = p.node.children;
+    newIndent = childIndent(rest, afterCut, p.node, style);
+  }
+  const index = Math.max(0, Math.min(target.index, siblings.length));
+  let pos: number;
+  const before = siblings[index];
+  if (before) pos = before.lineNumber - 1;
+  else if (parentNode) pos = subtreeEnd(rest, parentNode) + 1;
+  else {
+    const last = siblings[siblings.length - 1];
+    pos = last ? subtreeEnd(rest, last) + 1 : rest.length;
+  }
+
+  const moved: string[] = [];
+  const at: number[] = [];
+  for (const s of spans) {
+    const block = src.slice(s.start, s.end + 1);
+    const delta = newIndent - measureIndent(block[0]!);
+    at.push(pos + moved.length + 1);
+    for (const l of block)
+      moved.push(withIndent(l, measureIndent(l) + delta, style));
+  }
+  const next = insertLines(rest, pos, moved);
+
+  const parentAfter =
+    target.parentLine === null
+      ? null
+      : ((l: number): number => (l > pos ? l + moved.length : l))(
+          shift(target.parentLine)
+        );
+  const p2 = parse(next);
+  const parentId =
+    parentAfter === null ? null : (locate(p2, parentAfter)?.node.id ?? '');
+  const landed = nodes.every((n, i) => {
+    const got = locate(p2, at[i]!);
+    return (
+      got !== null &&
+      got.node.label === n.label &&
+      (got.node.parentId ?? null) === parentId
+    );
+  });
+  if (!landed) return fail('The move would not read back as written.');
+  return { ok: true, text: next, line: at[0] ?? null, lines: at };
+}
+
 // ------------------------------------------------------------------ clipboard (#2634)
 
 interface OutlineLine {
@@ -1076,31 +1223,65 @@ export function placeMindmapBranch(
   side: 'left' | 'right',
   beforeLine: number | null = null
 ): MindmapEditResult {
-  const placed = setMindmapNodeSide(after, line, side);
-  if (!placed.ok) return placed;
+  const r = placeMindmapBranchGroup(
+    before,
+    after,
+    [line],
+    side,
+    beforeLine === null ? [] : [beforeLine]
+  );
+  return r.ok ? done(r.text, line) : r;
+}
+
+/**
+ * `placeMindmapBranch` for several branches at once (#2635): every branch on
+ * `lines` of `after` goes on `side`, and every other branch of the root keeps
+ * the side it was drawn on in `before`. `beforeLines` are where moved
+ * branches stood in `before` (none for new ones).
+ */
+export function placeMindmapBranchGroup(
+  before: string,
+  after: string,
+  lines: readonly number[],
+  side: 'left' | 'right',
+  beforeLines: readonly number[] = []
+): MindmapGroupEditResult {
+  let text = after;
+  for (const l of lines) {
+    const placed = setMindmapNodeSide(text, l, side);
+    if (!placed.ok) return placed;
+    text = placed.text;
+  }
+  const result = (): MindmapGroupEditResult => ({
+    ok: true,
+    text,
+    line: lines[0] ?? null,
+    lines,
+  });
   const old = rootBranches(parse(before));
-  if (!old) return placed;
+  if (!old) return result();
   const was = placeMindmapBranches(old);
-  const oldOthers = old.filter((n) => n.lineNumber !== beforeLine);
-  let text = placed.text;
+  const gone = new Set(beforeLines);
+  const placedLines = new Set(lines);
+  const oldOthers = old.filter((n) => !gone.has(n.lineNumber));
   // Pinning one branch can move another free one; settle in a few rounds.
   for (let round = 0; round < oldOthers.length + 1; round++) {
     const kids = rootBranches(parse(text));
-    if (!kids) return done(text, line);
-    const others = kids.filter((n) => n.lineNumber !== line);
-    if (others.length !== oldOthers.length) return done(text, line);
+    if (!kids) return result();
+    const others = kids.filter((n) => !placedLines.has(n.lineNumber));
+    if (others.length !== oldOthers.length) return result();
     const now = placeMindmapBranches(kids);
     const moved = others.findIndex((n, i) => {
       const then = was.get(oldOthers[i]!.id);
       return then !== undefined && now.get(n.id) !== then;
     });
-    if (moved < 0) return done(text, line);
+    if (moved < 0) return result();
     const then = was.get(oldOthers[moved]!.id)!;
     const r = setMindmapNodeSide(text, others[moved]!.lineNumber, then);
     if (!r.ok) return r;
     text = r.text;
   }
-  return done(text, line);
+  return result();
 }
 
 /**

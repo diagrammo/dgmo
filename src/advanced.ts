@@ -642,8 +642,11 @@ export {
   insertMindmapParent,
   deleteMindmapNodeKeepChildren,
   insertMindmapSubtree,
+  mindmapGroupTops,
   moveMindmapNode,
+  moveMindmapNodes,
   placeMindmapBranch,
+  placeMindmapBranchGroup,
   readMindmapOutline,
   renameMindmapNode,
   renameMindmapTagGroup,
@@ -652,7 +655,11 @@ export {
   setMindmapNodeSide,
   setMindmapNodeTag,
 } from './mindmap/edit';
-export type { MindmapEditResult, MindmapMoveTarget } from './mindmap/edit';
+export type {
+  MindmapEditResult,
+  MindmapGroupEditResult,
+  MindmapMoveTarget,
+} from './mindmap/edit';
 
 export { parseWireframe } from './wireframe/parser';
 export type {
