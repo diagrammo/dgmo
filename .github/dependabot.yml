@@ -15,3 +15,32 @@ updates:
     directory: '/'
     schedule:
       interval: 'weekly'
+
+  # Weekly npm version updates (diagrammo/diagrammo#2651). `cooldown` holds a
+  # version for three days after its release, the same hold pnpm's
+  # minimumReleaseAge gives at install time; it never delays a security update.
+  # Minor and patch bumps arrive as ONE PR (npm-minor-patch), which
+  # dependabot-automerge.yml merges once CI passes and
+  # .github/scripts/lockfile-age.py finds no newly resolved version under three
+  # days old. Major bumps arrive as one npm-major PR, left for a human.
+  # Our own packages are ignored: the release script bumps them.
+  # tests/dependabot-npm.test.ts holds these settings.
+  - package-ecosystem: 'npm'
+    directory: '/'
+    schedule:
+      interval: 'weekly'
+    cooldown:
+      default-days: 3
+    ignore:
+      - dependency-name: '@diagrammo/*'
+      - dependency-name: '*-dgmo'
+    groups:
+      npm-minor-patch:
+        applies-to: version-updates
+        update-types:
+          - 'minor'
+          - 'patch'
+      npm-major:
+        applies-to: version-updates
+        update-types:
+          - 'major'

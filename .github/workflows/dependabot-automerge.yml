@@ -2,9 +2,17 @@ name: Dependabot auto-merge
 
 # Merges a Dependabot pull request once CI has passed on it
 # (diagrammo/diagrammo#1506). It runs on `workflow_run`, after CI finishes, so
-# the merge waits on the checks without branch protection. No step checks out
-# or runs the pull request's code. A bump that changes the major version, or a
-# title that is not a single bump, is left for a human.
+# the merge waits on the checks without branch protection. No step runs the
+# pull request's code: the checkout is the default branch, and the PR's
+# lockfile is read as data through the API.
+#
+# Two kinds merge:
+#   - a single bump that keeps the major version (actions pins, security fixes)
+#   - the weekly npm-minor-patch group (diagrammo/diagrammo#2651), once
+#     .github/scripts/lockfile-age.py finds no newly resolved version under
+#     three days old. A held group PR waits for its next CI run: Dependabot
+#     refreshes it when main moves or the next week's versions arrive.
+# Anything else — a major bump, the npm-major group — is left for a human.
 
 on:
   workflow_run:
@@ -23,7 +31,11 @@ jobs:
       github.event.workflow_run.actor.login == 'dependabot[bot]'
     runs-on: ubuntu-latest
     steps:
-      - name: Merge when the bump keeps the major version
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Merge a minor-or-patch bump
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
@@ -34,11 +46,19 @@ jobs:
           author=$(gh pr view "$PR" --json author --jq .author.login)
           title=$(gh pr view "$PR" --json title --jq .title)
           [ "$author" = "app/dependabot" ] || { echo "#$PR is by $author — skipped"; exit 0; }
+          group='[Bb]ump the npm-minor-patch group '
           re='[Bb]ump .+ from v?([0-9]+)[^ ]* to v?([0-9]+)'
-          if ! [[ $title =~ $re ]]; then
+          if [[ $title =~ $group ]]; then
+            base=$(gh pr view "$PR" --json baseRefOid --jq .baseRefOid)
+            raw='Accept: application/vnd.github.raw'
+            gh api -H "$raw" "repos/$GH_REPO/contents/pnpm-lock.yaml?ref=$base" > "$RUNNER_TEMP/base.lock"
+            gh api -H "$raw" "repos/$GH_REPO/contents/pnpm-lock.yaml?ref=$SHA" > "$RUNNER_TEMP/head.lock"
+            if ! python3 .github/scripts/lockfile-age.py "$RUNNER_TEMP/base.lock" "$RUNNER_TEMP/head.lock"; then
+              echo "#$PR resolves a version under three days old — held"; exit 0
+            fi
+          elif ! [[ $title =~ $re ]]; then
             echo "#$PR is not a single bump ($title) — left for a human"; exit 0
-          fi
-          if [ "${BASH_REMATCH[1]}" != "${BASH_REMATCH[2]}" ]; then
+          elif [ "${BASH_REMATCH[1]}" != "${BASH_REMATCH[2]}" ]; then
             echo "#$PR changes the major version ($title) — left for a human"; exit 0
           fi
           # --match-head-commit: merge only the commit CI tested.
