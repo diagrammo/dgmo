@@ -219,6 +219,27 @@ const SLOT_FIT_TOLERANCE = 0.9;
 /** Wider nodes must buy at least this much scale to be chosen. */
 const WIDTH_FIT_TOLERANCE = 0.98;
 
+/**
+ * Where the drawn map starts across the canvas (#2652, owner's pick 1): its
+ * one root on the canvas's middle, since a mindmap is read from the root.
+ * A map wider on one side slides back only as far as it must to stay on the
+ * canvas, so a map that fills the canvas is centred as a box. A map with
+ * several roots is centred as a box.
+ */
+export function centreOnRoot(
+  layout: MindmapLayoutResult,
+  scale: number,
+  canvasWidth: number
+): number {
+  const drawn = layout.width * scale;
+  const room = Math.max(0, canvasWidth - drawn);
+  const roots = layout.nodes.filter((n) => n.depth === 0);
+  if (roots.length !== 1) return room / 2;
+  const root = roots[0]!;
+  const want = canvasWidth / 2 - (root.x + root.width / 2) * scale;
+  return Math.min(room, Math.max(0, want));
+}
+
 export function renderMindmap(
   container: HTMLDivElement,
   parsed: ParsedMindmap,
@@ -471,10 +492,9 @@ export function renderMindmap(
         renderLayout.width > 0 ? availWidth / renderLayout.width : 1,
         renderLayout.height > 0 ? availHeight / renderLayout.height : 1
       );
-  const scaledWidth = renderLayout.width * fitScale;
   const scaledHeight = renderLayout.height * fitScale;
 
-  const offsetX = Math.max(0, (availWidth - scaledWidth) / 2);
+  const offsetX = centreOnRoot(renderLayout, fitScale, availWidth);
   const offsetY =
     DIAGRAM_PADDING +
     (header.inline ? 0 : legendReserve) +
