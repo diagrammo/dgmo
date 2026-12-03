@@ -28,6 +28,7 @@ import { parseMindmap, resolveMindmapHighlight } from './parser';
 import { storyGround } from '../utils/emphasis';
 import {
   BARE_LEAF_MID_EM,
+  CHILD_LABEL_ZONE_HEIGHT,
   LEAF_DOT_RADIUS,
   layoutMindmap,
   MARGIN as LAYOUT_MARGIN,
@@ -792,7 +793,9 @@ export function renderMindmap(
     const labelLineCount = labelLines.length;
     const labelZoneH =
       labelLineCount <= 1 && !isLeaf
-        ? HEADER_HEIGHT
+        ? !radial && node.depth >= 2
+          ? CHILD_LABEL_ZONE_HEIGHT
+          : HEADER_HEIGHT
         : LABEL_LINE_HEIGHT * labelLineCount;
     const labelZoneHeight = showDesc ? labelZoneH : node.height;
 
