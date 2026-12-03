@@ -71,12 +71,15 @@ export function collapseMindmapTree(
   // Leaf counts from the ORIGINAL tree, so the two-sided split weighs a
   // folded branch as if it were open (#2544).
   const hiddenLeaves = new Map<string, number>();
+  const hiddenChildren = new Map<string, number>();
   const tally = (node: MindmapNode): number => {
     let leaves = 0;
     for (const c of node.children) leaves += tally(c);
     if (node.children.length === 0) leaves = 1;
-    if (collapsedIds.has(node.id) && node.children.length > 0)
+    if (collapsedIds.has(node.id) && node.children.length > 0) {
       hiddenLeaves.set(node.id, leaves);
+      hiddenChildren.set(node.id, node.children.length);
+    }
     return leaves;
   };
   roots.forEach(tally);
@@ -84,6 +87,7 @@ export function collapseMindmapTree(
     const leaves = hiddenLeaves.get(node.id);
     if (leaves !== undefined && node.children.length === 0) {
       node.hiddenLeaves = leaves;
+      node.hiddenChildren = hiddenChildren.get(node.id)!;
     }
     node.children.forEach((c) => stamp(c as Writable<MindmapNode>));
   };
