@@ -785,12 +785,19 @@ function parseNodeLabel(
  * `collapsed`. Lowercase only. On a page line it never empties the name (a
  * page called `global` stays a page) and never eats a metadata value
  * (`scope: global`); a `[Group]` tail may be the flag alone.
+ *
+ * The `(?<![ \t])` lets the separator run be entered only at its start: without
+ * it the lazy `(.*?)` retried `[ \t]+` from every position inside a long space
+ * run, O(n²) in the run (#2617). The lazy group already took the run's start
+ * whenever any match existed, so what matches is unchanged.
  */
 function peelTrailingGlobalFlag(
   text: string,
   mayBeAlone: boolean
 ): { rest: string; global: boolean } {
-  const m = text.match(/^(.*?)(?:^|[ \t]+)global((?:[ \t]+collapsed)?)$/);
+  const m = text.match(
+    /^(.*?)(?:^|(?<![ \t])[ \t]+)global((?:[ \t]+collapsed)?)$/
+  );
   if (!m) return { rest: text, global: false };
   const before = m[1]!;
   if (before === '' ? !mayBeAlone : before.endsWith(':'))

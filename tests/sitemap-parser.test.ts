@@ -905,4 +905,22 @@ describe('sitemap `global` flag (#2564)', () => {
     expect(r.roots[1]!.metadata).toEqual({ scope: 'global' });
     expect(r.roots[1]!.global).toBeUndefined();
   });
+
+  it('peels the flag after a long run of spaces and tabs (#2617)', () => {
+    const r = parseSitemap(
+      [
+        'sitemap',
+        `Logout${' '.repeat(40)}global`,
+        `Help \t \tglobal \t collapsed`,
+        `Docs${' '.repeat(40)}stays`,
+      ].join('\n')
+    );
+    expect(
+      r.roots.map((n) => [n.label, n.global ?? false, n.collapsed ?? false])
+    ).toEqual([
+      ['Logout', true, false],
+      ['Help', true, true],
+      [`Docs${' '.repeat(40)}stays`, false, false],
+    ]);
+  });
 });
