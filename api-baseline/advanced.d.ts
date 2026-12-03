@@ -5253,6 +5253,12 @@ interface MindmapNode {
      * there or back (#2565).
      */
     readonly hiddenLevels?: number;
+    /**
+     * Set beside `hiddenLeaves`: how many children the node had before it was
+     * folded. The app draws one dot per child in the fold fan, and layout
+     * reserves the fan's height from it (diagrammo/diagrammo#2663).
+     */
+    readonly hiddenChildren?: number;
 }
 interface ParsedMindmap {
     readonly title: string | null;
