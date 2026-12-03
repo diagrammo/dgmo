@@ -67,6 +67,13 @@ const SLOT_MIN_BRANCHES = 4;
 export const VERTICAL_LEAF_DOT_PAD = 10;
 /** A first-level branch grows at most this much wider than its base width. */
 const DEPTH1_MAX_GROWTH = 1.6;
+/**
+ * A two-sided pill below the first level fits its text (#2662): no narrower
+ * than this, and a one-line label sits in a zone this tall, not
+ * HEADER_HEIGHT, because its type is FONT_STEP smaller than its parent's.
+ */
+const CHILD_PILL_MIN_WIDTH = 48;
+export const CHILD_LABEL_ZONE_HEIGHT = 20;
 
 interface ScaledConstants {
   rootWidth: number;
@@ -86,6 +93,8 @@ interface ScaledConstants {
    * is the text's own height, not a card's.
    */
   bareLeaves: ReadonlySet<string>;
+  /** Pills below the first level fit their text (#2662). Two-sided only. */
+  fitChildPills: boolean;
   /**
    * Each node's trailing colour word in the palette's hue, by node id
    * (#2579): the word wins over the active tag group's colour.
@@ -169,6 +178,7 @@ export function layoutMindmap(
     margin: ctx.aesthetic(MARGIN),
     multiRootGap: ctx.aesthetic(MULTI_ROOT_GAP),
     bareLeaves: new Set<string>(),
+    fitChildPills: !radial,
     wordColors: new Map<string, string>(),
   };
 
@@ -1341,6 +1351,16 @@ function nodeWidthS(
       Math.max(cap, base),
       naturalNodeWidth(node.label, node.description, depth, hideDescriptions)
     );
+  // A pill below the first level fits its text, growing as far as the base
+  // width or the cap, whichever is wider, before it wraps (#2662).
+  if (depth >= 2 && sc.fitChildPills)
+    return Math.min(
+      Math.max(cap, base),
+      Math.max(
+        CHILD_PILL_MIN_WIDTH,
+        naturalNodeWidth(node.label, node.description, depth, hideDescriptions)
+      )
+    );
   if (depth === 0 || cap <= base) return base;
   const natural = naturalNodeWidth(
     node.label,
@@ -1390,7 +1410,9 @@ function nodeHeightS(
   const bare = sc.bareLeaves.has(node.id);
   const labelH =
     labelLineCount <= 1 && !bare
-      ? HEADER_HEIGHT
+      ? depth >= 2 && sc.fitChildPills
+        ? CHILD_LABEL_ZONE_HEIGHT
+        : HEADER_HEIGHT
       : LABEL_LINE_HEIGHT * labelLineCount;
   let h = bare ? labelH : labelH + NODE_V_PAD;
   if (text.descLines.length > 0) {

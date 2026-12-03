@@ -128,6 +128,38 @@ Q2 Goals
     expect(root.width).toBeGreaterThan(child.width);
   });
 
+  it('a child pill fits its short label and grows for a long one (#2662)', () => {
+    const parsed = parseMindmap(
+      `mindmap Root
+  Branch
+    Gem
+      Ruby
+    A much longer label that needs more room
+      Leaf`
+    );
+    const layout = layoutMindmap(parsed, palette);
+    const byLabel = (l: string) => layout.nodes.find((n) => n.label === l)!;
+    const branch = byLabel('Branch');
+    const gem = byLabel('Gem');
+    const long = byLabel('A much longer label that needs more room');
+    expect(gem.width).toBeLessThan(branch.width / 2);
+    expect(gem.height).toBeLessThan(branch.height);
+    expect(long.width).toBeGreaterThan(gem.width * 2);
+  });
+
+  it('radial pills keep their fixed widths (#2662)', () => {
+    const parsed = parseMindmap(
+      `mindmap Root
+radial
+  Branch
+    Gem
+      Ruby`
+    );
+    const layout = layoutMindmap(parsed, palette);
+    const gem = layout.nodes.find((n) => n.label === 'Gem')!;
+    expect(gem.width).toBe(120);
+  });
+
   it('edges are one horizontal S-curve per child (#2100)', () => {
     const parsed = parseMindmap(
       `mindmap Root
