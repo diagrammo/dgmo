@@ -15,6 +15,7 @@ import {
   renameMindmapNode,
   renameMindmapTagValue,
   setMindmapNodeColor,
+  setMindmapNodeDescription,
   setMindmapNodeTag,
   type MindmapEditResult,
 } from '../src/mindmap/edit';
@@ -721,6 +722,175 @@ describe('setMindmapNodeTag', () => {
   it('refuses an unknown group or value', () => {
     expect(setMindmapNodeTag(TAGGED, 7, 'Owner', 'Me').ok).toBe(false);
     expect(setMindmapNodeTag(TAGGED, 7, 'p', 'Urgent').ok).toBe(false);
+  });
+});
+
+describe('setMindmapNodeDescription (#2639)', () => {
+  const desc = (
+    text: string,
+    path: number[]
+  ): readonly string[] | undefined => {
+    let n = parseMindmap(text).roots[path[0]!]!;
+    for (const i of path.slice(1)) n = n.children[i]!;
+    return n.description;
+  };
+
+  it('adds a description under a leaf', () => {
+    const r = ok(setMindmapNodeDescription(BASE, 3, 'First draft'));
+    expect(r.line).toBe(3);
+    expect(r.text.split('\n').slice(2, 5)).toEqual([
+      '    Blog post',
+      '      description: First draft',
+      '    Newsletter',
+    ]);
+    expect(desc(r.text, [0, 0, 0])).toEqual(['First draft']);
+  });
+
+  it('adds before the children of a branch', () => {
+    const r = ok(setMindmapNodeDescription(BASE, 2, 'Outbound'));
+    expect(r.text.split('\n').slice(1, 4)).toEqual([
+      '  Marketing',
+      '    description: Outbound',
+      '    Blog post',
+    ]);
+    expect(parseMindmap(r.text).diagnostics).toEqual([]);
+    expect(shape(r.text)).toEqual(shape(BASE));
+  });
+
+  it('changes and removes one, giving back the text it started from', () => {
+    const added = ok(setMindmapNodeDescription(BASE, 2, 'Outbound')).text;
+    const changed = ok(setMindmapNodeDescription(added, 2, 'Inbound')).text;
+    expect(changed.split('\n')[2]).toBe('    description: Inbound');
+    expect(changed.split('\n').length).toBe(added.split('\n').length);
+    expect(ok(setMindmapNodeDescription(changed, 2, null)).text).toBe(BASE);
+    expect(ok(setMindmapNodeDescription(changed, 2, '  ')).text).toBe(BASE);
+  });
+
+  it('keeps a comma and a quote whole', () => {
+    const r = ok(
+      setMindmapNodeDescription(BASE, 3, 'SEO, social, and "email"')
+    );
+    expect(desc(r.text, [0, 0, 0])).toEqual(['SEO, social, and "email"']);
+  });
+
+  it('writes several lines, from an array or from line breaks', () => {
+    const a = ok(setMindmapNodeDescription(BASE, 5, ['One', 'Two, three']));
+    expect(desc(a.text, [0, 1])).toEqual(['One', 'Two, three']);
+    const b = ok(setMindmapNodeDescription(BASE, 5, 'One\n\nTwo, three\n'));
+    expect(b.text).toBe(a.text);
+    const fewer = ok(setMindmapNodeDescription(a.text, 5, 'Only'));
+    expect(desc(fewer.text, [0, 1])).toEqual(['Only']);
+    expect(shape(fewer.text)).toEqual(shape(BASE));
+  });
+
+  it('folds a same-line description into the lines, keeping the rest', () => {
+    const TAGGED = lines(
+      'mindmap R',
+      '',
+      'tag Priority as p',
+      '  Normal gray',
+      '  High red',
+      '',
+      '  Product blue description: "Old, quoted", p: High, side: left collapsed',
+      '    Child'
+    );
+    const r = ok(setMindmapNodeDescription(TAGGED, 7, 'New, text'));
+    expect(r.text.split('\n').slice(6)).toEqual([
+      '  Product blue p: High, side: left, collapsed',
+      '    description: New, text',
+      '    Child',
+    ]);
+    const n = parseMindmap(r.text).roots[0]!.children[0]!;
+    expect(n.description).toEqual(['New, text']);
+    expect(n.metadata['priority']).toBe('High');
+    expect(n.metadata['color']).toBe('blue');
+    expect(n.side).toBe('left');
+    expect(n.collapsed).toBe(true);
+    const gone = ok(setMindmapNodeDescription(TAGGED, 7, null));
+    expect(gone.text.split('\n')[6]).toBe(
+      '  Product blue p: High, side: left, collapsed'
+    );
+    expect(parseMindmap(gone.text).roots[0]!.children[0]!.description).toBe(
+      undefined
+    );
+  });
+
+  it('replaces both forms at once, where the old lines were', () => {
+    const BOTH = lines(
+      'mindmap R',
+      '  A description: inline, side: left',
+      '  // a note',
+      '      description: first',
+      '      description: second',
+      '    Kid'
+    );
+    const r = ok(setMindmapNodeDescription(BOTH, 2, 'only'));
+    expect(r.text).toBe(
+      lines(
+        'mindmap R',
+        '  A side: left',
+        '  // a note',
+        '      description: only',
+        '    Kid'
+      )
+    );
+  });
+
+  it('leaves a description written after a child to its warning', () => {
+    const LATE = lines('mindmap R', '  A', '    Kid', '    description: late');
+    const r = ok(setMindmapNodeDescription(LATE, 2, 'early'));
+    expect(r.text).toBe(
+      lines(
+        'mindmap R',
+        '  A',
+        '    description: early',
+        '    Kid',
+        '    description: late'
+      )
+    );
+  });
+
+  it('follows a file indented with tabs', () => {
+    const TABS = 'mindmap R\n\tA\n\t\tKid\n\tB';
+    const a = ok(setMindmapNodeDescription(TABS, 2, 'x'));
+    expect(a.text).toBe('mindmap R\n\tA\n\t\tdescription: x\n\t\tKid\n\tB');
+    const b = ok(setMindmapNodeDescription(TABS, 4, 'y'));
+    expect(b.text).toBe('mindmap R\n\tA\n\t\tKid\n\tB\n\t\tdescription: y');
+  });
+
+  it('describes the title root, before its first branch', () => {
+    const OPTS = lines(
+      'mindmap Launch plan',
+      'radial',
+      '',
+      'tag Priority as p',
+      '  High red',
+      '',
+      '  Marketing'
+    );
+    const r = ok(setMindmapNodeDescription(OPTS, 1, 'Q3'));
+    expect(r.text.split('\n').slice(5)).toEqual([
+      '',
+      '  description: Q3',
+      '  Marketing',
+    ]);
+    const p = parseMindmap(r.text);
+    expect(p.roots[0]!.description).toEqual(['Q3']);
+    expect(p.options).toEqual(parseMindmap(OPTS).options);
+    expect(ok(setMindmapNodeDescription(r.text, 1, null)).text).toBe(OPTS);
+  });
+
+  it('describes a root of a title-less map', () => {
+    const MULTI = lines('mindmap', '', 'Q1', '  Ship', 'Q2');
+    const r = ok(setMindmapNodeDescription(MULTI, 5, 'Later'));
+    expect(r.text).toBe(
+      lines('mindmap', '', 'Q1', '  Ship', 'Q2', '  description: Later')
+    );
+    expect(parseMindmap(r.text).roots[1]!.description).toEqual(['Later']);
+  });
+
+  it('refuses a line with no node', () => {
+    expect(setMindmapNodeDescription(BASE, 99, 'x').ok).toBe(false);
   });
 });
 

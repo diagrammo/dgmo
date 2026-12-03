@@ -4,7 +4,7 @@
 //
 // Pure `text → text` operations a host runs when someone edits a mindmap in
 // its preview: add a child, a sibling (below or above) or a parent, delete
-// (with or without the children), rename, move, recolour, tag,
+// (with or without the children), rename, describe, move, recolour, tag,
 // copy and paste branches, and rename a tag value. Each names its node by the 1-based source line the
 // parser gives it (`MindmapNode.lineNumber`), so a host can go straight from a
 // clicked `data-line-number` to an edit.
@@ -1200,6 +1200,113 @@ export function setMindmapNodeSide(
     line,
     (n) => n.label === at.node.label && (n.side ?? null) === side,
     'The side would not read back as written.'
+  );
+}
+
+/** The lines of a description as written: one per line, trimmed, none empty. */
+function descriptionLines(value: string | readonly string[] | null): string[] {
+  if (value === null) return [];
+  const all = typeof value === 'string' ? [value] : value;
+  return all
+    .flatMap((v) => v.split(/\r?\n/))
+    .map((s) => s.trim())
+    .filter((s) => s !== '');
+}
+
+/** An inline `description:` pair, its value quoted or not (§1.4). */
+const INLINE_DESCRIPTION =
+  /(^|,\s*)description\s*:\s*(?:"[^"]*"|[^,]*)(?:\s*,\s*)?/i;
+
+/** The metadata string without its `description:` pair. */
+function dropInlineDescription(meta: string): string {
+  const m = INLINE_DESCRIPTION.exec(meta);
+  if (!m) return meta;
+  const before = meta.slice(0, m.index);
+  const after = meta.slice(m.index + m[0].length);
+  return [before.replace(/\s*,\s*$/, ''), after.trim()]
+    .filter((s) => s.trim())
+    .join(', ');
+}
+
+/**
+ * Set the node's description (§17.4), or remove it with `null` or nothing
+ * but blanks. A string may hold line breaks; an array is one entry a line.
+ * Always written as indented `description:` lines straight after the node
+ * line: they read verbatim, so a comma or a quote in the text is kept,
+ * which the same-line form would cut. A same-line `description:` on the
+ * node is folded into them; every other key, the colour, the tags, `side`
+ * and `collapsed` stay as written, and the lines go before any child, where
+ * the parser reads them.
+ */
+export function setMindmapNodeDescription(
+  text: string,
+  line: number,
+  value: string | readonly string[] | null
+): MindmapEditResult {
+  const want = descriptionLines(value);
+  const parsed = parse(text);
+  const at = locate(parsed, line);
+  if (!at) return fail(`No node on line ${line}.`);
+  const { node } = at;
+  const title = isTitleRoot(node);
+  const lines = text.split('\n');
+  const style = indentStyle(lines, parsed);
+
+  // The node's own description lines: indented ones between its line and
+  // its first child (the parser warns on and drops any after a child).
+  const first = node.children[0];
+  const stop = first ? first.lineNumber - 1 : subtreeEnd(lines, node) + 1;
+  const own: number[] = [];
+  for (let i = line; i < stop && i < lines.length; i++) {
+    const s = lines[i]!;
+    if (skippable(s)) continue;
+    const d = tryStripDescriptionKeyword(s.trim());
+    if (measureIndent(s) > 0 && d.isKeyword && !d.needsColon) own.push(i);
+  }
+
+  if (!title) {
+    const parts = splitNodeLine(lines[line - 1] ?? '', node.label);
+    if (!parts) return fail('The label could not be found on its line.');
+    const meta = dropInlineDescription(parts.meta);
+    if (meta !== parts.meta) lines[line - 1] = joinNodeLine({ ...parts, meta });
+  }
+
+  // Where the lines go, and how deep: where the old ones were, else
+  // straight under the node (before the first child under a title, whose
+  // own line is followed by options and tag blocks).
+  let at0: number;
+  let width: number;
+  if (own.length > 0) {
+    at0 = own[0]!;
+    width = measureIndent(lines[at0]!);
+  } else {
+    at0 = title ? stop : line;
+    const kid = childIndent(lines, parsed, node, style);
+    width = kid > 0 ? kid : style.unit;
+  }
+  const pad = whitespace(width, style);
+  const add = want.map((s) => `${pad}description: ${s}`);
+  const kept = lines.filter((_, i) => !own.includes(i));
+  const shift = own.filter((i) => i < at0).length;
+  const next = insertLines(kept, at0 - shift, add);
+
+  const same = (got: readonly string[] | undefined): boolean =>
+    want.length === 0
+      ? got === undefined || got.length === 0
+      : got?.length === want.length && got.every((s, i) => s === want[i]);
+  return verifyNode(
+    next,
+    line,
+    (n) =>
+      n.label === node.label &&
+      same(n.description) &&
+      n.children.length === node.children.length &&
+      (n.collapsed ?? false) === (node.collapsed ?? false) &&
+      (n.side ?? null) === (node.side ?? null) &&
+      Object.keys(node.metadata).every(
+        (k) => n.metadata[k] === node.metadata[k]
+      ),
+    'The description would not read back as written.'
   );
 }
 

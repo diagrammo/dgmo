@@ -652,6 +652,7 @@ export {
   renameMindmapTagGroup,
   renameMindmapTagValue,
   setMindmapNodeColor,
+  setMindmapNodeDescription,
   setMindmapNodeSide,
   setMindmapNodeTag,
 } from './mindmap/edit';
