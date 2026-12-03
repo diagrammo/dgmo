@@ -626,7 +626,11 @@ export type {
   MindmapLayoutResult,
 } from './mindmap/types';
 export { layoutMindmap } from './mindmap/layout';
-export { renderMindmap, renderMindmapForExport } from './mindmap/renderer';
+export {
+  depthColor as mindmapDepthColor,
+  renderMindmap,
+  renderMindmapForExport,
+} from './mindmap/renderer';
 export { collapseMindmapTree } from './mindmap/collapse';
 export type { CollapsedMindmapResult } from './mindmap/collapse';
 export {

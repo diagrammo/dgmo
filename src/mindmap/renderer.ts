@@ -138,7 +138,11 @@ const DEPTH_COLOR_KEYS = [
   'cyan',
 ];
 
-function depthColor(depth: number, palette: PaletteColors): string {
+/**
+ * A node's hue under `color-by-depth`. Exported for the app's canvas, which
+ * draws a folded node's hidden children as dots in their own colours (#2646).
+ */
+export function depthColor(depth: number, palette: PaletteColors): string {
   const key = DEPTH_COLOR_KEYS[depth] as
     | keyof typeof palette.colors
     | undefined;
