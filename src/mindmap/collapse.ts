@@ -72,6 +72,7 @@ export function collapseMindmapTree(
   // folded branch as if it were open (#2544).
   const hiddenLeaves = new Map<string, number>();
   const hiddenLevels = new Map<string, number>();
+  const hiddenChildren = new Map<string, number>();
   const tally = (node: MindmapNode): { leaves: number; levels: number } => {
     let leaves = 0;
     let levels = 0;
@@ -84,6 +85,7 @@ export function collapseMindmapTree(
     if (collapsedIds.has(node.id) && node.children.length > 0) {
       hiddenLeaves.set(node.id, leaves);
       hiddenLevels.set(node.id, levels);
+      hiddenChildren.set(node.id, node.children.length);
     }
     return { leaves, levels };
   };
@@ -93,6 +95,7 @@ export function collapseMindmapTree(
     if (leaves !== undefined && node.children.length === 0) {
       node.hiddenLeaves = leaves;
       node.hiddenLevels = hiddenLevels.get(node.id)!;
+      node.hiddenChildren = hiddenChildren.get(node.id)!;
     }
     node.children.forEach((c) => stamp(c as Writable<MindmapNode>));
   };

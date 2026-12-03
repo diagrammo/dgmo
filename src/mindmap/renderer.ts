@@ -28,6 +28,7 @@ import { parseMindmap, resolveMindmapHighlight } from './parser';
 import { storyGround } from '../utils/emphasis';
 import {
   BARE_LEAF_MID_EM,
+  LEAF_DOT_RADIUS,
   VERTICAL_LEAF_DOT_PAD,
   layoutMindmap,
   MARGIN as LAYOUT_MARGIN,
@@ -84,8 +85,6 @@ import {
 
 /** Corner radius of a pill; a tall card keeps this, not a half-height arc. */
 const PILL_MAX_RADIUS = 16;
-/** Dot drawn at a leaf's parent-facing edge, two-sided layout (#2100). */
-const LEAF_DOT_RADIUS = 3.5;
 const LEAF_TEXT_INSET = 9;
 /** Edge widths: root to branch, and every deeper edge. */
 const BRANCH_EDGE_WIDTH = 2.5;

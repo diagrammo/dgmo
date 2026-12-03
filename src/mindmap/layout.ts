@@ -49,6 +49,29 @@ const V_GAP = 12; // vertical gap between sibling nodes
  * here keeps the drawing centred with the fan counted (#2646).
  */
 export const FOLD_FAN_REACH = 36;
+/** Dot drawn at a leaf's parent-facing edge, two-sided layout (#2100). */
+export const LEAF_DOT_RADIUS = 3.5;
+/**
+ * The fold fan's geometry, mirrored by diagrammo-app `FoldMarks.tsx`
+ * (`FAN_RADIUS`, `FAN_STEP`, `MAX_STUBS`): the arc's radius in leaf-dot
+ * radii, the degrees between neighbouring dots, and the most dots drawn.
+ * Change both sides together.
+ */
+export const FOLD_FAN_RADIUS = 8.5;
+export const FOLD_FAN_STEP = 24;
+export const FOLD_FAN_MAX_DOTS = 7;
+/**
+ * How tall a fold fan of `children` dots draws, dots included. Layout gives
+ * a folded node at least this much height, so neighbouring fans never
+ * overlap (diagrammo/diagrammo#2663).
+ */
+export function foldFanHeight(children: number): number {
+  const n = Math.min(children, FOLD_FAN_MAX_DOTS);
+  if (n <= 0) return 0;
+  const half = Math.min(90, ((n - 1) / 2) * FOLD_FAN_STEP);
+  const r = FOLD_FAN_RADIUS * LEAF_DOT_RADIUS;
+  return 2 * r * Math.sin((half * Math.PI) / 180) + 2 * LEAF_DOT_RADIUS;
+}
 /**
  * Bare leaves bow outward on a shallow arc (#2646): the leaf furthest from
  * its parent's centre line draws in toward the parent by this share of the
@@ -1053,7 +1076,12 @@ function computeSubtreeHeightS(
   sc: ScaledConstants
 ): number {
   const h = nodeHeightS(node, hideDescriptions, sc);
-  if (node.children.length === 0) return h;
+  if (node.children.length === 0) {
+    // A folded node's fan of dots is taller than a small pill (#2663).
+    return depth > 0 && node.hiddenChildren
+      ? Math.max(h, foldFanHeight(node.hiddenChildren))
+      : h;
+  }
   const childrenHeight = computeGroupHeightS(
     node.children,
     depth + 1,
