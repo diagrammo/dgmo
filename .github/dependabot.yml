@@ -34,9 +34,28 @@ updates:
     ignore:
       - dependency-name: '@diagrammo/*'
       - dependency-name: '*-dgmo'
+      # knip 6.49+ needs oxc-parser 0.160+, whose native binary dies with
+      # SIGILL (illegal instruction) on anchor's CPU, which has no AVX2. dgmo's
+      # pre-push runs knip, so the landing queue on anchor would fail every
+      # push (diagrammo/diagrammo#2658). package.json pins knip exactly, at
+      # 6.15.0: 6.48 runs on anchor but reports 29 new unused exports, a
+      # cleanup of its own before knip can move.
+      - dependency-name: 'knip'
+      # subset-font 2.9+ requires harfbuzzjs 1.x, an ES module with top-level
+      # await, which its own CommonJS require() cannot load: `dgmo -o file.svg`
+      # fails (tests/svg-embed-font.test.ts). Held at 2.8.0 until upstream
+      # fixes it (diagrammo/diagrammo#2658).
+      - dependency-name: 'subset-font'
+        versions: ['>=2.9.0']
     groups:
       npm-minor-patch:
         applies-to: version-updates
+        # dagre lays out the charts the gallery snapshots and layout tests
+        # assert on, and is pinned exactly (EXACT_PINS in
+        # scripts/check-dep-ranges.mjs). A bump moves those baselines, so it
+        # comes as its own PR for a human to re-baseline, never merged unseen.
+        exclude-patterns:
+          - '@dagrejs/dagre'
         update-types:
           - 'minor'
           - 'patch'

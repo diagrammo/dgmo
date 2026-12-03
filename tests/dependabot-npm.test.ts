@@ -51,6 +51,33 @@ describe('Dependabot npm version updates', () => {
     expect(wf).toContain('npm-minor-patch group');
     expect(wf).toContain('python3 .github/scripts/lockfile-age.py');
   });
+
+  // knip 6.49+ pulls oxc-parser 0.160+, whose binary dies with SIGILL on a CPU
+  // without AVX2 — anchor's, where pre-push runs knip (diagrammo/diagrammo#2658).
+  // 6.48 still runs there but reports new findings; 6.15.0 is main's version.
+  it('keeps knip exactly at 6.15.0 and out of the update group', () => {
+    const pkg = JSON.parse(read('package.json'));
+    expect(pkg.devDependencies.knip).toBe('6.15.0');
+    expect(npmEntry()).toMatch(/^\s*- dependency-name:\s*['"]?knip['"]?\s*$/m);
+  });
+
+  // subset-font 2.9+ needs harfbuzzjs 1.x, which its own require() cannot load.
+  it('holds subset-font below 2.9.0', () => {
+    const pkg = JSON.parse(read('package.json'));
+    expect(
+      pkg.dependencies['subset-font'] ?? pkg.devDependencies['subset-font']
+    ).toBe('2.8.0');
+    expect(npmEntry()).toMatch(
+      /- dependency-name:\s*['"]?subset-font['"]?\s*\n\s*versions:\s*\[\s*['"]>=2\.9\.0['"]\s*\]/
+    );
+  });
+
+  // A dagre bump moves gallery snapshots; it must reach a human, not automerge.
+  it('keeps dagre out of the group that merges itself', () => {
+    expect(npmEntry()).toMatch(
+      /exclude-patterns:\s*\n\s*- ['"]?@dagrejs\/dagre['"]?/
+    );
+  });
 });
 
 describe('pnpm overrides', () => {
