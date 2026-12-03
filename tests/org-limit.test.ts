@@ -1,27 +1,8 @@
-import { describe, it, expect, beforeAll } from 'vitest';
-import { JSDOM } from 'jsdom';
+import { describe, it, expect } from 'vitest';
 import { parseOrg } from '../src/org/parser';
-import { renderOrgForExport } from '../src/org/renderer';
-import {
-  MAX_ORG_NODES,
-  MAX_ORG_SIBLINGS,
-  MAX_ORG_VIEWBOX_WIDTH,
-} from '../src/org/limits';
+import { MAX_ORG_NODES } from '../src/org/limits';
 import type { OrgNode } from '../src/org/parser';
 import { getPalette } from '../src/palettes';
-
-beforeAll(() => {
-  const dom = new JSDOM('<!DOCTYPE html><html><body></body></html>');
-  const win = dom.window;
-  for (const [k, v] of Object.entries({
-    document: win.document,
-    window: win,
-    navigator: win.navigator,
-    HTMLElement: win.HTMLElement,
-    SVGElement: win.SVGElement,
-  }))
-    Object.defineProperty(globalThis, k, { value: v, configurable: true });
-});
 
 const palette = getPalette('nord');
 
@@ -56,53 +37,35 @@ const tree = (n: number) => {
   return out.join('\n');
 };
 
-describe('org sibling limit (#2504)', () => {
-  it('draws exactly MAX_ORG_SIBLINGS reports with no error', () => {
-    const parsed = parseOrg(reports(MAX_ORG_SIBLINGS), palette.light);
-    expect(parsed.roots[0]!.children).toHaveLength(MAX_ORG_SIBLINGS);
-    expect(
-      errors(reports(MAX_ORG_SIBLINGS), 'E_ORG_TOO_MANY_SIBLINGS')
-    ).toEqual([]);
+describe('org has no per-parent limit (#2618)', () => {
+  it('draws every report under one boss', () => {
+    const n = MAX_ORG_NODES - 1;
+    const parsed = parseOrg(reports(n), palette.light);
+    expect(parsed.roots[0]!.children).toHaveLength(n);
+    expect(parsed.diagnostics).toEqual([]);
   });
 
-  it('250 reports: keeps the limit, one error on the first dropped line', () => {
-    const src = reports(250);
-    const parsed = parseOrg(src, palette.light);
-    expect(parsed.roots[0]!.children).toHaveLength(MAX_ORG_SIBLINGS);
-    const errs = errors(src, 'E_ORG_TOO_MANY_SIBLINGS');
-    expect(errs).toHaveLength(1);
-    // Line 1 is `org`, 2 is `Boss`, report i is line 3 + i.
-    expect(errs[0]!.line).toBe(3 + MAX_ORG_SIBLINGS);
-    expect(errs[0]!.message).toContain('250');
-    expect(errs[0]!.severity).toBe('error');
-  });
-
-  it('120 container members: same result for the members', () => {
-    const src = members(120);
-    const container = parseOrg(src, palette.light).roots[0]!.children[0]!;
+  it('draws every member of one container', () => {
+    const parsed = parseOrg(members(120), palette.light);
+    const container = parsed.roots[0]!.children[0]!;
     expect(container.isContainer).toBe(true);
-    expect(container.children).toHaveLength(MAX_ORG_SIBLINGS);
-    const errs = errors(src, 'E_ORG_TOO_MANY_SIBLINGS');
-    expect(errs).toHaveLength(1);
-    expect(errs[0]!.line).toBe(4 + MAX_ORG_SIBLINGS);
-  });
-
-  it('draws within the measured viewBox width', () => {
-    const svg = renderOrgForExport(reports(250), 'light', palette.light);
-    const vb = svg.match(/viewBox="([-\d.]+) ([-\d.]+) ([\d.]+) ([\d.]+)"/);
-    expect(vb).not.toBeNull();
-    expect(Number(vb![3])).toBeLessThanOrEqual(MAX_ORG_VIEWBOX_WIDTH);
+    expect(container.children).toHaveLength(120);
+    expect(parsed.diagnostics).toEqual([]);
   });
 });
 
-describe('org node limit (#2504)', () => {
+describe('org node limit (#2504, #2618)', () => {
+  it('is 250 people', () => {
+    expect(MAX_ORG_NODES).toBe(250);
+  });
+
   it('draws exactly MAX_ORG_NODES people with no error', () => {
     const src = tree(MAX_ORG_NODES);
     expect(people(parseOrg(src, palette.light).roots)).toBe(MAX_ORG_NODES);
     expect(errors(src, 'E_ORG_TOO_MANY_NODES')).toEqual([]);
   });
 
-  it('a 255-node binary tree keeps the limit, one error on the first left out', () => {
+  it('a 255-node tree keeps the limit, one error on the first left out', () => {
     const src = tree(255);
     const parsed = parseOrg(src, palette.light);
     expect(people(parsed.roots)).toBe(MAX_ORG_NODES);
@@ -110,6 +73,8 @@ describe('org node limit (#2504)', () => {
     expect(errs).toHaveLength(1);
     expect(errs[0]!.line).toBe(2 + MAX_ORG_NODES);
     expect(errs[0]!.message).toContain('255');
+    expect(errs[0]!.message).toContain('first 250');
+    expect(errs[0]!.severity).toBe('error');
   });
 
   it('containers are not counted as people', () => {
@@ -119,10 +84,10 @@ describe('org node limit (#2504)', () => {
         { length: 5 },
         (_, t) =>
           `  [Team ${t}]\n` +
-          Array.from({ length: 9 }, (_, i) => `    P${t}_${i}`).join('\n')
+          Array.from({ length: 49 }, (_, i) => `    P${t}_${i}`).join('\n')
       ).join('\n');
-    // 1 boss + 45 members = 46 people under 5 containers.
+    // 1 boss + 245 members = 246 people; with the 5 containers, 251.
     expect(errors(src, 'E_ORG_TOO_MANY_NODES')).toEqual([]);
-    expect(people(parseOrg(src, palette.light).roots)).toBe(46);
+    expect(people(parseOrg(src, palette.light).roots)).toBe(246);
   });
 });

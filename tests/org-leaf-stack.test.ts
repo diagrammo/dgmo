@@ -2,12 +2,11 @@ import { describe, it, expect, vi } from 'vitest';
 import { parseOrg } from '../src/org/parser';
 import { layoutOrg } from '../src/org/layout';
 
-// These tests lay out charts far past the parser's size limits (#2504) to
-// exercise the layout's own compaction, so the limits are lifted here.
+// These tests lay out charts far past the parser's size limit (#2504) to
+// exercise the layout's own compaction, so the limit is lifted here.
 vi.mock('../src/org/limits', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   MAX_ORG_NODES: Infinity,
-  MAX_ORG_SIBLINGS: Infinity,
 }));
 
 // #1841: a wide org chart stacks each person's all-leaf reports in a column
