@@ -53,6 +53,36 @@ describe('Dependabot npm version updates', () => {
   });
 });
 
+describe('pnpm overrides', () => {
+  // Dependabot regenerates the lockfile with pnpm 11, which reads overrides only
+  // from pnpm-workspace.yaml. One left only in package.json's `pnpm` field is
+  // dropped from its lockfile, and CI's frozen install refuses the PR
+  // (diagrammo/diagrammo#2658). A package.json copy may stay for pnpm 9.
+  it('keeps every package.json override in pnpm-workspace.yaml too', () => {
+    const pkg = JSON.parse(read('package.json')) as {
+      pnpm?: { overrides?: Record<string, string> };
+    };
+    const wanted = Object.entries(pkg.pnpm?.overrides ?? {});
+    if (wanted.length === 0) return;
+    const block =
+      read('pnpm-workspace.yaml').match(
+        /^overrides:\s*\n((?:[ \t]+.*\n?)+)/m
+      )?.[1] ?? '';
+    const unq = (s: string) => s.trim().replace(/^['"]|['"]$/g, '');
+    const have = new Map(
+      block
+        .split('\n')
+        .filter((l) => /^\s+[^#\s]/.test(l))
+        .map((l) => {
+          const i = l.search(/['"]?:\s/);
+          const k = l.slice(0, l.indexOf(':', i)).trim();
+          return [unq(k), unq(l.slice(l.indexOf(':', i) + 1))] as const;
+        })
+    );
+    for (const [k, v] of wanted) expect(have.get(k), k).toBe(v);
+  });
+});
+
 describe('lockfile-age.py', () => {
   const lock = (pkgs: string[]) =>
     `lockfileVersion: '9.0'\n\nimporters:\n\n  .:\n    dependencies: {}\n\npackages:\n\n${pkgs

@@ -46,3 +46,9 @@ minimumReleaseAgeExclude:
   - 'fumadocs-dgmo'
   - 'nextra-dgmo'
   - 'vitepress-dgmo'
+
+# Security pins. Kept here, not in package.json's `pnpm` field: pnpm 11 reads
+# only this file, so Dependabot (which runs pnpm 11) dropped them from the
+# lockfile and CI's frozen install refused it (diagrammo/diagrammo#2658).
+overrides:
+  undici: ^7.30.1
