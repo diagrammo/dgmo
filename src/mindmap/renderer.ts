@@ -28,7 +28,6 @@ import { parseMindmap, resolveMindmapHighlight } from './parser';
 import { storyGround } from '../utils/emphasis';
 import {
   BARE_LEAF_MID_EM,
-  VERTICAL_LEAF_DOT_PAD,
   layoutMindmap,
   MARGIN as LAYOUT_MARGIN,
 } from './layout';
@@ -204,18 +203,11 @@ function unnamedColors(
 /** A layout variant the renderer may pick for the canvas (#2565). */
 interface MindmapShape {
   widthFactor: number;
-  vertical: boolean;
 }
-/** Tried in this order: the fixed widths first, slots before no slots. */
-const MINDMAP_SHAPES: readonly MindmapShape[] = [true, false].flatMap(
-  (vertical) =>
-    [1, 1.5, 2, 2.5, 3, 0.8, 0.6].map((widthFactor) => ({
-      widthFactor,
-      vertical,
-    }))
-);
-/** Branches above and below the root stay while they keep this share of the best scale. */
-const SLOT_FIT_TOLERANCE = 0.9;
+/** Tried in this order: the base width first. */
+const MINDMAP_SHAPES: readonly MindmapShape[] = [
+  1, 1.5, 2, 2.5, 3, 0.8, 0.6,
+].map((widthFactor) => ({ widthFactor }));
 /** Wider nodes must buy at least this much scale to be chosen. */
 const WIDTH_FIT_TOLERANCE = 0.98;
 
@@ -410,7 +402,7 @@ export function renderMindmap(
       hiddenCounts.set(n.id, n.hiddenCount);
     }
   }
-  let shape: MindmapShape = { widthFactor: 1, vertical: true };
+  let shape: MindmapShape = { widthFactor: 1 };
   const relayout = (c: ScaleContext): MindmapLayoutResult =>
     layoutMindmap(parsed, palette, {
       interactive: !isExport,
@@ -443,15 +435,8 @@ export function renderMindmap(
       return { candidate, layout: l, fit: fit(l) };
     });
     const bestFit = Math.max(...tried.map((t) => t.fit));
-    // Branches above and below the root are kept unless they cost real
-    // scale; among near-equals the first tried wins, the least change.
-    const near = (pool: typeof tried, tolerance: number) =>
-      pool.find((t) => t.fit >= bestFit * tolerance);
-    const chosen =
-      near(
-        tried.filter((t) => t.candidate.vertical),
-        SLOT_FIT_TOLERANCE
-      ) ?? near(tried, WIDTH_FIT_TOLERANCE)!;
+    // Among near-equals the first tried wins, the least change.
+    const chosen = tried.find((t) => t.fit >= bestFit * WIDTH_FIT_TOLERANCE)!;
     shape = chosen.candidate;
     renderLayout = chosen.layout;
     // What still overflows is scaled as one piece below. The two-sided map
@@ -743,19 +728,6 @@ export function renderMindmap(
       isLeaf &&
       parentNode !== undefined &&
       parentNode.x + parentNode.width / 2 > node.x + node.width / 2;
-    // A leaf of a branch above or below the root stands over or under its
-    // parent instead of beside it (#2565): dot on the facing edge, text
-    // centred beyond it.
-    const stacked =
-      isLeaf &&
-      parentNode !== undefined &&
-      node.x < parentNode.x + parentNode.width &&
-      parentNode.x < node.x + node.width;
-    const leafAbove = stacked && node.y + node.height <= parentNode.y;
-    const leafBelow = stacked && node.y >= parentNode.y + parentNode.height;
-    const leafVertical = leafAbove || leafBelow;
-    // Text of a leaf below starts under its dot.
-    const leafTop = node.y + (leafBelow ? VERTICAL_LEAF_DOT_PAD : 0);
 
     const nodeG = mainG
       .append('g')
@@ -829,41 +801,25 @@ export function renderMindmap(
       nodeG
         .append('circle')
         .attr('class', 'mindmap-leaf-dot')
-        .attr(
-          'cx',
-          leafVertical
-            ? node.x + node.width / 2
-            : leafOnLeft
-              ? node.x + node.width
-              : node.x
-        )
-        .attr(
-          'cy',
-          leafAbove
-            ? node.y + node.height - LEAF_DOT_RADIUS
-            : leafBelow
-              ? node.y + LEAF_DOT_RADIUS
-              : node.y + fontSize * BARE_LEAF_MID_EM
-        )
+        .attr('cx', leafOnLeft ? node.x + node.width : node.x)
+        .attr('cy', node.y + fontSize * BARE_LEAF_MID_EM)
         .attr('r', LEAF_DOT_RADIUS)
         .attr('fill', receded ? ground.groundStroke : hue);
     }
 
     // Label text — vertically centered in the label zone
-    const centerX =
-      !isLeaf || leafVertical
-        ? node.x + node.width / 2
-        : leafOnLeft
-          ? node.x + node.width - LEAF_TEXT_INSET
-          : node.x + LEAF_TEXT_INSET;
-    const textAnchor =
-      !isLeaf || leafVertical ? 'middle' : leafOnLeft ? 'end' : 'start';
+    const centerX = !isLeaf
+      ? node.x + node.width / 2
+      : leafOnLeft
+        ? node.x + node.width - LEAF_TEXT_INSET
+        : node.x + LEAF_TEXT_INSET;
+    const textAnchor = !isLeaf ? 'middle' : leafOnLeft ? 'end' : 'start';
     const fontWeight = isRoot ? 'bold' : node.depth === 1 ? '600' : 'normal';
     if (labelLineCount <= 1) {
       // Single line — simple centering
       // A bare leaf's ink starts on its top edge; a card centres its label.
       const labelY = isLeaf
-        ? leafTop + fontSize
+        ? node.y + fontSize
         : node.y + labelZoneHeight / 2 + fontSize * 0.35;
       const textEl = nodeG
         .append('text')
@@ -884,7 +840,7 @@ export function renderMindmap(
       // Center that block in the zone, then offset each baseline by fontSize * 0.35
       const blockH = LABEL_LINE_HEIGHT * (labelLineCount - 1);
       const firstBaselineY = isLeaf
-        ? leafTop + fontSize
+        ? node.y + fontSize
         : node.y + labelZoneHeight / 2 - blockH / 2 + fontSize * 0.35;
       const textEl = nodeG
         .append('text')
@@ -923,7 +879,7 @@ export function renderMindmap(
 
     // Description — separator line + muted text below label
     if (showDesc && descLines.length > 0) {
-      const separatorY = (isLeaf ? leafTop : node.y) + labelZoneH;
+      const separatorY = node.y + labelZoneH;
 
       // Separator line — a leaf has no card to divide
       if (!isLeaf)

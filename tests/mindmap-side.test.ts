@@ -14,7 +14,7 @@ import { getPalette } from '../src/palettes';
 
 const palette = getPalette('bold').light;
 
-// The owner's map: four branches, so a lone pill takes the slot above.
+// The owner's map: four branches, and a lone new pill.
 const HARBOUR = (newIdea: string) => `mindmap Booty
 Ships
   Galleons
@@ -48,9 +48,9 @@ const where = (layout: MindmapLayoutResult, label: string): string => {
 };
 
 describe('mindmap side (#2628)', () => {
-  it('without a side, a lone new branch goes above the root', () => {
+  it('without a side, a lone new branch goes on a side (#2660)', () => {
     const layout = layoutMindmap(parseMindmap(HARBOUR('New idea')), palette);
-    expect(where(layout, 'New idea')).toBe('above');
+    expect(['left', 'right']).toContain(where(layout, 'New idea'));
   });
 
   it('side: right keeps it on the right', () => {

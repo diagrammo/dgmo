@@ -57,14 +57,6 @@ export const FOLD_FAN_REACH = 36;
 const LEAF_ARC_PULL = 0.3;
 export const MARGIN = 40;
 const MULTI_ROOT_GAP = 60; // horizontal gap between independent root trees
-/** A branch above or below the root sits this share of H_GAP away (#2565). */
-const SLOT_GAP_RATIO = 0.6;
-/** A branch may sit above or below the root with at most this many leaves. */
-const SLOT_MAX_LEAVES = 2;
-/** Fewer first-level branches than this all stay on the two sides. */
-const SLOT_MIN_BRANCHES = 4;
-/** Room a leaf above or below its parent keeps for its dot (#2565). */
-export const VERTICAL_LEAF_DOT_PAD = 10;
 /** A first-level branch grows at most this much wider than its base width. */
 const DEPTH1_MAX_GROWTH = 1.6;
 
@@ -75,8 +67,6 @@ interface ScaledConstants {
   /** Caps a node may grow to when its text needs the room (#2565). */
   depth1MaxWidth: number;
   leafMaxWidth: number;
-  /** Small branches may sit above and below the root (#2565). */
-  vertical: boolean;
   hGap: number;
   vGap: number;
   margin: number;
@@ -97,7 +87,7 @@ interface ScaledConstants {
 // Direction — which side a subtree grows toward
 // ============================================================
 
-type Direction = 'right' | 'left' | 'up' | 'down';
+type Direction = 'right' | 'left';
 
 // ============================================================
 // Internal positioned node (intermediate before final output)
@@ -134,11 +124,6 @@ export function layoutMindmap(
      * The renderer picks it for the canvas (#2565).
      */
     widthFactor?: number;
-    /**
-     * Whether small branches may sit above and below the root (two-sided
-     * only; default true). The renderer turns it off where it costs scale.
-     */
-    vertical?: boolean;
   }
 ): MindmapLayoutResult {
   const roots = parsed.roots;
@@ -163,7 +148,6 @@ export function layoutMindmap(
       DEPTH1_WIDTH * Math.min(widthFactor, DEPTH1_MAX_GROWTH)
     ),
     leafMaxWidth: ctx.structural(LEAF_WIDTH * widthFactor),
-    vertical: !radial && (options?.vertical ?? true),
     hGap: ctx.aesthetic(H_GAP),
     vGap: ctx.aesthetic(V_GAP),
     margin: ctx.aesthetic(MARGIN),
@@ -256,9 +240,8 @@ function layoutSingleRoot(
   const rootW = nodeWidthS(root, hideDescriptions, sc);
   const rootH = nodeHeightS(root, hideDescriptions, sc);
 
-  const slots = pickSlots(root.children, sc);
   const { right: rightChildren, left: leftChildren } = balancedSplitS(
-    slots.sides
+    root.children
   );
 
   const rightHeight = computeGroupHeightS(
@@ -286,85 +269,43 @@ function layoutSingleRoot(
     subtreeHeight: maxSideHeight,
   };
 
-  // Branches above and below the root, in the column between the two sides.
-  const slotNodes: PositionedNode[] = [];
-  if (slots.above)
-    layoutSlotS(slots.above, 'up', rootNode, hideDescriptions, slotNodes, sc);
-  if (slots.below)
-    layoutSlotS(slots.below, 'down', rootNode, hideDescriptions, slotNodes, sc);
-  let slotReach = 0;
-  for (const p of slotNodes) {
-    slotReach = Math.max(slotReach, rootCx - p.x, p.x + p.width - rootCx);
-  }
+  const reach = rootW / 2 + sc.hGap;
+  const sideNodes: PositionedNode[] = [];
+  layoutSideS(
+    rightChildren,
+    rootCx + reach,
+    rootCenterY,
+    1,
+    'right',
+    hideDescriptions,
+    sideNodes,
+    sc
+  );
+  layoutSideS(
+    leftChildren,
+    rootCx - reach,
+    rootCenterY,
+    1,
+    'left',
+    hideDescriptions,
+    sideNodes,
+    sc
+  );
 
-  // The sides start clear of that column. An edge from the root to a high or
-  // low side branch can still sweep through it, so widen until none does.
-  const baseReach = Math.max(rootW / 2 + sc.hGap, slotReach + sc.hGap / 2);
-  const SLOT_WIDEN_TRIES = 6;
-  for (let attempt = 0; ; attempt++) {
-    const reach = baseReach + (attempt * sc.hGap) / 2;
-    const sideNodes: PositionedNode[] = [];
-    layoutSideS(
-      rightChildren,
-      rootCx + reach,
-      rootCenterY,
-      1,
-      'right',
-      hideDescriptions,
-      sideNodes,
-      sc
-    );
-    layoutSideS(
-      leftChildren,
-      rootCx - reach,
-      rootCenterY,
-      1,
-      'left',
-      hideDescriptions,
-      sideNodes,
-      sc
-    );
-
-    const clear =
-      slotNodes.length === 0 ||
-      sideNodes.every(
-        (p) => p.depth !== 1 || !sideEdgeHitsSlot(rootNode, p, slotNodes)
-      );
-    if (!clear && attempt >= SLOT_WIDEN_TRIES) {
-      // No width clears it: draw this map on two sides only.
-      return layoutSingleRoot(
-        root,
-        hiddenCounts,
-        hideDescriptions,
-        tagGroups,
-        activeTagGroup,
-        { ...sc, vertical: false }
-      );
-    }
-    if (!clear) continue;
-
-    return finalizeS(
-      [rootNode, ...sideNodes, ...slotNodes],
-      hiddenCounts,
-      hideDescriptions,
-      root,
-      tagGroups,
-      activeTagGroup,
-      sc
-    );
-  }
+  return finalizeS(
+    [rootNode, ...sideNodes],
+    hiddenCounts,
+    hideDescriptions,
+    root,
+    tagGroups,
+    activeTagGroup,
+    sc
+  );
 }
 
 // ============================================================
-// Above and below the root (#2565)
+// Which side each branch of the root is drawn on (#2628)
 // ============================================================
-//
-// With four or more first-level branches, the two smallest that are no more
-// than a pill and a couple of leaves leave the sides: the earlier one in the
-// source sits above the root, the later one below. Their leaves stand in a
-// row beyond the pill. Which branches qualify is read as if every branch
-// were open, so folding one never moves it (#2544). A branch with a `side`
-// stays on that side (#2628).
 
 /** Leaves a branch holds, counted as if every folded node were open. */
 function openLeafCount(n: MindmapNode): number {
@@ -373,161 +314,19 @@ function openLeafCount(n: MindmapNode): number {
     : n.children.reduce((t, c) => t + openLeafCount(c), 0);
 }
 
-function fitsSlot(branch: MindmapNode): boolean {
-  if (branch.children.length === 0) {
-    if (branch.hiddenLeaves === undefined) return true; // a lone pill
-    return branch.hiddenLevels === 1 && branch.hiddenLeaves <= SLOT_MAX_LEAVES;
-  }
-  return (
-    branch.children.length <= SLOT_MAX_LEAVES &&
-    branch.children.every(
-      (c) => c.children.length === 0 && c.hiddenLeaves === undefined
-    )
-  );
-}
-
-function pickSlots(
-  children: readonly MindmapNode[],
-  sc: ScaledConstants
-): {
-  above: MindmapNode | undefined;
-  below: MindmapNode | undefined;
-  sides: MindmapNode[];
-} {
-  const none = { above: undefined, below: undefined, sides: [...children] };
-  // Branches with a `side` (#2628) neither take a slot nor count toward one.
-  const free = children.filter((c) => c.side === undefined).length;
-  if (!sc.vertical || free < SLOT_MIN_BRANCHES) return none;
-  const picked = children
-    .map((node, index) => ({ node, index, leaves: openLeafCount(node) }))
-    .filter((c) => c.node.side === undefined && fitsSlot(c.node))
-    .sort((a, b) => a.leaves - b.leaves || a.index - b.index)
-    .slice(0, 2)
-    .sort((a, b) => a.index - b.index);
-  if (picked.length === 0) return none;
-  const taken = new Set(picked.map((c) => c.node.id));
-  return {
-    above: picked[0]!.node,
-    below: picked[1]?.node,
-    sides: children.filter((c) => !taken.has(c.id)),
-  };
-}
-
 /** Where a first-level branch is drawn around a single root. */
-export type BranchPlacement = 'right' | 'left' | 'above' | 'below';
+export type BranchPlacement = 'right' | 'left';
 
-/**
- * Where each branch of a single root is drawn, by node id: the same rules
- * the layout applies (#2628). `vertical` mirrors the layout option.
- */
+/** Where each branch of a single root is drawn, by node id: the layout's
+ *  own split. */
 export function placeMindmapBranches(
-  children: readonly MindmapNode[],
-  vertical = true
+  children: readonly MindmapNode[]
 ): Map<string, BranchPlacement> {
-  const slots = pickSlots(children, { vertical } as ScaledConstants);
-  const { right, left } = balancedSplitS(slots.sides);
+  const { right, left } = balancedSplitS(children);
   const out = new Map<string, BranchPlacement>();
-  if (slots.above) out.set(slots.above.id, 'above');
-  if (slots.below) out.set(slots.below.id, 'below');
   for (const n of right) out.set(n.id, 'right');
   for (const n of left) out.set(n.id, 'left');
   return out;
-}
-
-function layoutSlotS(
-  branch: MindmapNode,
-  direction: 'up' | 'down',
-  rootNode: PositionedNode,
-  hideDescriptions: boolean,
-  positioned: PositionedNode[],
-  sc: ScaledConstants
-): void {
-  const up = direction === 'up';
-  const gap = sc.hGap * SLOT_GAP_RATIO;
-  const cx = rootNode.x + rootNode.width / 2;
-  const w = nodeWidthS(branch, hideDescriptions, sc);
-  const h = nodeHeightS(branch, hideDescriptions, sc);
-  const y = up ? rootNode.y - gap - h : rootNode.y + rootNode.height + gap;
-  positioned.push({
-    node: branch,
-    x: cx - w / 2,
-    y,
-    width: w,
-    height: h,
-    depth: 1,
-    direction,
-    subtreeHeight: h,
-  });
-
-  const leaves = branch.children.map((leaf) => ({
-    leaf,
-    w: nodeWidthS(leaf, hideDescriptions, sc),
-    h: nodeHeightS(leaf, hideDescriptions, sc) + VERTICAL_LEAF_DOT_PAD,
-  }));
-  const rowW =
-    leaves.reduce((t, l) => t + l.w, 0) +
-    sc.vGap * Math.max(0, leaves.length - 1);
-  let x = cx - rowW / 2;
-  for (const l of leaves) {
-    positioned.push({
-      node: l.leaf,
-      x,
-      // The row's near edge is level, whatever each leaf's height.
-      y: up ? y - gap - l.h : y + h + gap,
-      width: l.w,
-      height: l.h,
-      depth: 2,
-      direction,
-      subtreeHeight: l.h,
-    });
-    x += l.w + sc.vGap;
-  }
-}
-
-/** Points sampled along a root-to-side-branch edge for the slot check. */
-const SLOT_EDGE_SAMPLES = 16;
-/** Clearance an edge keeps from a box above or below the root. */
-const SLOT_EDGE_CLEARANCE = 6;
-
-/**
- * Whether the S-curve from the root to a side branch passes through a node
- * above or below the root. Mirrors the curve `finalizeS` draws.
- */
-function sideEdgeHitsSlot(
-  rootNode: PositionedNode,
-  child: PositionedNode,
-  slotNodes: readonly PositionedNode[]
-): boolean {
-  const isLeft = child.direction === 'left';
-  const srcX = isLeft ? rootNode.x : rootNode.x + rootNode.width;
-  const srcY = rootNode.y + rootNode.height / 2;
-  const tgtX = isLeft ? child.x + child.width : child.x;
-  const tgtY = child.y + child.height / 2;
-  const midX = (srcX + tgtX) / 2;
-  for (let i = 1; i < SLOT_EDGE_SAMPLES; i++) {
-    const t = i / SLOT_EDGE_SAMPLES;
-    const u = 1 - t;
-    const px =
-      u * u * u * srcX +
-      3 * u * u * t * midX +
-      3 * u * t * t * midX +
-      t ** 3 * tgtX;
-    const py =
-      u * u * u * srcY +
-      3 * u * u * t * srcY +
-      3 * u * t * t * tgtY +
-      t ** 3 * tgtY;
-    for (const b of slotNodes) {
-      if (
-        px > b.x - SLOT_EDGE_CLEARANCE &&
-        px < b.x + b.width + SLOT_EDGE_CLEARANCE &&
-        py > b.y - SLOT_EDGE_CLEARANCE &&
-        py < b.y + b.height + SLOT_EDGE_CLEARANCE
-      )
-        return true;
-    }
-  }
-  return false;
 }
 
 // ============================================================
@@ -1175,22 +974,6 @@ function finalizeS(
     if (!c.node.parentId) continue;
     const parent = nodeMap.get(c.node.parentId);
     if (!parent) continue;
-    if (c.direction === 'up' || c.direction === 'down') {
-      // A vertical S-curve: out of the parent's top or bottom, into the
-      // child's facing edge, where a leaf's dot sits (#2565).
-      const up = c.direction === 'up';
-      const sx = parent.x + parent.width / 2 + offsetX;
-      const sy = (up ? parent.y : parent.y + parent.height) + offsetY;
-      const tx = c.x + c.width / 2 + offsetX;
-      const ty = (up ? c.y + c.height : c.y) + offsetY;
-      const midY = (sy + ty) / 2;
-      edges.push({
-        sourceId: parent.node.id,
-        targetId: c.node.id,
-        path: `M ${sx} ${sy} C ${sx} ${midY} ${tx} ${midY} ${tx} ${ty}`,
-      });
-      continue;
-    }
     const isLeft = c.direction === 'left';
     const srcX = (isLeft ? parent.x : parent.x + parent.width) + offsetX;
     const srcY = parent.y + parent.height / 2 + offsetY;

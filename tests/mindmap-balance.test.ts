@@ -71,22 +71,16 @@ describe('mindmap side balance (#2565)', () => {
   });
 });
 
-describe('mindmap branches above and below the root (#2565)', () => {
+describe('every branch of the root sits on a side (#2660)', () => {
   const layout = layoutMindmap(parseMindmap(LOPSIDED), palette);
   const root = byLabel(layout, 'Voyage of the Revenge');
 
-  it('puts the two smallest branches above and below, in source order', () => {
-    const charts = byLabel(layout, 'Charts');
-    const mutiny = byLabel(layout, 'Mutiny');
-    expect(cx(charts)).toBeCloseTo(cx(root));
-    expect(cx(mutiny)).toBeCloseTo(cx(root));
-    expect(charts.y + charts.height).toBeLessThan(root.y);
-    expect(mutiny.y).toBeGreaterThan(root.y + root.height);
-    // Their leaves stand beyond them, not beside.
-    expect(byLabel(layout, 'Star tables').y).toBeLessThan(charts.y);
-    expect(byLabel(layout, 'Articles of agreement').y).toBeGreaterThan(
-      mutiny.y + mutiny.height
-    );
+  it('puts no branch above or below the root, however small', () => {
+    for (const label of ['Charts', 'Mutiny', 'Hazards', 'Crew Condition']) {
+      const n = byLabel(layout, label);
+      const beside = n.x >= root.x + root.width || n.x + n.width <= root.x;
+      expect(beside, label).toBe(true);
+    }
   });
 
   it('leaves the other branches on the two sides', () => {
@@ -113,23 +107,11 @@ describe('mindmap branches above and below the root (#2565)', () => {
     }
   });
 
-  it('draws a vertical curve into a branch above the root', () => {
-    const charts = byLabel(layout, 'Charts');
-    const edge = layout.edges.find((e) => e.targetId === charts.id)!;
-    const nums = edge.path.match(/-?[\d.]+/g)!.map(Number);
-    // M sx sy C sx midY tx midY tx ty — start and end share the root's x.
-    expect(nums[0]).toBeCloseTo(cx(root));
-    expect(nums[6]).toBeCloseTo(cx(root));
-    expect(nums[1]).toBeCloseTo(root.y);
-    expect(nums[7]).toBeCloseTo(charts.y + charts.height);
-  });
-
   it('keeps every branch where it is when one is folded', () => {
     const parsed = parseMindmap(LOPSIDED);
     const place = (l: MindmapLayoutResult, label: string) => {
       const r = byLabel(l, 'Voyage of the Revenge');
       const n = byLabel(l, label);
-      if (Math.abs(cx(n) - cx(r)) < 1) return n.y < r.y ? 'above' : 'below';
       return cx(n) > cx(r) ? 'right' : 'left';
     };
     const branches = ['Charts', 'Hazards', 'Mutiny', 'Crew Condition'];
@@ -144,17 +126,6 @@ describe('mindmap branches above and below the root (#2565)', () => {
         branches.map((b) => place(l, b)),
         `folding ${folded}`
       ).toEqual(open);
-    }
-  });
-
-  it('stays two-sided with fewer than four branches', () => {
-    const l = layoutMindmap(
-      parseMindmap('mindmap R\n  A\n  B\n    B1\n    B2\n    B3\n  C'),
-      palette
-    );
-    const r = byLabel(l, 'R');
-    for (const label of ['A', 'B', 'C']) {
-      expect(Math.abs(cx(byLabel(l, label)) - cx(r))).toBeGreaterThan(1);
     }
   });
 });
@@ -248,22 +219,6 @@ describe('mindmap fits its shape to the canvas (#2565)', () => {
     const nodes = LOPSIDED.split('\n').length;
     expect(render(150, 60).querySelectorAll('.mindmap-node').length).toBe(
       nodes
-    );
-  });
-
-  it('draws the dot of a leaf above the root under its text, centred', () => {
-    const c = render(2400, 1600);
-    const leaf = [...c.querySelectorAll('.mindmap-node')].find((g) =>
-      g.textContent?.includes('Star tables')
-    )!;
-    const dot = leaf.querySelector('.mindmap-leaf-dot')!;
-    const text = leaf.querySelector('text')!;
-    expect(text.getAttribute('text-anchor')).toBe('middle');
-    expect(Number(dot.getAttribute('cx'))).toBeCloseTo(
-      Number(text.getAttribute('x'))
-    );
-    expect(Number(dot.getAttribute('cy'))).toBeGreaterThan(
-      Number(text.getAttribute('y'))
     );
   });
 });

@@ -4219,7 +4219,7 @@ Navigator 0.85 0.8
 
 <!-- TIPS end -->
 
-A hierarchy of ideas branching out from a central root. By default the top-level branches split left and right, balanced by leaf count, joined by S-curves, each branch in its own hue; with four or more branches, the two smallest sit above and below the root; `radial` puts the root at the centre with one ring per depth. Hierarchy is established by indentation, nodes accept descriptions and tag-driven coloring, and any subtree can be collapsed by default.
+A hierarchy of ideas branching out from a central root. By default the top-level branches split left and right, balanced by leaf count, joined by S-curves, each branch in its own hue; `radial` puts the root at the centre with one ring per depth. Hierarchy is established by indentation, nodes accept descriptions and tag-driven coloring, and any subtree can be collapsed by default.
 
 ```
 mindmap Product Strategy

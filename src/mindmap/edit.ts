@@ -899,10 +899,10 @@ export function placeMindmapBranch(
     const now = placeMindmapBranches(kids);
     const moved = others.findIndex((n, i) => {
       const then = was.get(oldOthers[i]!.id);
-      return (then === 'left' || then === 'right') && now.get(n.id) !== then;
+      return then !== undefined && now.get(n.id) !== then;
     });
     if (moved < 0) return done(text, line);
-    const then = was.get(oldOthers[moved]!.id) as 'left' | 'right';
+    const then = was.get(oldOthers[moved]!.id)!;
     const r = setMindmapNodeSide(text, others[moved]!.lineNumber, then);
     if (!r.ok) return r;
     text = r.text;
