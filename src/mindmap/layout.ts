@@ -42,6 +42,19 @@ export const BARE_LEAF_MID_EM = 0.65;
 
 const H_GAP = 60; // horizontal gap between parent edge and child edge — room for the S-curve
 const V_GAP = 12; // vertical gap between sibling nodes
+/**
+ * How far a folded node's fan of hidden-child dots reaches past its outer
+ * end, in layout px. The app draws the fan (diagrammo-app `FoldMarks.tsx`:
+ * an arc of leaf dots around the point the branches leave); reserving it
+ * here keeps the drawing centred with the fan counted (#2646).
+ */
+export const FOLD_FAN_REACH = 36;
+/**
+ * Bare leaves bow outward on a shallow arc (#2646): the leaf furthest from
+ * its parent's centre line draws in toward the parent by this share of the
+ * gap, the middle ones not at all, quadratically between.
+ */
+const LEAF_ARC_PULL = 0.3;
 export const MARGIN = 40;
 const MULTI_ROOT_GAP = 60; // horizontal gap between independent root trees
 /** A branch above or below the root sits this share of H_GAP away (#2565). */
@@ -966,6 +979,9 @@ function layoutSideS(
     sc
   );
   let currentY = parentCenterY - groupHeight / 2;
+  // The furthest a child's centre sits from the parent's centre line, for
+  // the leaves' arc (#2646).
+  const reach = groupHeight / 2;
 
   for (const child of children) {
     const w = nodeWidthS(child, hideDescriptions, sc);
@@ -973,7 +989,12 @@ function layoutSideS(
     const subtreeH = computeSubtreeHeightS(child, depth, hideDescriptions, sc);
 
     const nodeY = currentY + subtreeH / 2 - h / 2;
-    const nodeX = direction === 'right' ? startX : startX - w;
+    const off = (nodeY + h / 2 - parentCenterY) / (reach || 1);
+    const pull =
+      depth >= 2 && sc.bareLeaves.has(child.id)
+        ? sc.hGap * LEAF_ARC_PULL * off * off
+        : 0;
+    const nodeX = direction === 'right' ? startX - pull : startX - w + pull;
 
     positioned.push({
       node: child,
@@ -1106,9 +1127,11 @@ function finalizeS(
     maxX = -Infinity,
     maxY = -Infinity;
   for (const p of positioned) {
-    minX = Math.min(minX, p.x);
+    // A folded branch's fan of dots reaches past its outer end.
+    const fan = p.depth > 0 && hiddenCounts.has(p.node.id) ? FOLD_FAN_REACH : 0;
+    minX = Math.min(minX, p.x - (p.direction === 'left' ? fan : 0));
     minY = Math.min(minY, p.y);
-    maxX = Math.max(maxX, p.x + p.width);
+    maxX = Math.max(maxX, p.x + p.width + (p.direction === 'right' ? fan : 0));
     maxY = Math.max(maxY, p.y + p.height);
   }
 
@@ -1311,6 +1334,13 @@ function nodeWidthS(
   const depth = getNodeDepth(node);
   const base = depthWidthS(depth, sc);
   const cap = depth === 1 ? sc.depth1MaxWidth : sc.leafMaxWidth;
+  // A bare leaf is a dot and its text, with no pill to fill: its box is its
+  // label, or empty space on its far side counts toward centring (#2646).
+  if (sc.bareLeaves.has(node.id))
+    return Math.min(
+      Math.max(cap, base),
+      naturalNodeWidth(node.label, node.description, depth, hideDescriptions)
+    );
   if (depth === 0 || cap <= base) return base;
   const natural = naturalNodeWidth(
     node.label,

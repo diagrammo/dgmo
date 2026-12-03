@@ -164,11 +164,17 @@ describe('mindmap node widths follow the text when allowed (#2565)', () => {
   const fixed = layoutMindmap(parsed, palette);
   const wide = layoutMindmap(parsed, palette, { widthFactor: 3 });
 
-  it('keeps the fixed widths by default', () => {
-    const widths = new Set(
-      fixed.nodes.filter((n) => n.depth >= 2).map((n) => n.width)
-    );
-    expect(widths.size).toBe(1);
+  it('keeps the fixed width as the ceiling by default', () => {
+    // A bare leaf's box is its label (#2646), so short ones are narrower;
+    // none grows past the fixed width.
+    const widths = fixed.nodes.filter((n) => n.depth >= 2).map((n) => n.width);
+    const ceiling = Math.max(...widths);
+    expect(widths.every((w) => w <= ceiling)).toBe(true);
+    expect(
+      byLabel(fixed, 'Sleeps on the open deck, whatever the weather brings')
+        .width
+    ).toBe(ceiling);
+    expect(new Set(widths).size).toBeGreaterThan(1);
   });
 
   it('lets a long leaf grow, so it wraps less and the map gets shorter', () => {
