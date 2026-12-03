@@ -611,8 +611,7 @@ export function placeRegionLabels(args: {
       );
     }
     let chosen:
-      | { text: string; valueLine?: string; ax: number; ay: number }
-      | undefined;
+      { text: string; valueLine?: string; ax: number; ay: number } | undefined;
     for (const a of seekAnchors) {
       if (a.guard && fillAt(a.x, a.y) !== r.fill) continue;
       for (const t of candidates) {

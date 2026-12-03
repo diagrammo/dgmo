@@ -3,10 +3,7 @@ import type { ChartFrame } from '../utils/chart-frame-parse';
 import type { TagGroup } from '../utils/tag-groups';
 
 export type SwotSectionKey =
-  | 'strengths'
-  | 'weaknesses'
-  | 'opportunities'
-  | 'threats';
+  'strengths' | 'weaknesses' | 'opportunities' | 'threats';
 
 export interface SwotItem {
   readonly id: string;

@@ -93,8 +93,7 @@ export interface WaffleBand {
 
 /** Where a band's leader starts, in grid rows and columns. */
 export type WaffleAnchor =
-  | { kind: 'edge'; row: number }
-  | { kind: 'within'; row: number; col: number };
+  { kind: 'edge'; row: number } | { kind: 'within'; row: number; col: number };
 
 export interface WaffleBands {
   bands: WaffleBand[];

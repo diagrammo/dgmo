@@ -2247,19 +2247,17 @@ function applyCriticalPathHighlight(
     .selectAll<SVGGElement, unknown>('.gantt-group-label')
     .attr('opacity', FADE_OPACITY);
   svg
-    .selectAll<
-      SVGElement,
-      unknown
-    >('.gantt-group-band-bg, .gantt-group-band-accent')
+    .selectAll<SVGElement, unknown>(
+      '.gantt-group-band-bg, .gantt-group-band-accent'
+    )
     .attr('opacity', FADE_OPACITY);
   svg
     .selectAll<SVGGElement, unknown>('.gantt-lane-header')
     .attr('opacity', FADE_OPACITY);
   svg
-    .selectAll<
-      SVGElement,
-      unknown
-    >('.gantt-lane-band-bg, .gantt-lane-band-accent')
+    .selectAll<SVGElement, unknown>(
+      '.gantt-lane-band-bg, .gantt-lane-band-accent'
+    )
     .attr('opacity', FADE_OPACITY);
   chartG
     .selectAll<SVGElement, unknown>('.gantt-lane-band, .gantt-lane-accent')
@@ -2291,17 +2289,15 @@ function resetHighlightAll(
     .attr('opacity', 1);
   svg.selectAll<SVGGElement, unknown>('.gantt-group-label').attr('opacity', 1);
   svg
-    .selectAll<
-      SVGElement,
-      unknown
-    >('.gantt-group-band-bg, .gantt-group-band-accent')
+    .selectAll<SVGElement, unknown>(
+      '.gantt-group-band-bg, .gantt-group-band-accent'
+    )
     .attr('opacity', 1);
   svg.selectAll<SVGGElement, unknown>('.gantt-lane-header').attr('opacity', 1);
   svg
-    .selectAll<
-      SVGElement,
-      unknown
-    >('.gantt-lane-band-bg, .gantt-lane-band-accent')
+    .selectAll<SVGElement, unknown>(
+      '.gantt-lane-band-bg, .gantt-lane-band-accent'
+    )
     .attr('opacity', 1);
   chartG
     .selectAll<SVGElement, unknown>('.gantt-lane-band, .gantt-lane-accent')
@@ -2606,10 +2602,9 @@ function renderTagLegend(
             .selectAll<SVGElement, unknown>('.gantt-milestone')
             .attr('opacity', FADE_OPACITY);
           chartG
-            .selectAll<
-              SVGElement,
-              unknown
-            >('.gantt-group-bar, .gantt-group-summary')
+            .selectAll<SVGElement, unknown>(
+              '.gantt-group-bar, .gantt-group-summary'
+            )
             .attr('opacity', FADE_OPACITY);
           svg
             .selectAll<SVGTextElement, unknown>('.gantt-task-label')
@@ -2637,10 +2632,9 @@ function renderTagLegend(
               );
             });
           chartG
-            .selectAll<
-              SVGElement,
-              unknown
-            >('.gantt-lane-band, .gantt-lane-accent')
+            .selectAll<SVGElement, unknown>(
+              '.gantt-lane-band, .gantt-lane-accent'
+            )
             .attr('opacity', FADE_OPACITY);
         } else {
           if (criticalPathActive) {
@@ -3425,10 +3419,9 @@ function highlightGroup(
   });
   // Fade group bands not matching
   svg
-    .selectAll<
-      SVGElement,
-      unknown
-    >('.gantt-group-band-bg, .gantt-group-band-accent')
+    .selectAll<SVGElement, unknown>(
+      '.gantt-group-band-bg, .gantt-group-band-accent'
+    )
     .each(function () {
       const el = d3Selection.select(this);
       el.attr(
@@ -3441,10 +3434,9 @@ function highlightGroup(
     .selectAll<SVGGElement, unknown>('.gantt-lane-header')
     .attr('opacity', FADE_OPACITY);
   svg
-    .selectAll<
-      SVGElement,
-      unknown
-    >('.gantt-lane-band-bg, .gantt-lane-band-accent')
+    .selectAll<SVGElement, unknown>(
+      '.gantt-lane-band-bg, .gantt-lane-band-accent'
+    )
     .attr('opacity', FADE_OPACITY);
   g.selectAll<SVGElement, unknown>('.gantt-lane-band, .gantt-lane-accent').attr(
     'opacity',
@@ -3493,10 +3485,9 @@ function highlightLane(
   });
   // Fade lane bands not matching
   svg
-    .selectAll<
-      SVGElement,
-      unknown
-    >('.gantt-lane-band-bg, .gantt-lane-band-accent')
+    .selectAll<SVGElement, unknown>(
+      '.gantt-lane-band-bg, .gantt-lane-band-accent'
+    )
     .each(function () {
       const el = d3Selection.select(this);
       el.attr('opacity', el.attr('data-lane') === laneName ? 1 : FADE_OPACITY);
@@ -3509,10 +3500,9 @@ function highlightLane(
     .selectAll<SVGGElement, unknown>('.gantt-group-label')
     .attr('opacity', FADE_OPACITY);
   svg
-    .selectAll<
-      SVGElement,
-      unknown
-    >('.gantt-group-band-bg, .gantt-group-band-accent')
+    .selectAll<SVGElement, unknown>(
+      '.gantt-group-band-bg, .gantt-group-band-accent'
+    )
     .attr('opacity', FADE_OPACITY);
   // Fade markers
   g.selectAll<SVGElement, unknown>('.gantt-marker-group').attr(
@@ -3549,19 +3539,17 @@ function highlightTask(
     .selectAll<SVGGElement, unknown>('.gantt-group-label')
     .attr('opacity', FADE_OPACITY);
   svg
-    .selectAll<
-      SVGElement,
-      unknown
-    >('.gantt-group-band-bg, .gantt-group-band-accent')
+    .selectAll<SVGElement, unknown>(
+      '.gantt-group-band-bg, .gantt-group-band-accent'
+    )
     .attr('opacity', FADE_OPACITY);
   svg
     .selectAll<SVGGElement, unknown>('.gantt-lane-header')
     .attr('opacity', FADE_OPACITY);
   svg
-    .selectAll<
-      SVGElement,
-      unknown
-    >('.gantt-lane-band-bg, .gantt-lane-band-accent')
+    .selectAll<SVGElement, unknown>(
+      '.gantt-lane-band-bg, .gantt-lane-band-accent'
+    )
     .attr('opacity', FADE_OPACITY);
   g.selectAll<SVGElement, unknown>(
     '.gantt-lane-band, .gantt-lane-accent, .gantt-lane-band-group'
@@ -3604,19 +3592,17 @@ function highlightMilestone(
     .selectAll<SVGGElement, unknown>('.gantt-group-label')
     .attr('opacity', FADE_OPACITY);
   svg
-    .selectAll<
-      SVGElement,
-      unknown
-    >('.gantt-group-band-bg, .gantt-group-band-accent')
+    .selectAll<SVGElement, unknown>(
+      '.gantt-group-band-bg, .gantt-group-band-accent'
+    )
     .attr('opacity', FADE_OPACITY);
   svg
     .selectAll<SVGGElement, unknown>('.gantt-lane-header')
     .attr('opacity', FADE_OPACITY);
   svg
-    .selectAll<
-      SVGElement,
-      unknown
-    >('.gantt-lane-band-bg, .gantt-lane-band-accent')
+    .selectAll<SVGElement, unknown>(
+      '.gantt-lane-band-bg, .gantt-lane-band-accent'
+    )
     .attr('opacity', FADE_OPACITY);
   g.selectAll<SVGElement, unknown>(
     '.gantt-lane-band, .gantt-lane-accent, .gantt-lane-band-group'
@@ -3668,20 +3654,18 @@ function resetHighlight(
   ).attr('opacity', 1);
   svg.selectAll<SVGGElement, unknown>('.gantt-group-label').attr('opacity', 1);
   svg
-    .selectAll<
-      SVGElement,
-      unknown
-    >('.gantt-group-band-bg, .gantt-group-band-accent')
+    .selectAll<SVGElement, unknown>(
+      '.gantt-group-band-bg, .gantt-group-band-accent'
+    )
     .attr('opacity', 1);
   svg
     .selectAll<SVGTextElement, unknown>('.gantt-task-label')
     .attr('opacity', 1);
   svg.selectAll<SVGGElement, unknown>('.gantt-lane-header').attr('opacity', 1);
   svg
-    .selectAll<
-      SVGElement,
-      unknown
-    >('.gantt-lane-band-bg, .gantt-lane-band-accent')
+    .selectAll<SVGElement, unknown>(
+      '.gantt-lane-band-bg, .gantt-lane-band-accent'
+    )
     .attr('opacity', 1);
   g.selectAll<SVGElement, unknown>(
     '.gantt-lane-band, .gantt-lane-accent, .gantt-lane-band-group'

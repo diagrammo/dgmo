@@ -109,8 +109,7 @@ Add one `<script>` tag and every `<pre class="dgmo">` block renders on load:
 pie Crew Rations
 Grog: 58
 Hardtack: 21
-Limes: 21</pre
->
+Limes: 21</pre>
 ```
 
 Prefer an explicit element? Use `<dgmo-diagram>` from the same package:

@@ -247,7 +247,7 @@ function weeksGeometry(
         bold: true,
       });
     let lastMonthRight = -Infinity;
-    for (let day = band.first; day <= band.last; ) {
+    for (let day = band.first; day <= band.last;) {
       const p = parts(day);
       const next = Math.round(Date.UTC(p.year, p.month, 1) / 86_400_000);
       // The name centres over the weeks its month spans in this band, kept

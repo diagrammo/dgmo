@@ -78,9 +78,9 @@ export function redrawCountdown(svg: SVGSVGElement, resolvedMs: number): void {
   // Keep the host's <desc> (an embed points aria-describedby at it); take
   // every other child from the new drawing.
   Array.from(svg.childNodes).forEach((c) => {
-    if (
-      !(c.nodeType === 1 && (c as Element).tagName.toLowerCase() === 'desc')
-    ) {
+    if (!(
+      c.nodeType === 1 && (c as Element).tagName.toLowerCase() === 'desc'
+    )) {
       svg.removeChild(c);
     }
   });

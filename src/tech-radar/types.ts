@@ -6,10 +6,7 @@ import type { ChartFrame } from '../utils/chart-frame-parse';
 // ============================================================
 
 export type QuadrantPosition =
-  | 'top-left'
-  | 'top-right'
-  | 'bottom-left'
-  | 'bottom-right';
+  'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
 
 export type BlipTrend = 'new' | 'up' | 'down' | 'stable';
 

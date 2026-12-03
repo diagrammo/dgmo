@@ -55,10 +55,7 @@ const AXIS_LINE_HEIGHT = 1.2;
 const POINT_LINE_HEIGHT_EM = 1.2;
 
 type QuadrantPosition =
-  | 'top-right'
-  | 'top-left'
-  | 'bottom-left'
-  | 'bottom-right';
+  'top-right' | 'top-left' | 'bottom-left' | 'bottom-right';
 
 /**
  * Renders a quadrant chart using D3.

@@ -395,7 +395,7 @@ export function laneEvents(
         if (lane >= lanes) push(hidden, d, i);
       }
       if (lane >= lanes) continue;
-      for (let d = s; d <= t; ) {
+      for (let d = s; d <= t;) {
         const to = Math.min(t, d + 6 - column(d));
         pieces.push({
           event: i,

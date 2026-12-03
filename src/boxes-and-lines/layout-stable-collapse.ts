@@ -298,7 +298,7 @@ export function tryStableCollapseLayout(
     const direct = unitOfKey.get(key);
     if (direct !== undefined) return direct;
     let label = key.startsWith('__group_') ? key.slice(8) : key;
-    for (let g = groupByLabel.get(label); g?.parentGroup; ) {
+    for (let g = groupByLabel.get(label); g?.parentGroup;) {
       label = g.parentGroup;
       g = groupByLabel.get(label);
     }

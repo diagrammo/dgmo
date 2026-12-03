@@ -32,8 +32,7 @@ bar Ship Stores
 
 Salt Pork 34
 Hardtack 28
-Rum 17</pre
->
+Rum 17</pre>
 ```
 
 Load one or the other, not both — each carries a complete copy of the renderer.

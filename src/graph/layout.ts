@@ -430,8 +430,7 @@ export function layoutGraph(
       const box = new Bounds();
       for (const id of gr.nodeIds) {
         const n = lay.node(id) as
-          | Parameters<Bounds['addCentred']>[0]
-          | undefined;
+          Parameters<Bounds['addCentred']>[0] | undefined;
         if (n) box.addCentred(n);
       }
       const r = box.padded(GROUP_PADDING);

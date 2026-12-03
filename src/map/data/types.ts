@@ -77,13 +77,7 @@ export interface AirportData {
 
 /** Water-feature class (Natural Earth `featurecla`, rivers/reefs excluded). */
 export type WaterKind =
-  | 'ocean'
-  | 'sea'
-  | 'gulf'
-  | 'bay'
-  | 'strait'
-  | 'channel'
-  | 'sound';
+  'ocean' | 'sea' | 'gulf' | 'bay' | 'strait' | 'channel' | 'sound';
 
 /**
  * A water-body label entry: `[lat, lon, name, tier, kind, alt?]`.

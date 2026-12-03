@@ -144,7 +144,10 @@ describe('clustered-stack rendering', () => {
   it('a missing period leaves its slot empty so periods line up', async () => {
     const { rects } = await draw(SRC.replace('  2024 31 18\n', ''));
     const xOf = (name: string) =>
-      n(rects.find((r) => r.getAttribute('data-name') === name)!, 'x');
+      n(
+        rects.find((r) => r.getAttribute('data-name') === name)!,
+        'x'
+      );
     const north =
       xOf('North · 2025 · Hardware') - xOf('North · 2024 · Hardware');
     const southStart = xOf('South · 2025 · Hardware');

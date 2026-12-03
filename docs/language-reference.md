@@ -57,9 +57,13 @@ LLMs default to Mermaid / PlantUML habits; DGMO differs. These rules prevent the
 - **No indented edges on a map.** Every map connection is ONE full line — `JFK ~daily~> LAX`; for a hub repeat the origin per spoke (`JFK ~daily~> LHR`, …). A bare source with indented `-> dest` legs errors as `Malformed edge`; indented legs are valid ONLY inside a `route` block (an ordered stop→stop voyage). Edge endpoints auto-create their POIs — don't add separate `poi` lines for places already in an edge.
 - **No `|` metadata delimiter** (removed 0.18.0; since 0.43.0 a stray `|` raises no dedicated error — it falls through as a literal). Use same-line `Name key: value, k2: v2` or indented `key: value`. (`|` survives only in wireframe `{A | B}` dropdowns, in-arrow label text, and quoted names.)
 - **No removed participant keywords.** Do not write `X is a service` / `external` / `frontend` / `networking` / `gateway` — these were removed and error. A bare name renders the default shape; for a typed glyph use `is a person` / `is a database` / `is a queue`.
+
 <!-- COLORS start -->
+
 - **Colors are a closed set of EXACTLY these 11 — nothing else is a color.** Valid colors, the complete list: `red`, `orange`, `yellow`, `green`, `blue`, `purple`, `teal`, `cyan`, `gray`, `black`, `white`. That is the entire universe of DGMO colors — there are no others. Do NOT use hex (`#1f77b4`), `rgb(...)`, `hsl(...)`, or ANY CSS color name: `crimson`, `royalblue`, `navy`, `pink`, `lime`, `magenta`, `indigo`, `gold`, `salmon`, `turquoise`, `violet`, etc. are ALL invalid — they are rejected and the element falls back to an auto-assigned color. When you want a color outside the 11, map it to the nearest one: crimson/scarlet→`red`, royalblue/navy/cobalt→`blue`, pink/magenta/violet/indigo→`purple`, lime/olive→`green`, gold/amber→`yellow`, turquoise→`teal`. Apply a color as a trailing token (`Done green`) or after a category/group bracket (`[North America] red`). Named colors are mandatory because they re-resolve per active palette + light/dark theme; a hardcoded value never would.
+
 <!-- COLORS end -->
+
 - **Show-everything is the default.** Every label / value / percent renders by default. Emit `no-name` / `no-value` / `no-percent` / `no-*` ONLY when the user explicitly asks to hide something — never defensively.
 - **`//` comments only** (never `#`). **Indentation closes blocks** — never `end`.
 - **Declare before reference.** An edge target must be declared on a prior line; put metadata and edges on/under one declaration to avoid `Duplicate node` warnings.
@@ -104,10 +108,13 @@ Valid markup is the floor, not the goal. A good diagram reads at a glance. Apply
   <!-- CATEGORIZE end -->
   <!-- COMMENTS start -->
 - **Keep comment lines under 40 characters.** DGMO source runs narrow and terse, so a long `//` line takes much editor width. Add a comment only when it says something the source does not. If it needs more than 40 characters, break it across several `//` lines rather than writing one long line.
+
 <!-- COMMENTS end -->
+
 - **Keep labels short.** A few words per node. Move detail into notes or metadata, never a full sentence inside a label.
 - **Let the defaults show.** Don't add `no-*` opt-outs unless the user asked to hide or disable something — they strip helpful labels, values, and color.
 - **Pick a fitting direction.** Top-to-bottom for hierarchies and processes; left-to-right for pipelines and flows (where the type supports a direction).
+
 <!-- AI-CORE:STYLING end -->
 
 <!-- AI-CORE:TYPE-INDEX start -->
@@ -1727,14 +1734,14 @@ enum ShipType
 
 ### 9.4 Relationships (Indented Under Source Class)
 
-| Relationship   | Arrow   |
+| Relationship | Arrow |
 | -------------- | ------- | --- |
-| Inheritance    | `--     | >`  |
+| Inheritance | `--     | >` |
 | Implementation | `..\|>` |
-| Composition    | `*--`   |
-| Aggregation    | `o--`   |
-| Dependency     | `..>`   |
-| Association    | `->`    |
+| Composition | `*--` |
+| Aggregation | `o--` |
+| Dependency | `..>` |
+| Association | `->` |
 
 Relationships are indented under the source class:
 
@@ -5681,15 +5688,15 @@ UTC           as Servers
 
 ### Directives
 
-| Directive                                      | Effect                                                                                                                                                                                                                                                                                                                                                         |
+| Directive | Effect |
 | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| `analog`                                       | Analog dials for the WHOLE board. Digital is the default face.                                                                                                                                                                                                                                                                                                 |
-| `hours <start>-<end>`                          | Working window (e.g. `9-17`, `8:30-17:15`, or am/pm); drives the status chip, evaluated in each row's own zone.                                                                                                                                                                                                                                                |
-| `workweek <range\|list>`                       | Working days: `mon-fri` or `mon,wed,fri`. Default Mon–Fri. No effect without `hours`.                                                                                                                                                                                                                                                                          |
-| `no-sun`                                       | Hide the sundown/sunrise line (on by default when the zone's city coordinates are known).                                                                                                                                                                                                                                                                      |
-| `time-24`                                      | 24-hour readout (12-hour am/pm is the default).                                                                                                                                                                                                                                                                                                                |
-| `no-title`                                     | Suppress the board title.                                                                                                                                                                                                                                                                                                                                      |
-| `direction-lr`                                 | Lay the panels out in a row (columns) instead of stacked; `direction-tb` restates the default rows. Key+value `direction lr                                                                                                                                                                                                                                    | tb`(and`direction columns`) accepted legacy. |
+| `analog` | Analog dials for the WHOLE board. Digital is the default face. |
+| `hours <start>-<end>` | Working window (e.g. `9-17`, `8:30-17:15`, or am/pm); drives the status chip, evaluated in each row's own zone. |
+| `workweek <range\|list>` | Working days: `mon-fri` or `mon,wed,fri`. Default Mon–Fri. No effect without `hours`. |
+| `no-sun` | Hide the sundown/sunrise line (on by default when the zone's city coordinates are known). |
+| `time-24` | 24-hour readout (12-hour am/pm is the default). |
+| `no-title` | Suppress the board title. |
+| `direction-lr` | Lay the panels out in a row (columns) instead of stacked; `direction-tb` restates the default rows. Key+value `direction lr                                                                                                                                                                                                                                    | tb`(and`direction columns`) accepted legacy. |
 | `color-by <place\|work\|daylight\|time\|none>` | Which dimension colors the zones. Default `place`; `color-by none` goes neutral. `place` = identity accent per place; `work` = green/amber/grey by the `hours` window; `daylight` = warm sun-up / cool sun-down; `time` = local-hour dawn→night ramp (order zones west→east). A hand-set (**defined**) per-zone trailing color always wins over the dimension. |
 
 ### Entry grammar
@@ -6581,9 +6588,9 @@ Designer 141
 
 ### Colons OPTIONAL
 
-| Construct                | Diagram Type | Example |
+| Construct | Diagram Type | Example |
 | ------------------------ | ------------ | ------- | ------------------------ | ----------------- |
-| Class relationship label | class        | `--     | > Vessel : extends`or`-- | > Vessel extends` |
+| Class relationship label | class | `--     | > Vessel : extends`or`-- | > Vessel extends` |
 
 ### Colons NOT USED
 

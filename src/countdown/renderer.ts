@@ -479,13 +479,7 @@ function haloRect(
 
 /** Which tier fills the band, chosen from the whole-day span to the target. */
 type BandKind =
-  | 'years'
-  | 'year'
-  | 'months'
-  | 'monthgrid'
-  | 'weekstrip'
-  | 'today'
-  | 'clock';
+  'years' | 'year' | 'months' | 'monthgrid' | 'weekstrip' | 'today' | 'clock';
 
 function pickBand(
   nowMs: number,

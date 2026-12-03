@@ -548,7 +548,7 @@ export function fitWhiteboardNote(
   const last = kept[room - 1]!;
   // Code points, each with its style, so a cut never splits a surrogate pair.
   const chars: { c: string; s: number }[] = [];
-  for (let u = 0; u < last.plain.length; ) {
+  for (let u = 0; u < last.plain.length;) {
     const c = String.fromCodePoint(last.plain.codePointAt(u)!);
     chars.push({ c, s: last.styles[u] ?? 0 });
     u += c.length;

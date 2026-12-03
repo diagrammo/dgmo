@@ -35,13 +35,7 @@ export type SwimShape =
  * `terminate`, `message`, `timer` and `signal` set the rest.
  */
 export type SwimEvent =
-  | 'none'
-  | 'error'
-  | 'success'
-  | 'terminate'
-  | 'message'
-  | 'timer'
-  | 'signal';
+  'none' | 'error' | 'success' | 'terminate' | 'message' | 'timer' | 'signal';
 
 /**
  * Where an event sits: no inbound sequence flow is a start (thin circle), no
@@ -52,12 +46,7 @@ export type SwimEventPosition = 'start' | 'mid' | 'end';
 
 /** BPMN task marker set by `type:` on a task (drawn in its top-left corner). */
 export type SwimTaskType =
-  | 'user'
-  | 'service'
-  | 'manual'
-  | 'script'
-  | 'send'
-  | 'receive';
+  'user' | 'service' | 'manual' | 'script' | 'send' | 'receive';
 
 /** The six `type:` values, in the order diagnostics list them. */
 export const SWIM_TASK_TYPES: readonly SwimTaskType[] = [

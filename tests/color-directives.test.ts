@@ -130,10 +130,7 @@ for (const pos of [
   'bottom-left',
 ] as const) {
   const key = pos.replace(/-(\w)/, (_, c: string) => c.toUpperCase()) as
-    | 'topRight'
-    | 'topLeft'
-    | 'bottomRight'
-    | 'bottomLeft';
+    'topRight' | 'topLeft' | 'bottomRight' | 'bottomLeft';
   FIXTURES[`quadrant:${pos}`] = {
     colored: { line: `${pos} Promote green`, colors: 1, label: 'Promote' },
     bare: { line: `${pos} green`, label: 'green' },

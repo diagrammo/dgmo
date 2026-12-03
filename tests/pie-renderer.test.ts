@@ -40,7 +40,7 @@ const labelXExtent = (
   let maxX = cx;
   const re =
     /<text[^>]*\bx="([-\d.]+)"[^>]*text-anchor="(start|end|middle)"[^>]*class="dgmo-datum"[^>]*>([^<]*)</g;
-  for (let m; (m = re.exec(svg)); ) {
+  for (let m; (m = re.exec(svg));) {
     const x = cx + parseFloat(m[1]!);
     const anchor = m[2]!;
     const w = m[3]!.length * charW;
@@ -114,7 +114,7 @@ describe('renderPie — labels never overlap', () => {
     const re =
       /<text[^>]*\by="([-\d.]+)"[^>]*text-anchor="(start|end)"[^>]*font-size="([\d.]+)"[^>]*class="dgmo-datum"/g;
     const out: { y: number; side: string; font: number }[] = [];
-    for (let m; (m = re.exec(svg)); )
+    for (let m; (m = re.exec(svg));)
       out.push({ y: parseFloat(m[1]!), side: m[2]!, font: parseFloat(m[3]!) });
     return out;
   };

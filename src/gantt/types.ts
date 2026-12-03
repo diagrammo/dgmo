@@ -10,15 +10,7 @@ import type { TagGroup } from '../utils/tag-groups';
 
 /** Calendar units: d (days), w (weeks), m (months), q (quarters), y (years), h (hours), min (minutes). bd = business days. s = sprints. */
 export type DurationUnit =
-  | 'd'
-  | 'bd'
-  | 'w'
-  | 'm'
-  | 'q'
-  | 'y'
-  | 'h'
-  | 'min'
-  | 's';
+  'd' | 'bd' | 'w' | 'm' | 'q' | 'y' | 'h' | 'min' | 's';
 
 export interface Duration {
   amount: number;

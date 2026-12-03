@@ -25,9 +25,7 @@ const FUNCS: Record<string, Fn1> = {
 };
 
 type Token =
-  | { t: 'num'; v: number }
-  | { t: 'id'; v: string }
-  | { t: 'op'; v: string };
+  { t: 'num'; v: number } | { t: 'id'; v: string } | { t: 'op'; v: string };
 
 function tokenize(expr: string): Token[] {
   const tokens: Token[] = [];

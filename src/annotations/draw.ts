@@ -370,9 +370,7 @@ function marksAfter(el: Element): MarksAfter {
       } else if (tag === 'text' && n.textContent) {
         const size = num(n, 'font-size') || 12;
         const anchor = (n.getAttribute('text-anchor') ?? 'start') as
-          | 'start'
-          | 'middle'
-          | 'end';
+          'start' | 'middle' | 'end';
         texts.push(
           labelBox(
             n.textContent,

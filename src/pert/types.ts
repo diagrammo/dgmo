@@ -28,9 +28,7 @@ export type NodeDetail = 'compact' | 'full';
  *   - `null`     — no anchor; ES/EF/LS/LF render as numeric offsets.
  */
 export type Anchor =
-  | { kind: 'forward'; date: string }
-  | { kind: 'backward'; date: string }
-  | null;
+  { kind: 'forward'; date: string } | { kind: 'backward'; date: string } | null;
 
 /** Diagram-level options collected by the parser. */
 export interface PertOptions {

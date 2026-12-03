@@ -628,9 +628,10 @@ export function groupedTierCandidates(
   const minCross = found[0]?.cross;
   const closest = found
     .filter((f) => f.cross === minCross)
-    .reduce<
-      (typeof found)[number] | undefined
-    >((m, f) => (m === undefined || f.inv < m.inv ? f : m), undefined);
+    .reduce<(typeof found)[number] | undefined>(
+      (m, f) => (m === undefined || f.inv < m.inv ? f : m),
+      undefined
+    );
   if (closest && !keep.includes(closest)) keep.push(closest);
   if (keep.length === 0) return [];
 

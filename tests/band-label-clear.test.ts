@@ -24,9 +24,7 @@ function textBox(n: Element): LabelRect {
       x: num(n, 'x'),
       y: num(n, 'y'),
       anchor: (n.getAttribute('text-anchor') ?? 'start') as
-        | 'start'
-        | 'middle'
-        | 'end',
+        'start' | 'middle' | 'end',
     },
     num(n, 'font-size') || 12
   );

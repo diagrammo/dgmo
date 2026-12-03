@@ -114,8 +114,8 @@ describe('layoutOrg', () => {
     const layout = layoutOrg(parsed);
 
     const alice = layout.nodes.find((n) => n.label === 'Alice')!;
-    const children = ['Bob', 'Carol', 'Dave', 'Eve'].map(
-      (name) => layout.nodes.find((n) => n.label === name)!
+    const children = ['Bob', 'Carol', 'Dave', 'Eve'].map((name) =>
+      layout.nodes.find((n) => n.label === name)!
     );
     const leftmost = children.reduce((a, b) => (a.x < b.x ? a : b));
     const rightmost = children.reduce((a, b) => (a.x > b.x ? a : b));

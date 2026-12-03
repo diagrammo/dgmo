@@ -44,8 +44,7 @@ export interface MapProjectionParams extends MapProjectionSpec {
   readonly scale: number;
   readonly translate: readonly [number, number];
   readonly clipExtent:
-    | readonly [readonly [number, number], readonly [number, number]]
-    | null;
+    readonly [readonly [number, number], readonly [number, number]] | null;
 }
 
 /** Construct the un-fitted projection a spec describes. */

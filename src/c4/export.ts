@@ -34,11 +34,7 @@ export async function exportC4(ctx: ExportContext): Promise<string> {
   const c4Level =
     ctx.options?.c4Level ??
     (viewState?.c4l as
-      | 'context'
-      | 'containers'
-      | 'components'
-      | 'deployment'
-      | undefined) ??
+      'context' | 'containers' | 'components' | 'deployment' | undefined) ??
     fileLevel.level;
   const fromFile = c4Level === fileLevel.level;
   const c4System =

@@ -143,8 +143,7 @@ function targetToMs(target: string, tz: string | null): number | null {
 /** Reconstruct a RecurRule from the baked `data-dgmo-recur-*` attributes. */
 function readRule(node: Element): RecurRule | null {
   const kind = node.getAttribute('data-dgmo-recur-kind') as
-    | RecurRule['kind']
-    | null;
+    RecurRule['kind'] | null;
   if (!kind) return null;
   const num = (name: string): number | undefined => {
     const v = node.getAttribute(name);
@@ -162,8 +161,7 @@ function readRule(node: Element): RecurRule | null {
     intervalN: num('data-dgmo-recur-interval-n'),
     intervalUnit:
       (node.getAttribute('data-dgmo-recur-interval-unit') as
-        | RecurRule['intervalUnit']
-        | null) ?? undefined,
+        RecurRule['intervalUnit'] | null) ?? undefined,
     anchorMs: num('data-dgmo-recur-anchor'),
     tz: node.getAttribute('data-dgmo-recur-tz') ?? undefined,
   };

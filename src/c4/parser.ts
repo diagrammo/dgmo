@@ -622,8 +622,7 @@ function parseC4Raw(content: string, palette?: PaletteColors): ParsedC4 {
       const parentEntry = findParentElement(indent, stack);
       if (parentEntry) {
         parentEntry.element.sectionHeader = sectionType as
-          | 'containers'
-          | 'components';
+          'containers' | 'components';
         parentEntry.element.sectionHeaderLineNumber = lineNumber;
         stack.push({
           kind: 'section',

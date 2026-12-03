@@ -540,13 +540,7 @@ export function ordinalFor(resolvedMs: number, rule: RecurRule): number {
 // ── Count + footer formatting (shared so baked == live) ──
 
 export type CountUnits =
-  | 'human'
-  | 'days'
-  | 'full'
-  | 'clock'
-  | 'weeks'
-  | 'words'
-  | 'compound';
+  'human' | 'days' | 'full' | 'clock' | 'weeks' | 'words' | 'compound';
 export type RoundMode = 'up' | 'down' | 'nearest';
 /** Which `full`-mode segments show. */
 export type Field = 'd' | 'h' | 'm' | 's';

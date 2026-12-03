@@ -7,8 +7,7 @@ import { openDgmoLightbox } from '../src/auto/shared';
 // minimum surface so the helper's DOM effects can be asserted.
 beforeAll(() => {
   const proto = window.HTMLDialogElement?.prototype as
-    | (HTMLDialogElement & { showModal: () => void })
-    | undefined;
+    (HTMLDialogElement & { showModal: () => void }) | undefined;
   if (proto && typeof proto.showModal !== 'function') {
     proto.showModal = function (this: HTMLDialogElement) {
       this.open = true;

@@ -143,8 +143,7 @@ const DEPTH_COLOR_KEYS = [
  */
 export function depthColor(depth: number, palette: PaletteColors): string {
   const key = DEPTH_COLOR_KEYS[depth] as
-    | keyof typeof palette.colors
-    | undefined;
+    keyof typeof palette.colors | undefined;
   if (key && key in palette.colors) {
     return palette.colors[key];
   }

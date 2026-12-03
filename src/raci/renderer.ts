@@ -994,8 +994,7 @@ function renderLegend(
   surfaceBg: string,
   fillMode: 'solid' | 'outline' | undefined,
   _onMarkerDragStart:
-    | ((source: RaciDragSource, e: PointerEvent) => void)
-    | undefined,
+    ((source: RaciDragSource, e: PointerEvent) => void) | undefined,
   sLegendChipGap: number,
   sLegendHeight: number,
   sNodeRadius: number,
@@ -1416,8 +1415,7 @@ function renderTaskRow(
   rowContent: RowContent | undefined,
   onClickLine: ((lineNumber: number) => void) | undefined,
   _onMarkerDragStart:
-    | ((source: RaciDragSource, e: PointerEvent) => void)
-    | undefined,
+    ((source: RaciDragSource, e: PointerEvent) => void) | undefined,
   sLabelFont: number,
   sDescFont: number,
   sCellPad: number,
