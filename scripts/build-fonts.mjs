@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /**
- * Subset the vendored Inter into the four files the package publishes.
+ * Subset the vendored Inter into the eight files the package publishes.
  *
- * `vendor/inter/Inter-{Regular,Bold}.ttf` is upstream Inter, unmodified and
+ * `vendor/inter/Inter-{Regular,Bold,Italic,BoldItalic}.ttf` is upstream Inter
+ * 4.1 (`extras/ttf/` of the release zip), unmodified and
  * tracked in git — the source of truth. `fonts/` is generated from it by this
  * script and is gitignored; `pnpm build` regenerates it, so the published
  * bytes can never drift from the vendored source the way a hand-regenerated
@@ -143,7 +144,11 @@ async function main() {
   await mkdir(OUT, { recursive: true });
   const rows = [];
 
-  for (const weight of ['Regular', 'Bold']) {
+  // The italic faces exist so `font-style: italic` draws real italic
+  // letterforms. Without them a browser slants the upright glyphs and WebKit
+  // clips the slant at a label's last letter, while resvg ignores the style
+  // and draws upright, so screen and PNG disagreed (diagrammo/diagrammo#2679).
+  for (const weight of ['Regular', 'Bold', 'Italic', 'BoldItalic']) {
     const src = await readFile(resolve(SRC, `Inter-${weight}.ttf`));
     const coverage = readCoverage(src);
 

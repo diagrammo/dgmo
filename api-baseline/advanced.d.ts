@@ -8517,7 +8517,9 @@ declare const DEFAULT_FONT_NAME = "Inter";
  *
  * Only 400 and 700 exist — `fonts/` ships `Inter-Regular.ttf` and
  * `Inter-Bold.ttf`, and the app declares exactly those two `@font-face`
- * weights. An intermediate weight is therefore not an intermediate width: it
+ * weights. (Each also has an italic twin, #2679; italic is measured with the
+ * upright table, since Inter's italic advances differ by 0.3% on average.)
+ * An intermediate weight is therefore not an intermediate width: it
  * lands on one of the two faces, and which one is NOT simply "the nearest".
  * CSS font matching walks *upward* first for any weight above 500, so
  *

@@ -29,12 +29,15 @@ interface EmbedFace {
   /** CSS `font-weight` descriptor, a single weight or a range: `'100 500'`. */
   weight: string;
   bold: boolean;
+  /** An italic face, embedded only when the SVG asks for italic (#2679). */
+  italic?: boolean;
 }
 
 /**
  * The TTFs the CLI ships beside its bundle (`cli/fonts/`, staged by tsup) —
- * the same two files `svg-to-png.ts` hands resvg. Regular answers every
- * weight up to 500 and Bold the rest, as the app's two `@font-face` rules do.
+ * the same four files `svg-to-png.ts` hands resvg. Regular answers every
+ * weight up to 500 and Bold the rest, as the app's `@font-face` rules do; the
+ * italic pair does the same for `font-style: italic`.
  */
 export function bundledFaces(): EmbedFace[] {
   const faces: EmbedFace[] = [
@@ -47,6 +50,18 @@ export function bundledFaces(): EmbedFace[] {
       path: join(__dirname, '..', 'fonts', 'Inter-Bold.ttf'),
       weight: '600 900',
       bold: true,
+    },
+    {
+      path: join(__dirname, '..', 'fonts', 'Inter-Italic.ttf'),
+      weight: '100 500',
+      bold: false,
+      italic: true,
+    },
+    {
+      path: join(__dirname, '..', 'fonts', 'Inter-BoldItalic.ttf'),
+      weight: '600 900',
+      bold: true,
+      italic: true,
     },
   ];
   return faces.filter((f) => existsSync(f.path));
@@ -104,6 +119,11 @@ function svgTextCharacters(svg: string): string {
   return [...seen].sort().join('');
 }
 
+/** True when the SVG asks for an italic face. */
+function svgUsesItalic(svg: string): boolean {
+  return /font-style\s*[:=]\s*["']?\s*(italic|oblique)\b/i.test(svg);
+}
+
 /** True when the SVG asks for a weight the Bold face draws (600 and up). */
 function svgUsesBold(svg: string): boolean {
   return /font-weight\s*[:=]\s*["']?\s*(bold|bolder|[6-9]00)\b/i.test(svg);
@@ -124,15 +144,18 @@ export async function embedFonts(
   if (!root) return svg;
 
   const bold = svgUsesBold(svg);
+  const italic = svgUsesItalic(svg);
   const rules: string[] = [];
   for (const face of faces) {
     if (face.bold && !bold) continue;
+    if (face.italic && !italic) continue;
     const woff2 = await subsetFont(readFileSync(face.path), chars, {
       targetFormat: 'woff2',
       preserveNameIds: OFL_NAME_IDS,
     });
     rules.push(
-      `@font-face{font-family:'${DEFAULT_FONT_NAME}';font-style:normal;` +
+      `@font-face{font-family:'${DEFAULT_FONT_NAME}';` +
+        `font-style:${face.italic ? 'italic' : 'normal'};` +
         `font-weight:${face.weight};` +
         `src:url(data:font/woff2;base64,${woff2.toString('base64')}) format('woff2')}`
     );

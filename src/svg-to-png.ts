@@ -23,6 +23,10 @@ import {
 const BUNDLED_FONTS = [
   join(__dirname, '..', 'fonts', 'Inter-Regular.ttf'),
   join(__dirname, '..', 'fonts', 'Inter-Bold.ttf'),
+  // Without the italic faces resvg draws `font-style: italic` upright
+  // (diagrammo/diagrammo#2679).
+  join(__dirname, '..', 'fonts', 'Inter-Italic.ttf'),
+  join(__dirname, '..', 'fonts', 'Inter-BoldItalic.ttf'),
 ];
 
 const BUNDLED_COVERAGE = join(__dirname, '..', 'fonts', 'coverage.json');

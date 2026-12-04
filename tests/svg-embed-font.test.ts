@@ -30,6 +30,7 @@ const REPO = resolve(__dirname, '..');
 const fromSubsetFont = createRequire(require.resolve('subset-font'));
 
 interface Face {
+  style: string;
   weight: string;
   bytes: Buffer;
 }
@@ -37,9 +38,13 @@ interface Face {
 function embeddedFaces(svg: string): Face[] {
   const faces: Face[] = [];
   for (const m of svg.matchAll(
-    /@font-face\{font-family:'Inter';font-style:normal;font-weight:([^;]+);src:url\(data:font\/woff2;base64,([A-Za-z0-9+/=]+)\) format\('woff2'\)\}/g
+    /@font-face\{font-family:'Inter';font-style:(normal|italic);font-weight:([^;]+);src:url\(data:font\/woff2;base64,([A-Za-z0-9+/=]+)\) format\('woff2'\)\}/g
   )) {
-    faces.push({ weight: m[1]!, bytes: Buffer.from(m[2]!, 'base64') });
+    faces.push({
+      style: m[1]!,
+      weight: m[2]!,
+      bytes: Buffer.from(m[3]!, 'base64'),
+    });
   }
   return faces;
 }
@@ -78,7 +83,12 @@ describe('dgmo -o file.svg embeds Inter', () => {
       logLevel: 'silent',
     });
     mkdirSync(join(dir, 'fonts'));
-    for (const f of ['Inter-Regular.ttf', 'Inter-Bold.ttf']) {
+    for (const f of [
+      'Inter-Regular.ttf',
+      'Inter-Bold.ttf',
+      'Inter-Italic.ttf',
+      'Inter-BoldItalic.ttf',
+    ]) {
       copyFileSync(join(REPO, 'vendor', 'inter', f), join(dir, 'fonts', f));
     }
   }, 60_000);
@@ -155,5 +165,17 @@ describe('dgmo -o file.svg embeds Inter', () => {
     ]);
     const plain = exportSvg('plain', 'flowchart\n[A] -> [B]\n');
     expect(embeddedFaces(plain).map((f) => f.weight)).toEqual(['100 500']);
+  });
+
+  it('embeds the italic faces only when the SVG asks for italic (#2679)', () => {
+    // A projected stretch's cut label is italic; the plain bar chart has none.
+    const line = exportSvg(
+      'projected',
+      'line Users\nseries A\n\nJan 1\nFeb 2\n  projected\nMar 3\n'
+    );
+    const styles = embeddedFaces(line).map((f) => `${f.style} ${f.weight}`);
+    expect(styles).toContain('italic 100 500');
+    const bar = exportSvg('bar-upright', 'bar Sales\nNorth: 10\nSouth: 20\n');
+    expect(embeddedFaces(bar).every((f) => f.style === 'normal')).toBe(true);
   });
 });
