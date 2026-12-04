@@ -581,20 +581,35 @@ Havana 400
   marker Raid red
 ```
 
-| Directive                            | Where                                    | What it draws                                                                                                               |
-| ------------------------------------ | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `marker <value> [label] [color]`     | its own line — bar, line, scatter, slope | a dashed line across the plot at a value-axis position, over the data, its label at its far end                             |
-| `marker [label] [color]`             | under a row — bar, line                  | a dashed line at that row's category, its label at its top                                                                  |
-| `marker <period> [label] [color]`    | its own line — slope                     | a dashed line at a period                                                                                                   |
-| `band <from>..<to> [label] [color]`  | its own line — bar, line, scatter, slope | a shaded value range behind the data; its label sits in a clear spot over the data                                          |
-| `era <from> -> <to> [label] [color]` | its own line — bar, line                 | a shaded span of categories on the ordered axis                                                                             |
-| `note [text]`                        | under a row — bar, line, scatter, slope  | the text in clear plot space; above a column, or past a bar's end; on a line a dot and callout; elsewhere a ring and leader |
+| Directive                            | Where                                    | What it draws                                                                                                                           |
+| ------------------------------------ | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `marker <value> [label] [color]`     | its own line — bar, line, scatter, slope | a dashed line across the plot at a value-axis position, over the data, its label at its far end                                         |
+| `marker [label] [color]`             | under a row — bar, line                  | a dashed line at that row's category, its label at its top                                                                              |
+| `marker <period> [label] [color]`    | its own line — slope                     | a dashed line at a period                                                                                                               |
+| `band <from>..<to> [label] [color]`  | its own line — bar, line, scatter, slope | a shaded value range behind the data; its label sits in a clear spot over the data                                                      |
+| `era <from> -> <to> [label] [color]` | its own line — bar, line                 | a shaded span of categories on the ordered axis                                                                                         |
+| `projected [label]`                  | under a row — line                       | every series solid up to that row, dotted after it; a light tint over the projected stretch, the label (default `Projected`) at the cut |
+| `note [text]`                        | under a row — bar, line, scatter, slope  | the text in clear plot space; above a column, or past a bar's end; on a line a dot and callout; elsewhere a ring and leader             |
 
 - **The label is the rest of the line.** A trailing colour word (§1.5) colours the mark; without one a `marker` takes the text colour and a `band` a muted tint. Quote the label to keep a final colour word as text: `marker 50 "Code red"`.
 - **Which axis a `marker` sits on.** On its own line, a number is a value-axis position (`marker y 50` says so outright). Under a row, it marks that row's category — so numeric categories (years) need no axis word. On `scatter` both axes are numeric: `marker 50` is y, `marker x 5` is x, and `band x 2..4` shades an x range. On `bar` and `line` a category marker on its own line (`marker Nassau Raid`) is the old form: it warns and shows the indented one.
 - **The value axis reaches every annotation.** A `marker` or `band` beyond the data widens the axis to include it, on a log axis too. When the `y-axis` range fixes an end, a `marker` past it is not drawn and a `band` is cut at it. On a log axis a value at or below 0 is not drawn.
 - On a horizontal bar the value axis runs across, so a value `marker` is vertical and a `band` is a column.
 - On a dual-axis `line`, annotations sit on the left axis.
+- **`projected` splits a line into actual and forecast** (#2672). Put it under the row where the forecast starts: every series is solid up to that row and dotted after it, with no gap at the join. Points up to the row are filled, later ones hollow. One per chart; `line` only.
+
+```
+line Revenue forecast
+series Revenue blue, Costs orange
+
+2024 19 14
+2025 24 17
+2026 28 19
+  projected Estimated
+2027 33 21
+2028 38 23
+```
+
 - **A `note` marks the row it sits under.** On a single series that is the whole address: the bar, the point, the scatter point. A row of several series (a multi-series `line`, a `stack` or `group` bar) says which one first: `note APAC Frankfurt opens`. On `slope` a row is a series, so the note starts with its period: `note 2025 Overtakes Go`. Quote a multi-word name. Lines indented under the note continue its text, with inline markdown.
 - **Every note is drawn.** Over a column it stands above the bar and its value, with room reserved over the plot; past a horizontal bar's end it stands to the right. On lines and points it takes clear space with a leader, and the side margin only when the plot has none. On `line` a note is a quiet callout: a small dot on the point, a grey hairline leader ending in a short tick, and a **bold headline** over a muted description. The text splits at its first `·`, else its first colon followed by a space (`v1.0 · public launch`, `Launch: beta opens`); text with neither is all headline. A callout with no room for two rows sets them on one. On `scatter` and `slope` a note keeps its ring and plain text. A point value under a note yields to it. Notes stay full strength under `highlight`. `no-notes` hides them all.
 - **On a faceted `line`, notes are ticks and one list** (#2491). No note touches a panel's plot: each is a small numbered square under its panel's x axis, joined to its date by a hairline. Numbers run across the chart, panel by panel, in the series colour. The text goes to one notes list under the grid, above the chart `footnote`; every panel is the same height, and the grid makes room for the list rather than growing past a requested size. The `note` line is the bold headline; lines indented under it are a body laid out like a `footnote` (reflowed, `•` bullets, bold, italic, code, links), drawn in full. Hovering a tick shows a dashed rule, a ring on the point and the note; a static export draws the same layout without the hover. A list taller than the chart warns `W_NOTES_TALLER_THAN_CHART`: shorten the notes or move the detail into the `footnote`.

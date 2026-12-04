@@ -269,6 +269,9 @@ export interface ParsedChart {
   annotations?: ChartAnnotation[];
   /** `note <datum> …` (#2039), bar and line only. */
   notes?: ChartNote[];
+  /** `projected [label]` under a row (#2672), line only: every series is
+   *  solid up to that row and dotted after it. */
+  projected?: ChartProjected;
   /** `no-notes`: draw no `note` (#2039). */
   noNotes?: boolean;
   /** Small multiples (#1853), bar and line: bare `facet` draws one panel
@@ -487,6 +490,15 @@ function applySeriesAxes(
  * Mar 150
  * ```
  */
+/** Where a line chart's projected stretch starts (#2672). */
+export interface ChartProjected {
+  /** The data row the forecast starts at — the last solid point. */
+  readonly index: number;
+  /** The text at the cut; `Projected` when the line gives none. */
+  readonly label: string;
+  readonly lineNumber: number;
+}
+
 export function parseChart(
   content: string,
   palette?: PaletteColors
@@ -504,7 +516,7 @@ function parseChartRaw(content: string, palette?: PaletteColors): ParsedChart {
     diagnostics: [],
   };
   takeFootnoteBlock(footnote, raw, footnote.diagnostics);
-  const lifted = liftAnchored(raw);
+  const lifted = liftAnchored(raw, { projected: true });
   const lines = lifted.lines;
   const parsedEras: ChartEra[] = [];
   const pieOnlyLines: [number, string][] = [];
@@ -1332,6 +1344,37 @@ function parseChartRaw(content: string, palette?: PaletteColors): ParsedChart {
         color: highlightColor(a, result.diagnostics),
         lineNumber: a.lineNumber,
       });
+      continue;
+    }
+    if (a.keyword === 'projected') {
+      if (result.type !== 'line') {
+        warnUnsupported(
+          [{ kind: 'projected', lineNumber: a.lineNumber }],
+          'line charts',
+          result.diagnostics
+        );
+        continue;
+      }
+      if (row === undefined) {
+        warnNoAnchor(a, 'a data row', result.diagnostics);
+        continue;
+      }
+      if (result.projected) {
+        result.diagnostics.push(
+          makeDgmoError(
+            a.lineNumber,
+            `A chart has one projected cut, already set at line ${result.projected.lineNumber} — this one is ignored.`,
+            'warning'
+          )
+        );
+        continue;
+      }
+      const label = a.text.replace(/^"(.*)"$/, '$1').trim();
+      result.projected = {
+        index: row,
+        label: label || 'Projected',
+        lineNumber: a.lineNumber,
+      };
       continue;
     }
     if (!annotated) {

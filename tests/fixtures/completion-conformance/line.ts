@@ -47,6 +47,7 @@ export const fixture: ConformanceFixture = {
     'marker',
     'band',
     'note',
+    'projected',
     'no-notes',
     // #1954 statistics overlays.
     'mean',

@@ -751,6 +751,8 @@ export const DIRECTIVES_REGISTRY: readonly RegistryEntry[] = [
     category: 'directive',
     chartTypes: ['bar', 'gantt', 'line', 'scatter', 'slope', 'timeline'],
   },
+  // Indented under the row a forecast starts at (#2672).
+  { token: 'projected', category: 'directive', chartTypes: ['line'] },
   { token: 'holiday', category: 'directive', chartTypes: ['gantt'] },
   // `workweek` is also the canonical weekday-window directive on clock and map
   // clock-cards (decision #48; `days` stays as the legacy alias).

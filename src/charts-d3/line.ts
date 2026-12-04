@@ -38,6 +38,10 @@ const END_LABEL_GAP = 8;
 /** A point's resting dot (#2203): its radius, and the median gap between
  *  neighbouring points, in dot diameters, below which dots are dropped. */
 const POINT_R = 3.5;
+/** The dot pattern of a projected stretch (#2672): round caps make dots. */
+const PROJECTED_DASH = '0.1 5';
+/** How strongly the projected stretch's tint shows over the ground, %. */
+const PROJECTED_TINT = 5;
 const POINT_CLEAR_DIAMETERS = 3;
 import type { ParsedChart } from '../chart';
 import type { PaletteColors } from '../palettes';
@@ -668,6 +672,53 @@ export function renderLine(
     });
   }
 
+  // The projected stretch (#2672): a light tint from the cut row to the
+  // plot's right edge, the cut as a hairline, its label at the top.
+  const projectedAt =
+    chart.projected && chart.projected.index < data.length - 1
+      ? chart.projected.index
+      : undefined;
+  if (projectedAt !== undefined) {
+    const xc = xOfRow(projectedAt);
+    const xr = m.left + plotW;
+    svg
+      .append('rect')
+      .attr('class', 'dgmo-projected-tint')
+      .attr('data-line-number', chart.projected!.lineNumber)
+      .attr('x', xc)
+      .attr('y', m.top)
+      .attr('width', Math.max(0, xr - xc))
+      .attr('height', plotH)
+      .attr('fill', mix(textColor, bgColor, PROJECTED_TINT));
+    svg
+      .append('line')
+      .attr('class', 'dgmo-projected-cut')
+      .attr('x1', xc)
+      .attr('x2', xc)
+      .attr('y1', m.top)
+      .attr('y2', m.top + plotH)
+      .attr('stroke', mutedColor)
+      .attr('stroke-opacity', 0.6)
+      .attr('stroke-dasharray', '3 3');
+    const label = chart.projected!.label;
+    svg
+      .append('text')
+      .attr('class', 'dgmo-projected-label')
+      .attr('data-line-number', chart.projected!.lineNumber)
+      .attr('x', xc + 6)
+      .attr('y', m.top + 14)
+      .attr('text-anchor', 'start')
+      .attr('fill', textColor)
+      .attr('font-size', TICK_FONT)
+      .attr('font-family', FONT_FAMILY)
+      .attr('font-style', 'italic')
+      .attr('opacity', 0.8)
+      .text(label);
+    eraTitles.push(
+      labelBox(label, { x: xc + 6, y: m.top + 14, anchor: 'start' }, TICK_FONT)
+    );
+  }
+
   // left y gridlines + ticks (only the left axis draws gridlines)
   const shownTicks = ticksForHeight(yL);
   const shown = labelledTicks(yL, shownTicks, tickFmt, {
@@ -1133,17 +1184,36 @@ export function renderLine(
       .x((p) => xOfRow(p.xIndex))
       .y((p) => yy(p.y))
       .curve(curveOf(s));
+    const strokeW = stacked ? 1.75 : averaged ? RAW_UNDER_AVERAGE_STROKE : 2.5;
+    // Solid up to the cut row, dotted after it, joined at that row (#2672).
+    const cutAt = projectedAt;
+    const solidPts =
+      cutAt === undefined
+        ? segmented
+        : segmented.map((p) => (p.xIndex > cutAt ? { ...p, v: NaN } : p));
     g.append('path')
       .attr('class', 'dgmo-series-line')
-      .attr('d', lineGen(segmented) ?? '')
+      .attr('d', lineGen(solidPts) ?? '')
       .attr('fill', 'none')
       .attr('stroke', color)
-      .attr(
-        'stroke-width',
-        stacked ? 1.75 : averaged ? RAW_UNDER_AVERAGE_STROKE : 2.5
-      )
+      .attr('stroke-width', strokeW)
       .attr('stroke-linejoin', 'round')
       .attr('stroke-linecap', 'round');
+    if (cutAt !== undefined)
+      g.append('path')
+        .attr('class', 'dgmo-series-line dgmo-series-projected')
+        .attr(
+          'd',
+          lineGen(
+            segmented.map((p) => (p.xIndex < cutAt ? { ...p, v: NaN } : p))
+          ) ?? ''
+        )
+        .attr('fill', 'none')
+        .attr('stroke', color)
+        .attr('stroke-width', strokeW)
+        .attr('stroke-dasharray', PROJECTED_DASH)
+        .attr('stroke-linejoin', 'round')
+        .attr('stroke-linecap', 'round');
 
     // Invisible fat hit corridor along the line. Without it the series is
     // only hittable on the 2.5px stroke and the tiny dots, so the baked
@@ -1230,7 +1300,17 @@ export function renderLine(
         .attr('cy', yy(p.y))
         // A stacked area, or dense points, mark none at rest (#2203).
         .attr('r', cut ? 0 : rest)
-        .attr('fill', lit ? dotColor : bgColor)
+        // With a projected cut, actual points fill and projected ones stay
+        // hollow, so the two read apart (#2672).
+        .attr(
+          'fill',
+          lit ||
+            (lit === null &&
+              projectedAt !== undefined &&
+              p.xIndex <= projectedAt)
+            ? dotColor
+            : bgColor
+        )
         .attr('stroke', lit === false ? story.groundStroke : dotColor)
         .attr('stroke-width', 2);
       if (high !== undefined)

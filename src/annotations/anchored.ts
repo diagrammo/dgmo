@@ -29,7 +29,7 @@ import {
 import type { PaletteColors } from '../palettes';
 import { extractColor, measureIndent } from '../utils/parsing';
 
-export type AnchoredKeyword = 'note' | 'highlight' | 'marker';
+export type AnchoredKeyword = 'note' | 'highlight' | 'marker' | 'projected';
 
 /** One annotation line, lifted from under its anchor. */
 export interface AnchoredLine {
@@ -54,12 +54,19 @@ export interface LiftedAnchored {
 }
 
 const KEYWORD_RE = /^(note|highlight|marker)(?:\s+(.*))?$/;
+/** With `projected` (#2672): only the bar/line parser lifts it. */
+const KEYWORD_PROJECTED_RE = /^(note|highlight|marker|projected)(?:\s+(.*))?$/;
 
 /**
- * Lifts every indented `note`, `highlight` and `marker` line out of `lines`.
+ * Lifts every indented `note`, `highlight` and `marker` line out of `lines`,
+ * and `projected` too when asked (#2672).
  * Lowercase only, so a series or row named `Note 5` stays data.
  */
-export function liftAnchored(lines: readonly string[]): LiftedAnchored {
+export function liftAnchored(
+  lines: readonly string[],
+  opts: { projected?: boolean } = {}
+): LiftedAnchored {
+  const keywordRe = opts.projected ? KEYWORD_PROJECTED_RE : KEYWORD_RE;
   const out = [...lines];
   const anchored: AnchoredLine[] = [];
   let override: EmphasisDirective | null = null;
@@ -93,7 +100,7 @@ export function liftAnchored(lines: readonly string[]): LiftedAnchored {
     if (trimmed.startsWith('//')) continue;
     const indent = measureIndent(raw);
     while (stack.length && stack.at(-1)!.indent >= indent) stack.pop();
-    const m = indent > 0 ? trimmed.match(KEYWORD_RE) : null;
+    const m = indent > 0 ? trimmed.match(keywordRe) : null;
     if (!m) {
       stack.push({ indent, index: i });
       continue;

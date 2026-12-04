@@ -329,6 +329,7 @@ const INVENTORY = {
     'poi-size',
     'points',
     'pool',
+    'projected',
     'proportional',
     'rank',
     'region-heat',

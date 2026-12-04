@@ -747,6 +747,9 @@ interface ParsedChart {
     annotations?: ChartAnnotation[];
     /** `note <datum> …` (#2039), bar and line only. */
     notes?: ChartNote[];
+    /** `projected [label]` under a row (#2672), line only: every series is
+     *  solid up to that row and dotted after it. */
+    projected?: ChartProjected;
     /** `no-notes`: draw no `note` (#2039). */
     noNotes?: boolean;
     /** Small multiples (#1853), bar and line: bare `facet` draws one panel
@@ -777,6 +780,14 @@ interface ParsedChart {
  * Mar 150
  * ```
  */
+/** Where a line chart's projected stretch starts (#2672). */
+interface ChartProjected {
+    /** The data row the forecast starts at — the last solid point. */
+    readonly index: number;
+    /** The text at the cut; `Projected` when the line gives none. */
+    readonly label: string;
+    readonly lineNumber: number;
+}
 declare function parseChart(content: string, palette?: PaletteColors): ParsedChart;
 /**
  * Parse a data row line: everything before the last numeric token(s) is the label,

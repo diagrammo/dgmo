@@ -329,6 +329,10 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
       'no-value': { description: 'Hide value labels at each point' },
       marker: SHARED_DIRECTIVES.marker,
       note: SHARED_DIRECTIVES.note,
+      projected: {
+        description:
+          'Indented under a row: every series is dotted after it (projected Estimate)',
+      },
       mean: SHARED_DIRECTIVES.mean,
       median: SHARED_DIRECTIVES.median,
       target: {
