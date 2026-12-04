@@ -11,10 +11,6 @@ export {
   isValidHex,
 } from './registry';
 
-// Re-export theme-file validation
-export { validateThemeFile } from './theme-file';
-export type { ThemeFileResult } from './theme-file';
-
 // Re-export utilities
 export {
   hexToHSL,
@@ -23,10 +19,7 @@ export {
   tint,
   shade,
   getSeriesColors,
-  getSegmentColors,
   contrastText,
-  shapeFill,
-  themeBaseBg,
 } from './color-utils';
 
 // Re-export palette definitions (alphabetical)

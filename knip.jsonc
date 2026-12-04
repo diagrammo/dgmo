@@ -84,6 +84,13 @@
     "api-baseline/**",
   ],
   "ignoreExportsUsedInFile": true,
+  // Commands src/cli.ts runs on the user's machine, never npm packages:
+  // pbcopy/clip copy to the clipboard, codex/opencode are AI editors it
+  // detects. knip 6.48 reads execSync/commandExists arguments as binaries.
+  "ignoreBinaries": ["pbcopy", "clip", "codex", "opencode"],
+  // tests/gate-env.test.ts and tests/tag-skip.test.ts spawn the hook as a
+  // shell script; knip 6.48 reads the spawned path as an import.
+  "ignoreUnresolved": [".githooks/pre-push"],
   "rules": {
     "duplicates": "off",
     "exports": "error",

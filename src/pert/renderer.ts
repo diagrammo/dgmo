@@ -3876,6 +3876,3 @@ const UNIT_TO_DAYS_LOCAL: Record<DurationUnit, number> = {
   y: 365,
   s: 14,
 };
-
-// re-export to silence unused-type lint when consumers only want the helper
-export type { ResolvedActivity, Duration };

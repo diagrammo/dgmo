@@ -56,14 +56,7 @@ import {
   type FrameAlign,
 } from './chart-frame-parse';
 
-export {
-  frameAlign,
-  hasChartFrame,
-  parseChartFrameLine,
-  takeFootnoteBlock,
-  type ChartFrame,
-  type ChartFrameFootnote,
-} from './chart-frame-parse';
+export { type ChartFrame } from './chart-frame-parse';
 
 // Type scale: title (20, bold) > subtitle > body (13) > footer.
 export const SUBTITLE_FONT_SIZE = 15;

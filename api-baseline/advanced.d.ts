@@ -60,36 +60,6 @@ interface ParseInArrowLabelResult {
  */
 declare function parseInArrowLabel(rawLabel: string, lineNumber: number): ParseInArrowLabelResult;
 
-/** What `validateThemeFile` answers. */
-type ThemeFileResult = {
-    readonly ok: true;
-    /** The theme, in the same shape the registry and the renderers take. */
-    readonly palette: PaletteConfig;
-    /**
-     * The single mode the file declared, or `null` when it defined both.
-     * A one-mode theme colors both modes identically — the file says which
-     * one it was drawn for, and that is what a light/dark control has to
-     * show rather than offer.
-     */
-    readonly mode: 'light' | 'dark' | null;
-} | {
-    readonly ok: false;
-    readonly errors: readonly string[];
-};
-/**
- * Validate a parsed theme file against the palette shape, and refuse one whose
- * text-on-fill colors cannot be read.
- *
- * The file carries `id`, `name`, and either both `light` and `dark`, or a
- * `mode` naming the single mode it defines. A one-mode file colors both modes
- * from the mode it defined — a desktop theme is written for one of the two and
- * the app has nothing else to show in the other.
- *
- * Every problem is reported, not just the first: somebody is going to edit this
- * file again, and one error per save is a slow way to learn the shape.
- */
-declare function validateThemeFile(input: unknown): ThemeFileResult;
-
 declare const atlasPalette: PaletteConfig;
 
 declare const blueprintPalette: PaletteConfig;
@@ -8873,6 +8843,36 @@ declare function resolveColorWithDiagnostic(color: string, line: number, diagnos
 }): string | undefined;
 /** @deprecated Use getSeriesColors(palette) from '@/lib/palettes' instead. */
 declare const seriesColors: string[];
+
+/** What `validateThemeFile` answers. */
+type ThemeFileResult = {
+    readonly ok: true;
+    /** The theme, in the same shape the registry and the renderers take. */
+    readonly palette: PaletteConfig;
+    /**
+     * The single mode the file declared, or `null` when it defined both.
+     * A one-mode theme colors both modes identically — the file says which
+     * one it was drawn for, and that is what a light/dark control has to
+     * show rather than offer.
+     */
+    readonly mode: 'light' | 'dark' | null;
+} | {
+    readonly ok: false;
+    readonly errors: readonly string[];
+};
+/**
+ * Validate a parsed theme file against the palette shape, and refuse one whose
+ * text-on-fill colors cannot be read.
+ *
+ * The file carries `id`, `name`, and either both `light` and `dark`, or a
+ * `mode` naming the single mode it defines. A one-mode file colors both modes
+ * from the mode it defined — a desktop theme is written for one of the two and
+ * the app has nothing else to show in the other.
+ *
+ * Every problem is reported, not just the first: somebody is going to edit this
+ * file again, and one error per save is a slow way to learn the shape.
+ */
+declare function validateThemeFile(input: unknown): ThemeFileResult;
 
 type ThemeStyle = Pick<PaletteConfig, 'radius' | 'strokeWeight' | 'background'>;
 /**

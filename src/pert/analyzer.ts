@@ -978,6 +978,3 @@ function emptyResolved(
     error: firstFatal(diagnostics) ?? parsed.error,
   };
 }
-
-// Re-export `_unused` markers so lint doesn't complain (PertEdge is read above).
-export type { PertEdge };

@@ -38,8 +38,7 @@ updates:
       # SIGILL (illegal instruction) on anchor's CPU, which has no AVX2. dgmo's
       # pre-push runs knip, so the landing queue on anchor would fail every
       # push (diagrammo/diagrammo#2658). package.json pins knip exactly, at
-      # 6.15.0: 6.48 runs on anchor but reports 29 new unused exports, a
-      # cleanup of its own before knip can move.
+      # 6.48.0, the newest whose oxc-parser (0.156) runs there (diagrammo/diagrammo#2669).
       - dependency-name: 'knip'
       # subset-font 2.9+ requires harfbuzzjs 1.x, an ES module with top-level
       # await, which its own CommonJS require() cannot load: `dgmo -o file.svg`

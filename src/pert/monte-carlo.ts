@@ -10,12 +10,7 @@
 // → same output across V8/JSC. CI tripwire snapshot pins the first
 // 10 trials at seed=42.
 
-import type {
-  ResolvedPert,
-  MonteCarloResult,
-  ResolvedActivity,
-  PertEdge,
-} from './types';
+import type { ResolvedPert, MonteCarloResult, PertEdge } from './types';
 import { unitToDays } from './internal';
 import type { Duration } from '../gantt/types';
 
@@ -441,6 +436,3 @@ export function simulateFast(
 // Type-only export used by the analyzer to round-trip the per-activity
 // expanded-estimate cache without leaking the analyzer's internal type.
 export type { ExpandedActivity };
-
-// Re-export ResolvedActivity to keep the import surface stable for callers.
-export type { ResolvedActivity };

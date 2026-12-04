@@ -87,7 +87,6 @@ export { renderWordCloud } from './wordcloud/renderer';
 export { renderVenn } from './venn/renderer';
 export { renderQuadrant } from './quadrant/renderer';
 export type { MapDataSource } from './utils/export-context';
-export { resolveMapDataSource } from './map/export';
 
 // ============================================================
 // Export-render dispatch

@@ -22,8 +22,6 @@ import type {
 import type { TagGroup } from '../utils/tag-groups';
 import type { ChartAnnotation, ChartNote } from '../annotations/types';
 
-export type { D3ExportDimensions } from '../utils/d3-types';
-
 export type VisualizationType =
   | 'slope'
   | 'wordcloud'

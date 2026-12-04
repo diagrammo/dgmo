@@ -54,10 +54,10 @@ describe('Dependabot npm version updates', () => {
 
   // knip 6.49+ pulls oxc-parser 0.160+, whose binary dies with SIGILL on a CPU
   // without AVX2 — anchor's, where pre-push runs knip (diagrammo/diagrammo#2658).
-  // 6.48 still runs there but reports new findings; 6.15.0 is main's version.
-  it('keeps knip exactly at 6.15.0 and out of the update group', () => {
+  // 6.48.0 is the newest whose oxc-parser (0.156) still runs there.
+  it('keeps knip exactly at 6.48.0 and out of the update group', () => {
     const pkg = JSON.parse(read('package.json'));
-    expect(pkg.devDependencies.knip).toBe('6.15.0');
+    expect(pkg.devDependencies.knip).toBe('6.48.0');
     expect(npmEntry()).toMatch(/^\s*- dependency-name:\s*['"]?knip['"]?\s*$/m);
   });
 

@@ -13,8 +13,6 @@ import type {
   ParsedCalendar,
 } from './types';
 
-export { parts, weekday } from './dates';
-
 export const WEEKDAYS = [
   'Sunday',
   'Monday',

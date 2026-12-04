@@ -108,10 +108,6 @@ interface GeoFC {
 }
 
 // -- Tunable constants (deterministic; no magic at call sites) --
-// FIT_PAD and WORLD_LABEL_ANCHORS live in ./layout-constants so the passes this
-// module calls can read them without importing it back. Re-exported here so the
-// public surface is unchanged.
-export { FIT_PAD, WORLD_LABEL_ANCHORS } from './layout-constants';
 // Fractional digits for projected path `d` coordinates. d3-geo defaults to 3
 // (sub-micropixel at our canvas scale) — full-world detail geometry then emits
 // multi-MB SVGs that bloat the page and overflow downstream HTML reparsers.
