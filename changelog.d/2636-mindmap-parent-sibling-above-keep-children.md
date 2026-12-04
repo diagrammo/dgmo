@@ -1,3 +1,0 @@
-### Added
-
-- **mindmap edits: add a parent, add a sibling above, delete but keep the children.** `insertMindmapParent` puts a new node between a node and its parent, and a branch of the root hands its `side:` to the new branch. `insertMindmapSiblingAbove` adds the previous sibling (the first branch, on the title). `deleteMindmapNodeKeepChildren` removes one node and lifts its children into its place in order; they keep the tag values they showed, and lifted branches of the root take the removed branch's side. All three are on `@diagrammo/dgmo/advanced` (diagrammo/diagrammo#2636, diagrammo/diagrammo#2637).

@@ -9,6 +9,122 @@ Unreleased changes are not written here. Each change adds one file to
 `changelog.d/` (see its README), and the release folds them in under the new
 version.
 
+## [0.104.0] - 2026-12-04
+
+### Added
+
+- **Mindmap: a node label takes inline markdown.** `**bold**`, `*italic*`, `` `code` `` and `[links](url)` now draw in a node label as they do in a description. The label wraps as the text it draws, and a styled phrase keeps its style on every line it wraps onto. A bare URL in a label becomes a shortened link (diagrammo/diagrammo#2563).
+
+- **sitemap: a bare `global` flag for pages every page links to.** `Logout global` or `[Account bar] global` moves the page out of the tree into one box titled "On every page", with no line from the tree and no arrows (diagrammo/diagrammo#2564).
+
+- Mindmap source edits for editing on the canvas (diagrammo/diagrammo#2575), from `@diagrammo/dgmo/advanced`: `insertMindmapChild`, `insertMindmapSibling`, `deleteMindmapNode`, `renameMindmapNode`, `moveMindmapNode`, `setMindmapNodeColor`, `setMindmapNodeTag` and `renameMindmapTagValue`. Each takes the text and a node's source line and returns the new text plus the line to select, or refuses with a reason when the result would not read back as written (a label ending in a colour word, past `MAX_MINDMAP_NODES` or `MAX_MINDMAP_DEPTH`). Renaming a tag value also rewrites every node that names it.
+
+- Mindmap: the preview legend shows the colours that no `tag` entry names
+  as unnamed entries, drawn faint as on the whiteboard. With a `tag` group
+  active they appear after its values. With no `tag` block they appear under
+  `Meaning`, but only when two or more colours are in use, which is the
+  whiteboard's rule (diagrammo/diagrammo#2579).
+
+- **A mindmap branch can be placed on a side.** `side: left` or `side: right` on a branch of the root draws it there, never above or below the root. The other branches balance among themselves as if it were not there, so placing one moves no other. `placeMindmapBranch` writes it for an edit, and also pins any other branch the edit would move (diagrammo/diagrammo#2628).
+
+- A legend entry can carry a `label` that it shows and is laid out by in place of its value, which stays its identity. `renderMindmap` takes a `legendLabel` option that supplies one per entry, so the app's legend name fields can lay the legend out around what is being typed (diagrammo/diagrammo#2629).
+
+- `renameMindmapTagGroup` renames a mindmap tag group: its `tag` heading, every node key that names it in full, and an `active-tag` line that does; alias keys stay as written. A legend group can carry a `label` its active pill shows in place of its name, and `renderMindmap` takes `legendGroupLabel` to supply it, so the app's legend title field lays the pill out around what is typed (diagrammo/diagrammo#2629).
+
+- **mindmap: copy, paste and outline edits for hosts.** `copyMindmapSubtree` gives a branch as DGMO lines, `insertMindmapSubtree` pastes lines at any place in a map, and `readMindmapOutline` turns an indented or bulleted text into lines to paste. Each refuses with a reason rather than write a file that reads back wrong (diagrammo/diagrammo#2634).
+
+- Mindmap group edits for the canvas's multi-select (diagrammo/diagrammo#2635): `moveMindmapNodes(text, lines, target)` moves several nodes, each with its subtree, to one slot in source order; `placeMindmapBranchGroup` puts several branches of the root on one side and keeps the rest where they were drawn; `mindmapGroupTops` reduces a selection to the nodes not under another selected node.
+
+- **mindmap edits: add a parent, add a sibling above, delete but keep the children.** `insertMindmapParent` puts a new node between a node and its parent, and a branch of the root hands its `side:` to the new branch. `insertMindmapSiblingAbove` adds the previous sibling (the first branch, on the title). `deleteMindmapNodeKeepChildren` removes one node and lifts its children into its place in order; they keep the tag values they showed, and lifted branches of the root take the removed branch's side. All three are on `@diagrammo/dgmo/advanced` (diagrammo/diagrammo#2636, diagrammo/diagrammo#2637).
+
+- `setMindmapNodeDescription(text, line, value)` in `@diagrammo/dgmo/advanced` sets, changes or removes a mindmap node's description (§17.4) as a text edit, for the canvas's in-place description field (diagrammo/diagrammo#2639). It writes indented `description:` lines before the node's children, one per line of the value, so a comma or a quote is kept whole. A same-line `description:` on the node is folded into those lines; the node's colour, tags, `side` and `collapsed` stay as written.
+
+- `mindmapDepthColor` in `@diagrammo/dgmo/advanced`: the hue a mindmap node takes under `color-by-depth`, for canvases that draw nodes the map has folded away.
+
+- Line charts can draw projected values dotted: `projected [label]` indented under the row where the forecast starts. Every series is solid up to that row and dotted after it, joined with no gap; points after the cut are hollow; a light tint covers the projected stretch with the label (default `Projected`) at the cut. The legend lists each series once (diagrammo/diagrammo#2672).
+
+### Changed
+
+- **sitemap: a group is a box that holds its pages.** The dashed section node with an elbow line to each page is gone. The pages stack down inside the box, and a group nested in a group draws as a box in the box, side by side with its siblings under the parent's pages (diagrammo/diagrammo#2554).
+- **sitemap: `steps` numbers the pages down the box.** It no longer turns the group into a row: it changes the connector, not the direction. Groups nested in a `steps` group are branches under the last step, not further steps. `direction-lr` swaps the axes.
+- **sitemap: arrows draw over the group boxes and end on the page they name.** An arrow to the next thing down is a short straight line, an arrow from a page to the group box under it is one straight line, and an arrow that skips a step leaves from the side of its card. An unlabelled arrow that only repeats a step is not drawn twice.
+
+- Org: a `[Team]` box stacks its people in one column — the lead on top, the reports straight beneath, with no line inside the box. People on no team sit beside the boxes together, in source order (diagrammo/diagrammo#2556).
+
+- **mindmap: small branches sit above and below the root.** With four or more first-level branches, the two smallest (a branch with at most two leaves) leave the sides: the earlier one in the source sits above the root, the later one below, with its leaves in a row beyond it. Folding a branch never moves it. The radial layout is unchanged (diagrammo/diagrammo#2565).
+
+- Arc chord: on hover the ring follows the ribbons. A segment stays lit only when a lit ribbon touches it, whether you hover a segment, a ribbon or a group heading; the rest fade (diagrammo/diagrammo#2571).
+
+- Node metadata rows in org, sitemap, event-line, family, infra and c4 draw their keys right-aligned and muted against the value column, with no colon. Values stay on one left edge (diagrammo/diagrammo#2576).
+
+- Org and c4 card metadata draw a unit-suffixed key's unit on its value: `latency-ms: 4` shows as "latency" and "4 ms". Recognised suffixes are ms, s, rps, pct (%), kb, mb and gb, and only plain numeric values convert (diagrammo/diagrammo#2577).
+
+- **mindmap: each connecting line names the two nodes it joins.** Edges carry `data-from` and `data-to` with the source line numbers of their endpoints, so an app can match them across a collapse and animate the change (diagrammo/diagrammo#2604).
+
+- An org container with exactly one metadata row, such as a team's `goal`, draws the value alone as a centred italic line under its name, with no key. Two or more rows keep the aligned key column (diagrammo/diagrammo#2605).
+
+- **mindmap:** a `highlight` arrow chain now names one node among several with the same label. `highlight Treasure -> Foo Bar` lights that `Foo Bar`, its whole subtree and its path to the root, as a plain name would; a plain repeated label still takes the first in the file (diagrammo/diagrammo#2612).
+
+- Org: an org chart now draws up to 250 people (was 50), and there is no longer a limit on the reports under one boss or the members of one `[Container]` (was 13); `E_ORG_TOO_MANY_SIBLINGS` is gone (diagrammo/diagrammo#2618).
+
+- Mindmap: a leaf with no outline is as wide as its label, so short leaves no longer push the map off centre.
+- Mindmap: a folded branch reserves room for the fan of dots the app draws past it, so a map with folded branches stays centred.
+- Mindmap: leaves bow outward on a shallow arc; the ones furthest from the parent's centre line draw in toward it.
+
+- Mindmap: on screen the root sits on the middle of the canvas, as far as the map's edges allow, rather than the map being centred as a box.
+
+- **mindmap**: the node limit `MAX_MINDMAP_NODES` rises from 100 to 1,000 nodes, the title root included. Past it, `E_MINDMAP_TOO_MANY_NODES` still names the count and the first 1,000 nodes are drawn (diagrammo/diagrammo#2661).
+
+- Mindmap: in a two-sided mindmap, a node below the first level now fits its text. A short label no longer sits in a fixed 120px box as tall as its parent, and a long label still widens the node before it wraps. Radial mindmaps are unchanged.
+
+- Sequence: a multi-word participant name now declares on its own line. A quoted name (`"Cloud Armor"`) always declares; a bare one (`Cloud Armor`) declares when a message or note uses it, inside a `[Group]` too. The `Unexpected line` warning now suggests the quoted form (diagrammo/diagrammo#2665).
+
+- goal: every face draws rounded ends. The bar's fill rounds its right end and the level edge follows the curve; the target tick is rounded; the gauge and thermometer band ribbons round their two outer ends; gauge and thermometer ticks take round caps; the thermometer's mercury gets a rounded top.
+
+- **heatmap: cells have subtly rounded corners**, matching the waffle chart's cells.
+
+- **heatmap: hovering a cell no longer draws dashed lines along its row and column.** The lit cell and its bold row and column names mark it.
+
+### Fixed
+
+- Edge labels in a dense column could stay stacked: the label separation pass now runs up to 16 rounds, not 8 (sitemap and boxes-and-lines).
+
+- **A faceted line chart's note tooltip can be read.** Each tooltip was drawn inside its own numbered tick, so every later tick and panel painted over it, and one near the canvas edge ran off the canvas. The tooltips are now one layer drawn last. A tooltip takes the other side of its tick when the first side does not fit, and is held inside the canvas when neither does (diagrammo/diagrammo#2555).
+
+- **A faceted line chart's note tooltip opens under its numbered square.** It opened beside the square, across the x-axis labels and the other squares in the row. It now covers neither, and stays inside the canvas (diagrammo/diagrammo#2555).
+
+- **An underscore inside a word is no longer an italic marker.** `Join user_id to order_id` drew `id to order` in italic and dropped both underscores, in every chart that reads inline markdown. An underscore between two letters or digits now draws as typed (diagrammo/diagrammo#2563).
+
+- **mindmap: the two sides are split as evenly as the branches allow.** The split gave each branch to the lighter side so far and never looked ahead, so a heavy branch late in the source landed on the heavier side: one branch on the left, three on the right.
+- **mindmap: a map larger than its canvas no longer collapses into a narrow column.** The fit narrowed every box while the text kept its size, so labels broke inside words and the map grew taller with each pass. The map now picks node widths for the canvas shape, wider on a wide pane so labels wrap less, and what still overflows scales as one piece.
+
+- Ownership, SWOT and calendar diagrams now centre in a preview pane wider than the diagram, as other chart types do. The title and legend stay at the left edge; exports keep their natural size.
+
+- **A tag legend that wraps onto a second row no longer covers the diagram** (diagrammo/diagrammo#2572). In a narrow preview, inactive group pills such as `Crew` and `Risk` wrapped under the active group and were drawn over the top row of cards. The band above the diagram is now as tall as every row the legend can take, in c4, cycle, timeline, event-line, journey-map and every chart that already sized its legend band from the shared helper. A legend that fits on one row is unchanged.
+
+- Kanban: a collapsed column's name now reads bottom-to-top below its header in every output. An exported PNG drew it top-to-bottom and half inside the header (diagrammo/diagrammo#2573).
+
+- Mindmap: a node's trailing colour word (`Beta red`) now draws the node in
+  that colour. It parsed but was never drawn. It wins over the active `tag`
+  group's colour (diagrammo/diagrammo#2579).
+
+- Pyramid: long tier names beside a pyramid with right-side descriptions are no longer cut to a few letters or drawn empty. When a name cannot fit, the chart reserves a name column on the left and places the pyramid after it (diagrammo/diagrammo#2580).
+
+- Swimlane: an edge label whose box lands on a task box, gateway or gateway caption now slides along its own edge to the nearest clear spot, instead of being drawn across the box. Only if no spot along the edge is clear is it cut with `…` to the width that clears, keeping the full text as its tooltip. Labels that never touched a box do not move (diagrammo/diagrammo#2581).
+
+- boxes-and-lines: an edge no longer runs through an expanded group's title anywhere along its path. The earlier fix moved only an edge's final vertical drop; a diagonal last segment, or a crossing earlier in the route (leaving a group upward through its own title, or entering a lower group from above), now passes beside the title too. Diagrams whose edges crossed no title lay out exactly as before. (diagrammo/diagrammo#2582)
+
+- **sitemap: a long run of spaces on a line no longer costs quadratic time.** The trailing-`global` peel re-scanned the run from every position inside it; it now enters the run only at its start, with the same matches (diagrammo/diagrammo#2617).
+
+- Mindmap: folded nodes next to each other no longer draw their fans of hidden-child dots on top of one another — layout now gives each folded node room for its fan's height (diagrammo/diagrammo#2663).
+
+- Sequence: an activation bar with no return of its own now ends inside the `if`/`loop` branch it started in, instead of running into the next block's frame. An async arrow (`~>`) no longer opens or closes a bar; before, a later return could pop it and steal an earlier call's bar (diagrammo/diagrammo#2666).
+
+- Italic text in diagrams now uses real Inter Italic and Bold Italic faces, shipped in `fonts/` beside Regular and Bold. Before, PNG and PDF exports drew italic labels upright, and the desktop app faked the italic by slanting upright letters, which clipped the top of the last letter. Exported SVGs embed the italic faces only when they contain italic text (diagrammo/diagrammo#2679).
+
+- Sequence: an arrow sent right after a self-call now leaves from the bar beneath the self-call's bar, not from the empty space where that bar ended.
+- Sequence: each `else` / `else if` branch starts from the activation bars open before the `if` block. The first branch's returns no longer close bars the later branch still holds, so a reply in an `else` branch meets a bar at both ends. Two `if` blocks in a row still run one after the other.
+
 ## [0.103.0] - 2026-11-30
 
 ### Added
