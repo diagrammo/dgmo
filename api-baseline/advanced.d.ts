@@ -8707,9 +8707,9 @@ interface RenderStep {
     messageIndex: number;
     async?: boolean;
     /**
-     * An unlabeled, undrawn call that reopens a bar at the start of an `else`
+     * An unlabeled call that is never drawn. It reopens a bar at the start of an `else`
      * branch (#2682): the activation was open before the block and an earlier
-     * branch closed it. It is never laid out.
+     * branch closed it.
      */
     resume?: boolean;
 }
