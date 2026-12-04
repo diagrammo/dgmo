@@ -123,6 +123,13 @@ const ACTIVATION_IMPLICIT_END_CLEARANCE = 8;
  */
 const ACTIVATION_FRAME_END_CLEARANCE = 4;
 /**
+ * How far above its first arrow a bar carried into an `else` branch starts
+ * (#2682). It continues an activation opened before the block, so it must not
+ * begin exactly on the arrow; 10 keeps it below the divider's label, which
+ * sits 30 (`BLOCK_HEADER_SPACE`) above that arrow.
+ */
+const ACTIVATION_RESUME_LEAD = 10;
+/**
  * Space left between the end of an implicitly-ended bar and the top of a
  * label that crosses its column (see `labelRoomBefore`).
  */
@@ -498,26 +505,130 @@ export interface RenderStep {
   label: string;
   messageIndex: number;
   async?: boolean;
+  /**
+   * An unlabeled, undrawn call that reopens a bar at the start of an `else`
+   * branch (#2682): the activation was open before the block and an earlier
+   * branch closed it. It is never laid out.
+   */
+  resume?: boolean;
+}
+
+/**
+ * An `if` block with more than one branch, by message index: where the block
+ * starts and where each branch after the first starts. Every branch is an
+ * alternative to the others, so each starts from the call stack the block
+ * started with.
+ */
+export interface BranchPoints {
+  readonly blockStart: number;
+  readonly branchStarts: readonly number[];
+}
+
+/** The `if` blocks with branches in an element tree, by message index. */
+export function collectBranchPoints(
+  elements: readonly SequenceElement[],
+  messages: readonly SequenceMessage[]
+): BranchPoints[] {
+  // By line number: the collapse projection spreads separate copies into
+  // messages[] and elements[], so references do not match.
+  const indexOf = new Map<number, number>();
+  messages.forEach((m, i) => indexOf.set(m.lineNumber, i));
+  const out: BranchPoints[] = [];
+  const minIndex = (els: readonly SequenceElement[]): number => {
+    let min = Infinity;
+    for (const el of els) {
+      if (isSequenceBlock(el)) {
+        min = Math.min(
+          min,
+          minIndex(el.children),
+          minIndex(el.elseChildren),
+          ...(el.elseIfBranches ?? []).map((b) => minIndex(b.children))
+        );
+      } else if (!isSequenceSection(el) && !isSequenceNote(el)) {
+        const i = indexOf.get(el.lineNumber);
+        if (i !== undefined) min = Math.min(min, i);
+      }
+    }
+    return min;
+  };
+  const walk = (els: readonly SequenceElement[]): void => {
+    for (const el of els) {
+      if (!isSequenceBlock(el)) continue;
+      walk(el.children);
+      for (const b of el.elseIfBranches ?? []) walk(b.children);
+      walk(el.elseChildren);
+      if (el.type !== 'if') continue;
+      const starts = [
+        minIndex(el.children),
+        ...(el.elseIfBranches ?? []).map((b) => minIndex(b.children)),
+        minIndex(el.elseChildren),
+      ].filter((i) => i < Infinity);
+      if (starts.length < 2) continue;
+      out.push({ blockStart: starts[0]!, branchStarts: starts.slice(1) });
+    }
+  };
+  walk(elements);
+  return out;
 }
 
 /**
  * Build an ordered render sequence from flat messages.
  * Uses a call stack to infer where returns should be placed:
  * returns appear after all nested sub-calls complete.
+ *
+ * With `branches`, each later branch of an `if` block first returns to the
+ * call stack the block started with (#2682): calls an earlier branch left open
+ * are closed, and calls it closed are reopened by `resume` steps.
  */
 export function buildRenderSequence(
-  messages: readonly SequenceMessage[]
+  messages: readonly SequenceMessage[],
+  branches: readonly BranchPoints[] = []
 ): RenderStep[] {
   const steps: RenderStep[] = [];
-  const stack: {
-    from: string;
-    to: string;
-    messageIndex: number;
-  }[] = [];
+  type Frame = { from: string; to: string; messageIndex: number };
+  const stack: Frame[] = [];
+  const snapshotAt = new Map<number, number[]>();
+  const restoreAt = new Map<number, number[]>();
+  branches.forEach((b, bi) => {
+    snapshotAt.set(b.blockStart, [...(snapshotAt.get(b.blockStart) ?? []), bi]);
+    for (const st of b.branchStarts) {
+      restoreAt.set(st, [...(restoreAt.get(st) ?? []), bi]);
+    }
+  });
+  const snapshots = new Map<number, Frame[]>();
 
   for (let mi = 0; mi < messages.length; mi++) {
     // In-bounds by loop guard.
     const msg = messages[mi]!;
+    for (const bi of restoreAt.get(mi) ?? []) {
+      const snap = snapshots.get(bi);
+      if (!snap) continue;
+      let k = 0;
+      while (k < stack.length && k < snap.length && stack[k] === snap[k]) k++;
+      while (stack.length > k) {
+        const top = stack.pop()!;
+        steps.push({
+          type: 'return',
+          from: top.to,
+          to: top.from,
+          label: '',
+          messageIndex: mi,
+        });
+      }
+      for (let j = k; j < snap.length; j++) {
+        const f = snap[j]!;
+        stack.push(f);
+        steps.push({
+          type: 'call',
+          from: f.from,
+          to: f.to,
+          label: '',
+          messageIndex: mi,
+          resume: true,
+        });
+      }
+    }
+    for (const bi of snapshotAt.get(mi) ?? []) snapshots.set(bi, [...stack]);
     // Pop returns for callees that are no longer the sender
     while (stack.length > 0) {
       // In-bounds: stack.length > 0 guard above.
@@ -609,6 +720,8 @@ export interface Activation {
   startStep: number;
   endStep: number;
   depth: number;
+  /** Reopened at the start of an `else` branch (#2682). */
+  resumed?: boolean;
 }
 
 /**
@@ -644,6 +757,7 @@ export function computeActivations(steps: RenderStep[]): Activation[] {
           startStep: startIdx,
           endStep: i,
           depth: s.length,
+          ...(steps[startIdx]!.resume ? { resumed: true } : {}),
         });
       }
     }
@@ -1434,7 +1548,10 @@ function layoutSequencePass(
 
   // Build render sequence with stack-based return placement
   // Run on ALL messages first (preserves call stack correctness), then filter
-  const allRenderSteps = buildRenderSequence(messages);
+  const allRenderSteps = buildRenderSequence(
+    messages,
+    collectBranchPoints(elements, messages)
+  );
   // A step survives into the laid-out sequence when it is not hidden by a
   // collapsed section AND it is either a call or a *labeled* return. Unlabeled
   // returns are dropped from the layout — they add vertical noise without
@@ -1445,7 +1562,7 @@ function layoutSequencePass(
   // balanced sequence, then remap step indices to the laid-out array.
   const stepSurvives = (s: RenderStep): boolean =>
     (hiddenMsgIndices.size === 0 || !hiddenMsgIndices.has(s.messageIndex)) &&
-    (s.type === 'call' || !!displayMessageLabel(s));
+    (s.type === 'call' ? !s.resume : !!displayMessageLabel(s));
   const renderSteps: RenderStep[] = [];
   // allRenderSteps index → laid-out (renderSteps) index. A dropped step maps to
   // the next surviving step, so an activation whose closing return was dropped
@@ -1482,7 +1599,7 @@ function layoutSequencePass(
           // that is not its own, and stays the 0-tall bar it always was.
           endsAfterLast:
             openingStep !== undefined &&
-            stepSurvives(openingStep) &&
+            (stepSurvives(openingStep) || !!openingStep.resume) &&
             (allToFiltered[a.endStep] ?? 0) >= renderSteps.length,
         };
       });
@@ -1830,10 +1947,7 @@ function layoutSequencePass(
     for (let oi = 0; oi < allRenderSteps.length; oi++) {
       // In-bounds by loop guard.
       const step = allRenderSteps[oi]!;
-      if (
-        !hiddenMsgIndices.has(step.messageIndex) &&
-        (step.type === 'call' || displayMessageLabel(step))
-      ) {
+      if (stepSurvives(step)) {
         originalToFiltered.set(oi, fi);
         fi++;
       }
@@ -2908,7 +3022,8 @@ function layoutSequencePass(
     const px = participantX.get(act.participantId);
     if (px === undefined) return null;
     const x = px - sActivationWidth / 2 + act.depth * ACTIVATION_NEST_OFFSET;
-    const y1 = stepY(act.startStep);
+    const y1 =
+      stepY(act.startStep) - (act.resumed ? ACTIVATION_RESUME_LEAD : 0);
     // A bar closed by an explicit return ends ON that return, which is its own
     // arrow leaving it. A bar with no return ends at whatever happens NEXT —
     // and that next message is very often one between two other participants
@@ -2968,7 +3083,12 @@ function layoutSequencePass(
       if (
         act.participantId === pid &&
         act.startStep <= stepIdx &&
-        stepIdx <= act.endStep &&
+        // A bar whose return was dropped stops short of its end step, so an
+        // arrow there meets the bar beneath it, not empty space (#2682). A bar
+        // with nothing after it runs past that step, so it still counts.
+        (stepIdx < act.endStep ||
+          (stepIdx === act.endStep &&
+            (!act.implicitEnd || act.endsAfterLast))) &&
         act.depth > maxDepth
       ) {
         maxDepth = act.depth;

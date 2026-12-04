@@ -455,3 +455,66 @@ describe('activation bars and block frames (#2666)', () => {
     expect(bars.some((b) => Math.abs(b.top - answerY) < 2)).toBe(false);
   });
 });
+
+// #2682: an arrow sent after a self-call left from the ended self-call bar's
+// offset, not from the bar beneath it. And an `else` branch was laid out as
+// if it followed the `if` branch, so the `if` branch's returns had closed the
+// bars the `else` branch still holds.
+describe('activation bars across a self-call and an else branch (#2682)', () => {
+  const source = (fail: string): string =>
+    [
+      'User -Clicks-> MPV',
+      'MPV -apiCall-> CloudArmor',
+      'CloudArmor -assess-> reCAPTCHAv3',
+      'reCAPTCHAv3 -score-> CloudArmor',
+      'CloudArmor -thresholdCheck-> CloudArmor',
+      '',
+      'if pass',
+      '  CloudArmor ~forward~> API',
+      '  API -response-> MPV',
+      fail,
+      '  CloudArmor ~error~> MPV',
+    ].join('\n');
+
+  /** True when (x, y) lies on a vertical edge of some bar. */
+  function onBar(bars: Bar[], x: number, y: number): boolean {
+    return bars.some(
+      (b) =>
+        y >= b.top - 0.5 &&
+        y <= b.bottom + 0.5 &&
+        (Math.abs(x - b.x) < 1 || Math.abs(x - (b.x + b.w)) < 1)
+    );
+  }
+
+  /** A message's arrow: its Y and the X it leaves from and arrives at. */
+  function arrow(svg: SVGSVGElement, msgIndex: number) {
+    const l = svg.querySelector(`line[data-msg-index="${msgIndex}"]`)!;
+    return {
+      y: Number(l.getAttribute('y1')),
+      from: Number(l.getAttribute('x1')),
+      to: Number(l.getAttribute('x2')),
+    };
+  }
+
+  it('starts an arrow after a self-call on the bar beneath it', () => {
+    const svg = render(source('else'));
+    const bars = activationBars(svg);
+    const forward = arrow(svg, 5);
+    expect(onBar(bars, forward.from, forward.y)).toBe(true);
+  });
+
+  it('gives both ends of an else-branch arrow a bar', () => {
+    const svg = render(source('else'));
+    const bars = activationBars(svg);
+    const error = arrow(svg, 7);
+    expect(onBar(bars, error.from, error.y)).toBe(true);
+    expect(onBar(bars, error.to, error.y)).toBe(true);
+  });
+
+  it('leaves two separate if blocks sequential', () => {
+    const svg = render(source('if fail'));
+    const bars = activationBars(svg);
+    const error = arrow(svg, 7);
+    expect(onBar(bars, error.from, error.y)).toBe(false);
+  });
+});

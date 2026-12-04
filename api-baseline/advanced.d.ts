@@ -8706,18 +8706,40 @@ interface RenderStep {
     label: string;
     messageIndex: number;
     async?: boolean;
+    /**
+     * An unlabeled, undrawn call that reopens a bar at the start of an `else`
+     * branch (#2682): the activation was open before the block and an earlier
+     * branch closed it. It is never laid out.
+     */
+    resume?: boolean;
+}
+/**
+ * An `if` block with more than one branch, by message index: where the block
+ * starts and where each branch after the first starts. Every branch is an
+ * alternative to the others, so each starts from the call stack the block
+ * started with.
+ */
+interface BranchPoints {
+    readonly blockStart: number;
+    readonly branchStarts: readonly number[];
 }
 /**
  * Build an ordered render sequence from flat messages.
  * Uses a call stack to infer where returns should be placed:
  * returns appear after all nested sub-calls complete.
+ *
+ * With `branches`, each later branch of an `if` block first returns to the
+ * call stack the block started with (#2682): calls an earlier branch left open
+ * are closed, and calls it closed are reopened by `resume` steps.
  */
-declare function buildRenderSequence(messages: readonly SequenceMessage[]): RenderStep[];
+declare function buildRenderSequence(messages: readonly SequenceMessage[], branches?: readonly BranchPoints[]): RenderStep[];
 interface Activation {
     participantId: string;
     startStep: number;
     endStep: number;
     depth: number;
+    /** Reopened at the start of an `else` branch (#2682). */
+    resumed?: boolean;
 }
 /**
  * Compute activation rectangles from render steps.
