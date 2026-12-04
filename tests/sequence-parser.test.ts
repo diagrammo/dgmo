@@ -1480,7 +1480,90 @@ describe('pipe metadata on participants', () => {
     expect(result.participants).toHaveLength(2);
   });
 
-  it('still rejects a multi-word line that carries no metadata', () => {
+  // #2665: a spaced name on its own line declares when it is quoted, or when
+  // a message or note uses it; otherwise it stays a stray line.
+  it('declares a quoted multi-word name on its own line', () => {
+    const content = [
+      '"Cloud Armor"',
+      '[Edge]',
+      '  "reCAPTCHA v3"',
+      '',
+      'MPV -call-> Cloud Armor',
+      'Cloud Armor -assess-> reCAPTCHA v3',
+    ].join('\n');
+    const result = parseSequenceDgmo(content);
+    expect(result.diagnostics).toEqual([]);
+    expect(result.participants.map((p) => p.id).sort()).toEqual([
+      'Cloud Armor',
+      'MPV',
+      'reCAPTCHA v3',
+    ]);
+    expect(result.groups[0].participantIds).toEqual(['reCAPTCHA v3']);
+  });
+
+  it('declares a bare multi-word name a message uses, groups included', () => {
+    const content = [
+      'Cloud Armor',
+      '[Google]',
+      '  reCAPTCHA v3',
+      '',
+      'MPV -call-> Cloud Armor',
+      'Cloud Armor ~assess~> reCAPTCHA v3',
+    ].join('\n');
+    const result = parseSequenceDgmo(content);
+    expect(result.diagnostics).toEqual([]);
+    expect(result.groups[0].participantIds).toEqual(['reCAPTCHA v3']);
+    expect(result.participants).toHaveLength(3);
+  });
+
+  it('declares a bare multi-word name a note uses', () => {
+    const content = [
+      'Cloud Armor',
+      '',
+      'A -call-> B',
+      'note left of Cloud Armor checks the token',
+    ].join('\n');
+    const result = parseSequenceDgmo(content);
+    expect(result.participants.map((p) => p.id)).toContain('Cloud Armor');
+    expect(
+      result.diagnostics.some((d) => d.message.startsWith('Unexpected line'))
+    ).toBe(false);
+  });
+
+  it('parses the reported diagram with no unexpected lines (#2665)', () => {
+    const content = [
+      'sequence reCAPTCHA v3',
+      'tag Owner as o',
+      '  MLB',
+      '  Google',
+      '',
+      'MPV',
+      '"reCAPTCHA v3"',
+      '"Cloud Armor"',
+      'API',
+      '',
+      'User -Clicks Add to Cart-> MPV',
+      'MPV -Execute challenge-> reCAPTCHA v3',
+      'reCAPTCHA v3 -Return token-> MPV',
+      'MPV -API call-> Cloud Armor',
+      'Cloud Armor -Assess Token-> reCAPTCHA v3',
+      'reCAPTCHA v3 ~Token Score~> Cloud Armor',
+      'Cloud Armor ~Forward~> API',
+    ].join('\n');
+    const result = parseSequenceDgmo(content);
+    expect(result.diagnostics).toEqual([]);
+    expect(result.participants).toHaveLength(5);
+  });
+
+  it('suggests a form that works in the unexpected-line warning', () => {
+    const result = parseSequenceDgmo(['A -x-> B', 'what is this'].join('\n'));
+    const w = result.diagnostics.find((d) =>
+      d.message.startsWith('Unexpected line')
+    );
+    expect(w?.message).toContain('"Two Words"');
+  });
+
+  it('still rejects a multi-word line nothing uses', () => {
     const content = ['Diagrammo Cloud', '', 'User -call-> API'].join('\n');
     const result = parseSequenceDgmo(content);
     expect(result.participants.map((p) => p.id)).not.toContain(
@@ -2164,13 +2247,17 @@ say "hi" loudly -ping-> Bob`);
     expect(result.messages[0].from).toBe('say "hi" loudly');
   });
 
-  it('still rejects a standalone quoted participant (§2.2b)', () => {
+  it('declares a standalone quoted participant (§2.2b, #2665)', () => {
     const result = parseSequenceDgmo(`sequence T
 "Auth Service"
 Alice -ping-> Bob`);
-    expect(result.participants.map((p) => p.id)).toEqual(['Alice', 'Bob']);
+    expect(result.participants.map((p) => p.id)).toEqual([
+      'Auth Service',
+      'Alice',
+      'Bob',
+    ]);
     expect(
       result.diagnostics.some((d) => /Unexpected line/.test(d.message))
-    ).toBe(true);
+    ).toBe(false);
   });
 });

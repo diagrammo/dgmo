@@ -6691,7 +6691,7 @@ Quoted names cannot combine with `as <alias>` on the same line. If quoting only 
 
 ### 26.5 Sequence Participants Without `is a TYPE`
 
-Standalone sequence participants accept only the bare-name form. For an alias or quoted name, declare with `is a <type>` (e.g. `is a person`). See spec §2.2b.
+Standalone sequence participants accept a bare or quoted name, with optional metadata: `"Cloud Armor"` declares on its own line. A bare multi-word name (`Cloud Armor`) declares only when a message or note uses it. For an alias, declare with `is a <type>` (e.g. `is a person`). See spec §2.2b.
 
 ### 26.6 Removed / Unsupported
 
@@ -6714,7 +6714,7 @@ Before considering DGMO output complete, mentally verify:
 5. Journey-map steps use `score: N, emotion: Word`; gantt tasks use `progress: N`; pyramid/ring layers use `description: <text>` (quote when the value contains commas).
 6. Collapse is the bare `collapsed` trailing flag on the group/container line (§1.8; legacy: `collapsed: true` metadata).
 7. Quoted names don't carry `as <alias>` on the same line.
-8. Sequence participants with alias or quoted names use `is a <type>`.
+8. Sequence participants with an alias use `is a <type>`; a multi-word name on its own line is quoted (`"Cloud Armor"`).
 9. No `milestone` keyword in PERT — use `<name> 0`.
 10. Tag declarations appear before the first non-tag content line.
 

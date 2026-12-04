@@ -84,7 +84,11 @@ const NO_PREFIX_ONLY_BOOLEANS = new Set(['activations']);
  * rectangle. Any other type word falls back to `default`.
  */
 export type ParticipantType =
-  'default' | 'database' | 'actor' | 'queue' | 'cache';
+  | 'default'
+  | 'database'
+  | 'actor'
+  | 'queue'
+  | 'cache';
 
 const VALID_PARTICIPANT_TYPES: ReadonlySet<string> = new Set([
   'database',
@@ -190,7 +194,10 @@ export interface SequenceNote {
 }
 
 export type SequenceElement =
-  SequenceMessage | SequenceBlock | SequenceSection | SequenceNote;
+  | SequenceMessage
+  | SequenceBlock
+  | SequenceSection
+  | SequenceNote;
 
 export function isSequenceBlock(el: SequenceElement): el is SequenceBlock {
   return el.kind === 'block';
@@ -337,6 +344,48 @@ const ARROW_PATTERN = /\S\s*(?:->|~>|<-|<~)\s*\S/;
 const NOTE_BARE = /^note\s+(.+)$/i;
 const NOTE_MULTI =
   /^note(?:\s+(right|left)(?:\s+(?:of\s+)?(.+?)(?<!\s))?)?\s*$/i;
+
+/**
+ * Every place a message or note names a participant, as normalized text
+ * (#2665). A bare multi-word line in the preamble declares a participant only
+ * when one of these uses it, so a stray prose line is still not a column.
+ * The text after a name may still carry metadata or note prose, so a use is a
+ * prefix match on whole words — see `namesUse`.
+ */
+function collectNameUses(lines: readonly string[]): string[] {
+  const uses: string[] = [];
+  for (const raw of lines) {
+    const t = raw.trim();
+    if (!t || t.startsWith('//')) continue;
+    const note = t.match(/^note\s+(?:left|right)\s+(?:of\s+)?(.+)$/i);
+    if (note) {
+      const target = note[1]!;
+      const quoted = target.match(/^"([^"]+)"/);
+      uses.push(normalizeName(quoted ? quoted[1]! : target));
+      continue;
+    }
+    if (!ARROW_PATTERN.test(t)) continue;
+    const labeled = parseArrow(t);
+    if (labeled && !('error' in labeled)) {
+      uses.push(normalizeName(peelQuotedName(labeled.from)));
+      uses.push(normalizeName(peelQuotedName(labeled.to)));
+      continue;
+    }
+    const bare = t.match(/^(.+?)(?<!\s)\s*[-~]>\s*(.+)$/);
+    if (bare) {
+      uses.push(normalizeName(peelQuotedName(bare[1]!)));
+      uses.push(normalizeName(peelQuotedName(bare[2]!)));
+    }
+  }
+  return uses;
+}
+
+/** Whether `name` is one of `uses`, or the first whole words of one. */
+function namesUse(uses: readonly string[], name: string): boolean {
+  const key = normalizeName(peelQuotedName(name));
+  if (!key) return false;
+  return uses.some((u) => u === key || u.startsWith(`${key} `));
+}
 
 /**
  * Peel the collapse marker off a note's opening line (#1741): the bare
@@ -651,6 +700,10 @@ export function parseSequenceDgmo(
   result.diagnostics.push(...directive.diagnostics);
 
   const lines = directive.content.split('\n');
+  // Lazily: most diagrams never declare a multi-word name on its own line.
+  let nameUses: string[] | null = null;
+  const isUsedName = (name: string): boolean =>
+    namesUse((nameUses ??= collectNameUses(lines)), name);
   // The footnote block and its markdown body (#2093), before any line is read.
   takeFootnoteBlock(result, lines, result.diagnostics);
   let hasExplicitChart = false;
@@ -1375,10 +1428,15 @@ export function parseSequenceDgmo(
         /^note(\s|$)/i.test(bareCore) && bareMeta?.['collapsed'] !== undefined;
       if (
         !isNoteHead &&
-        // A metadata-bearing line may name a multi-word participant, as a
-        // message can (#1823); without metadata one token is required so a
-        // stray prose line is not read as a declaration.
-        (bareMeta ? /^\S(.*\S)?$/.test(bareCore) : /^\S+$/.test(bareCore)) &&
+        // One token always declares. A multi-word name declares when the
+        // line carries metadata (#1823), is quoted, or names a participant a
+        // message or note uses (#2665) — so a stray prose line still does
+        // not become a column.
+        (/^\S+$/.test(bareCore) ||
+          (/^\S(.*\S)?$/.test(bareCore) &&
+            (bareMeta !== undefined ||
+              /^"[^"]+"$/.test(bareCore) ||
+              isUsedName(bareCore)))) &&
         !ARROW_PATTERN.test(bareCore) &&
         (inGroup || !bodyStarted || bareMeta)
       ) {
@@ -1780,7 +1838,7 @@ export function parseSequenceDgmo(
     // Catch-all: nothing matched this line
     pushWarning(
       lineNumber,
-      `Unexpected line: '${trimmed}'. Expected a message ('A -> B' or 'A -label-> B'), participant ('Name' or 'Name is a actor'), note ('note right of A Text'), section ('== Name =='), or block ('if/loop/parallel <label>').`
+      `Unexpected line: '${trimmed}'. Expected a message ('A -> B' or 'A -label-> B'), participant ('Name', '"Two Words"' or 'Name is a actor'), note ('note right of A Text'), section ('== Name =='), or block ('if/loop/parallel <label>').`
     );
   }
 
