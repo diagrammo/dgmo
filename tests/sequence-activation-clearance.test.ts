@@ -396,3 +396,62 @@ describe('activation bar on the last unreturned call', () => {
     expect([...drawn].sort()).toEqual(['B', 'C']);
   });
 });
+
+// #2666: a bar with no return of its own ran to the next message wherever
+// that was — into the next block's frame. And an async arrow pushed a bar
+// that a later return popped, stealing an earlier sync call's bar.
+describe('activation bars and block frames (#2666)', () => {
+  const reported = [
+    'MPV -apiCall-> CloudArmor',
+    'CloudArmor -assess-> reCAPTCHAv3',
+    'reCAPTCHAv3 ~score~> CloudArmor',
+    'CloudArmor -thresholdCheck-> CloudArmor',
+    '',
+    'if pass',
+    '  CloudArmor ~apiCall~> API',
+    '  API -response-> MPV',
+    '',
+    'if fail',
+    '  CloudArmor ~error~> MPV',
+  ].join('\n');
+
+  function frames(svg: SVGSVGElement): Array<{ top: number; bottom: number }> {
+    return [...svg.querySelectorAll('rect.block-frame')].map((r) => {
+      const y = Number(r.getAttribute('y'));
+      return { top: y, bottom: y + Number(r.getAttribute('height')) };
+    });
+  }
+
+  it('ends a bar with no return inside the block it started in', () => {
+    const svg = render(reported);
+    const [pass, fail] = frames(svg);
+    expect(pass).toBeDefined();
+    expect(fail).toBeDefined();
+    const inPass = activationBars(svg).filter(
+      (b) => b.top > pass!.top && b.top < pass!.bottom
+    );
+    expect(inPass.length).toBeGreaterThan(0);
+    for (const bar of inPass) {
+      expect(bar.bottom).toBeLessThanOrEqual(pass!.bottom);
+    }
+  });
+
+  it('gives an async arrow no bar, and lets it take none', () => {
+    const svg = render(
+      [
+        'A -call-> B',
+        'B -ask-> C',
+        'C ~answer~> B',
+        'B -next-> D',
+        'E -end-> A',
+      ].join('\n')
+    );
+    const lines = messageLines(svg);
+    const answerY = lines[2]!.y;
+    const callY = lines[0]!.y;
+    // B's bar starts at its own call, not at the async answer.
+    const bars = activationBars(svg);
+    expect(bars.some((b) => Math.abs(b.top - callY) < 2)).toBe(true);
+    expect(bars.some((b) => Math.abs(b.top - answerY) < 2)).toBe(false);
+  });
+});

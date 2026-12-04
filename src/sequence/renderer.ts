@@ -116,6 +116,13 @@ const ACTIVATION_WIDTH = 10;
  */
 const ACTIVATION_IMPLICIT_END_CLEARANCE = 8;
 /**
+ * How far above a block frame's bottom edge (or the next branch's divider) a
+ * bar with no return of its own stops, when that edge comes first (#2666).
+ * Smaller than the clearance above: the frame's padding below its last
+ * message is only `FRAME_PADDING_BOTTOM`.
+ */
+const ACTIVATION_FRAME_END_CLEARANCE = 4;
+/**
  * Space left between the end of an implicitly-ended bar and the top of a
  * label that crosses its column (see `labelRoomBefore`).
  */
@@ -622,6 +629,9 @@ export function computeActivations(steps: RenderStep[]): Activation[] {
     // In-bounds by loop guard.
     const step = steps[i]!;
     if (step.type === 'call') {
+      // An async arrow draws no bar and takes none (#2666): pushed here, a
+      // later return popped it and stole the bar of an earlier sync call.
+      if (step.async) continue;
       const s = getStack(step.to);
       s.push(i);
     } else {
@@ -2616,6 +2626,10 @@ function layoutSequencePass(
 
   // Block frames, parent before child — the order they are drawn.
   const blockFrames: BlockFrame[] = [];
+  // Each branch of each block — its messages and the Y its region ends at
+  // (the next divider, or the frame's bottom). A bar with no return of its
+  // own stops inside the branch it started in (#2666).
+  const branchSpans: { indices: ReadonlySet<number>; bottom: number }[] = [];
   const layoutBlockFrames = (els: readonly SequenceElement[]): void => {
     for (const el of els) {
       if (!isSequenceBlock(el)) continue;
@@ -2728,6 +2742,28 @@ function layoutSequencePass(
       const firstElseStep = firstStepOf(elseIndices);
       if (firstElseStep < Infinity) {
         dividers.push(divider(firstElseStep, 'else', el.elseLineNumber));
+      }
+
+      const branchIndexSets = [
+        ifIndices,
+        ...elseIfBranchData.map((b) => b.indices),
+        elseIndices,
+      ];
+      // A branch ends at the first divider below its last step, or at the
+      // frame's bottom.
+      for (const idx of branchIndexSets) {
+        let last = -Infinity;
+        for (const mi of idx) {
+          const ls = msgToLastStep.get(mi);
+          if (ls !== undefined) last = Math.max(last, ls);
+        }
+        if (last === -Infinity) continue;
+        const lastY = stepY(last);
+        let bottom = frameY + frameH;
+        for (const dv of dividers) {
+          if (dv.y > lastY) bottom = Math.min(bottom, dv.y);
+        }
+        branchSpans.push({ indices: new Set(idx), bottom });
       }
 
       blockFrames.push({
@@ -2888,10 +2924,39 @@ function layoutSequencePass(
     const rawY2 = act.endsAfterLast ? stepsEndY : stepY(act.endStep);
     const roomBefore = act.endsAfterLast ? 0 : labelRoomBefore[act.endStep]!;
     const implicitY2 = rawY2 - roomBefore - ACTIVATION_IMPLICIT_END_CLEARANCE;
-    const y2 =
+    // A bar with no return of its own stays inside the block branch it
+    // started in: the next event may sit in another branch or after the
+    // frame, and the bar must not cross the frame's edge to reach it (#2666).
+    let branchY2 = Infinity;
+    if (act.implicitEnd || act.endsAfterLast) {
+      const startMsg = renderSteps[act.startStep]?.messageIndex;
+      const endMsg = act.endsAfterLast
+        ? undefined
+        : renderSteps[act.endStep]?.messageIndex;
+      if (startMsg !== undefined) {
+        for (const span of branchSpans) {
+          if (
+            span.indices.has(startMsg) &&
+            (endMsg === undefined || !span.indices.has(endMsg))
+          ) {
+            branchY2 = Math.min(
+              branchY2,
+              span.bottom - ACTIVATION_FRAME_END_CLEARANCE
+            );
+          }
+        }
+      }
+    }
+    const unclamped =
       act.implicitEnd && implicitY2 > y1 + sActivationWidth
         ? implicitY2
         : rawY2;
+    // The frame bound wins even over the minimum bar height: a bar that
+    // starts on a branch's last message is short, not outside its frame.
+    const y2 =
+      branchY2 < unclamped
+        ? Math.max(branchY2, y1 + ACTIVATION_FRAME_END_CLEARANCE)
+        : unclamped;
     return { x, y: y1, width: sActivationWidth, height: y2 - y1 };
   });
 
