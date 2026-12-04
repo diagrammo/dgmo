@@ -160,6 +160,44 @@ describe('mindmap renderer', () => {
     expect(transform).not.toMatch(/scale\((?!1\))/);
   });
 
+  // #2687: a map shorter than the pane sits on the band under a title or a
+  // legend, instead of centring in the height left over.
+  const wideMap = `mindmap Wide map
+tag Meaning
+  this red
+${Array.from(
+  { length: 6 },
+  (_, i) =>
+    `  Branch ${i + 1} with a longer label\n    Leaf ${i + 1} with a long label of its own`
+).join('\n')}`;
+  const translateY = (transform: string): number =>
+    parseFloat(transform.match(/translate\([^,]+,\s*([-\d.]+)\)/)![1]);
+
+  it('keeps a map under its title whatever the pane height (#2687)', () => {
+    const short = renderInteractive(wideMap, 500, 500);
+    const tall = renderInteractive(wideMap, 500, 1200);
+    expect(translateY(tall)).toBe(translateY(short));
+  });
+
+  it('keeps a map under its legend with no-title (#2687)', () => {
+    const noTitle = wideMap.replace(
+      /^mindmap Wide map\n/,
+      'mindmap Wide map\nno-title\n'
+    );
+    const short = renderInteractive(noTitle, 500, 500);
+    const tall = renderInteractive(noTitle, 500, 1200);
+    expect(translateY(tall)).toBe(translateY(short));
+  });
+
+  it('still centres a map with nothing above it', () => {
+    const bare = wideMap
+      .replace(/^mindmap Wide map\n/, 'mindmap Wide map\nno-title\nno-legend\n')
+      .replace(/tag Meaning\n {2}this red\n/, '');
+    const short = renderInteractive(bare, 500, 500);
+    const tall = renderInteractive(bare, 500, 1200);
+    expect(translateY(tall)).toBeGreaterThan(translateY(short));
+  });
+
   it('node (color) suffix is literal — no color resolved', () => {
     const content = `mindmap Root
   Important red

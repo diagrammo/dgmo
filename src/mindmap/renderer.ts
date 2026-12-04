@@ -482,11 +482,16 @@ export function renderMindmap(
   const offsetX = isExport
     ? Math.max(0, (availWidth - renderLayout.width * fitScale) / 2)
     : centreOnRoot(renderLayout, fitScale, availWidth);
+  // Under a title or legend the map sits on the band, as class and ER do: a
+  // map narrowed to the pane's width is short, and centring it in the height
+  // left a gap under the header that grew with the pane (#2687). With nothing
+  // above it, the map stays centred.
+  const headerAbove = titleReserve > 0 || legendReserve > 0;
   const offsetY =
     DIAGRAM_PADDING +
     (header.inline ? 0 : legendReserve) +
     titleReserve +
-    Math.max(0, (availHeight - scaledHeight) / 2);
+    (headerAbove ? 0 : Math.max(0, (availHeight - scaledHeight) / 2));
 
   const mainG = svg
     .append('g')
