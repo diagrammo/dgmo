@@ -12,7 +12,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { build } from 'esbuild';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -80,7 +80,7 @@ function install(home: string, cwd: string, args: string[]) {
       XDG_CONFIG_HOME: join(home, '.config'),
       USERPROFILE: home,
       // Only the stand-ins: no real codex, so its plugin route is never taken.
-      PATH: `${bin}:${dirname(process.execPath)}:/usr/bin:/bin`,
+      PATH: bin,
       NO_COLOR: '1',
     },
     encoding: 'utf-8',
