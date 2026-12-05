@@ -90,7 +90,7 @@ describe.runIf(process.platform !== 'win32')(
           // OpenCode's config follows XDG_CONFIG_HOME (#2379): keep it in HOME.
           XDG_CONFIG_HOME: join(home, '.config'),
           USERPROFILE: home,
-          PATH: `${bin}:${process.env.PATH ?? ''}`,
+          PATH: bin,
           NO_COLOR: '1',
         },
         encoding: 'utf-8',
