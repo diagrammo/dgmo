@@ -2,7 +2,7 @@
 // (diagrammo/diagrammo#2740). Every gate is a fresh worktree, so without this each step rescanned
 // the whole project: median 98 s eslint, 63 s prettier, 27 s cspell on anchor, 2026-11-27..12-05.
 //
-// Usage: node scripts/gate-cache.mjs <eslint|prettier|cspell>   (cwd = the gate worktree, clean
+// Usage: node scripts/gate-cache.mjs <eslint|prettier|cspell|tsc>   (cwd = the gate worktree, clean
 //        at the pushed commit). DGMO_GATE_CACHE_DIR overrides the store, default
 //        ~/.diagrammo/gate-cache/dgmo. DGMO_GATE_CACHE=0 runs the plain package.json script.
 //
@@ -19,6 +19,10 @@
 //     it imports, so a content hit is not enough. The files `importers()` names for the change
 //     since the stored commit are evicted and linted again. A change to a tsconfig or a .d.ts, or
 //     a stored commit this repo does not have, starts cold.
+// tsc — TypeScript's incremental mode, its build-info file copied in and out like cspell's cache
+//   (diagrammo/diagrammo#2747). The file names sources relative to itself, and a file's version
+//   is a hash of its text, so it carries across worktrees; tsc rechecks every file whose
+//   dependencies' declared types changed, the same as a local incremental build.
 // prettier — its own cache cannot cross worktrees: the options it hashes into every entry carry
 //   the file's absolute path (prettier 3.10, legacy-cli getHashOfOptions). Formatting is a pure
 //   function of one file, its config and the prettier version, so the store keeps the last commit
@@ -55,7 +59,14 @@ export const TOOLS = {
     config: ['.prettierrc', '.prettierignore', '.gitignore'],
   },
   cspell: { script: 'check:spelling', config: ['cspell.json'] },
+  tsc: { script: 'typecheck', config: ['tsconfig.json'] },
 };
+
+/** What each native tool is told about its cache file, appended to its package.json script. */
+const cacheArgs = (tool, local) =>
+  tool === 'tsc'
+    ? ['--incremental', '--tsBuildInfoFile', local]
+    : ['--cache', '--cache-strategy', 'content', '--cache-location', local];
 
 const CODE = /\.(m|c)?[jt]sx?$|\.json$/;
 const SPEC =
@@ -288,11 +299,7 @@ async function native(tool, base, dir) {
     'run',
     '--silent',
     TOOLS[tool].script,
-    '--cache',
-    '--cache-strategy',
-    'content',
-    '--cache-location',
-    local,
+    ...cacheArgs(tool, local),
   ]);
   if (existsSync(local)) {
     let text = readFileSync(local, 'utf8');

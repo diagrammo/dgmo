@@ -200,12 +200,15 @@ if [ -x "$GATE_SWEEP" ]; then "$GATE_SWEEP" || true; fi
 # Every command goes through receipt_run (#1655): a step the verify passed at this tree
 # prints one line and is not run again; any other runs exactly as written.
 step_install_lock() { receipt_run pnpm check:install-lock; }
-# lint, format and spelling keep what they learned between gates, outside the throwaway worktree
+# lint, format, spelling and typecheck keep what they learned between gates, outside the throwaway worktree
 # (diagrammo/diagrammo#2740; scripts/gate-cache.mjs says how and what each one trusts). A verify
 # receipt for the plain script still covers the step.
 cached() { if receipt_covers pnpm "$1"; then receipt_run pnpm "$1"; else node scripts/gate-cache.mjs "$2"; fi; }
 step_format()       { cached format:check prettier; }
-step_hygiene()      { receipt_run pnpm check:deadcode && receipt_run pnpm check:duplication && receipt_run pnpm check:deps; }
+# knip, jscpd and depcheck are three steps, so they run beside each other (diagrammo/diagrammo#2747).
+step_deadcode()     { receipt_run pnpm check:deadcode; }
+step_duplication()  { receipt_run pnpm check:duplication; }
+step_deps()         { receipt_run pnpm check:deps; }
 step_spelling()     { cached check:spelling cspell; }
 step_circular()     { receipt_run pnpm check:circular; }
 step_dep_ranges()   { receipt_run pnpm check:dep-ranges; }
@@ -213,7 +216,7 @@ step_legacy_alias() { receipt_run bash scripts/lint-no-legacy-alias.sh; }
 # TIPS drift from dgmo-content's registry.guidance reached main twice through dgmo commits and
 # refused every dgmo-content push after it (#1628, #2541). .githooks/tips-sync-check.sh says why.
 step_tips_sync()    { receipt_run bash .githooks/tips-sync-check.sh "$PWD"; }
-step_typecheck()    { receipt_run pnpm typecheck; }
+step_typecheck()    { cached typecheck tsc; }
 step_lint()         { cached lint eslint; }
 # The three after the build need dist/, which only the build produces, so the build is skipped
 # only when all three are covered too. They are called as scripts rather than via
@@ -295,7 +298,7 @@ run_steps() {
 run_cheap_checks() {
   if [ -n "$DOCS_ONLY" ]; then run_steps format spelling; return; fi
   run_steps install_lock
-  run_steps format hygiene spelling circular dep_ranges legacy_alias tips_sync typecheck lint
+  run_steps format deadcode duplication deps spelling circular dep_ranges legacy_alias tips_sync typecheck lint
   run_steps build
   run_steps bundle_size api
 }
