@@ -302,8 +302,11 @@ run_cheap_checks() {
 
 # Under the lock: the suite, and beside it the gallery snapshot, which reads dist/ and
 # nothing the suite writes.
+# A docs-only push skips the build, so its test step makes what the build's prebuild would have
+# (`pnpm pretest`: the lezer grammar and the fonts, ~7 s); the tests import both.
+step_docs_test()    { pnpm pretest && step_test; }
 run_locked_checks() {
-  if [ -n "$DOCS_ONLY" ]; then run_steps test; return; fi
+  if [ -n "$DOCS_ONLY" ]; then run_steps docs_test; return; fi
   run_steps test gallery
 }
 
