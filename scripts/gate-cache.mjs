@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 // The pre-push gate's lint, format and spelling steps, with what they learned kept between gates
 // (diagrammo/diagrammo#2740). Every gate is a fresh worktree, so without this each step rescanned
 // the whole project: median 98 s eslint, 63 s prettier, 27 s cspell on anchor, 2026-11-27..12-05.
@@ -374,4 +373,8 @@ async function main() {
   );
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) await main();
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href)
+  main().catch((e) => {
+    console.error(e);
+    process.exit(1);
+  });
