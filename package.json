@@ -11,7 +11,7 @@
   "homepage": "https://github.com/diagrammo/dgmo#readme",
   "type": "module",
   "engines": {
-    "node": ">=20.6"
+    "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
   },
   "main": "./dist/index.js",
   "module": "./dist/index.js",
@@ -144,7 +144,7 @@
     "d3-scale": "^4.0.2",
     "d3-selection": "^3.0.0",
     "d3-shape": "^3.2.0",
-    "jsdom": "^29.1.1",
+    "jsdom": "^31.0.1",
     "lz-string": "^1.5.0",
     "perfect-freehand": "1.2.3",
     "topojson-client": "^3.1.0"
@@ -163,9 +163,9 @@
     "@types/d3-scale": "^4.0.9",
     "@types/d3-selection": "^3.0.11",
     "@types/d3-shape": "^3.1.8",
-    "@types/jsdom": "^28.0.3",
+    "@types/jsdom": "^30.0.0",
     "@types/topojson-client": "^3.1.5",
-    "@vitest/coverage-v8": "^4.1.8",
+    "@vitest/coverage-v8": "^5.1.2",
     "axe-core": "^4.12.0",
     "cspell": "^10.0.1",
     "depcheck": "^1.4.7",
@@ -174,7 +174,7 @@
     "eslint-plugin-security": "^4.0.0",
     "fast-check": "^4.8.0",
     "fflate": "^0.8.3",
-    "jscpd": "^4.2.4",
+    "jscpd": "^5.4.3",
     "knip": "6.48.0",
     "linkedom": "^0.18.13",
     "lint-staged": "^17.0.7",
@@ -187,7 +187,7 @@
     "type-coverage": "^2.29.7",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.60.1",
-    "vitest": "^4.1.8"
+    "vitest": "^5.1.2"
   },
   "lint-staged": {
     "*.ts": [
