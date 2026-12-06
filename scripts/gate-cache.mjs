@@ -13,7 +13,8 @@
 // eslint and cspell — the tool's own cache, `--cache --cache-strategy content` (content, never
 //   metadata: a fresh checkout resets every mtime), copied in from the store and back out.
 //   - eslint keys entries by ABSOLUTE path and every gate has a new one: the stored copy has the
-//     worktree root replaced by ROOT, and load puts the new root back. cspell keys by path relative
+//     worktree root replaced by ROOT, and load puts the new root back. Each entry also carries a
+//     hash of the resolved config, which holds the root too; load recomputes it (eslintCache). cspell keys by path relative
 //     to the cache file, which `.gate-cache/<tool>` keeps the same in every gate.
 //   - 🔴 eslint runs type-aware rules (recommendedTypeChecked): a file's result depends on the types
 //     it imports, so a content hit is not enough. The files `importers()` names for the change
@@ -138,7 +139,8 @@ function git(args) {
 }
 
 function storeDir(tool) {
-  const h = createHash('sha256');
+  // The node version too: eslint hashes it into every entry, and a store outlives an upgrade.
+  const h = createHash('sha256').update(`${process.version}\0`);
   for (const f of ['pnpm-lock.yaml', ...TOOLS[tool].config]) {
     h.update(`\0${f}\0`);
     if (!existsSync(f)) continue;
@@ -172,24 +174,51 @@ function changedSinceStore(dir, filter = 'ACDMRTUXB') {
   }
 }
 
-/** Drop the eslint entries `evict` (absolute paths) names. The cache is flat-cache's flatted array. */
-function evictEntries(text, evict) {
-  // eslint → file-entry-cache → flat-cache → flatted: the copy eslint itself writes with. Real
-  // paths, because pnpm's node_modules/<pkg> is a symlink and resolution starts from the link.
-  let req = createRequire(realpathSync('node_modules/eslint/package.json'));
+/**
+ * eslint's cache, as eslint itself reads it: flat-cache's flatted array of { key, value }, each
+ * value.data holding the results and `hashOfConfig`. That hash covers the resolved config, which
+ * carries `tsconfigRootDir` — the worktree's absolute path — so no entry would match in a new
+ * gate. `configHash` recomputes it the way eslint does (lib/cli-engine/lint-result-cache.js,
+ * eslint 10.4), and save checks it against what eslint wrote before trusting it.
+ */
+async function eslintCache() {
+  // Real paths, because pnpm's node_modules/<pkg> is a symlink and resolution starts from the link.
+  const eslintReq = createRequire(
+    realpathSync('node_modules/eslint/package.json')
+  );
+  let req = eslintReq;
   for (const dep of ['file-entry-cache', 'flat-cache'])
     req = createRequire(realpathSync(req.resolve(dep)));
   const flatted = req('flatted');
-  const entries = flatted.parse(text);
-  if (!Array.isArray(entries)) throw new Error('unexpected eslint cache shape');
-  const kept = entries.filter((e) => !evict.has(e?.key));
-  return {
-    text: flatted.stringify(kept),
-    evicted: entries.length - kept.length,
+  const stringify = eslintReq('json-stable-stringify-without-jsonify');
+  const murmur = eslintReq('imurmurhash');
+  const { version } = eslintReq('./package.json');
+  const { ESLint } = await import(
+    pathToFileURL(eslintReq.resolve('eslint')).href
+  );
+  const eslint = new ESLint({ cwd: process.cwd() });
+  const memo = new WeakMap();
+  const configHash = async (file) => {
+    const config = await eslint.calculateConfigForFile(file);
+    if (!memo.has(config))
+      memo.set(
+        config,
+        murmur(`${version}_${process.version}_${stringify(config)}`)
+          .result()
+          .toString(36)
+      );
+    return memo.get(config);
   };
+  const parse = (text) => {
+    const entries = flatted.parse(text);
+    if (!Array.isArray(entries))
+      throw new Error('unexpected eslint cache shape');
+    return entries;
+  };
+  return { parse, stringify: (e) => flatted.stringify(e), configHash };
 }
 
-function loadNative(tool, dir, local) {
+async function loadNative(tool, dir, local) {
   const cache = join(dir, 'cache');
   if (!existsSync(cache)) return 'cold: nothing stored';
   let text = readFileSync(cache, 'utf8').replaceAll(ROOT, process.cwd());
@@ -207,9 +236,14 @@ function loadNative(tool, dir, local) {
     const evict = new Set(
       [...importers(since.changed, sources)].map((f) => join(process.cwd(), f))
     );
-    const r = evictEntries(text, evict);
-    text = r.text;
-    note = `warm from ${since.from.slice(0, 9)}: ${since.changed.length} changed, ${r.evicted} cached results dropped`;
+    const ec = await eslintCache();
+    const entries = ec.parse(text);
+    const kept = entries.filter((e) => !evict.has(e?.key));
+    for (const e of kept) {
+      if (e.value?.data) e.value.data.hashOfConfig = await ec.configHash(e.key);
+    }
+    text = ec.stringify(kept);
+    note = `warm from ${since.from.slice(0, 9)}: ${since.changed.length} changed, ${entries.length - kept.length} cached results dropped`;
   }
   mkdirSync(dirname(local), { recursive: true });
   writeFileSync(local, text);
@@ -240,12 +274,12 @@ function run(cmd, args) {
   return spawnSync(cmd, args, { stdio: 'inherit' }).status ?? 1;
 }
 
-function native(tool, base, dir) {
+async function native(tool, base, dir) {
   const local = join(process.cwd(), '.gate-cache', tool);
   rmSync(local, { force: true });
   let note;
   try {
-    note = loadNative(tool, dir, local);
+    note = await loadNative(tool, dir, local);
   } catch (e) {
     rmSync(local, { force: true });
     note = `cold: ${e.message}`;
@@ -262,14 +296,25 @@ function native(tool, base, dir) {
     local,
   ]);
   if (existsSync(local)) {
+    let text = readFileSync(local, 'utf8');
+    if (tool === 'eslint') {
+      try {
+        const ec = await eslintCache();
+        for (const e of ec.parse(text)) {
+          const want = e.value?.data?.hashOfConfig;
+          if (want && want !== (await ec.configHash(e.key)))
+            throw new Error(`config hash for ${e.key} disagrees with eslint's`);
+        }
+      } catch (e) {
+        // Storing a cache whose hashes load cannot reproduce would only ever miss.
+        console.log(`gate-cache: eslint not saved: ${e.message}`);
+        return rc;
+      }
+    }
     // The sha first: a reader that pairs the new cache with the old sha evicts too much, never
     // too little.
     put(dir, 'sha', git(['rev-parse', 'HEAD']).trim());
-    put(
-      dir,
-      'cache',
-      readFileSync(local, 'utf8').replaceAll(process.cwd(), ROOT)
-    );
+    put(dir, 'cache', text.replaceAll(process.cwd(), ROOT));
     prune(tool, base, dir);
   }
   return rc;
@@ -310,7 +355,7 @@ function prettier(base, dir) {
   return rc;
 }
 
-function main() {
+async function main() {
   const tool = process.argv[2];
   if (!TOOLS[tool]) {
     console.error(`usage: gate-cache.mjs <${Object.keys(TOOLS).join('|')}>`);
@@ -320,8 +365,8 @@ function main() {
     process.exit(run('pnpm', ['run', '--silent', TOOLS[tool].script]));
   const { base, dir } = storeDir(tool);
   process.exit(
-    tool === 'prettier' ? prettier(base, dir) : native(tool, base, dir)
+    tool === 'prettier' ? prettier(base, dir) : await native(tool, base, dir)
   );
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) main();
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) await main();
