@@ -243,9 +243,15 @@ step_test() {
     node scripts/affected-tests.mjs "$GATE_BASE"
   fi
 }
+# Only the fixtures the push can redraw (diagrammo/diagrammo#2745): scripts/gallery-select.mjs
+# follows the import graph from the changed files to the chart types that reach them, and draws
+# every fixture when a change touches shared code. The whole gallery runs on a clock,
+# `gallery:full` in the root's scripts/gate.sh.
 step_gallery() {
   if receipt_covers pnpm gallery:snapshot; then
     echo "pre-push: node scripts/gallery-snapshot.mjs — passed in the verify at this tree as pnpm gallery:snapshot, not re-run (receipt)"
+  elif [ -n "${GATE_BASE:-}" ] && ! receipt_covers node scripts/gallery-snapshot.mjs; then
+    node scripts/gallery-snapshot.mjs --since "$GATE_BASE"
   else
     receipt_run node scripts/gallery-snapshot.mjs
   fi
@@ -285,7 +291,9 @@ run_steps() {
 
 # Before the lock. The API surface used to run after the suite; it needs only dist/, and a
 # stale baseline was the commonest refusal in the landing queue, found last (#2545).
+# A docs-only push (see docs_only) runs format and spelling and nothing else here.
 run_cheap_checks() {
+  if [ -n "$DOCS_ONLY" ]; then run_steps format spelling; return; fi
   run_steps install_lock
   run_steps format hygiene spelling circular dep_ranges legacy_alias tips_sync typecheck lint
   run_steps build
@@ -295,7 +303,22 @@ run_cheap_checks() {
 # Under the lock: the suite, and beside it the gallery snapshot, which reads dist/ and
 # nothing the suite writes.
 run_locked_checks() {
+  if [ -n "$DOCS_ONLY" ]; then run_steps test; return; fi
   run_steps test gallery
+}
+
+# docs_only <base> <sha> — succeed when every file the push changes is markdown outside src/,
+# tests/ and gallery/ (diagrammo/diagrammo#2745). Such a push cannot change the build, the
+# types, the bundle or a drawing, so it runs format, spelling and the test step. The test step
+# still runs because some docs are checked: affected-tests.mjs selects every test that names a
+# changed file (docs/language-reference.md has 14), and for most docs that is a handful.
+# No base, a failed diff or an empty diff is not docs-only.
+docs_only() {
+  [ -n "$1" ] || return 1
+  _files=$(git diff --name-only "$1" "$2" 2>/dev/null) || return 1
+  [ -n "$_files" ] || return 1
+  ! printf '%s\n' "$_files" | grep -qvE '\.md$' || return 1
+  ! printf '%s\n' "$_files" | grep -qE '^(src|tests|gallery)/' || return 1
 }
 
 # Provision the gate worktree and run the cheap checks in it — no lock held.
@@ -325,6 +348,14 @@ prepare_gate() {
   (cd "$gate" && pnpm install --frozen-lockfile --prefer-offline --reporter=silent)
 
   receipt_load "$gate" "$sha"
+  # What the push adds on top of the remote's main; empty means affected-tests runs the full
+  # suite and the gallery draws every fixture. Asked again after the lock, where main can move.
+  GATE_BASE=$(git merge-base "$sha" "refs/remotes/$REMOTE/main" 2>/dev/null || true)
+  DOCS_ONLY=
+  if docs_only "$GATE_BASE" "$sha"; then
+    DOCS_ONLY=1
+    echo "pre-push: docs only — format, spelling and the tests that read these files"
+  fi
   (cd "$gate" && run_cheap_checks)
 }
 
@@ -338,9 +369,11 @@ stale_ref_check before-lock || exit 1
 if [ -n "$PREFLIGHT" ]; then
   prepare_gate "$PREFLIGHT"
   # The snapshot is minutes, so it runs only when the change can move a drawing: anything
-  # under src/ or gallery/, or the snapshot's own files. The queue's gate always runs it.
-  base=$(git merge-base "$PREFLIGHT" "refs/remotes/$REMOTE/main" 2>/dev/null || true)
-  if [ -z "$base" ] || git diff --name-only "$base" "$PREFLIGHT" | grep -qE '^(src/|gallery/|scripts/gallery-snapshot|package\.json$|pnpm-lock\.yaml$)'; then
+  # under src/ or gallery/, or the snapshot's own files. The queue's gate runs it too.
+  base=$GATE_BASE
+  if [ -n "$DOCS_ONLY" ]; then
+    echo "pre-push: preflight — docs only, no drawing can change"
+  elif [ -z "$base" ] || git diff --name-only "$base" "$PREFLIGHT" | grep -qE '^(src/|gallery/|scripts/gallery-|package\.json$|pnpm-lock\.yaml$)'; then
     (cd "$gate" && run_steps gallery)
   else
     echo "pre-push: preflight — no drawing can change, gallery snapshot left to the queue"
@@ -353,8 +386,14 @@ for sha in $pushed; do
   prepare_gate "$sha"
   if [ -x "$GATE_LOCK" ]; then "$GATE_LOCK" acquire dgmo $$ || true; fi
   stale_ref_check after-lock || exit 1
-  # What the push adds on top of the remote's main; empty means affected-tests runs the full suite.
   GATE_BASE=$(git merge-base "$sha" "refs/remotes/$REMOTE/main" 2>/dev/null || true)
+  # Main moved while this push waited and the docs-only verdict no longer holds: the cheap
+  # half it skipped has not run, so run it now, under the lock.
+  if [ -n "$DOCS_ONLY" ] && ! docs_only "$GATE_BASE" "$sha"; then
+    echo "pre-push: no longer docs only against the remote's main — running the full gate"
+    DOCS_ONLY=
+    (cd "$gate" && run_cheap_checks)
+  fi
   (cd "$gate" && run_locked_checks)
   cleanup
 done

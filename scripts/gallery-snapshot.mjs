@@ -24,6 +24,7 @@ import {
 import { dirname, join, relative, resolve } from 'node:path';
 import { cpus } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { selectSince } from './gallery-select.mjs';
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url));
 const ROOT = resolve(__dirname, '..');
@@ -69,6 +70,7 @@ function parseArgs() {
     update: false,
     concurrency: cpus().length,
     filter: null,
+    since: null,
   };
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
@@ -76,6 +78,7 @@ function parseArgs() {
     else if (arg === '--concurrency')
       opts.concurrency = parseInt(args[++i], 10);
     else if (arg === '--filter') opts.filter = args[++i];
+    else if (arg === '--since') opts.since = args[++i];
     else if (arg === '--help' || arg === '-h') {
       console.log(`Usage: node scripts/gallery-snapshot.mjs [options]
 
@@ -85,6 +88,8 @@ byte-compares against gallery/snapshots/. Exits non-zero on any diff.
 Options:
   --update, -u         Re-baseline: overwrite snapshots with fresh renders.
   --filter <substr>    Only process fixtures whose relative path contains substr.
+  --since <commit>     Only the fixtures a change since <commit> can redraw
+                       (scripts/gallery-select.mjs); all of them when unsure.
   --concurrency <n>    Max concurrent renders (default: CPU count)
   --help, -h           Show this help`);
       process.exit(0);
@@ -355,7 +360,21 @@ async function main() {
     process.exit(1);
   }
 
-  const fixtures = discoverFixtures(opts.filter);
+  let fixtures = discoverFixtures(opts.filter);
+  // The pre-push gate passes the push's merge base (diagrammo/diagrammo#2745).
+  if (opts.since) {
+    const pick = selectSince(ROOT, opts.since);
+    if (pick.mode === 'some') {
+      const keep = new Set(pick.fixtures);
+      fixtures = fixtures.filter((f) => keep.has(relative(FIXTURES_DIR, f)));
+      console.log(
+        `gallery-snapshot: ${fixtures.length} fixture(s) this change can redraw — ${pick.reason}; the full gallery runs nightly (gallery:full)`
+      );
+      if (fixtures.length === 0) return;
+    } else {
+      console.log(`gallery-snapshot: every fixture — ${pick.reason}`);
+    }
+  }
   const allTasks = fixtures.map((fixturePath) => {
     const rel = relative(FIXTURES_DIR, fixturePath);
     const snapshotPath = join(SNAPSHOTS_DIR, rel.replace(/\.dgmo$/, '.svg'));
