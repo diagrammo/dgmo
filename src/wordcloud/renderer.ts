@@ -44,6 +44,11 @@ const WORD_DESCENT = 0.22;
 // packed again, so every word stays rather than one being dropped.
 const CLOUD_SHRINK = 0.9;
 const CLOUD_SHRINK_TRIES = 6;
+// A cloud with room to spare grows by this factor while every word still fits,
+// so a sparse cloud fills its frame instead of sitting small in the middle
+// (diagrammo/diagrammo#2767). Capped so a five-word cloud stays type, not a poster.
+const CLOUD_GROW = 1.1;
+const CLOUD_GROW_MAX = 2;
 
 /**
  * Word-cloud layout, the only one: browser, CLI, MCP and SSG all draw the same
@@ -51,8 +56,10 @@ const CLOUD_SHRINK_TRIES = 6;
  * and walks an Archimedean spiral outward, using axis-aligned bounding-box
  * overlap tests (text width estimated from font metrics). Returns words in
  * placement order with `x`/`y` relative to the cloud centre.
- * If a word does not fit, every word is scaled down and the cloud is packed
- * again; only after the last try are words that still don't fit dropped.
+ * If every word fits, the cloud grows in steps while they still do, up to
+ * CLOUD_GROW_MAX. If a word does not fit, every word is scaled down and the
+ * cloud is packed again; only after the last try are words that still don't
+ * fit dropped.
  */
 function layoutWords(
   words: Array<WordCloudWord & { size: number }>,
@@ -61,15 +68,29 @@ function layoutWords(
   padding: number,
   rotateFn: () => number
 ): PlacedCloudWord[] {
-  let placed: PlacedCloudWord[] = [];
-  for (let attempt = 0, scale = 1; attempt <= CLOUD_SHRINK_TRIES; attempt++) {
-    placed = packWords(
+  const pack = (scale: number): PlacedCloudWord[] =>
+    packWords(
       words.map((w) => ({ ...w, size: w.size * scale })),
       width,
       height,
       padding,
       rotateFn
     );
+  let placed = pack(1);
+  if (placed.length === words.length) {
+    for (let scale = CLOUD_GROW; scale <= CLOUD_GROW_MAX; scale *= CLOUD_GROW) {
+      const grown = pack(scale);
+      if (grown.length < words.length) break;
+      placed = grown;
+    }
+    return placed;
+  }
+  for (
+    let attempt = 1, scale = CLOUD_SHRINK;
+    attempt <= CLOUD_SHRINK_TRIES;
+    attempt++
+  ) {
+    placed = pack(scale);
     if (placed.length === words.length) break;
     scale *= CLOUD_SHRINK;
   }

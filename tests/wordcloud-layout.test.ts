@@ -45,4 +45,20 @@ describe('wordcloud headless layout', () => {
     const { svg } = await render(source, { theme: 'light', palette: 'nord' });
     expect(drawn(svg).filter((t) => t.startsWith('Term'))).toHaveLength(80);
   });
+
+  // A sparse cloud grows to fill its frame (diagrammo/diagrammo#2767), but no
+  // further than CLOUD_GROW_MAX (2) times its declared size.
+  it('grows a sparse cloud past its size range, capped at twice', async () => {
+    const source = `wordcloud Sparse\n\nAlpha 90\nBeta 60\nGamma 40\nDelta 20\n`;
+    const { svg } = await render(source, { theme: 'light', palette: 'nord' });
+    const sizes = [...svg.matchAll(/font-size: ([\d.]+)px/g)].map((m) =>
+      Number(m[1])
+    );
+    const largest = Math.max(...sizes);
+    expect(largest).toBeGreaterThan(80);
+    expect(largest).toBeLessThanOrEqual(160);
+    expect(lintSvg(svg)).toEqual([]);
+    for (const w of ['Alpha', 'Beta', 'Gamma', 'Delta'])
+      expect(drawn(svg)).toContain(w);
+  });
 });
