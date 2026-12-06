@@ -23,6 +23,8 @@ export const WHITEBOARD_DIAGNOSTIC_CODES = {
   BAD_TAG_ENTRY: 'W_WHITEBOARD_BAD_TAG_ENTRY',
   UNKNOWN_SHAPE_SET: 'W_WHITEBOARD_UNKNOWN_SHAPE_SET',
   SHAPE_SET_OFF: 'W_WHITEBOARD_SHAPE_SET_OFF',
+  UNKNOWN_MEANING: 'W_WHITEBOARD_UNKNOWN_MEANING',
+  MEANING_AND_COLOR: 'W_WHITEBOARD_MEANING_AND_COLOR',
 } as const;
 
 const s = (v: unknown): string =>
@@ -167,6 +169,28 @@ export const WHITEBOARD_DIAGNOSTICS: DiagnosticSpec[] = [
       `${s(p.glyph)} is in the ${s(p.label)} shape set — add \`shapes ${s(p.set)}\` to this file; drawn anyway`,
     hint: 'A glyph draws without its `shapes` line, but the line is what turns the set on in the editor. Add it under the title.',
     example: 'whiteboard\nrouter Edge at: 0 0, size: 48 48',
+  },
+  {
+    code: WHITEBOARD_DIAGNOSTIC_CODES.UNKNOWN_MEANING,
+    severity: 'warning',
+    chartType: 'whiteboard',
+    title: 'Unknown meaning',
+    message: (p) =>
+      `${s(p.key)}: "${s(p.value)}" is not an entry of the ${s(p.group)} tag block — drawn in ${s(p.fallback)} (entries: ${s(p.valid)})${p.hint ? `. ${s(p.hint)}` : ''}`,
+    hint: 'An element names a meaning from the first `tag` block; the colour comes from that entry. Add the entry, or fix its spelling.',
+    example:
+      'whiteboard\ntag Legend as l\n  Tracker green\nrectangle Queue at: 0 0, size: 120 60, l: Trackers',
+  },
+  {
+    code: WHITEBOARD_DIAGNOSTIC_CODES.MEANING_AND_COLOR,
+    severity: 'warning',
+    chartType: 'whiteboard',
+    title: 'Meaning and colour on one element',
+    message: (p) =>
+      `${s(p.element)} names the meaning ${s(p.value)}, which owns its colour — \`color: ${s(p.color)}\` ignored`,
+    hint: 'A meaning takes its colour from its `tag` entry. Drop `color:`, or drop the meaning to give the element a colour of its own.',
+    example:
+      'whiteboard\ntag Legend as l\n  Tracker green\nrectangle Queue at: 0 0, size: 120 60, l: Tracker, color: red',
   },
 ];
 

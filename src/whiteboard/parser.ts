@@ -42,6 +42,7 @@ import type { Writable } from '../utils/brand';
 import { parseFirstLine, recognizeGlobalBoolean } from '../utils/parsing';
 import {
   matchTagBlockHeading,
+  tagAttrKey,
   type TagEntry,
   type TagGroup,
 } from '../utils/tag-groups';
@@ -211,6 +212,17 @@ export function isWhiteboardImageRef(ref: string): boolean {
   if (/^[a-z][a-z0-9+.-]*:/i.test(ref)) return false; // any other scheme
   if (ref.startsWith('/') || ref.startsWith('\\')) return false;
   return ref.length > 0;
+}
+
+/**
+ * The metadata keys that name a meaning from `group` (#2689): its alias and
+ * its name, as every chart's tag assignment reads them (`l: Tracker`).
+ */
+function whiteboardMeaningKeys(group: TagGroup | undefined): string[] {
+  if (!group) return [];
+  const keys = [tagAttrKey(group.name)];
+  if (group.alias) keys.unshift(group.alias.toLowerCase());
+  return keys;
 }
 
 export function parseWhiteboard(
@@ -389,7 +401,13 @@ export function parseWhiteboard(
     element: string,
     line: number
   ): void => {
-    const valid = KEYS_BY_KIND[kind]!;
+    const valid = [
+      ...KEYS_BY_KIND[kind]!,
+      // Everything that takes `color:` may name a meaning instead (#2689).
+      ...(KEYS_BY_KIND[kind]!.includes('color')
+        ? whiteboardMeaningKeys(result.tagGroups[0])
+        : []),
+    ];
     for (const key of meta.keys()) {
       if (key === '' || valid.includes(key)) continue;
       warn(line, CODES.UNKNOWN_KEY, {
@@ -399,6 +417,50 @@ export function parseWhiteboard(
         hint: suggest(key, valid) ?? '',
       });
     }
+  };
+
+  /**
+   * An element's colour, and the meaning it wears (#2689). A meaning names an
+   * entry of the first `tag` block by its alias or name (`l: Tracker`) and
+   * takes that entry's colour, so a new colour on the entry repaints it. Without
+   * one, `color:` gives the element a colour of its own.
+   */
+  const readPaint = (
+    meta: Map<string, string>,
+    element: string,
+    line: number,
+    fallback: WhiteboardColor = 'ink'
+  ): { color: WhiteboardColor; meaning?: string } => {
+    const group = result.tagGroups[0];
+    const key = whiteboardMeaningKeys(group).find((k) => meta.has(k));
+    const colorRaw = meta.get('color');
+    if (!group || key === undefined)
+      return { color: readColor(colorRaw, line, fallback) };
+    const value = meta.get(key)!.trim();
+    const entry = group.entries.find(
+      (e) => e.value.toLowerCase() === value.toLowerCase()
+    );
+    if (!entry) {
+      const color = readColor(colorRaw, line, fallback);
+      const names = group.entries.map((e) => e.value);
+      warn(line, CODES.UNKNOWN_MEANING, {
+        key,
+        value,
+        group: group.name,
+        fallback: color,
+        valid: names.join(', ') || 'none',
+        hint: suggest(value, names) ?? '',
+      });
+      return { color };
+    }
+    if (colorRaw !== undefined) {
+      warn(line, CODES.MEANING_AND_COLOR, {
+        element,
+        value: entry.value,
+        color: colorRaw,
+      });
+    }
+    return { color: entry.color as WhiteboardColor, meaning: entry.value };
   };
 
   // The `palette` line is every chart type's (src/palettes/directive.ts).
@@ -586,7 +648,7 @@ export function parseWhiteboard(
         width: size[0],
         height: size[1],
         label: joinLabel(name, body),
-        color: readColor(meta.get('color'), lineNumber),
+        ...readPaint(meta, word, lineNumber),
         fill: readFill(meta.get('fill'), lineNumber),
         ...labelPart(readLabelPosition(meta.get('label'), lineNumber)),
         ...(readStyle(meta.get('style'), lineNumber) === 'dashed'
@@ -615,7 +677,7 @@ export function parseWhiteboard(
         width: size[0],
         height: size[1],
         label: joinLabel(name, body),
-        color: readColor(meta.get('color'), lineNumber),
+        ...readPaint(meta, word, lineNumber),
         fill: 'tint',
         glyph: word,
         lineNumber,
@@ -641,7 +703,7 @@ export function parseWhiteboard(
         width: size[0]!,
         height: size[1]!,
         text: joinLabel(name, body),
-        color: readColor(meta.get('color'), lineNumber, WHITEBOARD_NOTE_COLOR),
+        ...readPaint(meta, 'note', lineNumber, WHITEBOARD_NOTE_COLOR),
         lineNumber,
       });
       continue;
@@ -660,7 +722,7 @@ export function parseWhiteboard(
         x2: to[0],
         y2: to[1],
         label: joinLabel(name, body),
-        color: readColor(meta.get('color'), lineNumber),
+        ...readPaint(meta, word, lineNumber),
         style: readStyle(meta.get('style'), lineNumber),
         bend: readBend(meta.get('bend'), lineNumber),
         lineNumber,
@@ -692,7 +754,7 @@ export function parseWhiteboard(
         x: at[0],
         y: at[1],
         text,
-        color: readColor(meta.get('color'), lineNumber),
+        ...readPaint(meta, 'text', lineNumber),
         lineNumber,
       });
       continue;

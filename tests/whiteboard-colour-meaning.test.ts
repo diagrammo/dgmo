@@ -152,3 +152,130 @@ describe('whiteboard tag block (#1344)', () => {
     expect(svg.querySelector('.whiteboard-legend')).toBeNull();
   });
 });
+
+// #2689 — an element names a meaning and the colour lives on the tag line,
+// so recolouring the entry repaints every element wearing it.
+describe('whiteboard meanings (#2689)', () => {
+  const BOARD = [
+    'whiteboard',
+    'tag Legend as l',
+    '  Tracker green',
+    '  Team cyan',
+    'rectangle Ticket queue at: 0 0, size: 140 60, l: Tracker',
+    'note ask at: 200 0, l: Team',
+    'arrow from: 0 0, to: 200 0, l: Tracker',
+    'text hi at: 0 100, l: tracker',
+    'rectangle Loose at: 0 200, size: 140 60, color: orange',
+  ].join('\n');
+
+  it('takes the colour of the entry it names, by alias or name', () => {
+    const p = parseWhiteboard(BOARD);
+    expect(p.diagnostics).toEqual([]);
+    expect(
+      p.elements.map((e) => [
+        'color' in e ? e.color : null,
+        'meaning' in e ? e.meaning : undefined,
+      ])
+    ).toEqual([
+      ['green', 'Tracker'],
+      ['cyan', 'Team'],
+      ['green', 'Tracker'],
+      ['green', 'Tracker'],
+      ['orange', undefined],
+    ]);
+    const byName = parseWhiteboard(
+      BOARD.replace('tag Legend as l', 'tag Legend').replace(
+        /\bl: /g,
+        'legend: '
+      )
+    );
+    expect(byName.diagnostics).toEqual([]);
+    expect(byName.elements[0]).toMatchObject({
+      color: 'green',
+      meaning: 'Tracker',
+    });
+  });
+
+  it('recolouring the tag line repaints every element wearing it', () => {
+    const p = parseWhiteboard(BOARD.replace('Tracker green', 'Tracker orange'));
+    const colours = p.elements.map((e) => ('color' in e ? e.color : null));
+    expect(colours).toEqual(['orange', 'cyan', 'orange', 'orange', 'orange']);
+  });
+
+  it('warns on an unknown meaning and falls back to color: or ink', () => {
+    const p = parseWhiteboard(
+      [
+        'whiteboard',
+        'tag Legend as l',
+        '  Tracker green',
+        'rectangle A at: 0 0, size: 10 10, l: Trakcer',
+        'rectangle B at: 0 0, size: 10 10, l: Nope, color: red',
+      ].join('\n')
+    );
+    expect(p.diagnostics.map((d) => d.code)).toEqual([
+      'W_WHITEBOARD_UNKNOWN_MEANING',
+      'W_WHITEBOARD_UNKNOWN_MEANING',
+    ]);
+    expect(p.diagnostics[0]!.message).toContain('Tracker');
+    expect(p.elements.map((e) => ('color' in e ? e.color : null))).toEqual([
+      'ink',
+      'red',
+    ]);
+    expect(p.elements.every((e) => !('meaning' in e))).toBe(true);
+  });
+
+  it('a meaning wins over color: on the same element, with a warning', () => {
+    const p = parseWhiteboard(
+      [
+        'whiteboard',
+        'tag Legend as l',
+        '  Tracker green',
+        'rectangle A at: 0 0, size: 10 10, l: Tracker, color: red',
+      ].join('\n')
+    );
+    expect(p.diagnostics.map((d) => d.code)).toEqual([
+      'W_WHITEBOARD_MEANING_AND_COLOR',
+    ]);
+    expect(p.elements[0]).toMatchObject({ color: 'green', meaning: 'Tracker' });
+  });
+
+  it('without a tag block the key is unknown, as before', () => {
+    const p = parseWhiteboard(
+      'whiteboard\nrectangle A at: 0 0, size: 10 10, l: Tracker'
+    );
+    expect(p.diagnostics.map((d) => d.code)).toEqual([
+      'W_WHITEBOARD_UNKNOWN_KEY',
+    ]);
+  });
+
+  it('emits the meaning, never color:, and round-trips byte for byte', () => {
+    const canonical = [
+      'whiteboard',
+      'tag Legend as l',
+      '  Tracker green',
+      '  Team cyan',
+      'rectangle Ticket queue at: 0 0, size: 140 60, l: Tracker',
+      'note ask at: 200 0, l: Team',
+      'arrow from: 0 0, to: 200 0, l: Tracker',
+      'text hi at: 0 100, l: Tracker',
+      'rectangle Loose at: 0 200, size: 140 60, color: orange',
+      '',
+    ].join('\n');
+    const p = parseWhiteboard(canonical);
+    expect(emitWhiteboard(p)).toBe(canonical);
+    expect(sameWhiteboard(p, parseWhiteboard(emitWhiteboard(p)))).toBe(true);
+    // A group with no alias is keyed by its name.
+    const named = canonical
+      .replace('tag Legend as l', 'tag Legend')
+      .replace(/\bl: /g, 'legend: ');
+    expect(emitWhiteboard(parseWhiteboard(named))).toBe(named);
+  });
+
+  it('the legend names a meaning by its colour', () => {
+    const svg = draw(BOARD);
+    const labels = [...svg.querySelectorAll('[data-legend-entry]')].map((n) =>
+      n.getAttribute('data-legend-entry')
+    );
+    expect(labels).toEqual(expect.arrayContaining(['tracker', 'team']));
+  });
+});

@@ -104,6 +104,13 @@ export interface WhiteboardShape {
   /** Centred label; '' for none. */
   readonly label: string;
   readonly color: WhiteboardColor;
+  /**
+   * The first `tag` group's entry this element wears (#2689), as written by
+   * `<key>: <value>` where the key is that group's alias or name. `color` is
+   * then the entry's colour, so a new colour on the entry repaints every element
+   * wearing it. Absent for an element with a plain `color:` (or none).
+   */
+  readonly meaning?: string;
   /** How the inside is filled; `tint` unless `fill:` says otherwise. */
   readonly fill: WhiteboardFill;
   /** `label:` as written; absent means automatic (`whiteboardLabelPosition`). */
@@ -146,6 +153,13 @@ export interface WhiteboardNote {
   /** The note's text; '' for an empty note. */
   readonly text: string;
   readonly color: WhiteboardColor;
+  /**
+   * The first `tag` group's entry this element wears (#2689), as written by
+   * `<key>: <value>` where the key is that group's alias or name. `color` is
+   * then the entry's colour, so a new colour on the entry repaints every element
+   * wearing it. Absent for an element with a plain `color:` (or none).
+   */
+  readonly meaning?: string;
   readonly lineNumber: number;
 }
 
@@ -159,6 +173,13 @@ export interface WhiteboardArrow {
   /** Label at the midpoint; '' for none. */
   readonly label: string;
   readonly color: WhiteboardColor;
+  /**
+   * The first `tag` group's entry this element wears (#2689), as written by
+   * `<key>: <value>` where the key is that group's alias or name. `color` is
+   * then the entry's colour, so a new colour on the entry repaints every element
+   * wearing it. Absent for an element with a plain `color:` (or none).
+   */
+  readonly meaning?: string;
   readonly style: WhiteboardStrokeStyle;
   /** Which ends carry a head; `end` unless `heads: both`. */
   readonly heads: WhiteboardHeads;
@@ -181,6 +202,13 @@ export interface WhiteboardLine {
   /** Label at the midpoint; '' for none. */
   readonly label: string;
   readonly color: WhiteboardColor;
+  /**
+   * The first `tag` group's entry this element wears (#2689), as written by
+   * `<key>: <value>` where the key is that group's alias or name. `color` is
+   * then the entry's colour, so a new colour on the entry repaints every element
+   * wearing it. Absent for an element with a plain `color:` (or none).
+   */
+  readonly meaning?: string;
   readonly style: WhiteboardStrokeStyle;
   /**
    * How far the middle of the drawn curve sits from the straight chord, px,
@@ -198,6 +226,13 @@ export interface WhiteboardText {
   readonly y: number;
   readonly text: string;
   readonly color: WhiteboardColor;
+  /**
+   * The first `tag` group's entry this element wears (#2689), as written by
+   * `<key>: <value>` where the key is that group's alias or name. `color` is
+   * then the entry's colour, so a new colour on the entry repaints every element
+   * wearing it. Absent for an element with a plain `color:` (or none).
+   */
+  readonly meaning?: string;
   readonly lineNumber: number;
 }
 
@@ -252,8 +287,9 @@ export interface ParsedWhiteboard {
   readonly options: WhiteboardOptions;
   /**
    * `tag` blocks (spec §1.3): each entry names a colour — `Blocked red` says
-   * red means Blocked. Shapes keep `color:`; the name attaches to the colour,
-   * never to a shape. An entry's `color` is a {@link WhiteboardColor} NAME, not
+   * red means Blocked. An element names an entry with `<key>: <value>`
+   * (`meaning`, #2689); a plain `color:` stays for a colour with no meaning.
+   * An entry's `color` is a {@link WhiteboardColor} NAME, not
    * a hex value, unlike every other chart's tag entries. The first group is the
    * one the legend shows.
    */

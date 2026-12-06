@@ -321,6 +321,7 @@ export { parseWhiteboard, isWhiteboardImageRef } from './whiteboard/parser';
 export {
   emitWhiteboard,
   emitWhiteboardElement,
+  whiteboardMeaningKey,
   sameWhiteboard,
 } from './whiteboard/emit';
 export type {
