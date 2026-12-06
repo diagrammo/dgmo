@@ -364,12 +364,16 @@ export {
   whiteboardConnectorPaint,
   whiteboardHopStops,
   WHITEBOARD_HOP_RADIUS,
+  whiteboardConnectorLabelBox,
+  whiteboardLineAttachments,
+  WHITEBOARD_LINE_ATTACH_PX,
   inkOutlinePath,
   IMAGE_NOT_UPLOADED,
 } from './whiteboard/renderer';
 export type {
   WhiteboardRenderOptions,
   WhiteboardConnectorPaint,
+  WhiteboardLabelRect,
 } from './whiteboard/renderer';
 // A shape label wraps to the shape: the canvas calls the same function so it
 // breaks a label at the same words as the render.
@@ -417,6 +421,9 @@ export {
   whiteboardBendFor,
   whiteboardLabelPosition,
   whiteboardSegmentMidpoint,
+  whiteboardSegmentPoint,
+  whiteboardSegmentNormal,
+  whiteboardNearestOnSegment,
 } from './whiteboard/geometry';
 export type {
   WhiteboardPoint,

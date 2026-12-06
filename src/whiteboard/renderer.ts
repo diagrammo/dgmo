@@ -45,6 +45,9 @@ import {
   whiteboardNoteFold,
   whiteboardQueuePath,
   whiteboardSegmentMidpoint,
+  whiteboardNearestOnSegment,
+  whiteboardSegmentPoint as segmentPoint,
+  type WhiteboardConnectorAttachments,
   type WhiteboardPoint,
   type WhiteboardSegment,
 } from './geometry';
@@ -367,18 +370,6 @@ export function whiteboardBounds(
 /** Samples taken along a curve to fit it in the crop. */
 const CURVE_BOUND_STEPS = 16;
 
-/** The point at `t` along a drawn segment — straight, or its quadratic. */
-function segmentPoint(s: WhiteboardSegment, t: number): WhiteboardPoint {
-  const u = 1 - t;
-  if (s.cx === undefined || s.cy === undefined) {
-    return { x: u * s.x1 + t * s.x2, y: u * s.y1 + t * s.y2 };
-  }
-  return {
-    x: u * u * s.x1 + 2 * u * t * s.cx + t * t * s.x2,
-    y: u * u * s.y1 + 2 * u * t * s.cy + t * t * s.y2,
-  };
-}
-
 /**
  * The `t` at which a curve is `len` px (straight-line) from its end at
  * `t = end`, found by bisection; the head is drawn over the rest.
@@ -563,6 +554,13 @@ function boxHolds(b: TextBox, x: number, y: number): boolean {
   return x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1;
 }
 
+/** Whether either end of a stroke lies in `box`. */
+function endsInBox(pts: readonly WhiteboardPoint[], box: TextBox): boolean {
+  const a = pts[0]!;
+  const b = pts[pts.length - 1]!;
+  return boxHolds(box, a.x, a.y) || boxHolds(box, b.x, b.y);
+}
+
 /**
  * Where each connector's label is centred (#1923). Candidates run along the
  * connector from its midpoint out to t ∈ [0.1, 0.9], each either on the line
@@ -627,7 +625,10 @@ function placeLabels(
       let n = 0;
       for (const t of taken) if (boxesOverlap(box, t)) n++;
       for (const b of mine) if (boxesOverlap(box, b.box)) n++;
-      for (const o of others) if (polylineMeetsBox(o.pts, box)) n++;
+      // A stroke that ENDS in the box points at this label: it is attached
+      // to it, not crossing it, so the label stays put (#2688).
+      for (const o of others)
+        if (polylineMeetsBox(o.pts, box) && !endsInBox(o.pts, box)) n++;
       return n;
     };
     let best: WhiteboardPoint = whiteboardSegmentMidpoint(s);
@@ -675,6 +676,92 @@ function placeLabels(
 }
 
 const placeConnectorLabels = whiteboardConnectorLabelPoints;
+
+/**
+ * How near a connector's drawn stroke another connector's end must lie to
+ * be attached to it, px (#2688). The canvas drops an end exactly on the
+ * stroke; this only absorbs the rounding to whole px.
+ */
+export const WHITEBOARD_LINE_ATTACH_PX = 2;
+
+/** A drawn connector label's box, its clearance included. */
+export interface WhiteboardLabelRect {
+  readonly x0: number;
+  readonly y0: number;
+  readonly x1: number;
+  readonly y1: number;
+}
+
+/**
+ * The box `connector`'s label occupies as placed — the same box placement
+ * keeps clear — or null when it has no label.
+ */
+export function whiteboardConnectorLabelBox(
+  connector: WhiteboardElement,
+  elements: readonly WhiteboardElement[]
+): WhiteboardLabelRect | null {
+  if (
+    (connector.kind !== 'arrow' && connector.kind !== 'line') ||
+    !connector.label
+  )
+    return null;
+  const at = whiteboardConnectorLabelPoints(elements).get(connector);
+  if (!at) return null;
+  return connectorLabelBox(labelLines(connector.label), at.x, at.y);
+}
+
+/**
+ * Which other connector each end of `connector` is attached to (#2688), by
+ * element index; -1 for neither. An end that no shape or note holds attaches
+ * to the topmost connector whose label box holds it or whose drawn stroke
+ * passes within `WHITEBOARD_LINE_ATTACH_PX` of it. Like a shape, nothing in
+ * the source records it: it is read off where the end sits, and the canvas
+ * carries the end along when that connector moves. Both ends on the same
+ * connector join nothing, so neither is attached.
+ */
+export function whiteboardLineAttachments(
+  connector: WhiteboardElement,
+  elements: readonly WhiteboardElement[]
+): WhiteboardConnectorAttachments {
+  if (connector.kind !== 'arrow' && connector.kind !== 'line')
+    return { from: -1, to: -1 };
+  let memo = LINE_ATTACHMENTS.get(elements);
+  if (!memo)
+    LINE_ATTACHMENTS.set(
+      elements,
+      (memo = new Map<WhiteboardElement, WhiteboardConnectorAttachments>())
+    );
+  const hit = memo.get(connector);
+  if (hit) return hit;
+  const shapes = whiteboardConnectorAttachments(connector, elements);
+  const on = (x: number, y: number): number => {
+    for (let i = elements.length - 1; i >= 0; i--) {
+      const el = elements[i]!;
+      if (el === connector || (el.kind !== 'arrow' && el.kind !== 'line'))
+        continue;
+      const box = whiteboardConnectorLabelBox(el, elements);
+      if (box && boxHolds(box, x, y)) return i;
+      const s = clipWhiteboardConnector(el, elements);
+      if (
+        whiteboardNearestOnSegment(s, { x, y }).d <= WHITEBOARD_LINE_ATTACH_PX
+      )
+        return i;
+    }
+    return -1;
+  };
+  let from = shapes.from < 0 ? on(connector.x1, connector.y1) : -1;
+  let to = shapes.to < 0 ? on(connector.x2, connector.y2) : -1;
+  if (from >= 0 && from === to) from = to = -1;
+  const at = { from, to };
+  // Only a connector in the board is memoised, as with shapes (#2024).
+  if (elements.includes(connector)) memo.set(connector, at);
+  return at;
+}
+
+const LINE_ATTACHMENTS = new WeakMap<
+  readonly WhiteboardElement[],
+  Map<WhiteboardElement, WhiteboardConnectorAttachments>
+>();
 
 /** Radius of the semicircle a connector makes to hop over an earlier one, px. */
 export const WHITEBOARD_HOP_RADIUS = 5;
@@ -767,6 +854,10 @@ export function whiteboardHopStops(
         const tOver = i === me.pts.length - 1 ? t > 1 : t >= 1;
         const uOver = j === other.pts.length - 1 ? u > 1 : u >= 1;
         if (t < 0 || tOver || u < 0 || uOver) continue;
+        // A stroke that ENDS on this one is attached to it (#2688): a
+        // junction, not a crossing, so nothing hops over it.
+        const du = other.at[j - 1]! + u * Math.hypot(ex, ey);
+        if (du < r || du > other.at[other.at.length - 1]! - r) continue;
         const d = me.at[i - 1]! + t * al;
         if (d >= r && d <= len - r) found.push(d);
       }

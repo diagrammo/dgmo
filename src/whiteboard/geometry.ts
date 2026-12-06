@@ -746,6 +746,84 @@ export function whiteboardSegmentMidpoint(
   };
 }
 
+/** The point at `t` along a drawn segment — straight, or its quadratic. */
+export function whiteboardSegmentPoint(
+  s: WhiteboardSegment,
+  t: number
+): WhiteboardPoint {
+  const u = 1 - t;
+  if (s.cx === undefined || s.cy === undefined) {
+    return { x: u * s.x1 + t * s.x2, y: u * s.y1 + t * s.y2 };
+  }
+  return {
+    x: u * u * s.x1 + 2 * u * t * s.cx + t * t * s.x2,
+    y: u * u * s.y1 + 2 * u * t * s.cy + t * t * s.y2,
+  };
+}
+
+/**
+ * Unit normal of a drawn segment at `t`, to the RIGHT of travel on screen
+ * (y down) — the side a positive bend goes. {0, 0} where it has no direction.
+ */
+export function whiteboardSegmentNormal(
+  s: WhiteboardSegment,
+  t: number
+): WhiteboardPoint {
+  const u = 1 - t;
+  const curved = s.cx !== undefined && s.cy !== undefined;
+  const dx = curved
+    ? 2 * u * (s.cx - s.x1) + 2 * t * (s.x2 - s.cx)
+    : s.x2 - s.x1;
+  const dy = curved
+    ? 2 * u * (s.cy - s.y1) + 2 * t * (s.y2 - s.cy)
+    : s.y2 - s.y1;
+  const len = Math.hypot(dx, dy);
+  return len < EPS ? { x: 0, y: 0 } : { x: -dy / len, y: dx / len };
+}
+
+/**
+ * The point of a drawn segment nearest `p`: its `t` and its distance from
+ * `p`. A curve is walked in `CURVE_STEPS`, then the best step refined.
+ */
+export function whiteboardNearestOnSegment(
+  s: WhiteboardSegment,
+  p: WhiteboardPoint
+): { t: number; d: number } {
+  if (s.cx === undefined || s.cy === undefined) {
+    const dx = s.x2 - s.x1;
+    const dy = s.y2 - s.y1;
+    const l2 = dx * dx + dy * dy;
+    const t =
+      l2 < EPS
+        ? 0
+        : Math.max(
+            0,
+            Math.min(1, ((p.x - s.x1) * dx + (p.y - s.y1) * dy) / l2)
+          );
+    const q = whiteboardSegmentPoint(s, t);
+    return { t, d: Math.hypot(p.x - q.x, p.y - q.y) };
+  }
+  const dist = (t: number): number => {
+    const q = whiteboardSegmentPoint(s, t);
+    return Math.hypot(p.x - q.x, p.y - q.y);
+  };
+  let best = 0;
+  for (let k = 1; k <= CURVE_STEPS; k++) {
+    if (dist(k / CURVE_STEPS) < dist(best)) best = k / CURVE_STEPS;
+  }
+  // Golden-section search within the steps either side of the best one.
+  let lo = Math.max(0, best - 1 / CURVE_STEPS);
+  let hi = Math.min(1, best + 1 / CURVE_STEPS);
+  for (let n = 0; n < 30; n++) {
+    const a = lo + (hi - lo) * 0.382;
+    const b = lo + (hi - lo) * 0.618;
+    if (dist(a) < dist(b)) hi = b;
+    else lo = a;
+  }
+  const t = (lo + hi) / 2;
+  return { t, d: dist(t) };
+}
+
 /**
  * The kind bands, bottom to top (spec §39.2): images; shapes, sticky notes,
  * arrows and lines; text; ink. A band always draws above the one before it.
