@@ -148,6 +148,6 @@ Build and run the suite. When the change affects rendering, verify through the *
 
 ## Moved down
 
-| Section | Destination |
-|---|---|
+| Section                           | Destination              |
+| --------------------------------- | ------------------------ |
 | Sequence — the two ordering traps | `src/sequence/CLAUDE.md` |
