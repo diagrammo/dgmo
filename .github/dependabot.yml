@@ -11,10 +11,17 @@
 
 version: 2
 updates:
+  # ONE weekly PR for every action, never rebased as main moves: each rebase
+  # re-runs CI on the PR (diagrammo/diagrammo#2749).
   - package-ecosystem: 'github-actions'
     directory: '/'
     schedule:
       interval: 'weekly'
+    rebase-strategy: 'disabled'
+    groups:
+      actions:
+        patterns:
+          - '*'
 
   # Weekly npm version updates (diagrammo/diagrammo#2651). `cooldown` holds a
   # version for three days after its release, the same hold pnpm's
