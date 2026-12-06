@@ -98,6 +98,11 @@ async function bootInJsdom(opts: BootOptions = {}): Promise<{
     get: () => script,
   });
 
+  // Sources the page marked processed itself: the bundle must leave them be.
+  const premarked = new Set(
+    Array.from(win.document.querySelectorAll('[data-dgmo-processed]'))
+  );
+
   // Eval the IIFE in the DOM's scope.
   win.eval(BUNDLE);
 
@@ -107,7 +112,7 @@ async function bootInJsdom(opts: BootOptions = {}): Promise<{
   // Skip the wait entirely when data-auto="false" — the bundle won't
   // process anything and waitForRendersSettled would time out.
   if (!opts.scriptAttrs || !/data-auto\s*=\s*"false"/i.test(opts.scriptAttrs)) {
-    await waitForRendersSettled(win);
+    await waitForRendersSettled(win, premarked);
   } else {
     await new Promise((r) => setTimeout(r, 25));
   }
@@ -117,23 +122,25 @@ async function bootInJsdom(opts: BootOptions = {}): Promise<{
 
 async function waitForRendersSettled(
   win: AutoWindow,
+  premarked: Set<Element>,
   // 8s timeout accommodates echarts-backed chart types in cold-cache CI;
   // the smoke fixtures all settle in well under 200 ms in practice.
   timeout = 8000
 ): Promise<void> {
   const start = Date.now();
-  // Count source elements that haven't been processed yet. When zero, all
-  // renders have either completed (replaced/processed) or errored (banner
-  // inserted; source un-hidden).
+  // The bundle sets data-dgmo-processed on a source BEFORE it renders, so
+  // that flag does not mean done. A source is settled once it has left the
+  // page (swapped for a .dgmo-rendered wrapper or an error card) or sits
+  // inside one; sources the page pre-marked are never touched.
   while (Date.now() - start < timeout) {
-    const pending = win.document.querySelectorAll(
-      '.dgmo:not([data-dgmo-processed]):not(.dgmo-rendered):not(.dgmo-rendered *), .language-dgmo:not([data-dgmo-processed])'
+    const pending = Array.from(
+      win.document.querySelectorAll('.dgmo, .language-dgmo')
+    ).filter(
+      (el) =>
+        !premarked.has(el) &&
+        !el.closest('.dgmo-rendered, .dgmo--error, [data-dgmo-error]')
     );
-    // The above selector also matches sources INSIDE rendered wrappers; filter.
-    const pendingFiltered = Array.from(pending).filter(
-      (el) => !el.closest('.dgmo-rendered')
-    );
-    if (pendingFiltered.length === 0) return;
+    if (pending.length === 0) return;
     await new Promise((r) => setTimeout(r, 25));
   }
 }

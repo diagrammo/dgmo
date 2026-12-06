@@ -14,8 +14,17 @@ let doc: Document;
 beforeAll(() => {
   const dom = new JSDOM('<!DOCTYPE html><html><body></body></html>');
   doc = dom.window.document;
-  (globalThis as Record<string, unknown>).document = doc;
-  (globalThis as Record<string, unknown>).window = dom.window;
+  // jsdom 31 makes the environment's document a getter, so define, not assign.
+  Object.defineProperty(globalThis, 'document', {
+    value: doc,
+    configurable: true,
+    writable: true,
+  });
+  Object.defineProperty(globalThis, 'window', {
+    value: dom.window,
+    configurable: true,
+    writable: true,
+  });
 });
 
 function preview(
