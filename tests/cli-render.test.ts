@@ -398,8 +398,7 @@ const D3_TYPES = [
   'journey-map',
   'pyramid',
   'ring',
-  // Wordcloud renders headless via a canvas-free spiral packer (d3-cloud's
-  // sprite-based collision needs a real 2D canvas, absent in JSDOM/Node).
+  // Wordcloud lays out with dgmo's own canvas-free spiral packer everywhere.
   'wordcloud',
 ];
 

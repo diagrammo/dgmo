@@ -57,11 +57,6 @@ updates:
       # bundler and typescript-eslint both load (diagrammo/diagrammo#2761).
       - dependency-name: 'typescript'
         versions: ['>=7.0.0']
-      # d3-cloud 2 replaces the cloud() factory with a CloudLayout class and has
-      # no CommonJS entry; the word-cloud renderer needs porting first
-      # (diagrammo/diagrammo#2762).
-      - dependency-name: 'd3-cloud'
-        versions: ['>=2.0.0']
     groups:
       npm-minor-patch:
         applies-to: version-updates

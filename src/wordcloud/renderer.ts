@@ -3,7 +3,6 @@
 // ============================================================
 
 import * as d3Selection from 'd3-selection';
-import cloud from 'd3-cloud';
 import { FONT_FAMILY } from '../fonts';
 import { measureText } from '../utils/text-measure';
 import type { D3ExportDimensions } from '../utils/d3-types';
@@ -22,24 +21,6 @@ function getRotateFn(mode: WordCloudRotate): () => number {
   if (mode === 'mixed') return () => (Math.random() > 0.5 ? 0 : 90);
   if (mode === 'angled') return () => Math.round(Math.random() * 30 - 15);
   return () => 0;
-}
-
-/**
- * d3-cloud rasterizes each glyph to a canvas sprite for pixel-perfect
- * collision detection. In headless Node (jsdom), `getContext('2d')` returns
- * null, so d3-cloud throws (`getImageData` on null). This detects whether a
- * usable 2D canvas exists; when it doesn't, we fall back to a canvas-free
- * spiral packer so word clouds still render in SSG (remark wrappers), the MCP
- * server, and the CLI.
- */
-function hasCanvas2d(): boolean {
-  try {
-    if (typeof document === 'undefined') return false;
-    const canvas = document.createElement('canvas');
-    return typeof canvas.getContext === 'function' && !!canvas.getContext('2d');
-  } catch {
-    return false;
-  }
 }
 
 function estimateWordWidth(text: string, size: number): number {
@@ -65,16 +46,15 @@ const CLOUD_SHRINK = 0.9;
 const CLOUD_SHRINK_TRIES = 6;
 
 /**
- * Canvas-free word-cloud layout. Places the largest words first at the centre
+ * Word-cloud layout, the only one: browser, CLI, MCP and SSG all draw the same
+ * cloud (diagrammo/diagrammo#2762 dropped d3-cloud). Places the largest words first at the centre
  * and walks an Archimedean spiral outward, using axis-aligned bounding-box
  * overlap tests (text width estimated from font metrics). Returns words in
- * placement order with `x`/`y` relative to the cloud centre — the same shape
- * d3-cloud hands to its `end` callback — so the existing draw code is reused.
+ * placement order with `x`/`y` relative to the cloud centre.
  * If a word does not fit, every word is scaled down and the cloud is packed
- * again; only after the last try are words that still don't fit dropped,
- * matching d3-cloud.
+ * again; only after the last try are words that still don't fit dropped.
  */
-function layoutWordsNoCanvas(
+function layoutWords(
   words: Array<WordCloudWord & { size: number }>,
   width: number,
   height: number,
@@ -267,7 +247,7 @@ function cloudDrawer(
 // ============================================================
 
 /**
- * Renders a word cloud into the given container using d3-cloud.
+ * Renders a word cloud into the given container.
  */
 export function renderWordCloud(
   container: HTMLDivElement,
@@ -348,21 +328,7 @@ export function renderWordCloud(
       }),
   });
 
-  // No real 2D canvas (headless Node) → fall back to the spiral packer.
-  if (!hasCanvas2d()) {
-    draw(layoutWordsNoCanvas(sized, width, cloudHeight, sPadding, rotateFn));
-    return;
-  }
-
-  cloud<WordCloudWord & cloud.Word>()
-    .size([width, cloudHeight])
-    .words(sized)
-    .padding(sPadding)
-    .rotate(rotateFn)
-    .fontSize((d) => d.size!)
-    .font(FONT_FAMILY)
-    .on('end', draw)
-    .start();
+  draw(layoutWords(sized, width, cloudHeight, sPadding, rotateFn));
 }
 
 // ============================================================
@@ -449,22 +415,7 @@ export function renderWordCloudAsync(
       },
     });
 
-    // No real 2D canvas (headless Node: SSG wrappers, MCP, CLI) → d3-cloud's
-    // sprite rasterization can't run. Use the canvas-free spiral packer.
-    if (!hasCanvas2d()) {
-      draw(layoutWordsNoCanvas(sized, width, cloudHeight, 2, rotateFn));
-      return;
-    }
-
-    cloud<WordCloudWord & cloud.Word>()
-      .size([width, cloudHeight])
-      .words(sized)
-      .padding(2)
-      .rotate(rotateFn)
-      .fontSize((d) => d.size!)
-      .font(FONT_FAMILY)
-      .on('end', draw)
-      .start();
+    draw(layoutWords(sized, width, cloudHeight, 2, rotateFn));
   });
 }
 

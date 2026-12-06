@@ -24,17 +24,9 @@ change is intended.
 
 ## Skipped fixtures
 
-Three fixtures are excluded from the snapshot diff (see `SKIP` map
-in `scripts/gallery-snapshot.mjs`):
-
-- `c4.dgmo` and `c4-full.dgmo` — use labeled-arrow syntax that the
-  c4 parser doesn't accept (pre-existing fixture bug, tracked
-  separately).
-- `wordcloud.dgmo` — d3-cloud relies on `HTMLCanvasElement.getContext`
-  which jsdom can't provide without the optional `canvas` npm package.
-
-Removing fixtures from the skip list requires fixing the underlying
-issue; bare skips rot.
+No fixture is skipped: the `SKIP` map in `scripts/gallery-snapshot.mjs`
+is empty and its comment says why. A new skip must cite its reason;
+bare skips rot.
 
 ## Local workflow
 

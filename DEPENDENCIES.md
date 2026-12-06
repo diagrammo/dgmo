@@ -14,7 +14,6 @@ Tree-shaking via `"sideEffects": false` ensures consumers only pay for what they
 | `d3-selection` | Runtime  | **dependency** | D3 + sequence renderer implementation detail      |
 | `d3-shape`     | Runtime  | **dependency** | D3 renderer implementation detail                 |
 | `d3-array`     | Runtime  | **dependency** | D3 renderer implementation detail                 |
-| `d3-cloud`     | Runtime  | **dependency** | Wordcloud renderer implementation detail          |
 | `echarts`      | Runtime  | **dependency** | Option builder types + consumer rendering runtime |
 
 ## `package.json`
@@ -24,7 +23,6 @@ Tree-shaking via `"sideEffects": false` ensures consumers only pay for what they
   "sideEffects": false,
   "dependencies": {
     "d3-array": "^3.2.4",
-    "d3-cloud": "^1.2.7",
     "d3-scale": "^4.0.2",
     "d3-selection": "^3.0.0",
     "d3-shape": "^3.2.0",
@@ -32,7 +30,6 @@ Tree-shaking via `"sideEffects": false` ensures consumers only pay for what they
   },
   "devDependencies": {
     "@types/d3-array": "^3.2.1",
-    "@types/d3-cloud": "^1.2.9",
     "@types/d3-scale": "^4.0.8",
     "@types/d3-selection": "^3.0.11",
     "@types/d3-shape": "^3.1.7",
