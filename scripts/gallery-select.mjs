@@ -173,8 +173,8 @@ export function readImporters(root) {
 /** Every src/ file the CLI reaches from src/cli.ts: the only code a gallery render runs. */
 export function readDrawn(importers, entry = 'src/cli.ts') {
   const imports = new Map();
-  for (const [to, froms] of importers)
-    for (const f of froms) {
+  for (const [to, sources] of importers)
+    for (const f of sources) {
       if (!imports.has(f)) imports.set(f, new Set());
       imports.get(f).add(to);
     }
