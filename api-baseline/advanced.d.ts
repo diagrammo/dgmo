@@ -206,13 +206,27 @@ interface WordCloudWord {
     text: string;
     weight: number;
     lineNumber: number;
+    /** Trailing colour name before the weight (`Docker blue 65`); wins over
+     * `heat` and `color-by`. */
+    color?: string;
 }
+/** `color-by word` (default): each word takes the next palette colour.
+ * `color-by none`: every word in the palette's primary (§16.2). */
+type WordCloudColorBy = 'word' | 'none';
 type WordCloudRotate = 'none' | 'mixed' | 'angled';
 interface WordCloudOptions {
     rotate: WordCloudRotate;
     max: number;
     minSize: number;
     maxSize: number;
+    colorBy: WordCloudColorBy;
+    /** `heat <Label> [low] [high]`: colour words along a ramp by weight, the
+     * shared ramp line of boxes-and-lines, treemap and calendar. */
+    heat?: {
+        label: string;
+        low?: string;
+        high?: string;
+    };
 }
 interface ArcLink {
     source: string;
@@ -408,7 +422,7 @@ declare function renderTimeline(container: HTMLDivElement, parsed: ParsedTimelin
 /**
  * Renders a word cloud into the given container.
  */
-declare function renderWordCloud(container: HTMLDivElement, parsed: ParsedWordcloud, palette: PaletteColors, _isDark: boolean, onClickItem?: (lineNumber: number) => void, exportDims?: D3ExportDimensions): void;
+declare function renderWordCloud(container: HTMLDivElement, parsed: ParsedWordcloud, palette: PaletteColors, isDark: boolean, onClickItem?: (lineNumber: number) => void, exportDims?: D3ExportDimensions): void;
 
 declare function renderVenn(container: HTMLDivElement, parsed: ParsedVenn, palette: PaletteColors, _isDark: boolean, onClickItem?: (lineNumber: number) => void, exportDims?: D3ExportDimensions): void;
 

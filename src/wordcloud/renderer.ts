@@ -16,6 +16,47 @@ import type {
   WordCloudRotate,
 } from '../visualizations/types';
 import type { PaletteColors } from '../palettes';
+import { getSeriesColors, mix, valueRampColor } from '../palettes/color-utils';
+import { resolveColor } from '../colors';
+
+// A one-colour `heat` ramp starts at this % of the hue over the background:
+// higher than a box fill's floor (15), because the low end here is TEXT and
+// must still read against the background.
+const WORD_RAMP_FLOOR = 35;
+
+/**
+ * Each word's fill (#2768). In order of precedence: the word's own trailing
+ * colour; the `heat` ramp by weight (the shared ramp line, low end at the
+ * lightest word); `color-by none` → the palette's primary; otherwise
+ * (`color-by word`, the default) the next colour in the default order, by
+ * line order — as mindmap branches and clock places take theirs.
+ */
+function wordFills(
+  parsed: ParsedWordcloud,
+  palette: PaletteColors,
+  isDark: boolean
+): (word: WordCloudWord, index: number) => string {
+  const { heat, colorBy } = parsed.cloudOptions;
+  const series = getSeriesColors(palette);
+  const weights = parsed.words.map((w) => w.weight);
+  const lo = Math.min(...weights);
+  const hi = Math.max(...weights);
+  const hue = resolveColor(heat?.high ?? '', palette) ?? palette.primary;
+  const base = isDark ? mix(palette.surface, palette.text, 28) : palette.bg;
+  const low =
+    (heat?.low ? resolveColor(heat.low, palette) : undefined) ??
+    mix(hue, base, WORD_RAMP_FLOOR);
+  return (word, index) => {
+    const own = word.color ? resolveColor(word.color, palette) : undefined;
+    if (own) return own;
+    if (heat) {
+      const t = hi > lo ? (word.weight - lo) / (hi - lo) : 1;
+      return valueRampColor(low, hue, t, { isDark });
+    }
+    if (colorBy === 'none') return palette.primary;
+    return series[index % series.length]!;
+  };
+}
 
 function getRotateFn(mode: WordCloudRotate): () => number {
   if (mode === 'mixed') return () => (Math.random() > 0.5 ? 0 : 90);
@@ -180,6 +221,7 @@ type CloudLayoutWord = {
   x?: number;
   y?: number;
   rotate?: number;
+  fill?: string;
 };
 
 /**
@@ -240,7 +282,7 @@ function cloudDrawer(
       .style('font-size', (d) => `${d.size}px`)
       .style('font-family', FONT_FAMILY)
       .style('font-weight', 'bold')
-      .style('fill', wordColor);
+      .style('fill', (d) => d.fill ?? wordColor);
     if (opts.interactive)
       text.style('cursor', (d) =>
         onClickItem && (d as WordCloudWord).lineNumber ? 'pointer' : 'default'
@@ -274,7 +316,7 @@ export function renderWordCloud(
   container: HTMLDivElement,
   parsed: ParsedWordcloud,
   palette: PaletteColors,
-  _isDark: boolean,
+  isDark: boolean,
   onClickItem?: (lineNumber: number) => void,
   exportDims?: D3ExportDimensions
 ): void {
@@ -285,8 +327,7 @@ export function renderWordCloud(
   const init = initD3Chart(container, palette, exportDims);
   if (!init) return;
   const { svg, width, height, textColor } = init;
-  // One hue for every word: size carries the weight, so a per-word hue would
-  // encode nothing (#1931). Same default hue as a single-series bar.
+  // Fallback only: each word carries its own fill (wordFills, #2768).
   const wordColor = palette.primary;
 
   const idealWidth = Math.max(400, words.length * 30);
@@ -332,7 +373,12 @@ export function renderWordCloud(
   const sTitleHeight = title ? FRAME_BODY_TOP + titleExtra : 0;
   const cloudHeight = height - sTitleHeight;
 
-  const sized = words.map((w) => ({ ...w, size: fontSize(w.weight) }));
+  const fillFor = wordFills(parsed, palette, isDark);
+  const sized = words.map((w, i) => ({
+    ...w,
+    size: fontSize(w.weight),
+    fill: fillFor(w, i),
+  }));
 
   const draw = cloudDrawer(svg, {
     width,
@@ -360,7 +406,7 @@ export function renderWordCloudAsync(
   container: HTMLDivElement,
   parsed: ParsedWordcloud,
   palette: PaletteColors,
-  _isDark: boolean,
+  isDark: boolean,
   exportDims?: D3ExportDimensions
 ): Promise<void> {
   return new Promise((resolve) => {
@@ -418,7 +464,12 @@ export function renderWordCloudAsync(
     const titleHeight = title ? FRAME_BODY_TOP + titleExtra : 0;
     const cloudHeight = height - titleHeight;
 
-    const sized = words.map((w) => ({ ...w, size: fontSize(w.weight) }));
+    const fillFor = wordFills(parsed, palette, isDark);
+    const sized = words.map((w, i) => ({
+      ...w,
+      size: fontSize(w.weight),
+      fill: fillFor(w, i),
+    }));
 
     const draw = cloudDrawer(svg, {
       width,

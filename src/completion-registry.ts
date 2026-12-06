@@ -612,6 +612,15 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
       },
       max: { description: 'Maximum word count' },
       size: { description: 'Font size range (min, max)' },
+      'color-by': {
+        description:
+          'Word colours: word (default, next palette colour) | none (one hue)',
+        values: ['word', 'none'],
+      },
+      heat: {
+        description:
+          'Colour words along a ramp by weight (`heat <Label> [low] [high]`)',
+      },
     }),
   ],
   [

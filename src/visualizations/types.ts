@@ -46,7 +46,14 @@ export interface WordCloudWord {
   text: string;
   weight: number;
   lineNumber: number;
+  /** Trailing colour name before the weight (`Docker blue 65`); wins over
+   * `heat` and `color-by`. */
+  color?: string;
 }
+
+/** `color-by word` (default): each word takes the next palette colour.
+ * `color-by none`: every word in the palette's primary (§16.2). */
+export type WordCloudColorBy = 'word' | 'none';
 
 export type WordCloudRotate = 'none' | 'mixed' | 'angled';
 
@@ -55,6 +62,10 @@ export interface WordCloudOptions {
   max: number;
   minSize: number;
   maxSize: number;
+  colorBy: WordCloudColorBy;
+  /** `heat <Label> [low] [high]`: colour words along a ramp by weight, the
+   * shared ramp line of boxes-and-lines, treemap and calendar. */
+  heat?: { label: string; low?: string; high?: string };
 }
 
 export const DEFAULT_CLOUD_OPTIONS: WordCloudOptions = {
@@ -62,6 +73,7 @@ export const DEFAULT_CLOUD_OPTIONS: WordCloudOptions = {
   max: 0,
   minSize: 14,
   maxSize: 80,
+  colorBy: 'word',
 };
 
 export interface ArcLink {

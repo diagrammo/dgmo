@@ -806,7 +806,11 @@ export const DIRECTIVES_REGISTRY: readonly RegistryEntry[] = [
   { token: 'days', category: 'directive', chartTypes: ['clock'] },
   { token: 'no-sun', category: 'directive', chartTypes: ['clock'] },
   { token: 'time-24', category: 'directive', chartTypes: ['clock'] },
-  { token: 'color-by', category: 'directive', chartTypes: ['clock'] },
+  {
+    token: 'color-by',
+    category: 'directive',
+    chartTypes: ['clock', 'wordcloud'],
+  },
   // ── Boxes-and-lines ──────────────────────────────────────
   // `heat <Label> [low] [high]` is the value→colour ramp directive, but `heat`
   // is NOT registered as a directive keyword: it is dual-use with the `heat:`
@@ -1295,7 +1299,11 @@ export const DIRECTIVES_REGISTRY: readonly RegistryEntry[] = [
   },
   { token: 'empty', category: 'directive', chartTypes: ['calendar'] },
   // The shared value-ramp line (§13.9): `heat <Label> [low] [high]`.
-  { token: 'heat', category: 'directive', chartTypes: ['calendar'] },
+  {
+    token: 'heat',
+    category: 'directive',
+    chartTypes: ['calendar', 'wordcloud'],
+  },
 
   // ── SWOT section keywords (CONTROL) ──────────────────────
   { token: 'strengths', category: 'control', chartTypes: ['swot'] },

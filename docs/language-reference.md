@@ -3953,9 +3953,9 @@ swordsmanship 95
 navigation 88
 ```
 
-- Data: space-separated only (`word value`)
+- Data: space-separated (`word value`); a colour name before the value colours that word (`rum purple 65`)
 - Options: `rotate none|mixed|angled`, `max N`, `size min max`
-- Colour: every word is drawn in one hue, the palette's primary — size carries the weight, so a hue per word would mean nothing. There is no per-word colour.
+- Colour: each word takes the next colour in the default order (red, orange, yellow, green, blue, purple, teal, cyan), by line order, as mindmap branches and clock places do. `color-by none` draws every word in the palette's primary; `color-by word` is the default spelled out. `heat <Label> [low] [high]` colours words along a ramp by weight instead: the shared ramp line (§13.9), its low end at the lightest word; one colour ramps from a pale tint of it, none ramps to the primary. A word's own colour wins over both. No legend is drawn.
 
 ### 16.3 Arc Diagrams
 

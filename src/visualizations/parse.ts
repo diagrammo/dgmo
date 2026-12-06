@@ -48,6 +48,7 @@ import {
   parseMetadataRegion,
   cutUnionMetadata,
   peelTrailingColorName,
+  peelRampColors,
   peelQuotedName,
   peelTrailingCollapsedFlag,
   splitNameAndMeta,
@@ -1254,6 +1255,31 @@ function parseVisualizationFull(
         continue;
       }
 
+      // Word colour (#2768): the clock's `color-by` and the shared ramp line
+      // `heat <Label> [low] [high]` (boxes-and-lines, treemap, calendar).
+      if (result.type === 'wordcloud' && firstToken === 'color-by') {
+        const v = restValue.toLowerCase();
+        if (v === 'word' || v === 'none') {
+          result.cloudOptions.colorBy = v;
+        } else {
+          const hint = suggest(v, ['word', 'none']);
+          warn(
+            lineNumber,
+            `Unknown color-by '${restValue}' — use 'word' or 'none'.${hint ? ` ${hint}` : ''}`
+          );
+        }
+        continue;
+      }
+      if (result.type === 'wordcloud' && firstToken === 'heat') {
+        const { label, low, high } = peelRampColors(restValue);
+        result.cloudOptions.heat = {
+          label,
+          ...(low !== undefined ? { low } : {}),
+          ...(high !== undefined ? { high } : {}),
+        };
+        continue;
+      }
+
       if (firstToken === 'max') {
         readCloudMax(restValue, lineNumber);
         continue;
@@ -1592,11 +1618,16 @@ function parseVisualizationFull(
             ? parseFloat(normalizeNumericToken(rawWeight) ?? rawWeight)
             : NaN;
         if (lastSpace >= 0 && !isNaN(maybeWeight) && maybeWeight > 0) {
-          const wordText = line.substring(0, lastSpace).trim();
+          // `Label color weight`: a trailing colour before the number, as
+          // in data rows (§15) — never empties the word.
+          const { label: wordText, colorName } = peelTrailingColorName(
+            line.substring(0, lastSpace).trim()
+          );
           result.words.push({
             text: wordText,
             weight: maybeWeight,
             lineNumber,
+            ...(colorName ? { color: colorName } : {}),
           });
         } else if (lastSpace >= 0 && !isNaN(maybeWeight) && maybeWeight < 0) {
           // "word -30" is an authored weight, not freeform prose — a word's

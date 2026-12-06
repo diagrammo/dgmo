@@ -352,6 +352,8 @@ wordcloud	legend-pill	{"description":"Draw a faint pill behind the exported lege
 wordcloud	rotate	{"description":"Word rotation","values":["none","mixed","angled"]}
 wordcloud	max	{"description":"Maximum word count"}
 wordcloud	size	{"description":"Font size range (min, max)"}
+wordcloud	color-by	{"description":"Word colours: word (default, next palette colour) | none (one hue)","values":["word","none"]}
+wordcloud	heat	{"description":"Colour words along a ramp by weight (`heat <Label> [low] [high]`)"}
 arc	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
 arc	no-title	{"description":"Hide the diagram title"}
 arc	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
