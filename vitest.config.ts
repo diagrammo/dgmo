@@ -26,6 +26,81 @@ const GROWTH_FILES = readdirSync(TESTS)
   )
   .map((f) => `tests/${f}`);
 
+// ── A file that names nothing browser-shaped runs without a jsdom ──
+//
+// Building a jsdom per file was most of what the unit run paid for: 21 of
+// 653 files opted out by hand, the rest started a simulated page whether
+// they used it or not (diagrammo/diagrammo#2741). The app made the same
+// split in #719/#1631; this is its rule, cut to what dgmo's tests say.
+//
+// A file goes to `unit-node` when its code (comments stripped) names none of
+// the tokens below. `renderForExport` and the CLI build their own JSDOM in
+// node (src/render.ts), so a test that only calls `render()` is DOM-free.
+// `renderForExport` (src/d3.ts) and every `export<Chart>` do not.
+// A wrong routing is loud: `document is not defined` at the line that did
+// it. A file that reaches the DOM only through a helper it imports writes
+// `@needs-dom` in a comment with the reason. `@vitest-environment` in a file
+// still wins over the project's environment.
+const NEEDS_DOM = [
+  /@needs-dom/,
+  /\bdocument\b/,
+  /\bwindow\b/,
+  /\bjsdom\b/i,
+  /\bHTML[A-Za-z]*Element\b/,
+  /\bSVG[A-Za-z]*Element\b/,
+  /\bElement\b/,
+  /\bNode\b/,
+  /\bnavigator\b/,
+  /\blocalStorage\b/,
+  /\bsessionStorage\b/,
+  /\bgetComputedStyle\b/,
+  /\b[A-Z][A-Za-z]*Observer\b/,
+  /\brequestAnimationFrame\b/,
+  /\bmatchMedia\b/,
+  /\bDOMParser\b/,
+  /\bXMLSerializer\b/,
+  /\bcustomElements\b/,
+  /\b[A-Z][A-Za-z]*Event\b/,
+  /\bnew Event\(/,
+  /\bEventTarget\b/,
+  /\bgetBBox\b/,
+  /\bgetContext\b/,
+  /\bd3\.select/,
+  /\bselect(All)?\(/,
+  /from 'd3-selection'/,
+  // These draw into a container from the GLOBAL document (createExportContainer);
+  // only `render()` in src/render.ts brings its own.
+  /ForExport\b/,
+  /\bexport[A-Z][A-Za-z]*\(/,
+  /\bcreateExportContainer\b/,
+  /\brenderDataChartD3\b/,
+  // Modules that check `typeof document` and quietly do less without one:
+  // under node a test of them could pass on the shorter path.
+  /\binjectHoverStyles\b/,
+  /\/src\/(auto|embed)\b/,
+  /\bticker\b/,
+  /\bwordcloud\b/,
+];
+
+function withoutComments(src: string): string {
+  return src
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/(^|[^:'"`\\])\/\/.*$/gm, '$1');
+}
+
+const NODE_FILES = readdirSync(TESTS, { recursive: true, encoding: 'utf8' })
+  .filter((f) => f.endsWith('.test.ts'))
+  .map((f) => f.split('\\').join('/'))
+  .filter((f) => !GROWTH_FILES.includes(`tests/${f}`))
+  .filter((f) => {
+    const src = readFileSync(TESTS + f, 'utf8');
+    if (/@needs-dom/.test(src)) return false;
+    const code = withoutComments(src);
+    return !NEEDS_DOM.some((token) => token.test(code));
+  })
+  .map((f) => `tests/${f}`)
+  .sort();
+
 // ── The suite is written in UTC, and now says so where it cannot be bypassed ──
 //
 // Dates are the one thing here whose CORRECT answer depends on the machine.
@@ -96,7 +171,16 @@ export default defineConfig({
         test: {
           name: 'unit',
           include: ['tests/**/*.test.ts'],
-          exclude: GROWTH_FILES,
+          exclude: [...GROWTH_FILES, ...NODE_FILES],
+          sequence: { groupOrder: 0 },
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: 'unit-node',
+          environment: 'node',
+          include: NODE_FILES,
           sequence: { groupOrder: 0 },
         },
       },
