@@ -44,3 +44,6 @@ packaging/arch/src/
 packaging/arch/pkg/
 packaging/arch/keyring/src/
 packaging/arch/keyring/pkg/
+
+# scripts/gate-cache.mjs: the pre-push gate's lint, format and spelling caches (#2740)
+/.gate-cache/

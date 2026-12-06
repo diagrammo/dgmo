@@ -200,9 +200,13 @@ if [ -x "$GATE_SWEEP" ]; then "$GATE_SWEEP" || true; fi
 # Every command goes through receipt_run (#1655): a step the verify passed at this tree
 # prints one line and is not run again; any other runs exactly as written.
 step_install_lock() { receipt_run pnpm check:install-lock; }
-step_format()       { receipt_run pnpm format:check; }
+# lint, format and spelling keep what they learned between gates, outside the throwaway worktree
+# (diagrammo/diagrammo#2740; scripts/gate-cache.mjs says how and what each one trusts). A verify
+# receipt for the plain script still covers the step.
+cached() { if receipt_covers pnpm "$1"; then receipt_run pnpm "$1"; else node scripts/gate-cache.mjs "$2"; fi; }
+step_format()       { cached format:check prettier; }
 step_hygiene()      { receipt_run pnpm check:deadcode && receipt_run pnpm check:duplication && receipt_run pnpm check:deps; }
-step_spelling()     { receipt_run pnpm check:spelling; }
+step_spelling()     { cached check:spelling cspell; }
 step_circular()     { receipt_run pnpm check:circular; }
 step_dep_ranges()   { receipt_run pnpm check:dep-ranges; }
 step_legacy_alias() { receipt_run bash scripts/lint-no-legacy-alias.sh; }
@@ -210,7 +214,7 @@ step_legacy_alias() { receipt_run bash scripts/lint-no-legacy-alias.sh; }
 # refused every dgmo-content push after it (#1628, #2541). .githooks/tips-sync-check.sh says why.
 step_tips_sync()    { receipt_run bash .githooks/tips-sync-check.sh "$PWD"; }
 step_typecheck()    { receipt_run pnpm typecheck; }
-step_lint()         { receipt_run pnpm lint; }
+step_lint()         { cached lint eslint; }
 # The three after the build need dist/, which only the build produces, so the build is skipped
 # only when all three are covered too. They are called as scripts rather than via
 # `pnpm check:size` / `check:api` / `gallery:snapshot`, each of which would run a second
