@@ -300,9 +300,14 @@ async function native(tool, base, dir) {
     if (tool === 'eslint') {
       try {
         const ec = await eslintCache();
+        // One file per distinct hash: the function is the same for every file, and eslint's own
+        // getConfig picks which config a file gets.
+        const seen = new Set();
         for (const e of ec.parse(text)) {
           const want = e.value?.data?.hashOfConfig;
-          if (want && want !== (await ec.configHash(e.key)))
+          if (!want || seen.has(want)) continue;
+          seen.add(want);
+          if (want !== (await ec.configHash(e.key)))
             throw new Error(`config hash for ${e.key} disagrees with eslint's`);
         }
       } catch (e) {
