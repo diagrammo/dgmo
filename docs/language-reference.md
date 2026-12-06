@@ -5298,7 +5298,7 @@ In the desktop app a block diagram is interactive: click a container header to c
 
 <!-- TIPS start -->
 
-**Styling tips:** Whiteboard is a canvas-first format: people draw on it, and pen strokes (`ink` lines) only ever come from drawing — never write an `ink` line. Generate the readable parts only: `rectangle`, `ellipse`, `database`, `queue`, `file` (a page with a wavy bottom, for a document or file) with a label, `at: X Y` (top-left, integer pixels) and `size: W H`; `arrow` with `from: X Y, to: X Y` and an optional label, or `line` the same way for a connection with no head; add `style: dashed` to an arrow or line for a tentative or optional link, or to a shape for a loose grouping frame; `heads: both` for a two-way arrow; `bend: 40` (px, sign picks the side) to curve a link around something in its way; `text` at a point; `note` with `at: X Y` for a sticky-note comment or open question (a 160 × 99 yellow card by default; `size:` and `color:` are optional). A shape label or a note wraps to its width on its own, so never break a sentence by hand to fit; for separate lines (a heading, a list), drop the inline label and indent each line two spaces under the element line. A note's text (only a note's) reads simple markdown: `**bold**`, `*italic*` or `_italic_`, and a line starting `- ` or `1. ` is a list item whose wrapped lines hang under its text. Leave ~40px between shapes and keep boards small (under ~15 elements). Colours are palette names (red, green, blue, teal, purple, orange, yellow, cyan, gray); leave colour off for the default ink. An arrow or line end placed inside a shape or note attaches to it and is drawn to its border, so point ends at shape centres. `no-notes` hides every note when the board is shown. Reach for `whiteboard` for a loose drawing someone will scribble over; reach for `boxes-and-lines` when topology should auto-lay-out.
+**Styling tips:** Whiteboard is a canvas-first format: people draw on it, and pen strokes (`ink` lines) only ever come from drawing — never write an `ink` line. Generate the readable parts only: `rectangle`, `ellipse`, `database`, `queue`, `file` (a page with a wavy bottom, for a document or file) with a label, `at: X Y` (top-left, integer pixels) and `size: W H`; `arrow` with `from: X Y, to: X Y` and an optional label, or `line` the same way for a connection with no head; add `style: dashed` to an arrow or line for a tentative or optional link, or to a shape for a loose grouping frame; `heads: both` for a two-way arrow; `bend: 40` (px, sign picks the side) to curve a link around something in its way; `text` at a point; `note` with `at: X Y` for a sticky-note comment or open question (a 160 × 99 yellow card by default; `size:` and `color:` are optional). A shape label or a note wraps to its width on its own, so never break a sentence by hand to fit; for separate lines (a heading, a list), drop the inline label and indent each line two spaces under the element line. A note's text (only a note's) reads simple markdown: `**bold**`, `*italic*` or `_italic_`, and a line starting `- ` or `1. ` is a list item whose wrapped lines hang under its text. Leave ~40px between shapes and keep boards small (under ~15 elements). Label a connection on the `arrow` or `line` itself (`arrow emails a code from: …`), never as a separate `text` beside it, and draw one arrow per connection; the label starts at the midpoint and slides clear of shapes and other lines. Draw a zone or group as one `rectangle` with `fill: outline` (add `style: dashed` for a loose frame), never as four `line`s. Colours are palette names (red, green, blue, teal, purple, orange, yellow, cyan, gray); leave colour off for the default ink. An arrow or line end placed inside a shape or note attaches to it and is drawn to its border, so point ends at shape centres. `no-notes` hides every note when the board is shown. Reach for `whiteboard` for a loose drawing someone will scribble over; reach for `boxes-and-lines` when topology should auto-lay-out.
 
 <!-- TIPS end -->
 
@@ -5348,19 +5348,19 @@ Body lines are literal — trimmed, but never read as metadata, quotes or commen
 
 A **shape** label, and a note's text, wraps to its width: each written line is kept and wraps on its own, so a long line breaks at words inside the box. Arrow, line and `text` labels never wrap — each written line is drawn as written.
 
-| Line                                   | Meaning                                                                             |
-| -------------------------------------- | ----------------------------------------------------------------------------------- |
-| `rectangle <label> at: X Y, size: W H` | Box; label centred, wrapped to the box                                              |
-| `ellipse <label> at: X Y, size: W H`   | Ellipse inside that box                                                             |
-| `database <label> at: X Y, size: W H`  | Upright cylinder                                                                    |
-| `queue <label> at: X Y, size: W H`     | Cylinder on its side                                                                |
-| `note <text> at: X Y[, size: W H]`     | Sticky note: tinted card, text top-left, wrapped; default 160 × 120, yellow         |
-| `arrow <label> from: X Y, to: X Y`     | Arrow, head at `to:`; label optional, drawn at the midpoint                         |
-| `line <label> from: X Y, to: X Y`      | Free line — an arrow with no head; otherwise identical                              |
-| `text <words> at: X Y`                 | Free text; `at:` is the top-left of its first line                                  |
-| `image <ref> at: X Y, size: W H`       | Picture; `<ref>` is a relative path (`board.assets/9f3c.webp`) or an `https://` URL |
-| `ink <colour> <width> <path>`          | One freehand stroke — **canvas-written only**                                       |
-| `router <label> at: X Y, size: W H`    | A glyph from a shape set (see _Shape sets_); any glyph keyword leads the same way   |
+| Line                                   | Meaning                                                                              |
+| -------------------------------------- | ------------------------------------------------------------------------------------ |
+| `rectangle <label> at: X Y, size: W H` | Box; label centred, wrapped to the box                                               |
+| `ellipse <label> at: X Y, size: W H`   | Ellipse inside that box                                                              |
+| `database <label> at: X Y, size: W H`  | Upright cylinder                                                                     |
+| `queue <label> at: X Y, size: W H`     | Cylinder on its side                                                                 |
+| `note <text> at: X Y[, size: W H]`     | Sticky note: tinted card, text top-left, wrapped; default 160 × 120, yellow          |
+| `arrow <label> from: X Y, to: X Y`     | Arrow, head at `to:`; label optional; starts at the midpoint, slides clear of shapes |
+| `line <label> from: X Y, to: X Y`      | Free line — an arrow with no head; otherwise identical                               |
+| `text <words> at: X Y`                 | Free text; `at:` is the top-left of its first line                                   |
+| `image <ref> at: X Y, size: W H`       | Picture; `<ref>` is a relative path (`board.assets/9f3c.webp`) or an `https://` URL  |
+| `ink <colour> <width> <path>`          | One freehand stroke — **canvas-written only**                                        |
+| `router <label> at: X Y, size: W H`    | A glyph from a shape set (see _Shape sets_); any glyph keyword leads the same way    |
 
 An `arrow` or `line` end inside a shape or a sticky note attaches to it and is drawn to its border (where shapes overlap, the one latest in the file wins; not when both ends are inside the same one).
 
