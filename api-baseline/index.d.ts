@@ -1,9 +1,9 @@
 import { P as PaletteConfig, C as CompactViewState } from './chart-types-Q4wsI-wO.js';
 export { a as ChartTypeId, b as ChartTypeMeta, c as PaletteColors, d as chartTypes, g as getPalette, r as resolvePaletteOrFallback } from './chart-types-Q4wsI-wO.js';
-import { T as Theme } from './themes-D13FHQ6-.js';
-export { E as EncodeInkOptions, I as INK_DEFAULT_TOLERANCE, a as INK_PRESSURE_LEVELS, b as InkDecodeResult, c as InkPoint, M as MapCompletionOptions, d as MapLocationMatch, e as MapPlaceCompletion, f as MapRegionCompletion, g as completeMapPlaces, h as completeMapRegions, i as decodeInk, j as encodeInk, p as palettes, s as searchMapLocations, t as themes, k as validate } from './themes-D13FHQ6-.js';
-import { M as MapDataSource } from './export-context-D8y6nEB3.js';
-export { G as Gazetteer, a as GazetteerEntry, b as MapData, R as RegionName, c as RegionNames } from './export-context-D8y6nEB3.js';
+import { T as Theme } from './themes-BOHHSbcB.js';
+export { E as EncodeInkOptions, I as INK_DEFAULT_TOLERANCE, a as INK_PRESSURE_LEVELS, b as InkDecodeResult, c as InkPoint, M as MapCompletionOptions, d as MapLocationMatch, e as MapPlaceCompletion, f as MapRegionCompletion, g as completeMapPlaces, h as completeMapRegions, i as decodeInk, j as encodeInk, p as palettes, s as searchMapLocations, t as themes, k as validate } from './themes-BOHHSbcB.js';
+import { M as MapDataSource } from './export-context-DT4AvVZQ.js';
+export { G as Gazetteer, a as GazetteerEntry, b as MapData, R as RegionName, c as RegionNames } from './export-context-DT4AvVZQ.js';
 import { D as DgmoError, a as DiagnosticSpec } from './tag-groups-B4RSR_mP.js';
 export { b as DgmoFix, c as DgmoSeverity, d as DiagnosticParams, E as EmitOptions, e as emit, f as formatDgmoError } from './tag-groups-B4RSR_mP.js';
 export { a as GLYPH_STROKE, b as GLYPH_VIEWBOX, c as GlyphName, g as glyphPaths } from './registry-B4obA3gD.js';
@@ -392,10 +392,10 @@ interface RenderOptions {
     mapData?: MapDataSource;
     /**
      * Whiteboard images: turn an image ref (a relative path such as
-     * `board.assets/9f3c.webp`, or an `https://` URL) into an href — a data URI
-     * or a URL. Supplied → its answer is final, and `undefined` draws a plain
-     * box labelled "image not uploaded". Omitted → `https://` refs pass through
-     * and everything else is that box. Every other chart type ignores it.
+     * `board.assets/9f3c.webp`) into an href — a data URI or a URL. Supplied →
+     * its answer is final, and `undefined` draws a plain box labelled "image
+     * not uploaded". Omitted → every image is that box. Every other chart type
+     * ignores it.
      */
     resolveImage?: (ref: string) => string | undefined;
     /**
