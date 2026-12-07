@@ -237,8 +237,8 @@ export interface WhiteboardText {
 }
 
 /**
- * A pasted picture. `ref` is a relative path (`<diagram>.assets/<hash>.webp`)
- * or an `https://` URL; the renderer asks the host to resolve it and draws a
+ * A pasted picture. `ref` is a relative path (`<diagram>.assets/<hash>.webp`),
+ * never a URL; the renderer asks the host to resolve it and draws a
  * placeholder box when nobody can.
  */
 export interface WhiteboardImage {

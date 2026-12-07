@@ -138,7 +138,7 @@ describe('parseWhiteboard — elements', () => {
     });
   });
 
-  it('reads both image forms, including a path with spaces', () => {
+  it('reads a relative image path, including one with spaces', () => {
     expect(
       only('image Login ideas.assets/9f3c.webp at: 1 2, size: 30 40')
     ).toMatchObject({
@@ -147,9 +147,23 @@ describe('parseWhiteboard — elements', () => {
       width: 30,
       height: 40,
     });
-    expect(
-      only('image https://cdn.example.com/a/b.webp at: 1 2, size: 30 40')
-    ).toMatchObject({ ref: 'https://cdn.example.com/a/b.webp' });
+  });
+
+  it('refuses an https image ref, as it refuses every URL (#2720)', () => {
+    for (const ref of [
+      'https://cdn.example.com/a/b.webp',
+      'HTTPS://cdn.example.com/a.png',
+      'http://cdn.example.com/a.png',
+    ]) {
+      const p = parseWhiteboard(
+        `whiteboard\nimage ${ref} at: 1 2, size: 30 40`
+      );
+      expect(p.elements).toHaveLength(0);
+      expect(p.diagnostics.map((d) => d.code)).toEqual([
+        'W_WHITEBOARD_BAD_IMAGE_REF',
+      ]);
+      expect(p.diagnostics[0]!.message).toContain('never a URL');
+    }
   });
 
   it('reads an ink stroke', () => {

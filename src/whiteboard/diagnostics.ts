@@ -116,9 +116,10 @@ export const WHITEBOARD_DIAGNOSTICS: DiagnosticSpec[] = [
     chartType: 'whiteboard',
     title: 'Unusable image reference',
     message: (p) =>
-      `Image "${s(p.ref)}" skipped — an image is a relative path (name.assets/file.webp) or an https:// URL`,
-    hint: 'Use a path relative to the diagram, or an https:// link.',
-    example: 'whiteboard\nimage ftp://example.com/a.png at: 0 0, size: 320 200',
+      `Image "${s(p.ref)}" skipped — an image is a path relative to the diagram (name.assets/file.webp), never a URL`,
+    hint: 'Save the picture beside the diagram and use its relative path.',
+    example:
+      'whiteboard\nimage https://example.com/a.png at: 0 0, size: 320 200',
   },
   {
     code: WHITEBOARD_DIAGNOSTIC_CODES.EMPTY_TEXT,

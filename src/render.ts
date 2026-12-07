@@ -263,11 +263,10 @@ export async function render(
     height?: number;
     /**
      * Whiteboard images: turn an image ref — a relative path such as
-     * `board.assets/9f3c.webp`, or an `https://` URL — into an href (a data
-     * URI or a URL). When supplied its answer is final, and `undefined` draws
-     * a plain box labelled "image not uploaded". When omitted, `https://` refs
-     * pass through and everything else is that box. Never an error. Every
-     * other chart type ignores this option.
+     * `board.assets/9f3c.webp` — into an href (a data URI or a URL). When
+     * supplied its answer is final, and `undefined` draws a plain box
+     * labelled "image not uploaded". When omitted, every image is that box.
+     * Never an error. Every other chart type ignores this option.
      */
     resolveImage?: (ref: string) => string | undefined;
     /**

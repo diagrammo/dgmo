@@ -74,9 +74,9 @@ import { WHITEBOARD_COLORS, WHITEBOARD_NOTE_COLOR } from './types';
 
 export interface WhiteboardRenderOptions {
   /**
-   * Turn an image ref into an `href` (a data URI or a URL). When supplied, its
-   * answer is final: `undefined` draws the placeholder box. When omitted,
-   * `https://` refs pass through unchanged and anything else is a placeholder.
+   * Turn an image ref (a relative path) into an `href` (a data URI or a
+   * URL). When supplied, its answer is final: `undefined` draws the
+   * placeholder box. When omitted, every image is the placeholder.
    */
   readonly resolveImage?: (ref: string) => string | undefined;
   /**
@@ -1176,11 +1176,7 @@ export function renderWhiteboard(
   };
 
   const drawImage = (g: GSel, el: WhiteboardImage): void => {
-    const resolved = options.resolveImage
-      ? options.resolveImage(el.ref)
-      : /^https:\/\//i.test(el.ref)
-        ? el.ref
-        : undefined;
+    const resolved = options.resolveImage?.(el.ref);
     if (resolved !== undefined && SAFE_IMAGE_HREF_RE.test(resolved)) {
       g.append('image')
         .attr('x', el.x)

@@ -206,10 +206,13 @@ function joinLabel(inline: string, body: readonly string[]): string {
   return all.join('\n');
 }
 
-/** Is `ref` a relative path or an https URL (the only two image forms)? */
+/**
+ * Is `ref` a relative path (the only image form)? A URL of any scheme —
+ * `https://` included — is refused: diagrams carry no links to images hosted
+ * elsewhere (spec §39.5, diagrammo/diagrammo#2720).
+ */
 export function isWhiteboardImageRef(ref: string): boolean {
-  if (/^https:\/\/\S+$/i.test(ref)) return true;
-  if (/^[a-z][a-z0-9+.-]*:/i.test(ref)) return false; // any other scheme
+  if (/^[a-z][a-z0-9+.-]*:/i.test(ref)) return false; // any scheme
   if (ref.startsWith('/') || ref.startsWith('\\')) return false;
   return ref.length > 0;
 }

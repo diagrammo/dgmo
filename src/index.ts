@@ -85,10 +85,10 @@ export interface RenderOptions {
   mapData?: MapDataSource;
   /**
    * Whiteboard images: turn an image ref (a relative path such as
-   * `board.assets/9f3c.webp`, or an `https://` URL) into an href — a data URI
-   * or a URL. Supplied → its answer is final, and `undefined` draws a plain
-   * box labelled "image not uploaded". Omitted → `https://` refs pass through
-   * and everything else is that box. Every other chart type ignores it.
+   * `board.assets/9f3c.webp`) into an href — a data URI or a URL. Supplied →
+   * its answer is final, and `undefined` draws a plain box labelled "image
+   * not uploaded". Omitted → every image is that box. Every other chart type
+   * ignores it.
    */
   resolveImage?: (ref: string) => string | undefined;
   /**

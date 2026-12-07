@@ -370,10 +370,8 @@ const IMAGE_MIME: Record<string, string> = {
 /**
  * Whiteboard images for the CLI (spec §39.5). A relative ref is read from
  * beside the input file and inlined as a data URI, so the SVG and the PNG
- * both carry it. An `https://` ref passes through in SVG output, where the
- * viewer's browser fetches it, and becomes the placeholder box in PNG output:
- * resvg cannot fetch, and a render that silently reached the network would be
- * a surprise. Anything unreadable is the placeholder, never an error.
+ * both carry it. A URL never reaches here — the parser refuses one (#2720) —
+ * and anything unreadable is the placeholder, never an error.
  */
 let warnedWebpPng = false;
 
@@ -382,7 +380,6 @@ function cliImageResolver(
   format: 'svg' | 'png'
 ): (ref: string) => string | undefined {
   return (ref) => {
-    if (/^https:\/\//i.test(ref)) return format === 'svg' ? ref : undefined;
     if (!inputPath) return undefined;
     const mime = IMAGE_MIME[extname(ref).toLowerCase()];
     if (!mime) return undefined;

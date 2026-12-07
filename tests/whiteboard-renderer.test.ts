@@ -369,13 +369,12 @@ describe('whiteboard renderer', () => {
     expect(svg.textContent).toContain(IMAGE_NOT_UPLOADED);
   });
 
-  it('passes an https image through by default', () => {
+  it('draws no linked image without a resolver: every image is a placeholder (#2720)', () => {
     const svg = draw(
-      'whiteboard\nimage https://cdn.example.com/a.webp at: 0 0, size: 120 80'
+      'whiteboard\nimage https://cdn.example.com/a.webp at: 0 0, size: 120 80\nimage a.png at: 0 100, size: 120 80'
     );
-    expect(svg.querySelector('image')!.getAttribute('href')).toBe(
-      'https://cdn.example.com/a.webp'
-    );
+    expect(svg.querySelector('image')).toBeNull();
+    expect(svg.outerHTML).not.toContain('cdn.example.com');
   });
 
   it('asks resolveImage, whose answer is final', () => {
@@ -390,7 +389,7 @@ describe('whiteboard renderer', () => {
     expect(svg.querySelector('image')!.getAttribute('href')).toBe(data);
 
     const refused = draw(
-      'whiteboard\nimage https://cdn.example.com/a.webp at: 0 0, size: 10 10',
+      'whiteboard\nimage a.assets/x.webp at: 0 0, size: 10 10',
       false,
       { resolveImage: () => undefined }
     );

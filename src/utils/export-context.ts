@@ -53,9 +53,9 @@ export type RenderForExportOptions = {
   width?: number;
   height?: number;
   /**
-   * Whiteboard images: turn a ref (relative path or https URL) into an href.
+   * Whiteboard images: turn a ref (a relative path) into an href.
    * Supplied → its answer is final, `undefined` draws the placeholder box.
-   * Omitted → https refs pass through and the rest are placeholders.
+   * Omitted → every image is a placeholder.
    */
   resolveImage?: (ref: string) => string | undefined;
   /**

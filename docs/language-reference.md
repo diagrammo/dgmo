@@ -5358,7 +5358,7 @@ A **shape** label, and a note's text, wraps to its width: each written line is k
 | `arrow <label> from: X Y, to: X Y`     | Arrow, head at `to:`; label optional; starts at the midpoint, slides clear of shapes |
 | `line <label> from: X Y, to: X Y`      | Free line — an arrow with no head; otherwise identical                               |
 | `text <words> at: X Y`                 | Free text; `at:` is the top-left of its first line                                   |
-| `image <ref> at: X Y, size: W H`       | Picture; `<ref>` is a relative path (`board.assets/9f3c.webp`) or an `https://` URL  |
+| `image <ref> at: X Y, size: W H`       | Picture; `<ref>` is a path relative to the diagram (`board.assets/9f3c.webp`), never a URL |
 | `ink <colour> <width> <path>`          | One freehand stroke — **canvas-written only**                                        |
 | `router <label> at: X Y, size: W H`    | A glyph from a shape set (see _Shape sets_); any glyph keyword leads the same way    |
 
