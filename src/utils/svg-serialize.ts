@@ -57,6 +57,13 @@ const BARE_AMPERSAND = /&(?![a-zA-Z][a-zA-Z0-9]*;|#\d+;|#[xX][0-9a-fA-F]+;)/g;
  * run: every attribute value is double-quoted and every `"` inside one is
  * already `&quot;`, so `"[^"]*"` cannot run past the end of a value.
  *
+ * That holds only inside a start tag. Text content keeps a raw `"`, so a
+ * label like `x a="` read as the start of an attribute and the value ran on
+ * into the next real tag (#2790): the tags in between were escaped into text,
+ * and a following attribute value, left raw by an older serializer, came out
+ * as live markup such as `<img onerror=…>`. So the attribute pass runs only on
+ * whole start tags, found first by START_TAG.
+ *
  * The `&` case does not arise under jsdom or in a browser — both escape it, as
  * the note at the top of this file says. It arises under a DOM implementation
  * that follows HTML serialization rules less completely, where a label like
@@ -66,27 +73,34 @@ const BARE_AMPERSAND = /&(?![a-zA-Z][a-zA-Z0-9]*;|#\d+;|#[xX][0-9a-fA-F]+;)/g;
  * about it here rather than to depend on the serializer's good behaviour.
  */
 export function escapeAttributeMarkupChars(svg: string): string {
-  return svg.replace(
-    // ` name="value"` / ` xlink:href="value"` — attribute names in SVG may carry
-    // a namespace prefix, a dot, or a dash.
-    /(\s[\w:.-]+=")([^"]*)"/g,
-    (match, prefix: string, value: string) => {
-      // fast path
-      if (
-        !value.includes('<') &&
-        !value.includes('>') &&
-        !value.includes('&')
-      ) {
-        return match;
-      }
-      // Ampersands first, so the `&` in a `&lt;` this pass just produced is
-      // never a candidate for escaping.
-      return `${prefix}${value
-        .replace(BARE_AMPERSAND, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')}"`;
-    }
-  );
+  return svg.replace(START_TAG, (tag) => tag.replace(ATTRIBUTE, escapeValue));
+}
+
+/**
+ * A whole start tag in serializer output: `<name`, then ` attr="value"` pairs,
+ * then `>` or `/>`. A value may hold a raw `<` or `>` but never a raw `"`, so
+ * the match ends at the tag's own `>`. Text holds no raw `<` (the serializer
+ * writes `&lt;`), so a match can only begin at a real tag.
+ */
+const START_TAG = /<[A-Za-z][^\s/>]*(?:\s+[^\s"'=/>]+="[^"]*")*\s*\/?>/g;
+
+/**
+ * ` name="value"` / ` xlink:href="value"` — attribute names in SVG may carry
+ * a namespace prefix, a dot, or a dash.
+ */
+const ATTRIBUTE = /(\s[\w:.-]+=")([^"]*)"/g;
+
+function escapeValue(match: string, prefix: string, value: string): string {
+  // fast path
+  if (!value.includes('<') && !value.includes('>') && !value.includes('&')) {
+    return match;
+  }
+  // Ampersands first, so the `&` in a `&lt;` this pass just produced is
+  // never a candidate for escaping.
+  return `${prefix}${value
+    .replace(BARE_AMPERSAND, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')}"`;
 }
 
 /**

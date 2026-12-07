@@ -4,7 +4,10 @@
 import { describe, expect, it } from 'vitest';
 
 import { render } from '../src/index';
-import { serializeSvg } from '../src/utils/svg-serialize';
+import {
+  escapeAttributeMarkupChars,
+  serializeSvg,
+} from '../src/utils/svg-serialize';
 
 function xmlError(svg: string): string | null {
   const doc = new DOMParser().parseFromString(svg, 'application/xml');
@@ -37,4 +40,46 @@ describe('serializeSvg U+00A0', () => {
       expect(xmlError(svg)).toBeNull();
     });
   }
+});
+
+// #2790: a raw `"` in text content was read as the start of an attribute, so
+// the escaper ran on past the end of the text into the next real tag. The tags
+// in between became text, and an attribute value an older serializer leaves
+// raw became live markup.
+describe('escapeAttributeMarkupChars stays inside start tags', () => {
+  const PAYLOAD = '<img src=x onerror=alert(1)>';
+
+  function liveImgs(svg: string): number {
+    const doc = new DOMParser().parseFromString(
+      `<!doctype html><body>${svg}</body>`,
+      'text/html'
+    );
+    return doc.querySelectorAll('img').length;
+  }
+
+  it('a quote in text does not turn the next attribute into live markup', () => {
+    // What jsdom 29 (bundled by dgmo-mcp) serializes: raw `<` in the value.
+    const raw = `<svg><text>x a="</text><g data-legend-entry="${PAYLOAD}"><text>${PAYLOAD.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</text></g></svg>`;
+    const out = escapeAttributeMarkupChars(raw);
+    expect(out).toBe(
+      '<svg><text>x a="</text><g data-legend-entry="&lt;img src=x onerror=alert(1)&gt;"><text>&lt;img src=x onerror=alert(1)&gt;</text></g></svg>'
+    );
+    expect(liveImgs(out)).toBe(0);
+    expect(xmlError(out)).toBeNull();
+  });
+
+  it('a pie whose labels carry the payload renders well-formed, inert SVG', async () => {
+    const { svg } = await render(`pie\n  x a=" 10\n  ${PAYLOAD} 20\n`);
+    expect(svg.length).toBeGreaterThan(0);
+    expect(xmlError(svg)).toBeNull();
+    expect(liveImgs(svg)).toBe(0);
+    expect(svg).toContain('<text');
+    expect(svg).not.toContain('&lt;/text&gt;');
+  });
+
+  it('still escapes markup characters inside attribute values', () => {
+    expect(
+      escapeAttributeMarkupChars('<g data-name="A</text><script>">t</g>')
+    ).toBe('<g data-name="A&lt;/text&gt;&lt;script&gt;">t</g>');
+  });
 });
