@@ -38,6 +38,7 @@ jobs:
 
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
+          # Kept on 22 on purpose (#2776): proves the lowest Node in engines (^22.22.2); the gate runs the pusher's Node.
           node-version: 22
           cache: pnpm
 
