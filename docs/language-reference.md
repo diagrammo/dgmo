@@ -5348,19 +5348,19 @@ Body lines are literal — trimmed, but never read as metadata, quotes or commen
 
 A **shape** label, and a note's text, wraps to its width: each written line is kept and wraps on its own, so a long line breaks at words inside the box. Arrow, line and `text` labels never wrap — each written line is drawn as written.
 
-| Line                                   | Meaning                                                                              |
-| -------------------------------------- | ------------------------------------------------------------------------------------ |
-| `rectangle <label> at: X Y, size: W H` | Box; label centred, wrapped to the box                                               |
-| `ellipse <label> at: X Y, size: W H`   | Ellipse inside that box                                                              |
-| `database <label> at: X Y, size: W H`  | Upright cylinder                                                                     |
-| `queue <label> at: X Y, size: W H`     | Cylinder on its side                                                                 |
-| `note <text> at: X Y[, size: W H]`     | Sticky note: tinted card, text top-left, wrapped; default 160 × 120, yellow          |
-| `arrow <label> from: X Y, to: X Y`     | Arrow, head at `to:`; label optional; starts at the midpoint, slides clear of shapes |
-| `line <label> from: X Y, to: X Y`      | Free line — an arrow with no head; otherwise identical                               |
-| `text <words> at: X Y`                 | Free text; `at:` is the top-left of its first line                                   |
+| Line                                   | Meaning                                                                                    |
+| -------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `rectangle <label> at: X Y, size: W H` | Box; label centred, wrapped to the box                                                     |
+| `ellipse <label> at: X Y, size: W H`   | Ellipse inside that box                                                                    |
+| `database <label> at: X Y, size: W H`  | Upright cylinder                                                                           |
+| `queue <label> at: X Y, size: W H`     | Cylinder on its side                                                                       |
+| `note <text> at: X Y[, size: W H]`     | Sticky note: tinted card, text top-left, wrapped; default 160 × 120, yellow                |
+| `arrow <label> from: X Y, to: X Y`     | Arrow, head at `to:`; label optional; starts at the midpoint, slides clear of shapes       |
+| `line <label> from: X Y, to: X Y`      | Free line — an arrow with no head; otherwise identical                                     |
+| `text <words> at: X Y`                 | Free text; `at:` is the top-left of its first line                                         |
 | `image <ref> at: X Y, size: W H`       | Picture; `<ref>` is a path relative to the diagram (`board.assets/9f3c.webp`), never a URL |
-| `ink <colour> <width> <path>`          | One freehand stroke — **canvas-written only**                                        |
-| `router <label> at: X Y, size: W H`    | A glyph from a shape set (see _Shape sets_); any glyph keyword leads the same way    |
+| `ink <colour> <width> <path>`          | One freehand stroke — **canvas-written only**                                              |
+| `router <label> at: X Y, size: W H`    | A glyph from a shape set (see _Shape sets_); any glyph keyword leads the same way          |
 
 An `arrow` or `line` end inside a shape or a sticky note attaches to it and is drawn to its border (where shapes overlap, the one latest in the file wins; not when both ends are inside the same one).
 
