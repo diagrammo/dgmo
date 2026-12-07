@@ -20,6 +20,10 @@
 // top-N per-type examples is the deferred Task-3 curation.
 //
 // Run: node scripts/gen-ai-core.mjs        (writes; exits non-zero on a problem)
+//      node scripts/gen-ai-core.mjs --check (writes nothing; exits 1 when a
+//      surface is stale — run nightly as ai-core:fresh in the root gate.sh,
+//      because an edit to language-reference.md without a re-run once left
+//      all five surfaces stale for days)
 // ============================================================
 
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -150,7 +154,9 @@ function buildCore(pointer) {
 }
 
 // --- emit into each surface --------------------------------------------------
+const CHECK = process.argv.includes('--check');
 let wrote = 0;
+const stale = [];
 const cursorWindsurf = [];
 for (const { path, pointer } of SURFACES) {
   const file = join(repo, path);
@@ -178,13 +184,14 @@ for (const { path, pointer } of SURFACES) {
     );
   }
   if (next !== content) {
-    writeFileSync(file, next);
+    if (CHECK) stale.push(path);
+    else writeFileSync(file, next);
     wrote++;
   }
   if (path === '.cursorrules' || path === '.windsurfrules')
     cursorWindsurf.push(next);
   console.log(
-    `gen-ai-core: ${path} (${next === content ? 'unchanged' : 'updated'})`
+    `gen-ai-core: ${path} (${next === content ? 'unchanged' : CHECK ? 'STALE' : 'updated'})`
   );
 }
 
@@ -220,6 +227,12 @@ console.log(
       : '')
 );
 
+if (CHECK && stale.length) {
+  fail(
+    `${stale.join(', ')} out of date with docs/language-reference.md — run \`node scripts/gen-ai-core.mjs\` (or sync-language-ref.sh) and commit the result.`
+  );
+}
+
 console.log(
-  `gen-ai-core: done (${wrote} file(s) changed, core = ${offered.length} types, common-${common.length} = ${common.join(', ')}).`
+  `gen-ai-core: done (${wrote} file(s) ${CHECK ? 'stale' : 'changed'}, core = ${offered.length} types, common-${common.length} = ${common.join(', ')}).`
 );
