@@ -153,6 +153,15 @@ describe('gantt span limit (#2792)', () => {
     );
   });
 
+  it('draws 100 years in years, months or quarters', () => {
+    for (const d of ['100y', '1200m', '400q']) {
+      const { resolved, errs } = run(`gantt\nstart 2026-01-05\n\nBuild ${d}`);
+      expect(errs, d).toHaveLength(0);
+      expect(resolved.tasks, d).toHaveLength(1);
+    }
+    expect(run('gantt\nstart 2026-01-05\n\nBuild 101y').errs).toHaveLength(1);
+  });
+
   it('addBusinessDays stops once the date runs past the last valid day', () => {
     const nearEnd = new Date(8.64e15 - 3 * 86_400_000);
     const end = addBusinessDays(
@@ -230,6 +239,37 @@ describe('addBusinessDays week jump (#2792)', () => {
     // The day-by-day walk took ~36400 steps for 26000bd.
     expect(steps(26000)).toBeLessThan(50);
     expect(steps(26000)).toBeLessThanOrEqual(steps(260) + 10);
+  });
+
+  it('an impossible holiday date moves no end date', () => {
+    // 2027-02-29 and 2026-02-30 would roll over to a Monday; the walk never
+    // meets their keys, so the jump must not count them either.
+    const workweek: Weekday[] = ['mon', 'tue', 'wed', 'thu', 'fri'];
+    for (const key of ['2027-02-29', '2026-02-30', '2026-04-31']) {
+      for (const extra of [[], ['2027-03-01', '2026-03-02', '2026-05-01']]) {
+        const holidays = new Set([key, ...extra]);
+        for (const direction of [1, -1] as const) {
+          const start = new Date(direction === 1 ? 2026 : 2027, 1, 1);
+          for (const count of [10, 40, 400]) {
+            expect(
+              formatDateKey(
+                addBusinessDays(start, count, workweek, holidays, direction)
+              ),
+              `${key} ${extra.join(',')} ${count} ${direction}`
+            ).toBe(
+              formatDateKey(walk(start, count, workweek, holidays, direction))
+            );
+          }
+        }
+      }
+    }
+  });
+
+  it('a gantt with an impossible holiday ends where it did', () => {
+    const { resolved } = run(
+      'gantt\nstart 2027-02-22\nholiday 2027-02-29 Oops\n\nBuild 10bd'
+    );
+    expect(formatDateKey(resolved.tasks[0]!.endDate)).toBe('2027-03-08');
   });
 
   it('matches the walk when holidays fill nearly every workday', () => {

@@ -190,8 +190,20 @@ function workdayHolidays(
       // Only a key formatDateKey can produce ever matches a day (no padded year).
       const year = m?.[1];
       if (!m || year === undefined || String(+year) !== year) continue;
-      const n = utcDayNumber(+year, +m[2]! - 1, +m[3]!);
+      const month = +m[2]! - 1;
+      const day = +m[3]!;
+      const n = utcDayNumber(+year, month, day);
       if (Number.isNaN(n)) continue;
+      // An impossible date such as 2026-02-30 rolls into the next month here,
+      // but the day walk never meets its key, so it is no holiday at all.
+      const back = new Date(n * 86_400_000);
+      if (
+        back.getUTCFullYear() !== +year ||
+        back.getUTCMonth() !== month ||
+        back.getUTCDate() !== day
+      ) {
+        continue;
+      }
       // 1970-01-01 was a Thursday; JS_DAY_TO_WEEKDAY starts at Sunday.
       const weekday = JS_DAY_TO_WEEKDAY[(((n + 4) % 7) + 7) % 7]!;
       if (workweek.includes(weekday)) days.push(n);

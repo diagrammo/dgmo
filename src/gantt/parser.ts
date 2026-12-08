@@ -1999,9 +1999,12 @@ const DAYS_PER_UNIT: Record<Exclude<DurationUnit, 's' | 'bd'>, number> = {
   h: 1 / 24,
   d: 1,
   w: 7,
-  m: 31,
-  q: 92,
-  y: 366,
+  // Calendar units at their average length, so `100y` is within the limit.
+  // A month or year that runs past it on the real calendar is refused by
+  // the calculator; adding calendar units walks no days.
+  m: 365.2425 / 12,
+  q: 365.2425 / 4,
+  y: 365.2425,
 };
 
 function capGanttSpans(
