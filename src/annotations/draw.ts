@@ -28,6 +28,26 @@ export const LIFT_CLASS = 'dgmo-annotation-lift';
 const BAND_LABEL_CLASS = 'dgmo-annotation-band-label';
 /** How far into the background a band's color is mixed. */
 const BAND_TINT = 14;
+/** Height of the lane above the plot where a column band names itself (#2759). */
+const BAND_LANE = ANNOTATION_FONT + 2 * LABEL_GAP;
+
+/**
+ * The room a chart keeps above its plot for the labels of its bands on
+ * `axis`, when those bands are drawn as columns (#2759): each label then sits
+ * in that lane over its band, clear of the data and its value labels. 0 when
+ * no such band has a label. The renderer adds it to its top margin and passes
+ * it on as the frame's `bandLane`.
+ */
+export function bandLaneHeight(
+  annotations: readonly ChartAnnotation[] | undefined,
+  axis: AnnotationAxis = 'value'
+): number {
+  return (annotations ?? []).some(
+    (a) => a.kind === 'band' && a.axis === axis && !!a.label
+  )
+    ? BAND_LANE
+    : 0;
+}
 
 /** Where the plot sits and how the value axis maps onto it. */
 export interface ValueAxisFrame {
@@ -48,6 +68,9 @@ export interface ValueAxisFrame {
   /** The value axis a band sits on when the chart has two (a dual-axis
    *  line's `left`); only marks drawn against it can fall inside it. */
   readonly side?: string | undefined;
+  /** Room kept free above the plot for column bands' labels
+   *  (`bandLaneHeight`); absent or 0, they sit inside the plot. */
+  readonly bandLane?: number;
 }
 
 /** A shaded span that lights the data marks inside it on hover (#2098). */
@@ -108,6 +131,9 @@ export function drawBands(
   axis: AnnotationAxis = 'value'
 ): LabelRect[] {
   const boxes: LabelRect[] = [];
+  /** Labels already in the lane: a later one that would touch one stays
+   *  inside the plot instead. */
+  const laneBoxes: LabelRect[] = [];
   const bands = (annotations ?? []).filter(
     (a): a is ChartBand => a.kind === 'band' && a.axis === axis
   );
@@ -137,15 +163,43 @@ export function drawBands(
         .attr('fill', mix(tint, colors.bg, BAND_TINT));
     }
     if (!b.label) continue;
-    // The label sits inside the band's top edge at the plot's far end, where
-    // a marker's label sits too (#2078). The band is behind the data, but its
-    // label is not: drawMarkers raises it over the bars, haloed, so a bar
-    // that crosses the band never hides it.
-    const x = frame.horizontal ? s + LABEL_GAP : frame.left + frame.width;
-    const y = frame.horizontal
-      ? frame.top + ANNOTATION_FONT + LABEL_GAP
-      : s + ANNOTATION_FONT + LABEL_GAP / 2;
-    const anchor = frame.horizontal ? 'start' : 'end';
+    const w = measureText(b.label, ANNOTATION_FONT);
+    // A column band with a lane above the plot names itself there, centred
+    // over the band and kept over the plot (#2759): the data's own labels
+    // never reach it.
+    const lane = frame.horizontal && (frame.bandLane ?? 0) > 0;
+    const laneX = Math.min(
+      Math.max((s + e) / 2 - w / 2, frame.left),
+      frame.left + frame.width - w
+    );
+    const laneBox: LabelRect = {
+      x: laneX,
+      y: frame.top - LABEL_GAP - ANNOTATION_FONT,
+      w,
+      h: ANNOTATION_FONT,
+    };
+    const inLane =
+      lane &&
+      laneX >= frame.left &&
+      !laneBoxes.some(
+        (o) =>
+          laneBox.x < o.x + o.w + LABEL_GAP && o.x < laneBox.x + w + LABEL_GAP
+      );
+    // Otherwise the label sits inside the band's top edge at the plot's far
+    // end, where a marker's label sits too (#2078). The band is behind the
+    // data, but its label is not: drawMarkers raises it over the bars,
+    // haloed, so a bar that crosses the band never hides it.
+    const x = inLane
+      ? laneX
+      : frame.horizontal
+        ? s + LABEL_GAP
+        : frame.left + frame.width;
+    const y = inLane
+      ? laneBox.y + ANNOTATION_FONT * 0.82
+      : frame.horizontal
+        ? frame.top + ANNOTATION_FONT + LABEL_GAP
+        : s + ANNOTATION_FONT + LABEL_GAP / 2;
+    const anchor = inLane || frame.horizontal ? 'start' : 'end';
     const label = svg
       .append('text')
       .attr('class', BAND_LABEL_CLASS)
@@ -165,14 +219,10 @@ export function drawBands(
     const box = labelBox(b.label, { x, y, anchor }, ANNOTATION_FONT);
     const el = label.node();
     tagRegion(el, frame.horizontal ? 'x' : 'y', s, e, frame.side);
-    if (el)
-      bandLabels.set(el, {
-        s,
-        e,
-        frame,
-        w: measureText(b.label, ANNOTATION_FONT),
-        box,
-      });
+    // A label in the lane is settled already; one in the plot waits for
+    // settleBandLabels to find it a clear spot.
+    if (inLane) laneBoxes.push(laneBox);
+    else if (el) bandLabels.set(el, { s, e, frame, w, box });
     boxes.push(box);
   }
   return boxes;

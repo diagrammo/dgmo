@@ -24,6 +24,7 @@ import { FONT_FAMILY } from '../fonts';
 import { shapeFill, themeBaseBg } from '../palettes/color-utils';
 import { annotationValues } from '../annotations/parse';
 import {
+  bandLaneHeight,
   drawBands,
   drawMarkers,
   settleBandLabels,
@@ -268,8 +269,13 @@ export function renderScatter(
   const fmt = chartFormatter(chart, yTicks);
   const yTickFmt = axisTickFormat(yProbe, chart.numberFormat, fmt);
 
+  // A `band x` names itself in a lane above the plot (#2759); a time x
+  // draws no `band x`.
+  const bandLane = points.every((p) => p.xLabel !== undefined)
+    ? 0
+    : bandLaneHeight(chart.annotations, 'cross');
   const m: Margins = {
-    top: topInset + 8,
+    top: topInset + 8 + bandLane,
     right: 32,
     bottom: 64,
     left: computeLeftMargin(chart.ylabel, yTicks.map(yTickFmt), {
@@ -386,6 +392,7 @@ export function renderScatter(
     pos: (v) => x(v),
     domain: x.domain(),
     horizontal: true,
+    bandLane,
   };
   const annotationBoxes = [
     ...drawBands(svg, chart.annotations, yFrame, annotationColors),

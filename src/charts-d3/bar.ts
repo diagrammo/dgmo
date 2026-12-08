@@ -24,6 +24,7 @@ import { divergingSpans } from '../utils/diverging';
 import { shareText, toShares } from '../utils/stack-share';
 import { tabularText } from '../utils/tabular-figures';
 import {
+  bandLaneHeight,
   drawBands,
   drawMarkers,
   settleBandLabels,
@@ -454,8 +455,10 @@ export function renderBar(
   const plotW = fit ? fit.plotW : width - mLeft - mRight - hiCutW;
   const labelPlan = fit?.plan ?? planCategoryLabels(catLabels, Infinity);
   const shown = fit?.shown ?? catLabels;
+  // Horizontal: a band is a column, named in a lane above the plot (#2759).
+  const bandLane = horizontal ? bandLaneHeight(chart.annotations) : 0;
   const m: Margins = {
-    top: mTop,
+    top: mTop + bandLane,
     right: mRight,
     bottom: horizontal
       ? 64
@@ -626,6 +629,7 @@ export function renderBar(
     width: plotW,
     height: plotH,
     horizontal: horiz,
+    bandLane,
     crossPos: (at) => {
       if (typeof at !== 'string') return undefined;
       const b = cat(at);
