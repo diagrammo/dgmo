@@ -5,6 +5,7 @@ import {
   EXACT_FRACTIONAL_YEAR as EXACT,
 } from '../src/utils/time-ticks';
 import { measureText } from '../src/utils/text-measure';
+import { buildDateAxis } from '../src/charts-d3/date-axis';
 
 // #1426: tick labels are measured, and the axis steps to a coarser interval
 // until no two labels overlap or touch.
@@ -224,4 +225,89 @@ describe('computeTimeTicks day axis starting on the 1st of a month', () => {
       expect(ticks[0]!.label).toBe('Jan 1');
     }
   });
+});
+
+// #2769: hour ticks read `HH:MM`; the date shows once, on the first tick and
+// on the first tick of each new day, whenever the ticks cross a day. A
+// same-day span shows no date at all: `HH:MM` alone, as before.
+describe('computeTimeTicks hour axis dates', () => {
+  const ticksFor = (from: Date, to: Date, width: number) => {
+    const a = EXACT.toFractionalYear(from);
+    const b = EXACT.toFractionalYear(to);
+    return computeTimeTicks(
+      a,
+      b,
+      axis(a, b, width),
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      EXACT
+    );
+  };
+  const CLOCK = /^\d{2}:\d{2}$/;
+  const dated = (labels: string[]) => labels.filter((l) => !CLOCK.test(l));
+
+  it('names each date once across midnight on a 24 h line chart', () => {
+    // ISO date-time labels, 18:00 on 5 Dec to 18:00 on 6 Dec.
+    const rows = Array.from(
+      { length: 25 },
+      (_, h) => new Date(2026, 11, 5, 18 + h)
+    );
+    const { ticks } = buildDateAxis(
+      rows,
+      [0, 1200],
+      { fontSize: FONT },
+      'datetime'
+    );
+    const labels = ticks.map((t) => t.label);
+    expect(labels[0]).toBe('Dec 5 18:00');
+    expect(labels).toContain('Dec 6 00:00');
+    expect(dated(labels)).toEqual(['Dec 5 18:00', 'Dec 6 00:00']);
+    expect(minClearance(ticks)).toBeGreaterThanOrEqual(GAP);
+  });
+
+  it('does not repeat the date on every tick over three days', () => {
+    const labels = ticksFor(
+      new Date(2026, 11, 5, 0),
+      new Date(2026, 11, 8, 0),
+      1200
+    ).map((t) => t.label);
+    expect(labels.length).toBeGreaterThan(4);
+    expect(dated(labels)).toEqual([
+      'Dec 5 00:00',
+      'Dec 6 00:00',
+      'Dec 7 00:00',
+      'Dec 8 00:00',
+    ]);
+  });
+
+  it('shows no date at all over a same-day span', () => {
+    const labels = ticksFor(
+      new Date(2026, 11, 5, 8),
+      new Date(2026, 11, 5, 20),
+      1200
+    ).map((t) => t.label);
+    expect(labels.length).toBeGreaterThan(4);
+    expect(labels[0]).toBe('08:00');
+    expect(dated(labels)).toEqual([]);
+  });
+
+  it.each([200, 300, 500])(
+    'dates the first kept tick of each day when a %ipx axis thins',
+    (width) => {
+      const ticks = ticksFor(
+        new Date(2026, 11, 5, 17),
+        new Date(2026, 11, 6, 17),
+        width
+      );
+      const labels = ticks.map((t) => t.label);
+      expect(labels[0]).toMatch(/^Dec 5 \d{2}:\d{2}$/);
+      const day6 = labels.findIndex((l) => l.startsWith('Dec 6'));
+      expect(day6).toBeGreaterThan(0);
+      expect(dated(labels)).toEqual([labels[0], labels[day6]]);
+      expect(minClearance(ticks)).toBeGreaterThanOrEqual(GAP);
+    }
+  );
 });
