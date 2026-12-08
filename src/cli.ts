@@ -34,7 +34,6 @@ import { embedFonts, bundledFaces } from './svg-embed-font';
 import { encodeDiagramUrl } from './sharing';
 import { resolveOrgImports } from './org/resolver';
 import { containedReader } from './cli-contained-read';
-import { normalizePertSourceForShare } from './pert/share-normalize';
 import { renderBanner } from './cli-banner';
 import { parseSize, parseDpi, loadThemeFile } from './cli-flags';
 import { skillsInstallNote } from './cli-install-notes';
@@ -625,11 +624,9 @@ function runShareCommand(args: string[]): void {
   content = content.replace(/\x1b\[[0-9;]*m/g, '');
 
   const chartType = parseDgmoChartType(content);
-  // PERT diagrams may contain `start-date now`; resolve to today before
-  // encoding so the share-link captures authoring intent (spec D9).
-  const sourceForUrl =
-    chartType === 'pert' ? normalizePertSourceForShare(content) : content;
-  const result = encodeDiagramUrl(sourceForUrl);
+  // `now` travels as written: the recipient's draw reads its own today
+  // (§2B, #2816). Write the date to fix one.
+  const result = encodeDiagramUrl(content);
 
   if (result.error) {
     const msg = `Error: Diagram too large for URL sharing (${result.compressedSize} bytes, limit ${result.limit} bytes)`;

@@ -21,6 +21,7 @@ import {
   warnUnknownMetaKeys,
 } from '../utils/parsing';
 import { GANTT_OPTION_SET, GANTT_BOOLEAN_SET } from '../directives-registry';
+import { NOW_MARKER_KEYWORD, parseNowMarker } from '../utils/now-marker';
 import type { DgmoError } from '../diagnostics';
 import type { TagGroup } from '../utils/tag-groups';
 import type { Writable } from '../utils/brand';
@@ -157,12 +158,13 @@ function prescanGanttYear(lines: string[], order: DateOrder): number | null {
     let cand = raw.trim();
     if (!cand) continue;
     cand = cand.replace(
-      /^(?:start|marker|holiday|era|sprint-start|today-marker)\s+/i,
+      /^(?:start|marker|holiday|era|sprint-start|now-marker)\s+/i,
       ''
     );
     cand = cand.replace(/^(?:->|–>)\s*/, '');
     const res = parseDateToken(cand, { dateOrder: order });
-    if (res?.token.year != null) return res.token.sign * res.token.year;
+    if (res?.token.year != null && !res.token.isNow)
+      return res.token.sign * res.token.year;
   }
   return null;
 }
@@ -212,8 +214,8 @@ function parseGanttRaw(content: string, palette?: PaletteColors): ParsedGantt {
     return toInternal(tok, baseYear ?? currentYear);
   };
 
-  // Parse a whole-string date field (start, task `start:`, today-marker,
-  // sprint-start). Rejects trailing junk and partial dates below `minGrain`.
+  // Parse a whole-string date field (start, task `start:`, sprint-start).
+  // `now` (§2B) is today. Rejects trailing junk and partial dates below `minGrain`.
   const wholeDate = (
     rawStr: string,
     minGrain: DateGrain = 1
@@ -290,7 +292,7 @@ function parseGanttRaw(content: string, palette?: PaletteColors): ParsedGantt {
       start: null,
       title: null,
       titleLineNumber: null,
-      todayMarker: 'off',
+      nowMarker: null,
       criticalPath: false,
       dependencies: true,
       sort: 'default',
@@ -1170,6 +1172,13 @@ function parseGanttRaw(content: string, palette?: PaletteColors): ParsedGantt {
     const optNoColonMatch = line.match(/^([a-z][a-z0-9-]*)\s+(.+)$/i);
     const bareKeyword = line.match(/^([a-z][a-z0-9-]*)$/i);
 
+    // Bare `now-marker` has no value: an error naming `now-marker now`.
+    if (bareKeyword?.[1]!.toLowerCase() === NOW_MARKER_KEYWORD) {
+      result.options.optionLineNumbers[NOW_MARKER_KEYWORD] = lineNumber;
+      parseNowMarker('', lineNumber, diagnostics);
+      continue;
+    }
+
     // Bare boolean keywords
     // Capture group 1 guaranteed by successful regex match.
     if (bareKeyword && KNOWN_BOOLEANS.has(bareKeyword[1]!.toLowerCase())) {
@@ -1178,9 +1187,6 @@ function parseGanttRaw(content: string, palette?: PaletteColors): ParsedGantt {
       switch (key) {
         case 'critical-path':
           result.options.criticalPath = true;
-          break;
-        case 'today-marker':
-          result.options.todayMarker = 'on';
           break;
         case 'fill-solid':
           result.options.fillMode = 'solid';
@@ -1217,9 +1223,6 @@ function parseGanttRaw(content: string, palette?: PaletteColors): ParsedGantt {
           case 'critical-path':
             result.options.criticalPath = false;
             break;
-          case 'today-marker':
-            result.options.todayMarker = 'off';
-            break;
         }
         continue;
       }
@@ -1244,18 +1247,13 @@ function parseGanttRaw(content: string, palette?: PaletteColors): ParsedGantt {
           result.options.title = value;
           result.options.titleLineNumber = lineNumber;
           break;
-        case 'today-marker': {
-          const td = wholeDate(value, 3);
-          if (td) {
-            result.options.todayMarker = td.iso;
-          } else {
-            warn(
-              lineNumber,
-              `Invalid today-marker value: "${value}". Expected a date like YYYY-MM-DD, 7/4, or Jul 4.`
-            );
-          }
+        case 'now-marker':
+          result.options.nowMarker =
+            parseNowMarker(value, lineNumber, diagnostics, {
+              dateOrder,
+              year: baseYear,
+            }) ?? result.options.nowMarker;
           break;
-        }
         case 'critical-path':
           result.options.criticalPath = true;
           break;

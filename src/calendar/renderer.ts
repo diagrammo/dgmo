@@ -68,6 +68,16 @@ import type { MonthGeometry } from './month';
 import { drawMonthDays, showAt, STEP_TINT } from './month-render';
 import { resolveCalendarActiveGroup } from './parser';
 import { naturalCanvasWidth } from '../utils/fit-canvas';
+import {
+  describeNowDistance,
+  drawNowBreak,
+  drawNowTab,
+  nowMarkerColor,
+  nowMarkerLabel,
+  NOW_TAB_H,
+  nowTabWidth,
+  resolveNowMarker,
+} from '../utils/now-marker';
 import type {
   CalendarGroupRef,
   CalendarNumberGroup,
@@ -567,7 +577,10 @@ export function renderCalendar(
     exportMode
   );
 
-  const height = Math.ceil(geo.bottom + DIAGRAM_PADDING);
+  const nowMark = calendarNowMark(parsed, palette);
+  // Off the span, the mark takes a row under the grid (#2816).
+  const nowRow = nowMark?.off ? NOW_TAB_H + NOW_ROW_GAP : 0;
+  const height = Math.ceil(geo.bottom + nowRow + DIAGRAM_PADDING);
 
   container.innerHTML = '';
   const svg = d3Selection
@@ -836,6 +849,8 @@ export function renderCalendar(
         .on('blur', () => hideTooltip(tooltip));
     }
 
+  if (nowMark) drawCalendarNowMark(svg, geo, nowMark, palette, isDark);
+
   // The summary rides the shared subtitle line unless the author wrote one.
   let frame: ChartFrame | undefined = parsed.frame;
   if (!frame?.subtitle && parsed.options['no-summary'] !== 'on') {
@@ -878,6 +893,116 @@ export function renderCalendar(
       month: isMonth,
     });
   }
+}
+
+// ── now-marker (§2B, #2816) ───────────────────────────────────
+
+const NOW_ROW_GAP = 10;
+
+interface CalendarNowMark {
+  day: DayNumber;
+  label: string;
+  color: string;
+  lineNumber: number;
+  /** Which side of the span the day falls past, or null inside it. */
+  off: 'before' | 'after' | null;
+  distance: string;
+}
+
+/** Resolve `now-marker` at the calendar's grain (days), or null. */
+function calendarNowMark(
+  parsed: ParsedCalendar,
+  palette: PaletteColors
+): CalendarNowMark | null {
+  const mark = parsed.nowMarker;
+  if (!mark) return null;
+  const r = resolveNowMarker(mark);
+  const at = r.at;
+  const day = dayNumber(at.getFullYear(), at.getMonth() + 1, at.getDate());
+  if (day === null) return null;
+  const first = parts(parsed.start);
+  const last = parts(parsed.end);
+  const dayOnly = {
+    at: new Date(at.getFullYear(), at.getMonth(), at.getDate()),
+    hasTime: false,
+  };
+  const off = day < parsed.start ? 'before' : day > parsed.end ? 'after' : null;
+  const edge = off === 'before' ? first : last;
+  return {
+    day,
+    label: nowMarkerLabel(mark, dayOnly, {
+      showYear: first.year !== last.year || at.getFullYear() !== first.year,
+    }),
+    color: nowMarkerColor(mark, palette),
+    lineNumber: mark.lineNumber,
+    off,
+    distance: describeNowDistance(
+      dayOnly.at.getTime(),
+      new Date(edge.year, edge.month - 1, edge.date).getTime(),
+      false
+    ),
+  };
+}
+
+/**
+ * The calendar's now-marker: a ring on the day, with the tab on the ring's
+ * top edge where the tile is wide enough to hold it (the ring alone on the
+ * small grids). A day past the span gets the tab in a row under the grid, at
+ * the edge it is past, with a break and the distance. Drawn in exports too.
+ */
+function drawCalendarNowMark(
+  svg: d3Selection.Selection<SVGSVGElement, unknown, null, undefined>,
+  geo: Geometry,
+  m: CalendarNowMark,
+  palette: PaletteColors,
+  isDark: boolean
+): void {
+  const g = svg
+    .append('g')
+    .attr('class', 'now-marker calendar-now-marker')
+    .attr('data-now-marker', dayToIso(m.day))
+    .attr('data-line-number', m.lineNumber)
+    .attr('pointer-events', 'none');
+  if (!m.off) {
+    const c = geo.cells.find((cell) => cell.day === m.day);
+    if (!c) return;
+    g.append('rect')
+      .attr('class', 'now-marker-ring')
+      .attr('x', c.x - 1.5)
+      .attr('y', c.y - 1.5)
+      .attr('width', geo.cellW + 3)
+      .attr('height', geo.cellH + 3)
+      .attr('rx', CELL_RADIUS + 1.5)
+      .attr('fill', 'none')
+      .attr('stroke', m.color)
+      .attr('stroke-width', 2);
+    if (geo.cellW >= nowTabWidth(m.label) + 8)
+      drawNowTab(g, {
+        cx: c.x + geo.cellW / 2,
+        cy: c.y,
+        label: m.label,
+        color: m.color,
+        palette,
+        isDark,
+      });
+    return;
+  }
+  g.attr('data-off-span', m.off);
+  const xs = geo.cells.map((c) => c.x);
+  const lo = Math.min(...xs);
+  const hi = Math.max(...xs) + geo.cellW;
+  const w = nowTabWidth(m.label);
+  const cy = geo.bottom + NOW_ROW_GAP + NOW_TAB_H / 2;
+  const cx = m.off === 'before' ? lo + w / 2 : hi - w / 2;
+  drawNowTab(g, { cx, cy, label: m.label, color: m.color, palette, isDark });
+  drawNowBreak(g, {
+    x: m.off === 'before' ? cx + w / 2 + 12 : cx - w / 2 - 12,
+    y: cy,
+    distance: m.distance,
+    palette,
+    isDark,
+    textBeside: m.off === 'before' ? 'end' : 'start',
+  });
 }
 
 function geometryFor(

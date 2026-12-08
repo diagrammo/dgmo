@@ -1,3 +1,4 @@
+import type { NowMarker } from '../utils/now-marker';
 import type { DgmoError } from '../diagnostics';
 import type { ChartFrame } from '../utils/chart-frame-parse';
 import type { TagGroup } from '../utils/tag-groups';
@@ -48,39 +49,6 @@ export interface EventLineEra {
   readonly lineNumber: number;
 }
 
-/**
- * A **now marker** (§28.6b) — a "grounded pin" at "today": a palette-red
- * (`palette.destructive`) diamond planted on the spine with a short stem to a
- * labeled tab, slotted into a card-free lane, plus a dotted "today line" that
- * fades out within the leader gap (full-height only on hover, preview).
- * `now` alone is *computed* (resolved to the render-time date);
- * `now <date>` *pins* it to an explicit ISO date (deterministic, snapshot-safe).
- * A trailing named color (`now blue`, `now 2023-06-01 Today blue`) overrides
- * the red, for timelines whose tags already claim it.
- * Only drawn on a to-scale axis (every event dated); ignored under `no-scale`.
- */
-export interface EventLineNow {
-  /** True for bare `now` (date resolved at render time); false when pinned. */
-  readonly computed: boolean;
-  /** Pinned ISO date as written, or null when computed. */
-  readonly date: string | null;
-  /** Numeric value for the pinned date (timeline scale), or null when computed. */
-  readonly dateValue: number | null;
-  /**
-   * Author-supplied tab caption, or null to caption the tab with the marker's
-   * own resolved date (the default — a tab reading `now` cannot tell a diagram
-   * redrawn today from one exported two years ago).
-   */
-  readonly label: string | null;
-  /**
-   * Named palette color for the pin, or null for the default `destructive`
-   * red. An escape hatch for a timeline whose own tags already use red, where
-   * the today-line convention would read as just another category.
-   */
-  readonly color: string | null;
-  readonly lineNumber: number;
-}
-
 export interface EventLineOptions {
   /** False when `no-scale` — events are spaced evenly instead of by date. */
   readonly scale: boolean;
@@ -105,8 +73,12 @@ export interface ParsedEventLine {
   readonly titleLineNumber: number | null;
   readonly events: readonly EventLineEvent[];
   readonly eras: readonly EventLineEra[];
-  /** The `now` marker (§28.6b), or null when the directive is absent. */
-  readonly now: EventLineNow | null;
+  /**
+   * `now-marker <value>` (§2B, #2816) — drawn as a grounded pin: a diamond
+   * on the spine, a stem and a tab. Null when absent. Only drawn on a
+   * to-scale axis; ignored under `no-scale`.
+   */
+  readonly nowMarker: NowMarker | null;
   readonly tagGroups: readonly TagGroup[];
   readonly options: EventLineOptions;
   /** `subtitle`, `source`, `footnote`, `byline` (#1827). */

@@ -43,20 +43,45 @@ describe('gantt parser', () => {
       expect(result.options.title).toBe('My Plan');
     });
 
-    it('parses today-marker bare keyword', () => {
+    it('rejects bare now-marker, naming now-marker now (#2816)', () => {
       const result = parseGantt(
-        'gantt\ntoday-marker\nTask duration: 10d',
+        'gantt\nnow-marker\nTask duration: 10d',
         palette
       );
-      expect(result.options.todayMarker).toBe('on');
+      expect(result.options.nowMarker).toBeNull();
+      const d = result.diagnostics.find((x) =>
+        /now-marker now/.test(x.message)
+      );
+      expect(d).toBeDefined();
     });
 
-    it('parses today-marker with pinned date', () => {
+    it('parses now-marker with a date, caption and color', () => {
       const result = parseGantt(
-        'gantt\ntoday-marker 2024-03-15\nTask duration: 10d',
+        'gantt\nnow-marker 2024-03-15 Launch teal\nTask duration: 10d',
         palette
       );
-      expect(result.options.todayMarker).toBe('2024-03-15');
+      expect(result.options.nowMarker).toMatchObject({
+        value: { kind: 'date', year: 2024, month: 3, day: 15 },
+        caption: 'Launch',
+        color: 'teal',
+      });
+    });
+
+    it('parses now-marker now', () => {
+      const result = parseGantt(
+        'gantt\nnow-marker now\nTask duration: 10d',
+        palette
+      );
+      expect(result.options.nowMarker?.value).toEqual({ kind: 'now' });
+    });
+
+    it('treats the deleted today-marker as an unknown line', () => {
+      const result = parseGantt(
+        'gantt\ntoday-marker\nno-today-marker\nTask duration: 10d',
+        palette
+      );
+      expect(result.options.nowMarker).toBeNull();
+      expect(result.diagnostics.length).toBeGreaterThan(0);
     });
 
     it('parses critical-path bare keyword', () => {
@@ -863,12 +888,19 @@ describe('gantt parser', () => {
       expect(result.options.start).toBe('2024-06-15 08:00');
     });
 
-    it('parses today-marker with datetime', () => {
+    it('parses now-marker with a datetime', () => {
       const result = parseGantt(
-        'gantt\ntoday-marker 2024-06-15 14:00\nTask duration: 2h',
+        'gantt\nnow-marker 2024-06-15 14:00\nTask duration: 2h',
         palette
       );
-      expect(result.options.todayMarker).toBe('2024-06-15 14:00');
+      expect(result.options.nowMarker?.value).toEqual({
+        kind: 'datetime',
+        year: 2024,
+        month: 6,
+        day: 15,
+        hour: 14,
+        minute: 0,
+      });
     });
 
     it('parses era with datetime', () => {
@@ -1756,12 +1788,17 @@ describe('gantt parser', () => {
       expect(result.options.start).toBe('2026-07-04');
     });
 
-    it('today-marker accepts a liberal date', () => {
+    it('now-marker accepts a liberal date', () => {
       const result = parseGantt(
-        'gantt\nyear 2026\ntoday-marker Jul 4\nTask 5d',
+        'gantt\nyear 2026\nnow-marker Jul 4\nTask 5d',
         palette
       );
-      expect(result.options.todayMarker).toBe('2026-07-04');
+      expect(result.options.nowMarker?.value).toEqual({
+        kind: 'date',
+        year: 2026,
+        month: 7,
+        day: 4,
+      });
     });
 
     it('inline holiday accepts a month-name date', () => {

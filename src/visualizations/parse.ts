@@ -97,7 +97,12 @@ import {
   type AxisFormats,
 } from '../utils/axis-format';
 import { parseNumberFormatLine } from '../utils/number-format';
-import { parseTimelineEventLine, type DatePrefixCtx } from '../timeline/parser';
+import {
+  parseTimelineEventLine,
+  sourceHasTimes,
+  type DatePrefixCtx,
+} from '../timeline/parser';
+import { NOW_MARKER_LINE_RE, parseNowMarker } from '../utils/now-marker';
 import {
   parseDateToken,
   makeYearContext,
@@ -153,6 +158,7 @@ function parseVisualizationFull(
     timelineGroups: [],
     timelineEras: [],
     timelineMarkers: [],
+    timelineNowMarker: null,
     timelineTagGroups: [],
     timelineSort: null,
     timelineScale: true,
@@ -248,7 +254,7 @@ function parseVisualizationFull(
     const t = raw.trim();
     if (!t) continue;
     const p = parseDateToken(t, { dateOrder: tlDateOrder });
-    if (p?.token.year != null) {
+    if (p?.token.year != null && !p.token.isNow) {
       tlPrescan = p.token.sign * p.token.year;
       break;
     }
@@ -259,9 +265,11 @@ function parseVisualizationFull(
     prescanYear: tlPrescan,
     noCurrentYear: tlNoCurrentYear,
   });
+  const tlHasTimes = sourceHasTimes(content);
   const tlDateCtx: DatePrefixCtx = {
     order: tlDateOrder,
     resolve: (tok) => resolveTokenYear(tok, tlYearCtx),
+    nowHasTime: tlHasTimes,
   };
   const isTlDateDirective = (t: string): boolean =>
     t === 'no-current-year' ||
@@ -292,7 +300,10 @@ function parseVisualizationFull(
       : { label: s.trim(), color: null };
   };
   const tlLeadingDate = (s: string): { iso: string; rest: string } | null => {
-    const res = parseDateToken(s, { dateOrder: tlDateOrder });
+    const res = parseDateToken(s, {
+      dateOrder: tlDateOrder,
+      nowHasTime: tlHasTimes,
+    });
     if (
       !res ||
       res.consumed === 0 ||
@@ -844,6 +855,17 @@ function parseVisualizationFull(
 
     // Timeline era/marker block starters and inline forms
     if (result.type === 'timeline') {
+      // `now-marker <value> [caption] [color]` (§2B, #2816). Last one wins.
+      const nowLine = line.match(NOW_MARKER_LINE_RE);
+      if (nowLine) {
+        result.timelineNowMarker =
+          parseNowMarker(nowLine[1] ?? '', lineNumber, result.diagnostics, {
+            dateOrder: tlDateOrder,
+            year: tlBaseYear,
+          }) ?? result.timelineNowMarker;
+        continue;
+      }
+
       // Bare `era` keyword starts a block
       if (line.toLowerCase() === 'era') {
         inTimelineEraBlock = true;
@@ -945,7 +967,7 @@ function parseVisualizationFull(
       // tokens are cross-chart bare keywords — let them fall through to the
       // shared bare-keyword block below (same carve-out venn makes).
       if (
-        !/^(era|marker|tag|sort|active-tag|swimlanes|no-scale|no-legend|lane-by|fill-tint|fill-solid|fill-outline)\b/i.test(
+        !/^(era|marker|now-marker|tag|sort|active-tag|swimlanes|no-scale|no-legend|lane-by|fill-tint|fill-solid|fill-outline)\b/i.test(
           line
         ) &&
         !line.startsWith('[')

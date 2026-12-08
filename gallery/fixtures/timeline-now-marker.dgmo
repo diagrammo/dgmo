@@ -1,0 +1,7 @@
+timeline Platform Migration
+now-marker 2025-09-01 Review
+
+2024-03 -> 2024-09 Legacy freeze
+2024-06 -> 2025-02 New design system
+2025-01 -> now Data backfill
+2025-04 Cutover

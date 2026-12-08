@@ -55,8 +55,10 @@ import {
   extractDatePrefix,
   longOrNegativeYear,
   parseTimelineDate,
+  sourceHasTimes,
   type DatePrefixCtx,
 } from '../timeline/parser';
+import { NOW_MARKER_LINE_RE, parseNowMarker } from '../utils/now-marker';
 import {
   parseDateToken,
   makeYearContext,
@@ -66,7 +68,6 @@ import {
 import type {
   EventLineEra,
   EventLineEvent,
-  EventLineNow,
   EventLineOptions,
   ParsedEventLine,
 } from './types';
@@ -81,8 +82,6 @@ const SIDE_RE = /^side\s+(above|below|alternate)\b/i;
 const ERA_RE = /^\[([^\]]+)\]\s*(.*)$/;
 /** `collapsed: true|false` inside an era's trailing metadata. */
 const ERA_COLLAPSED_RE = /\bcollapsed:\s*(true|false)\b/i;
-/** `now` marker directive (§28.6b): bare `now`, or `now <date> [Label]`. */
-const NOW_RE = /^now\b\s*(.*)$/i;
 /** Legacy `section <Name>` — superseded by `[Name]`; emits a guiding warning. */
 const SECTION_SEAM_RE = /^section\b/i;
 /** Legacy key+value `direction <X>` — only LR (horizontal) is supported;
@@ -117,7 +116,7 @@ function parseEventLineRaw(
     titleLineNumber: null,
     events: [],
     eras: [],
-    now: null,
+    nowMarker: null,
     tagGroups: [],
     options,
     diagnostics: [],
@@ -162,7 +161,7 @@ function parseEventLineRaw(
     const t = raw.trim();
     if (!t) continue;
     const p = parseDateToken(t, { dateOrder });
-    if (p?.token.year != null) {
+    if (p?.token.year != null && !p.token.isNow) {
       prescan = p.token.sign * p.token.year;
       break;
     }
@@ -176,6 +175,7 @@ function parseEventLineRaw(
   const dateCtx: DatePrefixCtx = {
     order: dateOrder,
     resolve: (tok) => resolveTokenYear(tok, yearCtx),
+    nowHasTime: sourceHasTimes(content),
   };
   // Resolving a descending bare month-day by silently rolling into the next year
   // hides the common authoring slip this chart type can otherwise diagnose. Keep
@@ -407,74 +407,16 @@ function parseEventLineRaw(
         options.legendInline = true;
         continue;
       }
-      // §28.6b `now` marker — a single dashed vertical rule at "today". Bare
-      // `now` is resolved at render time (computed); `now <date> [Label]` pins
-      // it to an explicit ISO date. Last one wins if repeated. A caption is
-      // only recorded when the author writes one — otherwise the renderer
-      // captions the tab with the resolved date itself.
+      // `now-marker <value> [caption] [color]` (§2B, #2816) — the grounded
+      // pin. Last one wins if repeated.
       {
-        const nowMatch = trimmed.match(NOW_RE);
-        if (nowMatch) {
-          let rest = nowMatch[1]!.trim();
-          // A trailing named color recolors the pin, for a timeline whose tags
-          // already use red (§1.5 trailing-token rule, as on an era). Peeled
-          // first so the date/caption logic below never sees it. Named colors
-          // only — a hex value is rejected and the pin stays red. The
-          // placeholder prefix lets extractColor's trailing-token rule fire on
-          // a lone token (`now blue`).
-          let color: string | null = null;
-          if (rest) {
-            const token = rest.split(/\s+/).pop()!;
-            const ex = extractColor(
-              `x ${token}`,
-              palette,
-              result.diagnostics,
-              lineNumber
-            );
-            if (ex.color !== undefined) {
-              color = token;
-              rest = rest.slice(0, rest.length - token.length).trim();
-            }
-          }
-          if (!rest) {
-            result.now = {
-              computed: true,
-              date: null,
-              dateValue: null,
-              label: null,
-              color,
-              lineNumber,
-            } satisfies EventLineNow;
-          } else {
-            const prefix = extractDatePrefix(rest, dateCtx);
-            const nowProblem = prefix
-              ? invalidDateReason(rest, prefix)
-              : undefined;
-            if (prefix && nowProblem) {
-              result.diagnostics.push(
-                emit(EVENT_LINE_DX.INVALID_DATE, lineNumber, {
-                  reason: nowProblem,
-                })
-              );
-            } else if (prefix) {
-              const label = prefix.remainder?.trim() || null;
-              result.now = {
-                computed: false,
-                date: prefix.startDate,
-                dateValue: parseTimelineDate(prefix.startDate),
-                label,
-                color,
-                lineNumber,
-              } satisfies EventLineNow;
-            } else {
-              result.diagnostics.push(
-                emit(EVENT_LINE_DX.BAD_DATE, lineNumber, {
-                  token: rest.split(/\s+/)[0],
-                  now: true,
-                })
-              );
-            }
-          }
+        const nm = trimmed.match(NOW_MARKER_LINE_RE);
+        if (nm) {
+          result.nowMarker =
+            parseNowMarker(nm[1] ?? '', lineNumber, result.diagnostics, {
+              dateOrder,
+              year: directiveYear ?? prescan,
+            }) ?? result.nowMarker;
           continue;
         }
       }
@@ -602,13 +544,13 @@ function parseEventLineRaw(
     result.diagnostics
   );
 
-  // §28.6b: the `now` rule rides the date scale, so it only draws to-scale. Under
+  // §2B: the now-marker rides the date scale, so it only draws to-scale. Under
   // explicit `no-scale` (even spacing) there is no date axis to anchor it to.
-  if (result.now && !options.scale) {
+  if (result.nowMarker && !options.scale) {
     result.diagnostics.push(
-      emit(EVENT_LINE_DX.UNSUPPORTED, result.now.lineNumber, {
+      emit(EVENT_LINE_DX.UNSUPPORTED, result.nowMarker.lineNumber, {
         reason:
-          'the `now` marker needs a to-scale axis; it is ignored under `no-scale`.',
+          '`now-marker` needs a to-scale axis; it is ignored under `no-scale`.',
       })
     );
   }

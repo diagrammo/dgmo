@@ -19,7 +19,7 @@ export const fixture: ConformanceFixture = {
     ...FRAME_DIRECTIVES,
     'no-legend',
     'start-date',
-    'today-marker',
+    'now-marker',
     'critical-path',
     'no-dependencies',
     'sort',

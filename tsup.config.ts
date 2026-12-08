@@ -367,9 +367,9 @@ const BUILDS: Options[] = [
   // for a 1.8 MB command-line program and a 3.4 MB native rasterizer.
   //
   // It still INLINES the library rather than depending on it (`noExternal`
-  // below). That is deliberate: `src/cli.ts` reaches five modules that are not
+  // below). That is deliberate: `src/cli.ts` reaches modules that are not
   // public exports — `cli-banner`, `map/completion`, `org/resolver`,
-  // `pert/share-normalize`, `utils/offered-types` — so depending on the package
+  // `utils/offered-types` — so depending on the package
   // would mean widening the public surface or routing them through the
   // no-semver `/advanced` firehose. Inlining also keeps `npx` and Homebrew
   // installs self-contained, with no runtime version skew between the two.

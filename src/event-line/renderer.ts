@@ -29,13 +29,9 @@ import {
   SEPARATOR_GAP,
   HAIRLINE_DASH,
 } from '../utils/visual-conventions';
-import {
-  contrastText,
-  mix,
-  shapeFill,
-  themeBaseBg,
-} from '../palettes/color-utils';
+import { contrastText, mix, themeBaseBg } from '../palettes/color-utils';
 import { resolveColor } from '../colors';
+import { nowMarkerColor, nowTabColors } from '../utils/now-marker';
 import {
   collapseBarHeight,
   renderNodeCard,
@@ -761,42 +757,27 @@ export function renderEventLine(
   // A pin planted ON the spine (a small diamond) with a short stem up/down to a
   // labeled tab, dropped into a lane the cards don't occupy (its x and slot come
   // from the layout). Drawn last so nothing hides it.
-  if (parsed.now && now) {
+  if (parsed.nowMarker && now) {
     const nowX = now.x;
     // The marker reads as a "today line": palette-native RED
     // (`palette.destructive`) — the Gantt today-line convention users already
     // parse as "right now." On-palette in every palette; distinct from the
     // green/orange/blue tag rotation. The fill family below softens the tab
     // FILL, but text/stroke/diamond/rule stay at full destructive ink.
-    // A named color on the directive (§28.6b) replaces the red, for the
+    // A trailing named colour on `now-marker` (§2B) replaces the red, for the
     // timeline whose own tags already use it — the shape carries the meaning.
     const base = themeBaseBg(palette, isDark);
-    const nowColor = parsed.now.color
-      ? (resolveColor(parsed.now.color, palette) ?? palette.destructive)
-      : palette.destructive;
-    // The tab honors the §1.9 fill family, mirroring the event cards: solid =
-    // flooded, outline = hollow (bg fill + colored stroke), tint (default) =
-    // soft fill with a hairline edge. The diamond + stem stay solid, like the
-    // event dots. Text stays full-ink graphite in every mode except solid (where
-    // the flooded chip needs light text), so the label never washes out.
+    const nowColor = nowMarkerColor(parsed.nowMarker, palette);
+    // The tab honors the §1.9 fill family, mirroring the event cards (the
+    // shared now-marker tab colours). The diamond + stem stay solid, like the
+    // event dots.
     const fillMode = parsed.options.fillMode;
-    const pillFill = shapeFill(palette, nowColor, isDark, { mode: fillMode });
-    const pillStroke =
-      fillMode === 'solid'
-        ? 'none'
-        : fillMode === 'outline'
-          ? nowColor
-          : mix(nowColor, base, 55); // tint: hairline so the chip edge reads
-    const pillStrokeW =
-      fillMode === 'solid' ? 0 : fillMode === 'outline' ? 1.3 : 1;
-    const pillText =
-      fillMode === 'solid'
-        ? contrastText(
-            pillFill,
-            palette.textOnFillLight,
-            palette.textOnFillDark
-          )
-        : nowColor;
+    const {
+      fill: pillFill,
+      stroke: pillStroke,
+      strokeWidth: pillStrokeW,
+      text: pillText,
+    } = nowTabColors(nowColor, palette, isDark, fillMode);
     const { label, pillW, pillH, pillCX, y0, stemFrom, stemTo } = now;
 
     const nowG = svg

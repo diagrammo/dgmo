@@ -16,6 +16,12 @@
 // leaves `year: null` for bare month-days; `resolveDates` / `resolveTokenYear`
 // fill it via explicit → `year` directive → derive-from-sibling (carry-forward +
 // rollover) → current render year.
+//
+// The value word `now` (§2B) is a date too: today at day grain, this minute
+// where the caller allows a time. It is read from `now()` (utils/now.ts) on
+// every parse, so a chart redrawn tomorrow moves with it; nothing freezes it.
+
+import { now as currentMs } from './now';
 
 export type DateOrder = 'mdy' | 'dmy';
 
@@ -37,6 +43,11 @@ export interface DateToken {
   invalidTime?: string | undefined;
   /** Set when the date part is not on the calendar (month 13, Feb 30, ...). */
   invalidDate?: string | undefined;
+  /**
+   * True when the token is the value word `now` (§2B): the current instant,
+   * read from `utils/now.ts` each time the chart is parsed for a draw.
+   */
+  isNow?: boolean | undefined;
 }
 
 export interface ParseDateResult {
@@ -169,6 +180,30 @@ const MONTH_D_RE = /^([A-Za-z]{3,9})\.?\s+(\d{1,2})(?:,?\s+(\d{4})(?!\d))?/;
 const D_MONTH_RE = /^(\d{1,2})\s+([A-Za-z]{3,9})\.?(?:\s+(\d{4})(?!\d))?/;
 const SLASH_RE = /^(\d{1,2})[/-](\d{1,2})(?:[/-](\d{2,4}))?/;
 const TIME_RE = /^[T ](\d{1,2}):(\d{2})(?::(\d{2}))?/;
+/** The value word `now` (§2B), standing alone as a token. */
+const NOW_WORD_RE = /^now(?![\w-])/i;
+
+/** True when `input` is exactly the value word `now`. */
+export function isNowWord(input: string): boolean {
+  return /^now$/i.test(input.trim());
+}
+
+/** A token for the instant `ms`, local time; minute grain when `withTime`. */
+export function nowToken(ms: number, withTime: boolean): DateToken {
+  const d = new Date(ms);
+  return {
+    sign: 1,
+    year: d.getFullYear(),
+    month: d.getMonth() + 1,
+    day: d.getDate(),
+    hour: withTime ? d.getHours() : 0,
+    minute: withTime ? d.getMinutes() : 0,
+    second: 0,
+    grain: 3,
+    hasTime: withTime,
+    isNow: true,
+  };
+}
 
 function matchTime(rest: string): {
   hour: number;
@@ -221,9 +256,27 @@ function dayToken(
  */
 export function parseDateToken(
   input: string,
-  opts: { dateOrder?: DateOrder | undefined } = {}
+  opts: {
+    dateOrder?: DateOrder | undefined;
+    /** The instant `now` stands for; defaults to `now()` (pinnable). */
+    nowMs?: number | undefined;
+    /**
+     * Where the slot allows a time, `now` is this minute; otherwise it is
+     * today, at day grain (§2B).
+     */
+    nowHasTime?: boolean | undefined;
+  } = {}
 ): ParseDateResult | null {
   const order: DateOrder = opts.dateOrder ?? 'mdy';
+
+  // 0 ─ The value word `now` (§2B): today, or this minute where a time goes.
+  const nowWord = input.match(NOW_WORD_RE);
+  if (nowWord) {
+    return {
+      token: nowToken(opts.nowMs ?? currentMs(), opts.nowHasTime ?? false),
+      consumed: nowWord[0].length,
+    };
+  }
 
   // 1 ─ Era-marked (BCE/BC/CE/AD). No time component.
   const era = input.match(ERA_RE);
@@ -428,6 +481,8 @@ export function resolveTokenYear(
   token: DateToken,
   ctx: YearContext
 ): ResolveOutcome {
+  // `now` is no anchor: it carries no year the author chose.
+  if (token.isNow) return { internal: toInternal(token, token.year!) };
   if (token.year != null) {
     const signed = token.sign * token.year;
     ctx.contextYear = signed;
@@ -486,7 +541,8 @@ export function makeYearContext(opts: {
 
 /** The first explicit (non-null) year among tokens, for prescan seeding. */
 export function prescanYear(tokens: DateToken[]): number | null {
-  for (const t of tokens) if (t.year != null) return t.sign * t.year;
+  for (const t of tokens)
+    if (t.year != null && !t.isNow) return t.sign * t.year;
   return null;
 }
 

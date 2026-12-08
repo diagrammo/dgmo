@@ -32,6 +32,16 @@ import type {
 } from '../timeline/types';
 import { parseTimelineDate } from '../timeline/parser';
 import type { PaletteColors } from '../palettes';
+import {
+  drawAxisNowMarker,
+  isoToLocalDate,
+  nowMarkerColor,
+  nowMarkerIso,
+  nowMarkerLabel,
+  NOW_TAB_H,
+  nowTabWidth,
+  resolveNowMarker,
+} from '../utils/now-marker';
 import { getSeriesColors } from '../palettes';
 import {
   mix,
@@ -427,6 +437,69 @@ function renderMarkers(
 // ============================================================
 // Timeline Time Scale
 // ============================================================
+
+/** Height of the now-marker's tab row (#2816), drawn at full size. */
+const NOW_ROW_H = NOW_TAB_H + 4;
+
+/**
+ * Draw `now-marker` (§2B, #2816) on a timeline: the shared rule and tab, and
+ * past the events' span, the tab at the edge with a break and the distance.
+ * A no-op without the directive.
+ */
+function renderTimelineNowMarker(
+  g: d3Selection.Selection<SVGGElement, unknown, null, undefined>,
+  parsed: ParsedTimeline,
+  setup: TimelineSetup,
+  palette: PaletteColors,
+  isDark: boolean,
+  o: {
+    scale: d3Scale.ScaleLinear<number, number>;
+    vertical: boolean;
+    /** The tab row's centre; on a vertical axis the tab sits at the rule's end. */
+    tabCross?: number;
+    ruleFrom: number;
+    ruleTo: number;
+  }
+): void {
+  const mark = parsed.timelineNowMarker;
+  if (!mark) return;
+  const { earliestStartDateStr: first, latestEndDateStr: last } = setup;
+  const spanStart = isoToLocalDate(first);
+  const spanEnd = isoToLocalDate(last);
+  if (!spanStart || !spanEnd) return;
+  const withTime = parsed.timelineEvents.some(
+    (e) => /\d:\d/.test(e.date) || /\d:\d/.test(e.endDate ?? '')
+  );
+  const r = resolveNowMarker(mark, { withTime });
+  const label = nowMarkerLabel(mark, r, {
+    oneDay: first.slice(0, 10) === last.slice(0, 10),
+    showYear:
+      spanStart.getFullYear() !== spanEnd.getFullYear() ||
+      r.at.getFullYear() !== spanStart.getFullYear(),
+  });
+  const [a, b] = o.scale.range() as [number, number];
+  drawAxisNowMarker(g, {
+    at: r.at,
+    hasTime: r.hasTime,
+    label,
+    color: nowMarkerColor(mark, palette),
+    spanStart,
+    spanEnd,
+    posOf: (d) =>
+      o.scale(parseTimelineDate(nowMarkerIso({ at: d, hasTime: true }))),
+    axis: o.vertical ? 'y' : 'x',
+    lo: Math.min(a, b),
+    hi: Math.max(a, b),
+    tabCross: o.tabCross ?? o.ruleTo - nowTabWidth(label) / 2,
+    ruleFrom: o.ruleFrom,
+    ruleTo: o.ruleTo,
+    palette,
+    isDark,
+    fillMode: parsed.fillMode,
+    lineNumber: mark.lineNumber,
+    className: 'tl-now-marker',
+  });
+}
 
 /**
  * Converts a DSL date string to a human-readable label.
@@ -1664,6 +1737,8 @@ function renderTimelineHorizontalTimeSort(
   // The era label (13px, baseline on the row's middle) rises above its row.
   const eraLabelPoke = eraReserve ? Math.max(0, 13 - ERA_ROW_H / 2) : 0;
   const markerReserve = timelineMarkers.length > 0 ? MARKER_ROW_H : 0;
+  // The now-marker's tab row (#2816), at full size: the tab is drawn so.
+  const nowReserve = parsed.timelineNowMarker ? NOW_ROW_H : 0;
   // The top tick labels are drawn at full size (renderTimeScale), so their
   // band may shrink with the layout but never below the labels themselves.
   const topScaleH = timelineScale
@@ -1681,14 +1756,18 @@ function renderTimelineHorizontalTimeSort(
       topScaleH +
       eraReserve +
       markerReserve +
+      nowReserve +
       tagLegendReserve,
     right: ctx.aesthetic(40),
     bottom: Math.max(ctx.aesthetic(40), MIN_BOTTOM_BAND) + scaleMargin,
     left: ctx.aesthetic(60),
   };
-  const markerLabelY = markerReserve ? -(topScaleH + MARKER_ROW_H / 2) : 0;
+  const nowLabelY = -(topScaleH + nowReserve / 2);
+  const markerLabelY = markerReserve
+    ? -(topScaleH + nowReserve + MARKER_ROW_H / 2)
+    : 0;
   const eraLabelY = eraReserve
-    ? -(topScaleH + markerReserve + ERA_ROW_H / 2)
+    ? -(topScaleH + nowReserve + markerReserve + ERA_ROW_H / 2)
     : 0;
   const innerWidth = width - margin.left - margin.right;
   // Each event gets a fixed comfortable row. The old behaviour compressed rowH
@@ -1780,6 +1859,13 @@ function renderTimelineHorizontalTimeSort(
     fillMode,
     bg
   );
+  renderTimelineNowMarker(g, parsed, setup, palette, isDark, {
+    scale: xScale,
+    vertical: false,
+    tabCross: nowLabelY,
+    ruleFrom: 0,
+    ruleTo: innerHeight,
+  });
 
   if (timelineScale) {
     renderTimeScale(
@@ -2082,6 +2168,8 @@ function renderTimelineHorizontalGrouped(
   // The era label (13px, baseline on the row's middle) rises above its row.
   const eraLabelPoke = eraReserve ? Math.max(0, 13 - ERA_ROW_H / 2) : 0;
   const markerReserve = timelineMarkers.length > 0 ? MARKER_ROW_H : 0;
+  // The now-marker's tab row (#2816), at full size: the tab is drawn so.
+  const nowReserve = parsed.timelineNowMarker ? NOW_ROW_H : 0;
   // The top tick labels are drawn at full size (renderTimeScale), so their
   // band may shrink with the layout but never below the labels themselves.
   const topScaleH = timelineScale
@@ -2107,14 +2195,22 @@ function renderTimelineHorizontalGrouped(
     : ctx.aesthetic(20);
   const margin = {
     top:
-      baseTopMargin + topScaleH + eraReserve + markerReserve + tagLegendReserve,
+      baseTopMargin +
+      topScaleH +
+      eraReserve +
+      markerReserve +
+      nowReserve +
+      tagLegendReserve,
     right: ctx.aesthetic(40),
     bottom: Math.max(ctx.aesthetic(40), MIN_BOTTOM_BAND) + scaleMargin,
     left: dynamicLeftMargin,
   };
-  const markerLabelY = markerReserve ? -(topScaleH + MARKER_ROW_H / 2) : 0;
+  const nowLabelY = -(topScaleH + nowReserve / 2);
+  const markerLabelY = markerReserve
+    ? -(topScaleH + nowReserve + MARKER_ROW_H / 2)
+    : 0;
   const eraLabelY = eraReserve
-    ? -(topScaleH + markerReserve + ERA_ROW_H / 2)
+    ? -(topScaleH + nowReserve + markerReserve + ERA_ROW_H / 2)
     : 0;
   const innerWidth = width - margin.left - margin.right;
   const totalGaps = (lanes.length - 1) * sGroupGap;
@@ -2201,6 +2297,13 @@ function renderTimelineHorizontalGrouped(
     fillMode,
     bg
   );
+  renderTimelineNowMarker(g, parsed, setup, palette, isDark, {
+    scale: xScale,
+    vertical: false,
+    tabCross: nowLabelY,
+    ruleFrom: 0,
+    ruleTo: innerHeight,
+  });
 
   if (timelineScale) {
     renderTimeScale(
@@ -2726,6 +2829,12 @@ function renderTimelineVertical(
       fillMode,
       bg
     );
+    renderTimelineNowMarker(g, parsed, setup, palette, isDark, {
+      scale: yScale,
+      vertical: true,
+      ruleFrom: 0,
+      ruleTo: innerWidth,
+    });
 
     if (timelineScale) {
       renderTimeScale(
@@ -3003,6 +3112,12 @@ function renderTimelineVertical(
       fillMode,
       bg
     );
+    renderTimelineNowMarker(g, parsed, setup, palette, isDark, {
+      scale: yScale,
+      vertical: true,
+      ruleFrom: 0,
+      ruleTo: innerWidth,
+    });
 
     if (timelineScale) {
       renderTimeScale(

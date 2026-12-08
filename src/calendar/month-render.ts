@@ -8,8 +8,8 @@
 // the gaps between them, wraps at the week's end with square ends, and the
 // continuing piece starts with `‹`. A long bar keeps its lane; past the
 // tier's lanes a day shows "+N more" ("+N", or a corner dot). A bar with a
-// note ends in a three-line mark. The app draws today with a ring; exports
-// never do.
+// note ends in a three-line mark. There is no automatic today mark: the
+// author's `now-marker` draws a ring (renderer.ts), in exports too (#2816).
 
 import type * as d3Selection from 'd3-selection';
 import { escapeHtml } from '../embed/escape';
@@ -21,8 +21,7 @@ import { parseInlineMarkdown } from '../utils/inline-markdown';
 import { safeHref } from '../utils/safe-href';
 import { tagAttrKey } from '../utils/tag-groups';
 import { truncateText } from '../utils/text-measure';
-import { now } from '../utils/now';
-import { dayNumber, dayToIso, parts } from './dates';
+import { dayToIso, parts } from './dates';
 import { amount, fullDate, MONTHS } from './format';
 import { laneEvents } from './month';
 import type { MonthGeometry, Piece } from './month';
@@ -113,7 +112,6 @@ export function drawMonthDays(ctx: MonthDrawContext): Map<string, string> {
   const lanes = laneEvents(parsed.events, geo.blocks, geo.column, style.lanes);
   const byDay = new Map(parsed.days.map((d) => [d.day, d]));
   const tips = new Map<string, string>();
-  const today = ctx.exportMode ? null : localToday();
 
   // ── Neighbouring months' days ──────────────────────────────
   const daysG = svg
@@ -199,8 +197,7 @@ export function drawMonthDays(ctx: MonthDrawContext): Map<string, string> {
     const line = entry?.lineNumber ?? evs[0]?.lineNumber;
     if (line !== undefined) rect.attr('data-line-number', line);
 
-    // The day number, top-left; today's is bold in the primary colour.
-    const isToday = day === today;
+    // The day number, top-left.
     if (geo.cellW >= 14)
       marksG
         .append('text')
@@ -208,29 +205,12 @@ export function drawMonthDays(ctx: MonthDrawContext): Map<string, string> {
         .attr('x', c.x + style.datePad)
         .attr('y', c.y + style.datePad + style.dateFont * 0.8)
         .attr('font-size', style.dateFont)
-        .attr('font-weight', isToday ? 700 : 500)
+        .attr('font-weight', 500)
         .attr(
           'fill',
-          isToday
-            ? palette.primary
-            : first && fillMode === 'solid'
-              ? inkOn(fill)
-              : palette.text
+          first && fillMode === 'solid' ? inkOn(fill) : palette.text
         )
         .text(parts(day).date);
-    if (isToday)
-      marksG
-        .append('rect')
-        .attr('class', 'calendar-today')
-        .attr('x', c.x - 1)
-        .attr('y', c.y - 1)
-        .attr('width', geo.cellW + 2)
-        .attr('height', geo.cellH + 2)
-        .attr('rx', style.radius + 1)
-        .attr('fill', 'none')
-        .attr('stroke', palette.primary)
-        .attr('stroke-width', 2);
-
     // Overflow: "+N more", "+N", or a corner dot.
     const hidden = lanes.hidden.get(day) ?? [];
     const dot = (color: string) =>
@@ -297,12 +277,6 @@ export function drawMonthDays(ctx: MonthDrawContext): Map<string, string> {
 
   if (tooltip) attachMonthInteractions(ctx, tips, intentOf);
   return tips;
-}
-
-/** The viewer's own date, read through `now()` so it can be pinned. */
-function localToday(): DayNumber | null {
-  const d = new Date(now());
-  return dayNumber(d.getFullYear(), d.getMonth() + 1, d.getDate());
 }
 
 /** A bar with rounded ends only where the event really starts or ends. */

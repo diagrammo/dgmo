@@ -1,0 +1,12 @@
+calendar Sprint 14
+layout month
+from 2026-01-01 to 2026-01-31
+now-marker 2026-01-15
+tag Kind as k
+  Work blue
+  Home green
+
+2026-01-05 -> 2026-01-09 Planning week k: Work
+2026-01-13 Design review k: Work
+2026-01-20 Dentist k: Home
+2026-01-27 Demo k: Work

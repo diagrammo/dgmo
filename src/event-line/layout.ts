@@ -23,6 +23,14 @@ import {
   themeBaseBg,
 } from '../palettes/color-utils';
 import { resolveColor } from '../colors';
+import {
+  describeNowDistance,
+  isoToLocalDate,
+  nowMarkerIso,
+  resolveNowMarker,
+  type ResolvedNowMarker,
+} from '../utils/now-marker';
+import { now as currentMs } from '../utils/now';
 import { keepUsedTagValues } from '../utils/tag-groups';
 import { CHAR_WIDTH_RATIO, wrapTextToWidth } from '../utils/text-measure';
 import { LEGEND_HEIGHT, LEGEND_INK_BOTTOM } from '../utils/legend-constants';
@@ -785,7 +793,7 @@ export function layoutEventLine(
     spine,
     eraBrackets: hasEras ? layoutEraBrackets(placed, eraByName, contentW) : [],
     now:
-      parsed.now && scaled
+      parsed.nowMarker && scaled
         ? layoutNowMarker(parsed, placed, cards, {
             spineY,
             contentW,
@@ -1080,9 +1088,13 @@ function layoutNowMarker(
     nowDate: Date | undefined;
   }
 ): NowMarkerGeometry | null {
-  const now = parsed.now!;
+  const now = parsed.nowMarker!;
   const { spineY, contentW, totalH, topUsed } = frame;
-  const { value: nowValue, iso: nowIso } = resolveNow(parsed, frame.nowDate);
+  const {
+    value: nowValue,
+    iso: nowIso,
+    resolved: nowAt,
+  } = resolveNow(parsed, frame.nowDate);
   const dated = datedEvents(placed);
   let nowX = nowValue === null ? null : valueToSpineX(nowValue, dated);
   // Past the last DATED event with a trailing-TBD open horizon: ride the pin
@@ -1111,7 +1123,7 @@ function layoutNowMarker(
   const firstReal = dated[0];
   let breakX: number | null = null;
   let gapLabel: string | null = null;
-  if (offEdge && firstReal && lastReal && nowIso && nowValue !== null) {
+  if (offEdge && firstReal && lastReal && nowAt && nowValue !== null) {
     const edge = offEdge === 'before' ? firstReal : lastReal;
     nowX =
       offEdge === 'before'
@@ -1119,7 +1131,7 @@ function layoutNowMarker(
         : edge.x + NOW_LEAD - NOW_PIN_INSET;
     breakX = (nowX + edge.x) / 2;
     gapLabel = edge.date
-      ? describeGap(nowIso, edge.date, nowValue, edge.dateValue!)
+      ? describeGap(nowAt, edge.date, nowValue, edge.dateValue!)
       : null;
   }
 
@@ -1129,9 +1141,9 @@ function layoutNowMarker(
   // formatted exactly as the event cards format theirs, so the pin and the
   // cards can never disagree about how a date looks. The year is dropped when
   // the nearest event's card already shows it (#2229). An explicit caption
-  // (`now 2023-06-01 Today`) still wins.
+  // (`now-marker 2023-06-01 Today`) still wins.
   const label =
-    now.label ??
+    now.caption ??
     (nowIso && nowValue !== null
       ? dropSharedYear(formatDateLabel(nowIso), nowIso, nowValue, dated)
       : 'now');
@@ -1232,18 +1244,26 @@ function datedEvents(placed: readonly Placed[]): Placed[] {
     .sort((a, b) => a.dateValue! - b.dateValue!);
 }
 
-// The pin's date: pinned, or today from the injected clock.
+// The pin's instant (§2B): `now-marker`'s value, `now` read from the
+// injected clock, at minute grain when the chart writes times.
 function resolveNow(
   parsed: ParsedEventLine,
   nowDate: Date | undefined
-): { value: number | null; iso: string | null } {
-  const now = parsed.now;
-  if (!now) return { value: null, iso: null };
-  if (!now.computed) return { value: now.dateValue, iso: now.date };
-  const d = nowDate ?? new Date();
-  const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+): {
+  value: number | null;
+  iso: string | null;
+  resolved: ResolvedNowMarker | null;
+} {
+  const mark = parsed.nowMarker;
+  if (!mark) return { value: null, iso: null, resolved: null };
+  const withTime = [...parsed.events].some((e) => /\d:\d/.test(e.date ?? ''));
+  const resolved = resolveNowMarker(mark, {
+    nowMs: (nowDate ?? new Date(currentMs())).getTime(),
+    withTime,
+  });
+  const iso = nowMarkerIso(resolved);
   const v = parseTimelineDate(iso);
-  return { value: Number.isFinite(v) ? v : null, iso };
+  return { value: Number.isFinite(v) ? v : null, iso, resolved };
 }
 
 // Which edge, if any, the `now` date falls past. A date after the last event
@@ -1255,7 +1275,7 @@ function nowEdgeOf(
   placed: readonly Placed[],
   nowDate: Date | undefined
 ): 'before' | 'after' | null {
-  if (!parsed.now) return null;
+  if (!parsed.nowMarker) return null;
   const { value } = resolveNow(parsed, nowDate);
   const dated = datedEvents(placed);
   if (value === null || !dated.length) return null;
@@ -1287,32 +1307,19 @@ function dropSharedYear(
     : label;
 }
 
-// Whole days between two ISO dates when both are CE and calendar-exact;
-// otherwise from the year-fraction values. Reported in the coarsest unit that
-// keeps the number readable: days under 60, months under 24, then years.
+// The distance from the pin to the edge event, in the shared wording
+// (`9 days`, `3 hours`). Calendar-exact when the edge date is a plain CE
+// date; otherwise from the year-fraction values.
 function describeGap(
-  aIso: string,
-  bIso: string,
-  aValue: number,
-  bValue: number
+  nowAt: ResolvedNowMarker,
+  edgeIso: string,
+  nowValue: number,
+  edgeValue: number
 ): string {
-  const toUtc = (iso: string): number | null => {
-    const m = /^(\d{4})(?!\d)(?:-(\d{2}))?(?:-(\d{2}))?/.exec(iso);
-    if (!m) return null;
-    return Date.UTC(+m[1]!, (m[2] ? +m[2] : 1) - 1, m[3] ? +m[3] : 1);
-  };
-  const a = toUtc(aIso);
-  const b = toUtc(bIso);
-  const days =
-    a !== null && b !== null
-      ? Math.round(Math.abs(b - a) / 86_400_000)
-      : Math.round(Math.abs(bValue - aValue) * 365);
-  const unit = (n: number, w: string): string =>
-    `${n} ${w}${n === 1 ? '' : 's'}`;
-  if (days < 60) return unit(Math.max(1, days), 'day');
-  const months = Math.round(days / 30.44);
-  if (months < 24) return unit(months, 'month');
-  return unit(Math.round(days / 365.25), 'year');
+  const edgeMs =
+    isoToLocalDate(edgeIso)?.getTime() ??
+    nowAt.at.getTime() + (edgeValue - nowValue) * 365.25 * 86_400_000;
+  return describeNowDistance(nowAt.at.getTime(), edgeMs, nowAt.hasTime);
 }
 
 // Map a date value to a spine x by piecewise-linear interpolation over the

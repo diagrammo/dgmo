@@ -1,12 +1,12 @@
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { setPinnedNow } from '../src/utils/now';
 import { join } from 'node:path';
 import {
   parsePert,
   looksLikePert,
   extractPertSymbols,
 } from '../src/pert/parser';
-import { normalizePertSourceForShare } from '../src/pert/share-normalize';
 
 const FIXTURES = join(__dirname, '../test-fixtures/pert');
 function loadFixture(name: string): string {
@@ -474,13 +474,19 @@ describe('pert parser — date anchoring', () => {
     });
   });
 
-  it('rejects `end-date now` with E_PERT_END_DATE_NOW', () => {
-    const parsed = parsePert(`pert\nend-date now\nA 1 2 3\n`);
-    const diag = findCode(parsed, 'E_PERT_END_DATE_NOW');
-    expect(diag).toBeDefined();
-    expect(diag!.severity).toBe('error');
-    expect(diag!.message).toContain('only valid for `start-date`');
-    expect(parsed.options.anchor).toBeNull();
+  it('resolves `end-date now` to today, like `start-date now` (#2816)', () => {
+    setPinnedNow(new Date(2026, 4, 8, 12, 0, 0).getTime());
+    try {
+      const parsed = parsePert(`pert\nend-date now\nA 1 2 3\n`);
+      expect(parsed.error).toBeNull();
+      expect(findCode(parsed, 'E_PERT_END_DATE_NOW')).toBeUndefined();
+      expect(parsed.options.anchor).toEqual({
+        kind: 'backward',
+        date: '2026-05-08',
+      });
+    } finally {
+      setPinnedNow(null);
+    }
   });
 
   it('rejects calendar-invalid dates with E_PERT_INVALID_DATE', () => {
@@ -610,40 +616,6 @@ describe('pert parser — date anchoring', () => {
       expect(findCode(parsed, 'W_PERT_BD_WITH_ANCHOR')).toBeUndefined();
       expect(findCode(parsed, 'W_PERT_SUBDAY_WITH_ANCHOR')).toBeUndefined();
     }
-  });
-});
-
-describe('pert share normalizer', () => {
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  it('substitutes `start-date now` with the resolved local date', () => {
-    vi.useFakeTimers().setSystemTime(new Date(2026, 4, 8, 12, 0, 0));
-    const dsl = `pert\ntime-unit w\nstart-date now\nA 1 2 3\n`;
-    const out = normalizePertSourceForShare(dsl);
-    expect(out).toContain('start-date 2026-05-08');
-    expect(out).not.toContain('start-date now');
-  });
-
-  it('preserves a trailing comment on the substituted line', () => {
-    vi.useFakeTimers().setSystemTime(new Date(2026, 4, 8, 12, 0, 0));
-    const dsl = `pert\nstart-date now  # use today's plan\n`;
-    const out = normalizePertSourceForShare(dsl);
-    expect(out).toContain("start-date 2026-05-08  # use today's plan");
-  });
-
-  it('leaves explicit-date lines, other directives, and bare tokens untouched', () => {
-    const dsl = [
-      'pert',
-      'time-unit w',
-      'start-date 2026-06-01',
-      '# now is a calm sea',
-      'A 1 2 3',
-      '  -> B 1 2 3 # do this now',
-    ].join('\n');
-    const out = normalizePertSourceForShare(dsl);
-    expect(out).toBe(dsl);
   });
 });
 

@@ -503,7 +503,7 @@ RumRunner f: Bonny
 ```dgmo
 gantt Blackbeard's Blockade — 1718
 start-date 1718-05-01
-today-marker 1718-05-15
+now-marker 1718-05-15
 critical-path
 
 tag Role as r

@@ -48,12 +48,57 @@ const truthy = (...v: Array<string | null | undefined>): string[] =>
   v.filter((x): x is string => Boolean(x));
 
 const FIXTURES: Record<string, Fixture> = {
-  'event-line:now': {
-    colored: { line: 'now 2024-06-01 Today teal', colors: 1, label: 'Today' },
-    plain: { line: 'now 2024-06-01 Today', label: 'Today' },
+  'event-line:now-marker': {
+    colored: {
+      line: 'now-marker 2024-06-01 Launch teal',
+      colors: 1,
+      label: 'Launch',
+    },
+    plain: { line: 'now-marker 2024-06-01 Launch', label: 'Launch' },
     read: (line) => {
-      const p = parseEventLine(`event-line X\n${line}\n\n2023-01 A\n2025-01 B`);
-      return { colors: truthy(p.now?.color), label: p.now?.label ?? null };
+      const m = parseEventLine(
+        `event-line X\n${line}\n\n2023-01 A\n2025-01 B`
+      ).nowMarker;
+      return { colors: truthy(m?.color), label: m?.caption ?? null };
+    },
+  },
+  'gantt:now-marker': {
+    colored: {
+      line: 'now-marker 2024-06-01 Launch teal',
+      colors: 1,
+      label: 'Launch',
+    },
+    plain: { line: 'now-marker 2024-06-01 Launch', label: 'Launch' },
+    read: (line) => {
+      const m = parseGantt(`gantt P\nstart-date 2024-05-01\n${line}\nA 3d\n`)
+        .options.nowMarker;
+      return { colors: truthy(m?.color), label: m?.caption ?? null };
+    },
+  },
+  'timeline:now-marker': {
+    colored: {
+      line: 'now-marker 2024-06-01 Launch teal',
+      colors: 1,
+      label: 'Launch',
+    },
+    plain: { line: 'now-marker 2024-06-01 Launch', label: 'Launch' },
+    read: (line) => {
+      const m = parseVisualization(
+        `timeline T\n${line}\n2024-01-01 A\n2024-12-01 B\n`
+      ).timelineNowMarker;
+      return { colors: truthy(m?.color), label: m?.caption ?? null };
+    },
+  },
+  'calendar:now-marker': {
+    colored: {
+      line: 'now-marker 2024-06-01 Launch teal',
+      colors: 1,
+      label: 'Launch',
+    },
+    plain: { line: 'now-marker 2024-06-01 Launch', label: 'Launch' },
+    read: (line) => {
+      const m = parseCalendar(`calendar\n${line}\n2024-06-01 1\n`).nowMarker;
+      return { colors: truthy(m?.color), label: m?.caption ?? null };
     },
   },
   'gantt:marker': {
@@ -200,11 +245,11 @@ describe('COLOR_DIRECTIVES matches what the parsers actually do', () => {
 
 describe('a directive with an optional label', () => {
   it('colors the pin with no caption at all', () => {
-    // `now`'s whole point: bare, and pinned-but-uncaptioned, both color.
-    for (const line of ['now teal', 'now 2024-06-01 teal']) {
+    // The value is not a label, so `now-marker now teal` colors the mark.
+    for (const line of ['now-marker now teal', 'now-marker 2024-06-01 teal']) {
       const p = parseEventLine(`event-line X\n${line}\n\n2023-01 A\n2025-01 B`);
-      expect(p.now?.color, line).toBe('teal');
-      expect(p.now?.label, line).toBeNull();
+      expect(p.nowMarker?.color, line).toBe('teal');
+      expect(p.nowMarker?.caption, line).toBeNull();
     }
   });
 });

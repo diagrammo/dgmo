@@ -641,6 +641,10 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
     withGlobals({
       'no-legend': SHARED_DIRECTIVES.noLegend,
       ...DATE_DIRECTIVES,
+      'now-marker': {
+        description:
+          'Mark a moment: now-marker now | <date> | <time> [caption] [color] (red by default)',
+      },
       'active-tag': SHARED_DIRECTIVES.activeTag,
     }),
   ],
@@ -659,9 +663,9 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
         description: 'Card-less label/rule/description style (slides)',
       },
       'no-legend': SHARED_DIRECTIVES.noTagLegend,
-      now: {
+      'now-marker': {
         description:
-          'Pin on the spine, captioned with its date — today (bare) or a pinned date (now 2026-07-20); a trailing color recolors it (now blue)',
+          'Mark a moment: now-marker now | <date> | <time> [caption] [color] (red by default)',
       },
       TBD: {
         description:
@@ -819,6 +823,10 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
     // §41.7 (#1877). The fill family via FILL_FAMILY_CAPABLE.
     withGlobals({
       'no-legend': { description: 'Hide the legend above the grid' },
+      'now-marker': {
+        description:
+          'Mark a moment: now-marker now | <date> | <time> [caption] [color] (red by default)',
+      },
       'active-tag': {
         description: 'The legend pill open first: a group name, or none',
       },
@@ -1021,8 +1029,9 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
       // Canonical since decision #48; bare `start` parses as a legacy alias
       // but is no longer offered.
       'start-date': { description: 'Project start date (ISO, 7/4, or Jul 4)' },
-      'today-marker': {
-        description: 'Today marker (bare = on, or a date)',
+      'now-marker': {
+        description:
+          'Mark a moment: now-marker now | <date> | <time> [caption] [color] (red by default)',
       },
       sort: { description: 'Sort order', values: ['time', 'group', 'tag'] },
       'critical-path': { description: 'Show critical path' },

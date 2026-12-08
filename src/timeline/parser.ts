@@ -33,6 +33,13 @@ export interface DatePrefixCtx {
   /** Stateful resolver (mutates its own YearContext across calls). */
   resolve?: ((tok: DateToken) => ResolveOutcome) | undefined;
   currentYear?: number | undefined;
+  /** `now` (§2B) reads this minute instead of today (the chart has times). */
+  nowHasTime?: boolean | undefined;
+}
+
+/** True when a source writes a time of day anywhere (`14:30`). */
+export function sourceHasTimes(content: string): boolean {
+  return /(?:^|[\s>])\d{1,2}:\d{2}(?![\d:])/m.test(content);
 }
 
 interface DatePrefix {
@@ -59,7 +66,10 @@ function parseDateWithOptionalTime(
   invalidTime: string | undefined;
   invalidDate: string | undefined;
 } | null {
-  const res = parseDateToken(input, { dateOrder: ctx?.order });
+  const res = parseDateToken(input, {
+    dateOrder: ctx?.order,
+    nowHasTime: ctx?.nowHasTime,
+  });
   if (!res) return null;
   const { token, consumed } = res;
   const internal = ctx?.resolve

@@ -12,6 +12,7 @@ export const fixture: ConformanceFixture = {
   directives: [
     'no-legend',
     'active-tag',
+    'now-marker',
     'year',
     'unit',
     'from',

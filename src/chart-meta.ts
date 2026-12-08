@@ -39,7 +39,6 @@ export type {
 } from './sharing';
 
 // ── Share-time source normalization + import resolution ──────
-export { normalizePertSourceForShare } from './pert/share-normalize';
 export { parseOrg } from './org/parser';
 export type { ParsedOrg, OrgNode } from './org/parser';
 export { resolveOrgImports } from './org/resolver';

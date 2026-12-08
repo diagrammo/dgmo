@@ -854,6 +854,36 @@ dmy` once at the top; then `7/4` is **Apr 7**.
 - Existing ISO dates keep working unchanged; this is a superset, not a
   migration.
 
+**`now` is a value in every date or time slot** of gantt, timeline,
+event-line, pert, countdown and calendar. At day grain it means today; where a
+time is allowed it means this minute. It resolves each time the chart is drawn,
+never frozen into the source or a share link, so open ranges work:
+`2020 -> now Still running`.
+
+### 2B.1 `now-marker`
+
+```
+now-marker now
+now-marker 2026-12-08 Launch
+now-marker 14:30 Standup blue
+```
+
+`now-marker <value> [caption] [color]` marks one moment on **gantt, timeline,
+event-line and calendar**. It is opt-in: no chart draws a today mark of its own.
+
+- **The value is required**: `now`, a date, a time (`14:30` takes today's
+  date), or a date with a time. Bare `now-marker` is an error that names
+  `now-marker now`. Any other value warns: `'<v>' is not a date or a time.
+Write now-marker now to mark the present.`
+- **The tab reads the resolved value** at the chart's grain (`Dec 8`, `14:30`,
+  `Dec 8 14:30`), never "Today", so an export stays true. A caption replaces it.
+- **Red by default**; a trailing named color overrides it.
+- Gantt and timeline draw a full-height line with the tab in the header;
+  event-line draws its diamond pin with the tab; calendar rings the day, with
+  the tab on the ring where the tile has room. Exports draw it too.
+- **Outside the chart's span** the tab stands just past the edge with a break
+  and the distance (`9 days`, `3 hours`). It is never dropped silently.
+
 ---
 
 ## 3. Sequence Diagrams
@@ -1987,8 +2017,7 @@ gantt [Title]
 
 ```
 start-date 2026-03-15
-today-marker
-today-marker 2026-03-27
+now-marker now          # mark the present (§2B.1); or a date: now-marker 2026-03-27
 critical-path
 no-dependencies
 lane-by Team            # swimlane axis (canonical); equivalent to `sort tag:Team`
@@ -2260,7 +2289,7 @@ The first declared tag group is active by default and colors nodes; `active-tag 
 
 ### Date anchoring
 
-`start-date YYYY-MM-DD` anchors the forward pass; `end-date YYYY-MM-DD` anchors the backward pass. They are mutually exclusive. When anchored, ES / EF / LS / LF cells render as calendar dates and slack normalizes to days. `start-date now` resolves to today at parse time and is substituted before share-link compression so recipients see the author's view. `end-date now` is a parse error.
+`start-date YYYY-MM-DD` anchors the forward pass; `end-date YYYY-MM-DD` anchors the backward pass. They are mutually exclusive. When anchored, ES / EF / LS / LF cells render as calendar dates and slack normalizes to days. `start-date now` and `end-date now` resolve to today each time the chart is drawn (§2B); a share link carries `now` as written.
 
 In backward mode with Monte Carlo active, the S-curve reframes its percentile reference lines from _finishes_ to _latest-safe starts_ — higher confidence demands an earlier start. A latest-safe-start date that falls in the past relative to the parse-time today date draws dashed with a `(past)` suffix on its label.
 
@@ -2786,6 +2815,7 @@ sort time              # opt out of swimlanes — flat, time-sorted layout
 lane-by GroupName      # swimlane axis (canonical); equivalent to `sort tag:GroupName`
 sort tag:GroupName     # back-compat spelling of lane-by
 swimlanes              # back-compat spelling of lane-by
+now-marker now         # a full-height line plus a tab in the header (§2B.1)
 ```
 
 `lane-by GroupName` is portable view-state written by the app's swimlane picker; `swimlanes` and `sort tag:GroupName` are back-compat spellings.
@@ -4048,7 +4078,7 @@ Group a run of events into a labeled section with a `[Name]` bracket, then **ind
 - `side above` / `side below` — place all cards on one side instead of alternating (`side alternate` is the default).
 - `no-box` — card-less style for slides: a tag-colored label, a rule, and the description below (no box / fill / border).
 - `no-legend` — hide the tag legend.
-- `now` / `now <date>` — plant a **"now" pin** on the spine: a red diamond at today with a short stem to a labeled tab that auto-slots into a card-free lane. Bare `now` is **computed** (resolved to today each render); `now <date>` **pins** it to an explicit ISO date. **The tab is captioned with that date** — `Aug 11, 2026`, formatted exactly as the event cards format theirs — so a reader can tell a diagram that redraws from a picture of one that stopped; a trailing token replaces the caption (`now 2026-01-01 Launch`). A trailing **named color** recolors the pin off its default red (`now blue`, `now 2026-01-01 Launch purple`) — reach for it when the timeline's own tags already use red, so the pin stops standing apart from them. The tab honors the fill family (`fill-solid`/`fill-outline`/tint). To-scale only — ignored under `no-scale`. Positioned over real dated events (`TBD` positions never anchor it); a `now` past the last date rides onto the open horizon when a trailing `TBD` is present, else clamps to the last dot.
+- `now-marker <value> [caption] [color]` — plant the **now pin** (§2B.1) on the spine: a red diamond with a short stem to a tab that auto-slots into a card-free lane. `now-marker now` resolves at each draw; `now-marker 2026-01-01` pins a date. The tab reads the date as the event cards format theirs, so a reader can tell a diagram that redraws from a picture of one that stopped; a caption replaces it (`now-marker 2026-01-01 Launch`). A trailing **named color** recolors the pin (`now-marker now blue`). The tab honors the fill family. To-scale only — ignored under `no-scale`. A pin past the last date rides onto the open horizon when a trailing `TBD` is present; otherwise, outside the span, it stands past the edge with a break and the distance.
 
 ### 16.4C Body Diagrams
 
@@ -6327,6 +6357,7 @@ tag Mood as m
 | `empty <label>`                           | The legend label for blank tag days                 |
 | `active-tag <Name \| none>`               | The pill open first                                 |
 | `fill-tint \| fill-solid \| fill-outline` | Event bar fill in `layout month`                    |
+| `now-marker <value> [caption] [color]`    | Ring that day, with a tab where it fits (§2B.1)     |
 | `no-summary`, `no-legend`, `no-notes`     | Hide that part                                      |
 | `subtitle`, `footnote`, `palette`         | The chart frame (§1)                                |
 

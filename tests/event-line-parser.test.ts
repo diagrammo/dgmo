@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { setPinnedNow } from '../src/utils/now';
 import { parseEventLine } from '../src/event-line/parser';
 
 const errors = (p: ReturnType<typeof parseEventLine>) =>
@@ -735,154 +736,84 @@ Tbderror happens`);
     });
   });
 
-  describe('now marker (§28.7)', () => {
-    it('parses bare `now` as computed with the default label', () => {
-      const p = parseEventLine(`event-line X
-now
+  describe('now-marker (§28.7, #2816)', () => {
+    const parse = (line: string, extra = '') =>
+      parseEventLine(
+        `event-line X\n${extra}${line}\n\n2020-01-01 A\n2024-01-01 B`
+      );
 
-2020 A
-2024 B`);
+    it('parses now-marker now with no caption', () => {
+      const p = parse('now-marker now');
       expect(errors(p)).toHaveLength(0);
-      expect(p.now).not.toBeNull();
-      expect(p.now!.computed).toBe(true);
-      expect(p.now!.date).toBeNull();
-      expect(p.now!.dateValue).toBeNull();
-      // No author caption — the renderer captions the tab with the date it
-      // resolves, so the mark says WHEN it was drawn.
-      expect(p.now!.label).toBeNull();
+      expect(p.nowMarker!.value).toEqual({ kind: 'now' });
+      expect(p.nowMarker!.caption).toBeNull();
+      expect(p.nowMarker!.color).toBeNull();
     });
 
-    it('pins `now <date>` to an explicit ISO date', () => {
-      const p = parseEventLine(`event-line X
-now 2022-06
-
-2020 A
-2024 B`);
-      expect(errors(p)).toHaveLength(0);
-      expect(p.now!.computed).toBe(false);
-      expect(p.now!.date).toBe('2022-06');
-      expect(p.now!.dateValue).not.toBeNull();
-      expect(p.now!.label).toBeNull();
+    it('pins a date, keeping a caption and a color', () => {
+      const p = parse('now-marker 2022-06-01 Launch purple');
+      expect(p.nowMarker!.value).toEqual({
+        kind: 'date',
+        year: 2022,
+        month: 6,
+        day: 1,
+      });
+      expect(p.nowMarker!.caption).toBe('Launch');
+      expect(p.nowMarker!.color).toBe('purple');
     });
 
-    it('takes a trailing token after the pinned date as a custom label', () => {
-      const p = parseEventLine(`event-line X
-now 2022-06 Today
-
-2020 A
-2024 B`);
-      expect(p.now!.label).toBe('Today');
-      expect(p.now!.date).toBe('2022-06');
+    it('errors on bare now-marker, naming now-marker now', () => {
+      const p = parse('now-marker');
+      expect(p.nowMarker).toBeNull();
+      expect(p.diagnostics.some((d) => /now-marker now/.test(d.message))).toBe(
+        true
+      );
     });
 
-    it('warns on an unparseable `now` date', () => {
-      const p = parseEventLine(`event-line X
-now someday
-
-2020 A`);
-      const warns = p.diagnostics.filter((d) => d.severity === 'warning');
-      expect(warns.some((d) => d.code === 'E_EVENT_LINE_BAD_DATE')).toBe(true);
-      expect(p.now).toBeNull();
+    it('warns on a value that is not a date or a time', () => {
+      const p = parse('now-marker {today}');
+      expect(p.nowMarker).toBeNull();
+      const w = p.diagnostics.find((d) =>
+        /not a date or a time/.test(d.message)
+      );
+      expect(w?.message).toContain("'{today}'");
+      expect(w?.message).toContain('now-marker now');
     });
 
-    it('names bare `now` as the fix when `now` is given a non-date (#2199)', () => {
-      const p = parseEventLine(`event-line X
-now {today}
-
-2020 A`);
-      const w = p.diagnostics.find((d) => d.code === 'E_EVENT_LINE_BAD_DATE')!;
-      expect(w.message).toContain("'{today}' is not a date");
-      expect(w.message).toContain('bare `now`');
-      expect(w.message).not.toContain('Use ISO dates');
+    it('keeps a capitalized caption word out of the color slot', () => {
+      const p = parse('now-marker 2022-06-01 Red');
+      expect(p.nowMarker!.color).toBeNull();
+      expect(p.nowMarker!.caption).toBe('Red');
     });
 
-    it('warns that `now` is ignored under `no-scale`', () => {
-      const p = parseEventLine(`event-line X
-no-scale
-now 2022
-
-2020 A
-2024 B`);
-      const warns = p.diagnostics.filter((d) => d.severity === 'warning');
+    it('warns that now-marker is ignored under no-scale', () => {
+      const p = parse('now-marker 2022-06-01', 'no-scale\n');
       expect(
-        warns.some(
+        p.diagnostics.some(
           (d) =>
             d.code === 'E_EVENT_LINE_UNSUPPORTED' && /no-scale/.test(d.message)
         )
       ).toBe(true);
     });
 
-    it('takes a trailing named color on a bare `now`', () => {
-      const p = parseEventLine(`event-line X
-now blue
-
-2020 A
-2024 B`);
-      expect(errors(p)).toHaveLength(0);
-      expect(p.now!.computed).toBe(true);
-      expect(p.now!.color).toBe('blue');
-      expect(p.now!.date).toBeNull();
-      expect(p.now!.label).toBeNull();
+    it('last now-marker wins', () => {
+      const p = parse('now-marker 2021-01-01\nnow-marker 2023-01-01');
+      expect(p.nowMarker!.value).toMatchObject({ year: 2023 });
     });
 
-    it('takes a trailing named color after a pinned date', () => {
-      const p = parseEventLine(`event-line X
-now 2022-06 teal
-
-2020 A
-2024 B`);
-      expect(errors(p)).toHaveLength(0);
-      expect(p.now!.color).toBe('teal');
-      expect(p.now!.date).toBe('2022-06');
-      expect(p.now!.label).toBeNull();
+    it('no longer reads the deleted `now` line as a marker', () => {
+      const p = parse('now');
+      expect(p.nowMarker).toBeNull();
     });
 
-    it('takes a color after a custom caption, keeping both', () => {
-      const p = parseEventLine(`event-line X
-now 2022-06 Today purple
-
-2020 A
-2024 B`);
-      expect(p.now!.color).toBe('purple');
-      expect(p.now!.label).toBe('Today');
-      expect(p.now!.date).toBe('2022-06');
-    });
-
-    it('leaves the pin red when no color is given', () => {
-      const p = parseEventLine(`event-line X
-now 2022-06
-
-2020 A`);
-      expect(p.now!.color).toBeNull();
-    });
-
-    it('keeps a capitalized caption word out of the color slot', () => {
-      // The trailing-token color rule is case-sensitive (§1.5), so a caption
-      // reading `Red` stays a caption.
-      const p = parseEventLine(`event-line X
-now 2022-06 Red
-
-2020 A`);
-      expect(p.now!.color).toBeNull();
-      expect(p.now!.label).toBe('Red');
-    });
-
-    it('rejects a hex value and leaves the pin red', () => {
-      const p = parseEventLine(`event-line X
-now 2022-06 #ff0000
-
-2020 A`);
-      expect(p.now!.color).toBeNull();
-      expect(p.now!.date).toBe('2022-06');
-    });
-
-    it('last `now` directive wins', () => {
-      const p = parseEventLine(`event-line X
-now 2021
-now 2023
-
-2020 A`);
-      expect(p.now!.date).toBe('2023');
+    it('accepts `now` as an event date, for open ranges', () => {
+      setPinnedNow(new Date(2026, 11, 8, 12).getTime());
+      try {
+        const p = parseEventLine(`event-line X\n2020-01-01 -> now Running`);
+        expect(errors(p)).toHaveLength(0);
+      } finally {
+        setPinnedNow(null);
+      }
     });
   });
 });

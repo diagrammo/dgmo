@@ -1,4 +1,5 @@
 import type { DgmoError } from '../diagnostics';
+import type { NowMarker } from '../utils/now-marker';
 import type { ChartFrame } from '../utils/chart-frame-parse';
 import type { FillMode } from '../utils/parsing';
 import type { TagGroup } from '../utils/tag-groups';
@@ -95,6 +96,12 @@ export interface ParsedCalendar {
   readonly days: readonly CalendarDay[];
   /** Events inside the span, in source order. */
   readonly events: readonly CalendarEvent[];
+  /**
+   * `now-marker <value>` (§2B, #2816): a ring on that day, plus a tab where
+   * the layout has room. Null when absent; the calendar draws no today mark
+   * of its own.
+   */
+  readonly nowMarker: NowMarker | null;
   readonly options: Readonly<Record<string, string>>;
   readonly diagnostics: readonly DgmoError[];
   readonly error: string | null;

@@ -148,12 +148,30 @@ describe('gantt renderer', () => {
     expect(texts.some((t) => t.textContent === 'My Plan')).toBe(true);
   });
 
-  it('renders today marker when enabled', () => {
+  it('draws now-marker as a line and a tab, labelled with the date', () => {
     const container = renderFromInput(
-      'gantt\nstart 2024-01-15\ntoday-marker 2024-01-20\nTask 10d'
+      'gantt\nstart 2024-01-15\nnow-marker 2024-01-20\nTask 10d'
     );
-    const todayLine = container.querySelector('.gantt-today');
-    expect(todayLine).not.toBeNull();
+    const mark = container.querySelector('g.now-marker');
+    expect(mark).not.toBeNull();
+    expect(mark!.getAttribute('data-off-span')).toBeNull();
+    expect(mark!.querySelector('.now-marker-rule')).not.toBeNull();
+    expect(mark!.textContent).toContain('Jan 20');
+    expect(mark!.textContent).not.toContain('Today');
+  });
+
+  it('stands an off-span now-marker past the edge, with the distance', () => {
+    const container = renderFromInput(
+      'gantt\nstart 2024-01-15\nnow-marker 2024-03-01\nTask 10d'
+    );
+    const mark = container.querySelector('g.now-marker');
+    expect(mark!.getAttribute('data-off-span')).toBe('after');
+    expect(mark!.textContent).toMatch(/\d+ (days?|weeks?|months?)/);
+  });
+
+  it('draws no today mark without now-marker', () => {
+    const container = renderFromInput('gantt\nstart 2024-01-15\nTask 10d');
+    expect(container.querySelector('g.now-marker')).toBeNull();
   });
 
   it('renders scale ticks', () => {

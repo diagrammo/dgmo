@@ -5,6 +5,7 @@
 import type { ChartFrame } from '../utils/chart-frame-parse';
 import type { DgmoError } from '../diagnostics';
 import type { TagGroup } from '../utils/tag-groups';
+import type { NowMarker } from '../utils/now-marker';
 
 // ── Duration ────────────────────────────────────────────────
 
@@ -129,7 +130,8 @@ export interface GanttOptions {
   start: string | null; // YYYY[-MM[-DD]] or null for relative timeline
   title: string | null;
   titleLineNumber: number | null;
-  todayMarker: string; // 'off', 'on' = current date, or YYYY-MM-DD
+  /** `now-marker <value>` (#2816), or null when absent: no mark. */
+  nowMarker: NowMarker | null;
   criticalPath: boolean;
   dependencies: boolean;
   sort: 'default' | 'tag';

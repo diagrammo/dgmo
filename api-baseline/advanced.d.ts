@@ -7,8 +7,8 @@ import { MapDataSource } from './block.js';
 export { A as AirportData, B as BoundaryTopology, G as Gazetteer, a as GazetteerEntry, i as MapDirectives, j as MapEdge, k as MapPoi, l as MapRegion, m as MapRoute, n as PoiPos, o as ProjectionFamily, R as RegionName, c as RegionNames, p as ResolvedEdge, q as ResolvedPoi, r as ResolvedRegion, s as ResolvedRoute } from './export-context-DT4AvVZQ.js';
 import { InkPoint } from './index.js';
 export { C as CHART_TYPE_DESCRIPTIONS, M as MapCompletionOptions, d as MapLocationMatch, e as MapPlaceCompletion, f as MapRegionCompletion, R as RenderCategory, T as Theme, l as chartTypeParsers, g as completeMapPlaces, h as completeMapRegions, m as getAllChartTypes, n as getRenderCategory, o as isExtendedChartType, q as knownChartTypeIds, p as palettes, k as parseDgmo, s as searchMapLocations, t as themes, k as validate } from './themes-BOHHSbcB.js';
-import { E as EmphasisDirective, P as ParsedOrg, F as FillMode, R as RaciMarker, a as ParsedRaci, b as RaciVariant, c as RaciTask } from './chart-meta-CxiQJrAy.js';
-export { A as ALL_CHART_TYPES, I as ImportSource, O as OrgNode, d as RaciPhase, e as RaciRoleAssignment, f as ReadFileFn, g as ResolveImportsResult, h as contrastText, i as findOrgNodeIdByName, j as getSeriesColors, k as hexToHSL, l as hexToHSLString, m as hslToHex, n as mix, o as normalizePertSourceForShare, p as parseDgmoChartType, q as parseFirstLine, r as parseOrg, s as parseRaci, t as resolveOrgImports, u as shade, v as shapeFill, w as tint } from './chart-meta-CxiQJrAy.js';
+import { E as EmphasisDirective, P as ParsedOrg, F as FillMode, R as RaciMarker, a as ParsedRaci, b as RaciVariant, c as RaciTask } from './chart-meta-BP3R1VJL.js';
+export { A as ALL_CHART_TYPES, I as ImportSource, O as OrgNode, d as RaciPhase, e as RaciRoleAssignment, f as ReadFileFn, g as ResolveImportsResult, h as contrastText, i as findOrgNodeIdByName, j as getSeriesColors, k as hexToHSL, l as hexToHSLString, m as hslToHex, n as mix, p as parseDgmoChartType, o as parseFirstLine, q as parseOrg, r as parseRaci, s as resolveOrgImports, t as shade, u as shapeFill, v as tint } from './chart-meta-BP3R1VJL.js';
 import { Selection } from 'd3-selection';
 import * as d3Scale from 'd3-scale';
 import { GlyphName } from './index.js';
@@ -94,6 +94,38 @@ interface D3ExportDimensions {
      *  canvas was clamped/floored away from the map's content aspect, so the
      *  off-aspect canvas doesn't re-distort. Ignored by all non-map renderers. */
     preferContain?: boolean;
+}
+
+/** What the value of a `now-marker` line names. */
+type NowMarkerValue = {
+    readonly kind: 'now';
+} | {
+    readonly kind: 'time';
+    readonly hour: number;
+    readonly minute: number;
+} | {
+    readonly kind: 'date';
+    readonly year: number;
+    readonly month: number;
+    readonly day: number;
+} | {
+    readonly kind: 'datetime';
+    readonly year: number;
+    readonly month: number;
+    readonly day: number;
+    readonly hour: number;
+    readonly minute: number;
+};
+/** A parsed `now-marker` line. */
+interface NowMarker {
+    readonly value: NowMarkerValue;
+    /** The value as written (`now`, `2026-12-08`, `14:30`). */
+    readonly raw: string;
+    /** Author caption, or null to caption the tab with the resolved value. */
+    readonly caption: string | null;
+    /** Named palette colour, or null for `palette.destructive`. */
+    readonly color: string | null;
+    readonly lineNumber: number;
 }
 
 type AxisName = 'x' | 'y' | 'y-right';
@@ -335,6 +367,8 @@ interface ParsedTimeline extends ParsedVizBase {
     timelineGroups: TimelineGroup[];
     timelineEras: TimelineEra[];
     timelineMarkers: TimelineMarker[];
+    /** `now-marker <value>` (§2B, #2816), or null when absent. */
+    timelineNowMarker: NowMarker | null;
     timelineTagGroups: TagGroup[];
     timelineSort: TimelineSort | null;
     timelineDefaultSwimlaneTG?: string;
@@ -4496,7 +4530,8 @@ interface GanttOptions {
     start: string | null;
     title: string | null;
     titleLineNumber: number | null;
-    todayMarker: string;
+    /** `now-marker <value>` (#2816), or null when absent: no mark. */
+    nowMarker: NowMarker | null;
     criticalPath: boolean;
     dependencies: boolean;
     sort: 'default' | 'tag';
@@ -5111,8 +5146,8 @@ interface LayoutResult {
 
 interface ParsePertOptions {
     /**
-     * "Today" reference for `start-date now` and `options.today`. Defaults
-     * to `new Date()` at call time; tests inject a fixed date for
+     * "Today" reference for `now` (§2B) and `options.today`. Defaults
+     * to `now()` (utils/now.ts) at call time; tests inject a fixed date for
      * deterministic snapshots and past-row assertions.
      */
     now?: Date;
@@ -6252,38 +6287,6 @@ interface EventLineEra {
     readonly collapsed: boolean;
     readonly lineNumber: number;
 }
-/**
- * A **now marker** (§28.6b) — a "grounded pin" at "today": a palette-red
- * (`palette.destructive`) diamond planted on the spine with a short stem to a
- * labeled tab, slotted into a card-free lane, plus a dotted "today line" that
- * fades out within the leader gap (full-height only on hover, preview).
- * `now` alone is *computed* (resolved to the render-time date);
- * `now <date>` *pins* it to an explicit ISO date (deterministic, snapshot-safe).
- * A trailing named color (`now blue`, `now 2023-06-01 Today blue`) overrides
- * the red, for timelines whose tags already claim it.
- * Only drawn on a to-scale axis (every event dated); ignored under `no-scale`.
- */
-interface EventLineNow {
-    /** True for bare `now` (date resolved at render time); false when pinned. */
-    readonly computed: boolean;
-    /** Pinned ISO date as written, or null when computed. */
-    readonly date: string | null;
-    /** Numeric value for the pinned date (timeline scale), or null when computed. */
-    readonly dateValue: number | null;
-    /**
-     * Author-supplied tab caption, or null to caption the tab with the marker's
-     * own resolved date (the default — a tab reading `now` cannot tell a diagram
-     * redrawn today from one exported two years ago).
-     */
-    readonly label: string | null;
-    /**
-     * Named palette color for the pin, or null for the default `destructive`
-     * red. An escape hatch for a timeline whose own tags already use red, where
-     * the today-line convention would read as just another category.
-     */
-    readonly color: string | null;
-    readonly lineNumber: number;
-}
 interface EventLineOptions {
     /** False when `no-scale` — events are spaced evenly instead of by date. */
     readonly scale: boolean;
@@ -6307,8 +6310,12 @@ interface ParsedEventLine {
     readonly titleLineNumber: number | null;
     readonly events: readonly EventLineEvent[];
     readonly eras: readonly EventLineEra[];
-    /** The `now` marker (§28.6b), or null when the directive is absent. */
-    readonly now: EventLineNow | null;
+    /**
+     * `now-marker <value>` (§2B, #2816) — drawn as a grounded pin: a diamond
+     * on the spine, a stem and a tab. Null when absent. Only drawn on a
+     * to-scale axis; ignored under `no-scale`.
+     */
+    readonly nowMarker: NowMarker | null;
     readonly tagGroups: readonly TagGroup[];
     readonly options: EventLineOptions;
     /** `subtitle`, `source`, `footnote`, `byline` (#1827). */
@@ -6933,6 +6940,12 @@ interface ParsedCalendar {
     readonly days: readonly CalendarDay[];
     /** Events inside the span, in source order. */
     readonly events: readonly CalendarEvent[];
+    /**
+     * `now-marker <value>` (§2B, #2816): a ring on that day, plus a tab where
+     * the layout has room. Null when absent; the calendar draws no today mark
+     * of its own.
+     */
+    readonly nowMarker: NowMarker | null;
     readonly options: Readonly<Record<string, string>>;
     readonly diagnostics: readonly DgmoError[];
     readonly error: string | null;

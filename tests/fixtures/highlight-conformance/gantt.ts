@@ -5,7 +5,7 @@ export const fixture: HighlightFixture = {
   specSection: '13',
   source: `gantt Project
 start 2026-01-01
-today-marker
+now-marker now
 critical-path
 no-dependencies
 sprint-length 2w
@@ -23,7 +23,7 @@ Review the roles list
     { text: 'roles', role: 'default' },
     { text: 'gantt', role: 'chartType' },
     { text: 'start', role: 'keyword' },
-    { text: 'today-marker', role: 'keyword' },
+    { text: 'now-marker', role: 'keyword' },
     { text: 'critical-path', role: 'keyword' },
     { text: 'no-dependencies', role: 'keyword' },
     { text: 'sprint-length', role: 'keyword' },

@@ -381,7 +381,7 @@ export function prescanOptions(
       }
     }
 
-    // Check for boolean with a value (e.g., `today-marker 2026-03-26`) —
+    // Check for boolean with a value (a known boolean followed by a value) —
     // must come before pure key-value check so booleans flag is also set
     if (spaceIdx !== -1 && knownBooleans.has(firstToken)) {
       booleans.add(firstToken);

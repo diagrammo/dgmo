@@ -38,6 +38,10 @@ import { SWIMLANE_DIAGNOSTICS } from './swimlane/diagnostics';
 import { AXIS_DIAGNOSTICS } from './utils/axis-spec';
 import { NUMBER_FORMAT_DX } from './utils/number-format';
 import { TIME_AXIS_MIXED_DX } from './charts-d3/date-axis';
+import {
+  NOW_MARKER_BAD_VALUE_DX,
+  NOW_MARKER_NO_VALUE_DX,
+} from './utils/now-marker';
 import { AXIS_FORMAT_DX } from './utils/axis-format';
 import { RACI_DIAGNOSTICS } from './raci/diagnostics';
 import { SWOT_DIAGNOSTICS } from './swot/diagnostics';
@@ -275,6 +279,10 @@ export const UNIVERSAL_DIAGNOSTICS: DiagnosticSpec[] = [
 
   // ── Time x-axis (#2208) ──
   TIME_AXIS_MIXED_DX,
+
+  // ── `now-marker` on gantt, timeline, event-line, calendar (#2816) ──
+  NOW_MARKER_NO_VALUE_DX,
+  NOW_MARKER_BAD_VALUE_DX,
 
   // ── Heatmap colour scale (#1837) ──
   HEATMAP_SCALE_DX,

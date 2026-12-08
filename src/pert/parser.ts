@@ -19,7 +19,13 @@ import {
 import type { ChartFrame } from '../utils/chart-frame-parse';
 import { PERT_DX } from './diagnostics';
 import { parseDuration } from '../utils/duration';
-import { parseDateToken, toInternal, type DateOrder } from '../utils/date';
+import {
+  isNowWord,
+  parseDateToken,
+  toInternal,
+  type DateOrder,
+} from '../utils/date';
+import { now as currentMs } from '../utils/now';
 import {
   extractColor,
   measureIndent,
@@ -555,8 +561,8 @@ function parsePipeMetadata(
 
 export interface ParsePertOptions {
   /**
-   * "Today" reference for `start-date now` and `options.today`. Defaults
-   * to `new Date()` at call time; tests inject a fixed date for
+   * "Today" reference for `now` (§2B) and `options.today`. Defaults
+   * to `now()` (utils/now.ts) at call time; tests inject a fixed date for
    * deterministic snapshots and past-row assertions.
    */
   now?: Date;
@@ -579,7 +585,8 @@ function prescanPertYear(lines: string[], order: DateOrder): number | null {
       .match(/^(?:start-date|end-date|sprint-start)\s+(.+)$/i);
     if (!m) continue;
     const res = parseDateToken(m[1]!.trim(), { dateOrder: order });
-    if (res?.token.year != null) return res.token.sign * res.token.year;
+    if (res?.token.year != null && !res.token.isNow)
+      return res.token.sign * res.token.year;
   }
   return null;
 }
@@ -599,12 +606,11 @@ export function parsePert(
     diagnostics.push(makeDgmoError(line, msg, 'warning', code));
   };
 
-  // Parse-time "today" — single capture, used both for `start-date now`
-  // resolution AND surfaced to the analyzer via `options.today`. Baking
-  // at parse time matches the spec: shared share-links land on the
-  // recipient's render path with a frozen `today`, and `(as of …)`
-  // suffixes reflect the author's clock.
-  const today = formatLocalISODate(parseOpts.now ?? new Date());
+  // "Today" — one capture per parse, used for `start-date now`,
+  // `end-date now` and `sprint-start now` (§2B) and surfaced to the analyzer
+  // via `options.today`. Every draw parses again, so `now` is read on every
+  // draw and never frozen; write the date to fix one (#2816).
+  const today = formatLocalISODate(parseOpts.now ?? new Date(currentMs()));
 
   // ── Universal date handling (§ BL-121) ────────────────────
   // Pre-scan for the date directives so they govern the anchors regardless of
@@ -1535,6 +1541,11 @@ function applyDirective(
       return;
     }
     case 'sprint-start': {
+      // `now` (§2B) is today, from the same capture as `start-date now`.
+      if (isNowWord(value)) {
+        options.sprintStart = options.today;
+        return;
+      }
       // Liberal input → canonical ISO day (§ BL-121).
       const res = parseDateToken(value.trim(), { dateOrder: dateCfg.order });
       const yr = res?.token.year ?? dateCfg.baseYear ?? dateCfg.currentYear;
@@ -1697,15 +1708,13 @@ function applyAnchorDirective(
     return;
   }
 
-  // `now` token — only valid for start-date.
-  if (trimmed.toLowerCase() === 'now') {
-    if (key === 'end-date') {
-      diagnostics.push(emit(PERT_DX.END_DATE_NOW, lineNumber));
-      return;
-    }
-    // Resolve `now` from the parse-time today snapshot stored on
-    // `options.today` (single source — see parsePert entry).
-    options.anchor = { kind: 'forward', date: options.today };
+  // `now` (§2B): today, read on every parse. On `end-date` it is a schedule
+  // that must finish today.
+  if (isNowWord(trimmed)) {
+    options.anchor =
+      key === 'start-date'
+        ? { kind: 'forward', date: options.today }
+        : { kind: 'backward', date: options.today };
     return;
   }
 

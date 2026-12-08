@@ -1224,7 +1224,7 @@ tag Kind as k
 
   describe('now marker (§28.7)', () => {
     const NOW_SRC = `event-line Roadmap
-now 2022-01-01
+now-marker 2022-01-01
 
 2020-01-01 A
 2024-01-01 B`;
@@ -1249,7 +1249,7 @@ now 2022-01-01
       const red = parseEventLine(NOW_SRC, nordLight);
       const blue = parseEventLine(
         `event-line Roadmap
-now 2022-01-01 blue
+now-marker 2022-01-01 blue
 
 2020-01-01 A
 2024-01-01 B`,
@@ -1277,7 +1277,7 @@ now 2022-01-01 blue
     it('draws an off-edge `now` as a normal pin behind an axis break (#2229)', () => {
       const parsed = parseEventLine(
         `event-line R
-now 2019-06-01
+now-marker 2019-06-01
 
 2020-01-01 A
 2024-01-01 B`,
@@ -1300,7 +1300,7 @@ now 2019-06-01
     it('captions a computed `now` with the date it resolved to', () => {
       const parsed = parseEventLine(
         `event-line R
-now
+now-marker now
 
 2020 A
 2024 B`,
@@ -1322,10 +1322,10 @@ now
       );
     });
 
-    it('captions to the grain of the pinned date, like the event cards do', () => {
+    it('captions the pinned day as the event cards format dates', () => {
       const parsed = parseEventLine(
         `event-line R
-now 2022
+now-marker 2022-01-01
 
 2020 A
 2024 B`,
@@ -1334,14 +1334,14 @@ now 2022
       const container = mount(900, 400);
       renderEventLine(container, parsed, nordLight, false);
       expect(container.querySelector('.evt-now text')!.textContent).toBe(
-        '2022'
+        'Jan 1, 2022'
       );
     });
 
     it('honors a custom tab label', () => {
       const parsed = parseEventLine(
         `event-line R
-now 2022 Today
+now-marker 2022-01-01 Today
 
 2020 A
 2024 B`,
@@ -1358,7 +1358,7 @@ now 2022 Today
       const outline = parseEventLine(
         `event-line R
 fill-outline
-now 2022
+now-marker 2022-01-01
 
 2020 A
 2024 B`,
@@ -1367,7 +1367,7 @@ now 2022
       const solid = parseEventLine(
         `event-line R
 fill-solid
-now 2022
+now-marker 2022-01-01
 
 2020 A
 2024 B`,
@@ -1396,7 +1396,7 @@ now 2022
       const parsed = parseEventLine(
         `event-line R
 side above
-now 2024-06
+now-marker 2024-06-01
 
 2024-01 Alpha
   Body.
@@ -1464,7 +1464,7 @@ now 2024-06
     it('resolves a computed `now` against the injected clock', () => {
       const parsed = parseEventLine(
         `event-line R
-now
+now-marker now
 
 2020-01-01 A
 2024-01-01 B`,
@@ -1495,7 +1495,7 @@ now
     it('rides onto the open-horizon tail when `now` is past the last dated event', () => {
       const parsed = parseEventLine(
         `event-line R
-now 2025-06
+now-marker 2025-06-01
 
 2023 Shipped A
 2024 Shipped B
@@ -1523,7 +1523,7 @@ TBD Planned C`,
       const parsed = parseEventLine(
         `event-line R
 no-scale
-now 2022
+now-marker 2022-01-01
 
 2020 A
 2024 B`,

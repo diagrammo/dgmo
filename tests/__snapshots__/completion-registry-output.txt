@@ -387,6 +387,7 @@ timeline	no-legend	{"description":"Hide the legend"}
 timeline	year	{"description":"Base year for bare month-day dates (e.g. `year 2026`); makes the diagram reproducible"}
 timeline	date-order	{"description":"How numeric slash/dash dates read: mdy (US, default) or dmy (day-first)","values":["mdy","dmy"]}
 timeline	no-current-year	{"description":"Treat a fully-bare date (no year anywhere) as an error instead of assuming the current year"}
+timeline	now-marker	{"description":"Mark a moment: now-marker now | <date> | <time> [caption] [color] (red by default)"}
 timeline	active-tag	{"description":"Active tag group name"}
 timeline	fill-solid	{"description":"Render shapes with full intent color instead of the default 25% tint"}
 timeline	fill-outline	{"description":"No fill — theme-background shapes with the color carried by the outline"}
@@ -411,7 +412,7 @@ event-line	direction-lr	{"description":"Horizontal spine (the only mode; accepte
 event-line	side	{"description":"Card placement: side above | below (default alternate)"}
 event-line	no-box	{"description":"Card-less label/rule/description style (slides)"}
 event-line	no-legend	{"description":"Hide the tag legend"}
-event-line	now	{"description":"Pin on the spine, captioned with its date — today (bare) or a pinned date (now 2026-07-20); a trailing color recolors it (now blue)"}
+event-line	now-marker	{"description":"Mark a moment: now-marker now | <date> | <time> [caption] [color] (red by default)"}
 event-line	TBD	{"description":"Date prefix for a not-yet-scheduled future event (e.g. \"TBD Console Port\")"}
 event-line	active-tag	{"description":"Active tag group name"}
 event-line	fill-solid	{"description":"Render shapes with full intent color instead of the default 25% tint"}
@@ -653,6 +654,7 @@ calendar	footer-align	{"description":"Put the footnote left, center or right","v
 calendar	legend-box	{"description":"Draw a thin box round the exported legend"}
 calendar	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
 calendar	no-legend	{"description":"Hide the legend above the grid"}
+calendar	now-marker	{"description":"Mark a moment: now-marker now | <date> | <time> [caption] [color] (red by default)"}
 calendar	active-tag	{"description":"The legend pill open first: a group name, or none"}
 calendar	year	{"description":"Draw this whole year; also the year of bare MM-DD dates (e.g. `year 2026`)"}
 calendar	unit	{"description":"What a bare number counts, singular (e.g. `unit commit`)"}
@@ -857,7 +859,7 @@ gantt	year	{"description":"Base year for bare month-day dates (e.g. `year 2026`)
 gantt	date-order	{"description":"How numeric slash/dash dates read: mdy (US, default) or dmy (day-first)","values":["mdy","dmy"]}
 gantt	no-current-year	{"description":"Treat a fully-bare date (no year anywhere) as an error instead of assuming the current year"}
 gantt	start-date	{"description":"Project start date (ISO, 7/4, or Jul 4)"}
-gantt	today-marker	{"description":"Today marker (bare = on, or a date)"}
+gantt	now-marker	{"description":"Mark a moment: now-marker now | <date> | <time> [caption] [color] (red by default)"}
 gantt	sort	{"description":"Sort order","values":["time","group","tag"]}
 gantt	critical-path	{"description":"Show critical path"}
 gantt	no-dependencies	{"description":"Hide dependency arrows"}

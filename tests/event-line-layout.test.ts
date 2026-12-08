@@ -300,7 +300,7 @@ side above
 
   it('pins `now` at its interpolated x with a tab clear of every card', () => {
     const l = layout(`event-line T
-now 2021-01-01
+now-marker 2021-01-01
 
 2020-01-01 a
 2022-01-01 b`);
@@ -324,21 +324,23 @@ now 2021-01-01
 
   it('reads a computed `now` from the injected clock, and drops it off-scale', () => {
     const src = `event-line T
-now
+now-marker now
 
 2020-01-01 a
 2022-01-01 b`;
     const l = layout(src, 1200, 600, new Date(2021, 0, 1));
     expect(l.now!.label).toBe('Jan 1, 2021');
     expect(l.now!.x).toBe((l.placed[0]!.x + l.placed[1]!.x) / 2);
-    const offScale = layout(src.replace('now\n', 'no-scale\nnow 2021-01-01\n'));
+    const offScale = layout(
+      src.replace('now-marker now\n', 'no-scale\nnow-marker 2021-01-01\n')
+    );
     expect(offScale.now).toBeNull();
   });
 
   it('stands an early `now` in a lead before the first event, behind a break (#2229)', () => {
     const l = layout(
       `event-line T
-now
+now-marker now
 
 2026-12-09 a
 2027-01-01 b`,
@@ -363,7 +365,7 @@ now
   it('stands a late `now` past the last event, in coarser units', () => {
     const l = layout(
       `event-line T
-now 2022-09-01
+now-marker 2022-09-01
 
 2020-01-01 a
 2022-01-01 b`
@@ -377,19 +379,19 @@ now 2022-09-01
     expect(l.now!.gapLabel).toBe('8 months');
     const years = layout(
       `event-line T
-now 2030
+now-marker 2030-01-01
 
 2020 a
 2022 b`
     );
-    expect(years.now!.label).toBe('2030');
+    expect(years.now!.label).toBe('Jan 1, 2030');
     expect(years.now!.gapLabel).toBe('8 years');
   });
 
   it('keeps an explicit caption and the year when no nearby card shows it', () => {
     const l = layout(
       `event-line T
-now 2019-12-31 Today
+now-marker 2019-12-31 Today
 
 2020-01-01 a
 2022-01-01 b`
@@ -398,7 +400,7 @@ now 2019-12-31 Today
     expect(l.now!.gapLabel).toBe('1 day');
     const inRange = layout(
       `event-line T
-now 2021-01-01
+now-marker 2021-01-01
 
 2020-01-01 a
 2022-01-01 b`
@@ -411,7 +413,7 @@ now 2021-01-01
   it('rides a late `now` onto a trailing-TBD tail instead of marking it off the edge', () => {
     const l = layout(
       `event-line T
-now 2030-01-01
+now-marker 2030-01-01
 
 2020-01-01 a
 2022-01-01 b
@@ -424,7 +426,7 @@ TBD c`
     // `now` falls on event a's date, so a's card shares the pin's x-span: the
     // spine-adjacent slot sits inside the leader gap and must stay clear.
     const l = layout(`event-line T
-now 2020-01-01
+now-marker 2020-01-01
 
 2020-01-01 a
 2022-01-01 b`);

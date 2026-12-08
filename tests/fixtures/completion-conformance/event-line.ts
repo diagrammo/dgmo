@@ -18,7 +18,7 @@ export const fixture: ConformanceFixture = {
     'side',
     'no-box',
     'no-legend',
-    'now',
+    'now-marker',
     // §28.3: the `TBD` date prefix.
     'TBD',
     // §1.9: restates the only supported direction.

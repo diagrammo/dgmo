@@ -577,7 +577,6 @@ export { parsePert, looksLikePert, extractPertSymbols } from './pert/parser';
 export { analyzePert } from './pert/analyzer';
 export { layoutPert, relayoutPert } from './pert/layout';
 export type { LayoutOverrides as PertLayoutOverrides } from './pert/internal';
-export { normalizePertSourceForShare } from './pert/share-normalize';
 export { collapsedPertGroupIdsFromSource } from './pert/export';
 
 // Monte Carlo simulator surface (formerly the `/pert` subpath, now folded

@@ -7,6 +7,7 @@
 // narrow shapes follow as the module split lands.
 // ============================================================
 
+import type { NowMarker } from '../utils/now-marker';
 import type { DgmoError } from '../diagnostics';
 import type { ChartFrame } from '../utils/chart-frame-parse';
 import type { EmphasisDirective } from '../utils/emphasis';
@@ -200,6 +201,8 @@ export interface ParsedTimeline extends ParsedVizBase {
   timelineGroups: TimelineGroup[];
   timelineEras: TimelineEra[];
   timelineMarkers: TimelineMarker[];
+  /** `now-marker <value>` (§2B, #2816), or null when absent. */
+  timelineNowMarker: NowMarker | null;
   timelineTagGroups: TagGroup[];
   timelineSort: TimelineSort | null;
   timelineDefaultSwimlaneTG?: string;
@@ -294,6 +297,8 @@ export interface ParsedVizFull extends ParsedVizBase {
   timelineGroups: TimelineGroup[];
   timelineEras: TimelineEra[];
   timelineMarkers: TimelineMarker[];
+  /** `now-marker <value>` (§2B, #2816), or null when absent. */
+  timelineNowMarker: NowMarker | null;
   timelineTagGroups: TagGroup[];
   timelineSort: TimelineSort | null;
   timelineDefaultSwimlaneTG?: string;

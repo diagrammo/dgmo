@@ -277,10 +277,12 @@ export const DIRECTIVES_REGISTRY: readonly RegistryEntry[] = [
     chartTypes: ['gantt'],
   },
   {
-    token: 'today-marker',
+    // The you-are-here mark (#2816), shared with timeline, event-line and
+    // calendar. Always takes a value: `now-marker now`.
+    token: 'now-marker',
     category: 'directive',
-    gantt: ['option', 'boolean'],
-    chartTypes: ['gantt'],
+    gantt: ['option'],
+    chartTypes: ['calendar', 'event-line', 'gantt', 'timeline'],
   },
   {
     token: 'critical-path',
@@ -1200,7 +1202,7 @@ export const DIRECTIVES_REGISTRY: readonly RegistryEntry[] = [
   // text and demotes them, so they highlight only as line leaders.
   { token: 'thermometer', category: 'directive', chartTypes: ['goal'] },
   { token: 'gauge', category: 'directive', chartTypes: ['goal'] },
-  { token: 'now', category: 'directive', chartTypes: ['event-line', 'pert'] },
+  { token: 'now', category: 'directive', chartTypes: ['pert'] },
   { token: 'actual', category: 'directive', chartTypes: ['goal'] },
   { token: 'bands', category: 'directive', chartTypes: ['goal'] },
   { token: 'no-ribbon', category: 'directive', chartTypes: ['goal'] },

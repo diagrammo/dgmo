@@ -536,13 +536,30 @@ describe('calendar layout month — hover and keyboard (#1876)', () => {
     expect(tip(c).textContent).toContain('Easter break');
   });
 
-  it('rings today in the app only', () => {
+  it('draws no today ring of its own', () => {
     setPinnedNow(Date.UTC(2027, 0, 12, 12));
-    const live = draw(JAN);
-    const ring = live.querySelector('.calendar-today')!;
-    expect(ring).not.toBeNull();
-    expect(ring.getAttribute('stroke')).toBe(palette.primary);
-    expect(draw(JAN, true).querySelector('.calendar-today')).toBeNull();
+    expect(draw(JAN).querySelector('.calendar-today')).toBeNull();
+    expect(draw(JAN).querySelector('.now-marker')).toBeNull();
+  });
+
+  it('rings the now-marker day, in exports too (#2816)', () => {
+    setPinnedNow(Date.UTC(2027, 0, 12, 12));
+    const src = JAN.replace(/\n/, '\nnow-marker now\n');
+    for (const exp of [false, true]) {
+      const mark = draw(src, exp).querySelector('g.now-marker')!;
+      expect(mark).not.toBeNull();
+      expect(mark.getAttribute('data-now-marker')).toBe('2027-01-12');
+      expect(
+        mark.querySelector('.now-marker-ring')!.getAttribute('stroke')
+      ).toBe(palette.destructive);
+    }
+  });
+
+  it('puts an off-span now-marker past the edge with the distance', () => {
+    const src = JAN.replace(/\n/, '\nnow-marker 2027-03-01\n');
+    const mark = draw(src).querySelector('g.now-marker')!;
+    expect(mark.getAttribute('data-off-span')).toBe('after');
+    expect(mark.textContent).toMatch(/\d+ (days?|weeks?|months?)/);
   });
 });
 
@@ -559,7 +576,7 @@ describe('calendar layout month — notes and export', () => {
     expect(noteHtml('[x](javascript:alert(1))')).toBe('x');
   });
 
-  it('exports with no tooltip, no today ring and no <title>', async () => {
+  it('exports with no tooltip, no automatic today ring and no <title>', async () => {
     setPinnedNow(Date.UTC(2027, 0, 12, 12));
     const svg = await renderForExport(JAN, 'light');
     expect(svg).toContain('calendar-event');

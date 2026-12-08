@@ -65,6 +65,9 @@ import {
 } from '../utils/tag-groups';
 import { dayNumber, dayToIso, daysInMonth, parts, rollingDay } from './dates';
 import { CALENDAR_DX } from './diagnostics';
+import { isNowWord } from '../utils/date';
+import { now as currentMs } from '../utils/now';
+import { parseNowMarker } from '../utils/now-marker';
 
 /** The longest span a calendar draws, in years; a longer one is clamped. */
 export const CALENDAR_MAX_SPAN_YEARS = 10;
@@ -102,6 +105,7 @@ const OPTION_WORDS = [
   'months-per-row',
   'empty',
   'active-tag',
+  'now-marker',
   'fill-tint',
   'fill-solid',
   'fill-outline',
@@ -145,7 +149,15 @@ type DateRead =
   | { kind: 'outside-month'; max: number };
 
 function isDateToken(token: string): boolean {
-  return FULL_DATE_RE.test(token) || SHORT_DATE_RE.test(token);
+  return (
+    FULL_DATE_RE.test(token) || SHORT_DATE_RE.test(token) || isNowWord(token)
+  );
+}
+
+/** Today as a day number, from the pinnable clock: what `now` means (§2B). */
+function todayDay(): DayNumber {
+  const d = new Date(currentMs());
+  return dayNumber(d.getFullYear(), d.getMonth() + 1, d.getDate())!;
 }
 
 /** True when `a` and `b` differ by one insert, delete, change, or swap of
@@ -207,6 +219,7 @@ function parseCalendarRaw(content: string): ParsedCalendar {
     groups: [],
     days: [],
     events: [],
+    nowMarker: null,
     options,
     diagnostics: [],
     error: null,
@@ -492,6 +505,13 @@ function parseCalendarRaw(content: string): ParsedCalendar {
         });
       continue;
     }
+    if (keyword === 'now-marker') {
+      result.nowMarker =
+        parseNowMarker(rest, lineNumber, diagnostics, {
+          year: result.year ?? null,
+        }) ?? result.nowMarker;
+      continue;
+    }
     if (keyword === 'active-tag') {
       if (rest) {
         options['active-tag'] = rest;
@@ -590,6 +610,7 @@ function parseCalendarRaw(content: string): ParsedCalendar {
     end = dayNumber(result.year, 12, 31);
   }
   const readSpanDate = (token: string): DateRead => {
+    if (isNowWord(token)) return { kind: 'ok', day: todayDay() };
     const full = FULL_DATE_RE.exec(token);
     if (full) {
       const day = dayNumber(+full[1]!, +full[2]!, +full[3]!);
@@ -674,6 +695,7 @@ function parseCalendarRaw(content: string): ParsedCalendar {
     month: MonthHeader | null,
     after: DayNumber | null
   ): DateRead => {
+    if (isNowWord(token)) return { kind: 'ok', day: todayDay() };
     const full = FULL_DATE_RE.exec(token);
     if (full) {
       const day = dayNumber(+full[1]!, +full[2]!, +full[3]!);

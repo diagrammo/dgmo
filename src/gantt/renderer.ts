@@ -77,6 +77,13 @@ import {
 import type { PaletteColors } from '../palettes';
 import type { D3ExportDimensions } from '../utils/d3-types';
 import { fnv1a } from '../utils/root-a11y';
+import {
+  drawAxisNowMarker,
+  nowMarkerColor,
+  nowMarkerLabel,
+  NOW_TAB_H,
+  resolveNowMarker,
+} from '../utils/now-marker';
 import type {
   ResolvedSchedule,
   ResolvedTask,
@@ -524,21 +531,13 @@ function drawGantt(
     resolved.options.dependencies &&
     resolved.tasks.some((t) => t.task.dependencies.length > 0);
 
-  // Resolve today-marker date early so we can decide whether to reserve a row.
+  // Resolve the now-marker (#2816) early so its header row can be reserved.
   // Each label-bearing element gets its own horizontal row, reserved only when
   // present in the DGMO. Stack (top → bottom): title, legend, eras, markers,
-  // today, dates. Within-row collisions (long labels on adjacent items) are a
-  // separate concern.
-  let resolvedTodayDate: Date | null = null;
-  if (resolved.options.todayMarker !== 'off') {
-    const d =
-      resolved.options.todayMarker === 'on'
-        ? new Date()
-        : new Date(resolved.options.todayMarker + 'T00:00:00');
-    if (d >= resolved.startDate && d <= resolved.endDate) {
-      resolvedTodayDate = d;
-    }
-  }
+  // now-marker, dates. Within-row collisions (long labels on adjacent items)
+  // are a separate concern. Off the span the mark still draws, at the edge.
+  const nowMark = resolved.options.nowMarker;
+  const nowResolved = nowMark ? resolveNowMarker(nowMark) : null;
 
   // Vertical layout — matches timeline pattern (d3.ts:3649-3655)
   const title = resolved.options.title;
@@ -546,7 +545,8 @@ function drawGantt(
   const HEADER_ROW_H = 18; // height per reserved label row
   const eraReserve = resolved.eras.length > 0 ? HEADER_ROW_H : 0;
   const markerReserve = resolved.markers.length > 0 ? HEADER_ROW_H : 0;
-  const todayReserve = resolvedTodayDate ? HEADER_ROW_H : 0;
+  // The tab is drawn at full size, so its row is reserved at full size.
+  const todayReserve = nowResolved ? NOW_TAB_H + 2 : 0;
   // The topmost ink starts this far under the top of the reserve: the date
   // labels' 2; a header label row (era, marker, today) is centred on its row
   // and its 10 px text rises above that centre by its size, so it starts
@@ -654,7 +654,7 @@ function drawGantt(
   });
   const sEraReserve = ctx.structural(eraReserve);
   const sMarkerReserve = ctx.structural(markerReserve);
-  const sTodayReserve = ctx.structural(todayReserve);
+  const sTodayReserve = todayReserve;
   const sFont10 = ctx.text(10);
   const sFont11 = ctx.text(11);
 
@@ -668,7 +668,7 @@ function drawGantt(
     sSprintLabelReserve;
 
   const sTodayLabelY = sTodayReserve
-    ? -(sTopDateLabelReserve + sHeaderRowH / 2)
+    ? -(sTopDateLabelReserve + sTodayReserve / 2)
     : 0;
   const sMarkerLabelY = sMarkerReserve
     ? -(sTopDateLabelReserve + sTodayReserve + sHeaderRowH / 2)
@@ -864,43 +864,37 @@ function drawGantt(
   );
   renderSprintBands(g, svg, resolved, xScale, sInnerHeight, palette);
 
-  // ── Today marker (line rendered before rows so it paints behind task bars) ──
+  // ── Now-marker (#2816): rule drawn before rows so it paints behind bars ──
 
-  const todayDate: Date | null = resolvedTodayDate;
   let todayX = -1;
-  const todayColor = palette.accent || '#e74c3c';
-  const todayMarkerLineNum = resolved.options.optionLineNumbers['today-marker'];
-  if (todayDate) {
-    todayX = xScale(dateToFractionalYear(todayDate));
-    if (todayX >= 0 && todayX <= innerWidth) {
-      const todayLine = g
-        .append('line')
-        .attr('class', 'gantt-today')
-        .attr('x1', todayX)
-        .attr('y1', 0)
-        .attr('x2', todayX)
-        .attr('y2', sInnerHeight + 10)
-        .attr('stroke', todayColor)
-        .attr('stroke-width', 2)
-        .attr('stroke-dasharray', EDGE_DASH)
-        .attr('opacity', 0.7)
-        .attr('pointer-events', 'none');
-      if (todayMarkerLineNum)
-        todayLine.attr('data-line-number', String(todayMarkerLineNum));
-
-      const todayLabel = g
-        .append('text')
-        .attr('class', 'gantt-today')
-        .attr('x', todayX)
-        .attr('y', sTodayLabelY)
-        .attr('text-anchor', 'middle')
-        .attr('font-size', sFont10)
-        .attr('fill', todayColor)
-        .attr('opacity', 0.7)
-        .attr('pointer-events', 'none')
-        .text('Today');
-      if (todayMarkerLineNum)
-        todayLabel.attr('data-line-number', String(todayMarkerLineNum));
+  let todayDate: Date | null = null;
+  const todayColor = nowMark
+    ? nowMarkerColor(nowMark, palette)
+    : palette.destructive;
+  if (nowMark && nowResolved) {
+    const spansYears =
+      resolved.startDate.getFullYear() !== resolved.endDate.getFullYear();
+    const x = drawAxisNowMarker(g, {
+      at: nowResolved.at,
+      hasTime: nowResolved.hasTime,
+      label: nowMarkerLabel(nowMark, nowResolved, { showYear: spansYears }),
+      color: todayColor,
+      spanStart: resolved.startDate,
+      spanEnd: resolved.endDate,
+      posOf: (d) => xScale(dateToFractionalYear(d)),
+      lo: 0,
+      hi: innerWidth,
+      tabCross: sTodayLabelY,
+      ruleFrom: 0,
+      ruleTo: sInnerHeight + 10,
+      palette,
+      isDark,
+      lineNumber: nowMark.lineNumber,
+      className: 'gantt-today',
+    });
+    if (x != null) {
+      todayX = x;
+      todayDate = nowResolved.at;
     }
   }
 

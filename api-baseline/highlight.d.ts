@@ -39,7 +39,8 @@ interface ColorDirectiveRule {
     readonly max: number;
     /**
      * True when the directive's label is optional, so a color needs nothing in
-     * front of it — `now blue` and `now 2026-01-01 blue` both color the pin.
+     * front of it — `now-marker now blue` colors the mark, and the value
+     * (`now`, a date or a time) does not count as a label.
      *
      * Everywhere else a lone trailing token IS the label: `lane gray` names a
      * lane "gray", `persona green` a persona "green". A color peels only when a

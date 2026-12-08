@@ -495,7 +495,8 @@ describe('COMPLETION_REGISTRY', () => {
     expect(ganttSpec.directives['start-date']).toBeDefined();
     // Legacy `start` still parses but is no longer offered (decision #48).
     expect(ganttSpec.directives.start).toBeUndefined();
-    expect(ganttSpec.directives['today-marker']).toBeDefined();
+    expect(ganttSpec.directives['now-marker']).toBeDefined();
+    expect(ganttSpec.directives['today-marker']).toBeUndefined();
     expect(ganttSpec.directives['critical-path']).toBeDefined();
 
     // Verify the language reference mentions these directives

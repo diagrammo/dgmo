@@ -37,16 +37,6 @@ export const PERT_DX = {
     hint: 'Pick a single anchor: either `start-date` (forward) or `end-date` (backward).',
     example: 'pert\nstart-date 2026-06-01\nend-date 2026-09-15\nA 1 2 3\n',
   },
-  END_DATE_NOW: {
-    code: 'E_PERT_END_DATE_NOW',
-    severity: 'error', // Runtime: error() @ parser.ts ~1530
-    chartType: 'pert',
-    title: '`end-date now` not allowed',
-    message:
-      '`end-date` requires an explicit YYYY-MM-DD; `now` is only valid for `start-date`.',
-    hint: 'Give `end-date` a literal date, or use `start-date now` if you want today.',
-    example: 'pert\nend-date now\nA 1 2 3\n',
-  },
   INVALID_DATE: {
     code: 'E_PERT_INVALID_DATE',
     severity: 'error', // Runtime: error() @ parser.ts ~1519 and ~1545
