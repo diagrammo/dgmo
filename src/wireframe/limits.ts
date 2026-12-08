@@ -34,10 +34,15 @@ export function tableShape(el: TableFields): { rows: number; cols: number } {
   return { rows, cols };
 }
 
-/** Cells one table element draws: its rows times its columns. */
+/**
+ * Cells one table element draws: its rows times its columns. A table with no
+ * rows still draws its header row, one element per column, so it counts as
+ * one row — otherwise a header-only table would draw any number of header
+ * cells and count none.
+ */
 export function tableCellCount(el: TableFields): number {
   const { rows, cols } = tableShape(el);
-  return rows * cols;
+  return Math.max(rows, 1) * cols;
 }
 
 function* walk(

@@ -43,6 +43,13 @@ describe('wireframe table cell limit (#2792)', () => {
       'a header row over data rows',
       `wireframe\ntable\n${headerRow(60)}\n${Array.from({ length: 50 }, () => '  a, b').join('\n')}`,
     ],
+    // A header row with no data rows still draws one cell per column.
+    ['a header-only table', `wireframe\ntable\n${headerRow(3000)}`],
+    // Header-only tables add up: 6 tables of 500 header cells each.
+    [
+      'many small header-only tables',
+      `wireframe\nmain\n${Array.from({ length: 6 }, () => `  table\n  ${headerRow(500)}`).join('\n')}`,
+    ],
     // Every table counts: two tables of 1500 cells each.
     ['two tables together', 'wireframe\nmain\n  table 50x30\n  table 50x30'],
     ['a table in a modal', 'wireframe\nmodal Big\n  table 60x50'],
@@ -74,6 +81,10 @@ describe('wireframe table cell limit (#2792)', () => {
       'wireframe\ntable\n  Name, Email, Role\n  John, john@, Admin\n  Sally, sally@, Editor',
     ],
     ['an empty table', 'wireframe\ntable'],
+    [
+      'a header-only table at the limit',
+      `wireframe\ntable\n${headerRow(2500)}`,
+    ],
   ])('accepts %s', (_name, src) => {
     expect(errs(src)).toHaveLength(0);
     expect(parseWireframe(src).error).toBeNull();
