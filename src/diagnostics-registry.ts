@@ -57,6 +57,7 @@ import { NOTE_TICK_DIAGNOSTICS } from './annotations/note-ticks';
 import { HEATMAP_DIAGNOSTICS } from './charts-d3/heatmap-limits';
 import { CYCLE_DIAGNOSTICS } from './cycle/limits';
 import { GANTT_DIAGNOSTICS } from './gantt/limits';
+import { WIREFRAME_DIAGNOSTICS } from './wireframe/limits';
 import { INFRA_DIAGNOSTICS } from './infra/limits';
 import { JOURNEY_DIAGNOSTICS } from './journey-map/limits';
 import { MINDMAP_DIAGNOSTICS } from './mindmap/limits';
@@ -314,6 +315,7 @@ const REGISTRY: DiagnosticSpec[] = [
   ...HEATMAP_DIAGNOSTICS,
   ...CYCLE_DIAGNOSTICS,
   ...GANTT_DIAGNOSTICS,
+  ...WIREFRAME_DIAGNOSTICS,
   ...INFRA_DIAGNOSTICS,
   ...JOURNEY_DIAGNOSTICS,
   ...MINDMAP_DIAGNOSTICS,

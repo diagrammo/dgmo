@@ -4490,6 +4490,8 @@ table 5x4
   Name, Email, Role, Status
 ```
 
+A wireframe draws at most 2500 table cells, counted across all its tables (rows times columns; a header row sets the column count). Past that the diagram is refused with `E_WIREFRAME_TABLE_TOO_LARGE`: a mockup shows a few sample rows, not the whole data set.
+
 ### Layout Model
 
 - Desktop: 1200px wide, top-level regions arrange horizontally

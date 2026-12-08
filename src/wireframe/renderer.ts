@@ -14,6 +14,7 @@ import {
 } from '../utils/title-constants';
 import { measureText } from '../utils/text-measure';
 import type { WireframeElement, ParsedWireframe } from './types';
+import { tableCellOverflow, tableShape } from './limits';
 import type { WireframeLayout, WireframeLayoutNode } from './layout';
 import { ScaleContext } from '../utils/scaling';
 import { growChartFrame } from '../utils/chart-frame';
@@ -103,6 +104,10 @@ export function renderWireframe(
   const effectiveExportDims = opts.exportDims ?? exportDims;
   const effectiveTheme = opts.theme ?? theme;
   d3Selection.select(container).selectAll(':not([data-d3-tooltip])').remove();
+  // The parser already refuses this with E_WIREFRAME_TABLE_TOO_LARGE; a caller
+  // that draws regardless still gets nothing rather than one element per
+  // cell (#2792).
+  if (tableCellOverflow(parsed)) return;
 
   const isExport = !!effectiveExportDims;
   const width = effectiveExportDims?.width ?? container.clientWidth;
@@ -810,9 +815,8 @@ function renderTable(
   const headers = el.tableHeaders ?? [];
   const data = el.tableData ?? [];
   const isSkeleton = el.tableRows !== undefined && el.tableCols !== undefined;
-
-  // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- a 0-column skeleton (`table 3x0`) also falls back to 3 columns
-  const cols = headers.length || el.tableCols || 3;
+  // The shape the cell limit counts (#2792) — one source for both.
+  const { rows: rowCount, cols } = tableShape(el);
   const colW = node.width / cols;
   const headerH = 32;
   const rowH = 28;
@@ -856,7 +860,6 @@ function renderTable(
     .attr('stroke', palette.border);
 
   // Data rows or skeleton rows
-  const rowCount = isSkeleton ? el.tableRows || 3 : data.length;
   for (let r = 0; r < rowCount; r++) {
     const ry = headerH + r * rowH;
 

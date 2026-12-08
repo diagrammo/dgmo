@@ -8,7 +8,8 @@ import {
   parseChartFrameLine,
   takeFootnoteBlock,
 } from '../utils/chart-frame-parse';
-import { formatDgmoError, makeDgmoError } from '../diagnostics';
+import { emit, formatDgmoError, makeDgmoError } from '../diagnostics';
+import { tableCellOverflow, WIREFRAME_DX } from './limits';
 import type { Writable } from '../utils/brand';
 import { isTagBlockHeading } from '../utils/tag-groups';
 import {
@@ -997,6 +998,17 @@ export function parseWireframe(content: string): ParsedWireframe {
         popped.node.type = 'group';
       }
     }
+  }
+
+  // A table draws one element per cell; refuse a wireframe asking for more
+  // than the renderer will draw (#2792), whichever way the cells were asked for.
+  const overflow = tableCellOverflow({ roots, modals });
+  if (overflow) {
+    diagnostics.push(
+      emit(WIREFRAME_DX.TABLE_TOO_LARGE, overflow.line, {
+        cells: overflow.cells,
+      })
+    );
   }
 
   const error = diagnostics.find((d) => d.severity === 'error')
