@@ -109,7 +109,12 @@ export function addBusinessDays(
   if (perWeek > 0) {
     const off = workdayHolidays(holidaySet, workweek);
     while (remaining > perWeek && safety > 7) {
-      const weeks = Math.floor((remaining - 1) / perWeek);
+      // Never jump past the safety budget, so the end date is the walk's
+      // even when holidays fill nearly every workday.
+      const weeks = Math.min(
+        Math.floor((remaining - 1) / perWeek),
+        Math.floor(safety / 7)
+      );
       const from = dayNumber(current);
       current.setDate(current.getDate() + direction * 7 * weeks);
       if (Number.isNaN(current.getTime())) return current;

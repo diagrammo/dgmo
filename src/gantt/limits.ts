@@ -46,7 +46,7 @@ export const GANTT_DX = {
     title: 'Span too long',
     message: (p) =>
       `${(p.what as string) ?? 'This gantt'} covers about ${(p.days as number) ?? 'too many'} days; a gantt covers at most ${GANTT_MAX_SPAN_DAYS} days (100 years).`,
-    hint: `Keep every duration, offset and holiday range, and the whole schedule, within 100 years (${GANTT_MAX_SPAN_DAYS} days).`,
+    hint: `Keep every duration, offset, sprint length and holiday range, and the whole schedule, within 100 years (${GANTT_MAX_SPAN_DAYS} days).`,
     example: `gantt Forever\nstart 2026-01-05\n\nBuild 100000bd`,
   },
 } satisfies Record<string, DiagnosticSpec>;

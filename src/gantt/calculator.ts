@@ -440,21 +440,7 @@ export function calculateSchedule(parsed: ParsedGantt): ResolvedSchedule {
     // Span limit (#2792): each duration was checked in the parser, but tasks
     // on explicit dates or chained one after another can still reach past
     // it. Refuse before anything draws one band per day across the span.
-    const spanDays = (maxDate.getTime() - minDate.getTime()) / 86_400_000;
-    if (spanDays > GANTT_MAX_SPAN_DAYS) {
-      const last = result.tasks.find((t) => t.endDate === maxDate)!;
-      const diag = emit(GANTT_DX.SPAN_TOO_LONG, last.task.lineNumber, {
-        what: 'This gantt',
-        days: Math.round(spanDays),
-      });
-      diagnostics.push(diag);
-      result.error = formatDgmoError(diag);
-      result.tasks = [];
-      result.groups = [];
-      result.eras = [];
-      result.markers = [];
-      return result;
-    }
+    if (refuseLongSpan(result, diagnostics)) return result;
   }
 
   // ── Generate sprint bands ──────────────────────────────
@@ -486,6 +472,8 @@ export function calculateSchedule(parsed: ParsedGantt): ResolvedSchedule {
         result.endDate = lastSprintEnd;
       }
     }
+    // The last sprint band can stretch the chart past the limit (#2792).
+    if (refuseLongSpan(result, diagnostics)) return result;
   }
 
   // ── Drop markers and eras outside the task range (#2493) ──
@@ -1221,4 +1209,34 @@ function findGroupOffset(
     return null;
   }
   return search(nodes);
+}
+
+/**
+ * Span limit (#2792): refuse a resolved schedule that covers more than
+ * GANTT_MAX_SPAN_DAYS, and empty it so nothing draws one band per day.
+ * Returns true when it refused.
+ */
+function refuseLongSpan(
+  result: ResolvedSchedule,
+  diagnostics: DgmoError[]
+): boolean {
+  const spanDays =
+    (result.endDate.getTime() - result.startDate.getTime()) / 86_400_000;
+  if (!(spanDays > GANTT_MAX_SPAN_DAYS)) return false;
+  const last =
+    result.tasks.find(
+      (t) => t.endDate.getTime() === result.endDate.getTime()
+    ) ?? result.tasks[result.tasks.length - 1];
+  const diag = emit(GANTT_DX.SPAN_TOO_LONG, last?.task.lineNumber ?? 1, {
+    what: 'This gantt',
+    days: Math.round(spanDays),
+  });
+  diagnostics.push(diag);
+  result.error = formatDgmoError(diag);
+  result.tasks = [];
+  result.groups = [];
+  result.eras = [];
+  result.markers = [];
+  result.sprints = [];
+  return true;
 }

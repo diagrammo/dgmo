@@ -2,7 +2,7 @@
 // a time, so a tiny diagram with a huge duration, offset or holiday range
 // stalled the renderer. Each payload below is refused with an error before
 // any day-by-day walk runs.
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { parseGantt } from '../src/gantt/parser';
 import { calculateSchedule } from '../src/gantt/calculator';
 import { GANTT_MAX_SPAN_DAYS } from '../src/gantt/limits';
@@ -17,18 +17,19 @@ import { getPalette } from '../src/palettes';
 const palette = getPalette('nord').light;
 const CODE = 'E_GANTT_SPAN_TOO_LONG';
 
+// No wall-clock assertions: unfixed, each payload below runs for many seconds
+// and fails on vitest's own test timeout; the week jump's cost is pinned by
+// counting steps, below.
 function run(src: string) {
-  const t0 = performance.now();
   const parsed = parseGantt(src, palette);
   const resolved = calculateSchedule(parsed);
-  const ms = performance.now() - t0;
   const errs = resolved.diagnostics.filter((d) => d.code === CODE);
-  return { parsed, resolved, errs, ms };
+  return { parsed, resolved, errs };
 }
 
 describe('gantt span limit (#2792)', () => {
   it('refuses the issue payload, 100000bd, at once', () => {
-    const { resolved, errs, ms } = run(
+    const { resolved, errs } = run(
       'gantt Forever\nstart 2026-01-05\n\nBuild 100000bd'
     );
     expect(errs).toHaveLength(1);
@@ -37,24 +38,21 @@ describe('gantt span limit (#2792)', () => {
     expect(errs[0]!.message).toContain(`at most ${GANTT_MAX_SPAN_DAYS} days`);
     expect(resolved.error).not.toBeNull();
     expect(resolved.tasks).toHaveLength(0);
-    expect(ms).toBeLessThan(1000);
   });
 
   it('refuses 999999999bd at once', () => {
-    const { errs, ms } = run('gantt\nstart 2026-01-05\n\nBuild 999999999bd');
+    const { errs } = run('gantt\nstart 2026-01-05\n\nBuild 999999999bd');
     expect(errs).toHaveLength(1);
-    expect(ms).toBeLessThan(1000);
   });
 
   it('refuses a holiday range from year 1000 to 9999 at once', () => {
-    const { resolved, errs, ms } = run(
+    const { resolved, errs } = run(
       'gantt\nstart 2026-01-05\nholiday\n  1000-01-01 -> 9999-12-31 Forever\n\nBuild 5bd'
     );
     expect(errs).toHaveLength(1);
     expect(errs[0]!.line).toBe(4);
     expect(errs[0]!.message).toContain('holiday range');
     expect(resolved.error).not.toBeNull();
-    expect(ms).toBeLessThan(1000);
   });
 
   it('refuses holiday ranges that are long only together', () => {
@@ -62,13 +60,12 @@ describe('gantt span limit (#2792)', () => {
       { length: 3 },
       (_, i) => `  ${2100 + i * 100}-01-01 -> ${2169 + i * 100}-12-31 R${i}`
     ).join('\n');
-    const { errs, ms } = run(
+    const { errs } = run(
       `gantt\nstart 2026-01-05\nholiday\n${ranges}\n\nBuild 5bd`
     );
     expect(errs).toHaveLength(1);
     expect(errs[0]!.line).toBe(5);
     expect(errs[0]!.message).toContain('holiday ranges together');
-    expect(ms).toBeLessThan(1000);
   });
 
   it('refuses a huge lag, task offset, group offset and era offset', () => {
@@ -78,9 +75,8 @@ describe('gantt span limit (#2792)', () => {
       'gantt\nstart 2026-01-05\n\n+200y [Late]\n  App 2w',
       'gantt\nstart 2026-01-05\n\nera +4w -> +200y Long\n\nTask 1w',
     ]) {
-      const { errs, ms } = run(src);
+      const { errs } = run(src);
       expect(errs, src).toHaveLength(1);
-      expect(ms, src).toBeLessThan(1000);
     }
   });
 
@@ -122,6 +118,39 @@ describe('gantt span limit (#2792)', () => {
     expect(errs).toHaveLength(0);
     expect(resolved.error).toBeNull();
     expect(resolved.tasks).toHaveLength(2);
+  });
+
+  it('refuses a sprint length past the limit', () => {
+    const { resolved, errs } = run(
+      'gantt\nstart 2026-01-05\nsprint-length 1000000w\n\nBuild 5d'
+    );
+    expect(errs).toHaveLength(1);
+    expect(errs[0]!.line).toBe(3);
+    expect(errs[0]!.message).toContain('sprint length');
+    expect(resolved.error).not.toBeNull();
+    expect(resolved.tasks).toHaveLength(0);
+  });
+
+  it('refuses a chart the last sprint band stretches past the limit', () => {
+    const { resolved, errs } = run(
+      `gantt\nstart 2026-01-05\nsprint-length 20000d\n\nBuild ${GANTT_MAX_SPAN_DAYS - 100}d`
+    );
+    expect(errs).toHaveLength(1);
+    expect(errs[0]!.message).toContain('This gantt covers');
+    expect(resolved.tasks).toHaveLength(0);
+    expect(resolved.sprints).toHaveLength(0);
+  });
+
+  it('counts a business day by the workweek', () => {
+    // Seven workdays a week: 30000bd spans 30000 days, under the limit.
+    const { errs } = run(
+      'gantt\nstart 2026-01-05\nworkweek mon-sun\n\nBuild 30000bd'
+    );
+    expect(errs).toHaveLength(0);
+    // Five a week: 30000bd spans about 42000 days, past it.
+    expect(run('gantt\nstart 2026-01-05\n\nBuild 30000bd').errs).toHaveLength(
+      1
+    );
   });
 
   it('addBusinessDays stops once the date runs past the last valid day', () => {
@@ -185,12 +214,45 @@ describe('addBusinessDays week jump (#2792)', () => {
     }
   });
 
-  it('a hundred tasks of 26000bd beside a holiday schedule in well under a second', () => {
-    const tasks = Array.from({ length: 100 }, (_, i) => `T${i} 26000bd`);
-    const src = `gantt\nstart 2026-01-05\nholiday\n  2026-12-24 -> 2026-12-26 Winter\n  2027-07-05 Summer\n\n${tasks.join('\n')}`;
-    const t0 = performance.now();
-    const resolved = calculateSchedule(parseGantt(src, palette));
-    expect(resolved.error).toBeNull();
-    expect(performance.now() - t0).toBeLessThan(1000);
+  it('jumps whole weeks: 26000bd takes a handful of steps, not one per day', () => {
+    const start = new Date(2026, 0, 5);
+    const holidays = new Set(['2026-12-24', '2026-12-25', '2027-07-05']);
+    const workweek: Weekday[] = ['mon', 'tue', 'wed', 'thu', 'fri'];
+    const steps = (count: number): number => {
+      const spy = vi.spyOn(Date.prototype, 'setDate');
+      try {
+        addBusinessDays(start, count, workweek, holidays);
+        return spy.mock.calls.length;
+      } finally {
+        spy.mockRestore();
+      }
+    };
+    // The day-by-day walk took ~36400 steps for 26000bd.
+    expect(steps(26000)).toBeLessThan(50);
+    expect(steps(26000)).toBeLessThanOrEqual(steps(260) + 10);
+  });
+
+  it('matches the walk when holidays fill nearly every workday', () => {
+    // The safety budget stops both before the count is used up.
+    const start = new Date(2026, 0, 5);
+    const workweek: Weekday[] = ['mon', 'tue', 'wed', 'thu', 'fri'];
+    const holidays = new Set<string>();
+    for (let i = -3000; i < 3000; i++) {
+      const d = new Date(start);
+      d.setDate(d.getDate() + i);
+      if (i % 50 !== 0) holidays.add(formatDateKey(d));
+    }
+    for (const count of [20, 40, 100]) {
+      for (const direction of [1, -1] as const) {
+        expect(
+          formatDateKey(
+            addBusinessDays(start, count, workweek, holidays, direction)
+          ),
+          `${count} ${direction}`
+        ).toBe(
+          formatDateKey(walk(start, count, workweek, holidays, direction))
+        );
+      }
+    }
   });
 });

@@ -186,6 +186,8 @@ function parseGanttRaw(content: string, palette?: PaletteColors): ParsedGantt {
   let dateOrder: DateOrder = 'mdy';
   let directiveYear: number | null = null;
   let noCurrentYear = false;
+  // Line of the `sprint-length` directive, for the span limit (#2792).
+  let sprintLengthLine = 0;
   for (const raw of lines) {
     const t = raw.trim();
     const dm = t.match(/^date-order\s+(mdy|dmy)$/i);
@@ -1309,6 +1311,7 @@ function parseGanttRaw(content: string, palette?: PaletteColors): ParsedGantt {
             );
           } else {
             result.options.sprintLength = dur;
+            sprintLengthLine = lineNumber;
           }
           break;
         }
@@ -1562,7 +1565,7 @@ function parseGanttRaw(content: string, palette?: PaletteColors): ParsedGantt {
   result.diagnostics.push(...nameAliasMap.finish());
 
   capGanttTasks(result);
-  capGanttSpans(result);
+  capGanttSpans(result, sprintLengthLine);
 
   return result;
 
@@ -1991,22 +1994,31 @@ function capGanttTasks(result: Writable<ParsedGantt>): void {
 // duration, offset or holiday range longer than GANTT_MAX_SPAN_DAYS refuses
 // the chart here, before the calculator expands a single day. The resolved
 // schedule's own span is checked in the calculator.
-const DAYS_PER_UNIT: Record<Exclude<DurationUnit, 's'>, number> = {
+const DAYS_PER_UNIT: Record<Exclude<DurationUnit, 's' | 'bd'>, number> = {
   min: 1 / 1440,
   h: 1 / 24,
   d: 1,
-  bd: 7 / 5,
   w: 7,
   m: 31,
   q: 92,
   y: 366,
 };
 
-function capGanttSpans(result: Writable<ParsedGantt>): void {
+function capGanttSpans(
+  result: Writable<ParsedGantt>,
+  sprintLengthLine: number
+): void {
   const sl = result.options.sprintLength ?? { amount: 2, unit: 'w' };
   const sprintDays = sl.amount * (sl.unit === 'w' ? 7 : 1);
+  // A business day spans 7 / (workdays per week) calendar days.
+  const bdDays = 7 / Math.max(1, new Set(result.holidays.workweek).size);
   const days = (d: Duration): number =>
-    d.amount * (d.unit === 's' ? sprintDays : DAYS_PER_UNIT[d.unit]);
+    d.amount *
+    (d.unit === 's'
+      ? sprintDays
+      : d.unit === 'bd'
+        ? bdDays
+        : DAYS_PER_UNIT[d.unit]);
 
   const over: { line: number; what: string; days: number }[] = [];
   const check = (
@@ -2036,6 +2048,12 @@ function capGanttSpans(result: Writable<ParsedGantt>): void {
     }
   };
   walk(result.nodes);
+
+  // One sprint band is as long as the sprint, and the chart stretches to the
+  // last band's end, so the sprint length is limited too.
+  if (result.options.sprintLength) {
+    check(result.options.sprintLength, sprintLengthLine, 'This sprint length');
+  }
 
   for (const era of result.eras) {
     check(era.offsetStart?.duration, era.lineNumber, 'This offset');
