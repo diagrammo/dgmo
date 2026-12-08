@@ -942,6 +942,13 @@ export function attachDataChartInteractions(
         d.classList.toggle('dgmo-dim', name != null && sn !== name);
     }
     mirrorExtras();
+    // A scatter point's name label and leader carry its group (#2757), so
+    // they fade with the group's dots rather than staying lit.
+    for (const l of ptLabels) {
+      const sn = l.getAttribute('data-series-name');
+      if (sn != null)
+        l.classList.toggle('dgmo-dim', name != null && sn !== name);
+    }
   };
   const legendListeners: Array<[SVGGElement, string, EventListener]> = [];
   // Series charts have >1 `.dgmo-series` group — counting a line's bands, so

@@ -472,6 +472,37 @@ describe('legend hover → series emphasis', () => {
     expect(bubble('Zed').classList.contains('dgmo-dim')).toBe(false);
   });
 
+  // #2757: a group's point names (and any leaders) fade with its dots.
+  it('scatter: legend hover dims point labels of other categories', async () => {
+    await mount(SCATTER_CAT);
+    const labels = (cat: string) =>
+      Array.from(
+        svg.querySelectorAll<SVGElement>(
+          `.dgmo-ptlabel[data-series-name="${cat}"]`
+        )
+      );
+    const label = (text: string) =>
+      Array.from(svg.querySelectorAll<SVGElement>('text.dgmo-ptlabel')).find(
+        (t) => t.textContent === text
+      )!;
+    expect(labels('Crew A').length).toBeGreaterThanOrEqual(2);
+    expect(labels('Crew B').length).toBeGreaterThanOrEqual(2);
+    legendEntry('Crew A').dispatchEvent(
+      new MouseEvent('mouseenter', { bubbles: true })
+    );
+    expect(label('Alice').classList.contains('dgmo-dim')).toBe(false);
+    expect(label('Zed').classList.contains('dgmo-dim')).toBe(true);
+    for (const l of labels('Crew A'))
+      expect(l.classList.contains('dgmo-dim')).toBe(false);
+    for (const l of labels('Crew B'))
+      expect(l.classList.contains('dgmo-dim')).toBe(true);
+    legendEntry('Crew A').dispatchEvent(
+      new MouseEvent('mouseleave', { bubbles: true })
+    );
+    for (const l of [...labels('Crew A'), ...labels('Crew B')])
+      expect(l.classList.contains('dgmo-dim')).toBe(false);
+  });
+
   it('legend entries carry a transparent hit-rect so the whole pill is hoverable', async () => {
     await mount(LINE);
     for (const name of ['iOS', 'Android']) {

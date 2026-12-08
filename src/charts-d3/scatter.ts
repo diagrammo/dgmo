@@ -708,6 +708,7 @@ export function renderScatter(
       )
         .attr('class', 'dgmo-ptlabel')
         .attr('data-line-number', p.lineNumber)
+        .attr('data-series-name', p.category ?? null)
         .attr('opacity', dim ? EMPHASIS_DIM_TEXT_OPACITY : null);
     }
     // Size has no axis to project onto — the adapter prints it next to the
@@ -746,12 +747,15 @@ export function renderScatter(
     const placed = placedLabels?.[i];
     if (placed) {
       // `dgmo-ptlabel` + line number let the interaction adapter fade every
-      // other point's label while one bubble is hovered.
+      // other point's label while one bubble is hovered; `data-series-name`
+      // (the point's group) lets legend hover fade the other groups' labels
+      // and leaders with their dots (#2757).
       if (placed.connectorLine) {
         svg
           .append('line')
           .attr('class', 'dgmo-ptlabel')
           .attr('data-line-number', p.lineNumber)
+          .attr('data-series-name', p.category ?? null)
           .attr('x1', placed.connectorLine.x1)
           .attr('y1', placed.connectorLine.y1)
           .attr('x2', placed.connectorLine.x2)
@@ -764,6 +768,7 @@ export function renderScatter(
         .append('text')
         .attr('class', 'dgmo-ptlabel')
         .attr('data-line-number', p.lineNumber)
+        .attr('data-series-name', p.category ?? null)
         .attr('x', placed.x)
         .attr('y', placed.y)
         .attr('text-anchor', placed.anchor)
