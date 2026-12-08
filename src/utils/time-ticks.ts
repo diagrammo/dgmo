@@ -307,13 +307,16 @@ export function computeTimeTicks(
     // A domain that starts and ends on one calendar day carries no date:
     // `HH:MM` alone, so the date costs a same-day axis none of its ticks.
     // Decided from the domain, not the ticks: a window from 23:00 has no
-    // tick before midnight, yet it crosses a day and must name it.
-    const dayOf = (d: Date) =>
-      `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
-    if (
-      dayOf(fromFractionalYear(domainMin)) ===
-      dayOf(fromFractionalYear(domainMax))
-    ) {
+    // tick before midnight, yet it crosses a day and must name it. The
+    // bounds are rounded to the second first: a fractional year read back
+    // can land a millisecond before midnight, on the wrong day.
+    const dayOf = (frac: number) => {
+      const d = new Date(
+        Math.round(fromFractionalYear(frac).getTime() / 1000) * 1000
+      );
+      return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+    };
+    if (dayOf(domainMin) === dayOf(domainMax)) {
       for (const t of ticks) delete t.day;
     }
   } else {
@@ -431,13 +434,22 @@ export function fitTickLabels(
         : { pos: t.pos, label: t.label }
     );
   for (const stride of strides) {
-    const onStride = standard.filter((t) => t.slot % stride === 0);
-    const drawn = dated(onStride);
-    // Dated again after the boundary filter, so a dropped dated tick hands
-    // its date to the next one kept.
-    const kept = dated(
-      onStride.filter((_, i) => pinned.every((p) => apart(p, span(drawn[i]!))))
-    ).map(span);
+    // Date the ticks, drop those touching a boundary, and date the rest
+    // again until nothing more drops: a dropped dated tick hands its date to
+    // the next one kept, which widens it, so it is checked again (#2769).
+    let onStride = standard.filter((t) => t.slot % stride === 0);
+    let kept: Span[];
+    for (;;) {
+      const drawn = dated(onStride).map(span);
+      const clear = onStride.filter((_, i) =>
+        pinned.every((p) => apart(p, drawn[i]!))
+      );
+      if (clear.length === onStride.length) {
+        kept = drawn;
+        break;
+      }
+      onStride = clear;
+    }
     if (kept.length === 0 && pinned.length === 0) continue;
     if (fitsInOrder(kept)) {
       return withPinned(kept).map(strip);

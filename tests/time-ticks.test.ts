@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { scaleLinear } from 'd3-scale';
 import {
   computeTimeTicks,
+  fitTickLabels,
   EXACT_FRACTIONAL_YEAR as EXACT,
 } from '../src/utils/time-ticks';
 import { measureText } from '../src/utils/text-measure';
@@ -314,6 +315,58 @@ describe('computeTimeTicks hour axis dates', () => {
     ).map((t) => t.label);
     expect(labels[0]).toBe('Dec 6 00:00');
     expect(dated(labels)).toEqual(['Dec 6 00:00']);
+  });
+
+  // A domain edge exactly on midnight reads back a millisecond before it.
+  const lineLabels = (from: Date, hours: number) =>
+    buildDateAxis(
+      Array.from(
+        { length: hours + 1 },
+        (_, h) =>
+          new Date(
+            from.getFullYear(),
+            from.getMonth(),
+            from.getDate(),
+            from.getHours() + h
+          )
+      ),
+      [0, 1200],
+      { fontSize: FONT },
+      'datetime'
+    ).ticks.map((t) => t.label);
+
+  it('shows no date on a same-day series that starts at midnight', () => {
+    const labels = lineLabels(new Date(2026, 11, 5, 0), 23);
+    expect(labels[0]).toBe('00:00');
+    expect(dated(labels)).toEqual([]);
+  });
+
+  it('dates both ends of a series that ends at midnight', () => {
+    const labels = lineLabels(new Date(2026, 11, 5, 12), 12);
+    expect(labels[0]).toBe('Dec 5 12:00');
+    expect(labels[labels.length - 1]).toBe('Dec 6 00:00');
+    expect(dated(labels)).toEqual(['Dec 5 12:00', 'Dec 6 00:00']);
+  });
+
+  it('keeps a tick that inherits the date clear of the boundary label', () => {
+    // The first tick touches the start boundary and drops; the next one
+    // takes its date and widens, so it is checked against the boundary again.
+    const start = { pos: 100, label: 'Dec 5 18:00' };
+    for (let p2 = 130; p2 <= 200; p2 += 2) {
+      const standard = [0, 1, 2, 3].map((i) => ({
+        pos: i === 0 ? 100 : p2 + (i - 1) * 120,
+        label: `${String(18 + i * 2).padStart(2, '0')}:00`,
+        slot: i,
+        day: 'Dec 5',
+      }));
+      const ticks = fitTickLabels(standard, start, null, [1, 2, 4], {
+        fontSize: FONT,
+      });
+      expect(minClearance(ticks)).toBeGreaterThanOrEqual(GAP);
+      expect(ticks.filter((t) => t.label.startsWith('Dec 5'))).toHaveLength(
+        ticks.length > 1 ? 2 : 1
+      );
+    }
   });
 
   it.each([200, 300, 500])(
