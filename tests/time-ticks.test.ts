@@ -294,6 +294,28 @@ describe('computeTimeTicks hour axis dates', () => {
     expect(dated(labels)).toEqual([]);
   });
 
+  it('names the date on a window that starts after the last tick of its day', () => {
+    // 23:00 on 5 Dec to 23:00 on 6 Dec: the 2 h ticks start at 00:00, all on
+    // 6 Dec, but the window crosses midnight, so the first tick carries it.
+    const labels = ticksFor(
+      new Date(2026, 11, 5, 23),
+      new Date(2026, 11, 6, 23),
+      1200
+    ).map((t) => t.label);
+    expect(labels[0]).toBe('Dec 6 00:00');
+    expect(dated(labels)).toEqual(['Dec 6 00:00']);
+  });
+
+  it('names the date on a short window across midnight', () => {
+    const labels = ticksFor(
+      new Date(2026, 11, 5, 23, 30),
+      new Date(2026, 11, 6, 7),
+      1200
+    ).map((t) => t.label);
+    expect(labels[0]).toBe('Dec 6 00:00');
+    expect(dated(labels)).toEqual(['Dec 6 00:00']);
+  });
+
   it.each([200, 300, 500])(
     'dates the first kept tick of each day when a %ipx axis thins',
     (width) => {
