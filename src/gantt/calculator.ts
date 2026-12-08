@@ -9,7 +9,8 @@
 // 3. Forward pass: resolve dates using universal max rule
 // 4. (Optional) Critical path: backward pass to find zero-slack chain
 
-import { makeDgmoError } from '../diagnostics';
+import { emit, formatDgmoError, makeDgmoError } from '../diagnostics';
+import { GANTT_DX, GANTT_MAX_SPAN_DAYS } from './limits';
 import type { DgmoError } from '../diagnostics';
 import type {
   ParsedGantt,
@@ -435,6 +436,25 @@ export function calculateSchedule(parsed: ParsedGantt): ResolvedSchedule {
     }
     result.startDate = minDate;
     result.endDate = maxDate;
+
+    // Span limit (#2792): each duration was checked in the parser, but tasks
+    // on explicit dates or chained one after another can still reach past
+    // it. Refuse before anything draws one band per day across the span.
+    const spanDays = (maxDate.getTime() - minDate.getTime()) / 86_400_000;
+    if (spanDays > GANTT_MAX_SPAN_DAYS) {
+      const last = result.tasks.find((t) => t.endDate === maxDate)!;
+      const diag = emit(GANTT_DX.SPAN_TOO_LONG, last.task.lineNumber, {
+        what: 'This gantt',
+        days: Math.round(spanDays),
+      });
+      diagnostics.push(diag);
+      result.error = formatDgmoError(diag);
+      result.tasks = [];
+      result.groups = [];
+      result.eras = [];
+      result.markers = [];
+      return result;
+    }
   }
 
   // ── Generate sprint bands ──────────────────────────────

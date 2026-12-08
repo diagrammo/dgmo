@@ -15,6 +15,19 @@ import type { DiagnosticSpec } from '../diagnostics';
 /** Most tasks one gantt draws, counted across all groups. */
 export const GANTT_MAX_TASKS = 100;
 
+// ── The span limit (#2792) ────────────────────────────────
+//
+// Scheduling and drawing walk a gantt one day at a time: business days are
+// counted day by day, a holiday range is expanded day by day, and the weekend
+// bands visit every day the chart covers. A two-line diagram asking for
+// `100000bd` cost ~14 CPU-seconds and ~750 MB; a holiday range from year 1000
+// to 9999 ~39 CPU-seconds. So no single duration, offset or holiday range,
+// and no resolved schedule, may cover more than GANTT_MAX_SPAN_DAYS calendar
+// days. Past it the chart is refused with an error, before any such walk.
+
+/** Longest stretch one gantt may cover, in calendar days: 100 years. */
+export const GANTT_MAX_SPAN_DAYS = 36525;
+
 export const GANTT_DX = {
   TOO_MANY_TASKS: {
     code: 'E_GANTT_TOO_MANY_TASKS',
@@ -25,6 +38,16 @@ export const GANTT_DX = {
       `This gantt has ${(p.count as number) ?? 'too many'} tasks; only the first ${GANTT_MAX_TASKS} are drawn. Split the plan into several charts, or roll small tasks up into one.`,
     hint: `Keep a gantt to ${GANTT_MAX_TASKS} tasks or fewer: split the plan into several charts (one per phase or team), or roll small tasks up into one.`,
     example: `gantt Launch\nstart 2026-01-05\n\nDesign 5d\n  -> Build\nBuild 10d`,
+  },
+  SPAN_TOO_LONG: {
+    code: 'E_GANTT_SPAN_TOO_LONG',
+    severity: 'error',
+    chartType: 'gantt',
+    title: 'Span too long',
+    message: (p) =>
+      `${(p.what as string) ?? 'This gantt'} covers about ${(p.days as number) ?? 'too many'} days; a gantt covers at most ${GANTT_MAX_SPAN_DAYS} days (100 years).`,
+    hint: `Keep every duration, offset and holiday range, and the whole schedule, within 100 years (${GANTT_MAX_SPAN_DAYS} days).`,
+    example: `gantt Forever\nstart 2026-01-05\n\nBuild 100000bd`,
   },
 } satisfies Record<string, DiagnosticSpec>;
 

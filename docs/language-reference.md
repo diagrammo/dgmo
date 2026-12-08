@@ -2075,6 +2075,7 @@ Design Review start: 2026-04-01
 
 A task line MUST have `duration:` or `start:` (or both) in its metadata.
 Duration units: `min`, `h`, `d`, `bd` (business days), `w`, `m`, `q`, `y`, `sp` (sprints)
+Span limit: a gantt covers at most 36525 days (100 years). A longer duration, offset, lag or holiday range, holiday ranges longer than that together, or a schedule reaching past it, is an error (`E_GANTT_SPAN_TOO_LONG`) and the chart is not drawn.
 Uncertain: `duration: 10bd?` (trailing `?` on the value)
 Progress: `progress: 80` in metadata (integer 0–100)
 

@@ -8,7 +8,7 @@ import {
 } from '../utils/chart-frame-parse';
 import { withPaletteLifted } from '../palettes/directive';
 import { emit, formatDgmoError, makeDgmoError } from '../diagnostics';
-import { GANTT_DX, GANTT_MAX_TASKS } from './limits';
+import { GANTT_DX, GANTT_MAX_SPAN_DAYS, GANTT_MAX_TASKS } from './limits';
 import { collectTasks, isResolverError, resolveTaskName } from './resolver';
 import {
   GANTT_REGISTRY,
@@ -1562,6 +1562,7 @@ function parseGanttRaw(content: string, palette?: PaletteColors): ParsedGantt {
   result.diagnostics.push(...nameAliasMap.finish());
 
   capGanttTasks(result);
+  capGanttSpans(result);
 
   return result;
 
@@ -1984,4 +1985,102 @@ function capGanttTasks(result: Writable<ParsedGantt>): void {
       (task as Writable<GanttTask>).dependencies = deps;
     }
   }
+}
+
+// Span limit (#2792): scheduling and drawing walk a gantt day by day, so a
+// duration, offset or holiday range longer than GANTT_MAX_SPAN_DAYS refuses
+// the chart here, before the calculator expands a single day. The resolved
+// schedule's own span is checked in the calculator.
+const DAYS_PER_UNIT: Record<Exclude<DurationUnit, 's'>, number> = {
+  min: 1 / 1440,
+  h: 1 / 24,
+  d: 1,
+  bd: 7 / 5,
+  w: 7,
+  m: 31,
+  q: 92,
+  y: 366,
+};
+
+function capGanttSpans(result: Writable<ParsedGantt>): void {
+  const sl = result.options.sprintLength ?? { amount: 2, unit: 'w' };
+  const sprintDays = sl.amount * (sl.unit === 'w' ? 7 : 1);
+  const days = (d: Duration): number =>
+    d.amount * (d.unit === 's' ? sprintDays : DAYS_PER_UNIT[d.unit]);
+
+  const over: { line: number; what: string; days: number }[] = [];
+  const check = (
+    d: Duration | null | undefined,
+    line: number,
+    what: string
+  ): void => {
+    if (!d) return;
+    const n = days(d);
+    if (n > GANTT_MAX_SPAN_DAYS) over.push({ line, what, days: Math.round(n) });
+  };
+
+  const walk = (nodes: readonly GanttNode[]): void => {
+    for (const node of nodes) {
+      if (node.kind === 'task') {
+        check(node.duration, node.lineNumber, 'This duration');
+        check(node.offset?.duration, node.lineNumber, 'This offset');
+        for (const dep of node.dependencies) {
+          check(dep.offset?.duration, dep.lineNumber, 'This lag');
+        }
+      } else {
+        if (node.kind === 'group') {
+          check(node.offset?.duration, node.lineNumber, 'This offset');
+        }
+        walk(node.children);
+      }
+    }
+  };
+  walk(result.nodes);
+
+  for (const era of result.eras) {
+    check(era.offsetStart?.duration, era.lineNumber, 'This offset');
+    check(era.offsetEnd?.duration, era.lineNumber, 'This offset');
+  }
+  for (const marker of result.markers) {
+    check(marker.offsetDate?.duration, marker.lineNumber, 'This offset');
+  }
+  // Every holiday range is expanded day by day, so they are limited together
+  // as well as one by one.
+  let holidayDays = 0;
+  for (const range of result.holidays.ranges) {
+    const start = new Date(range.startDate + 'T00:00:00').getTime();
+    const end = new Date(range.endDate + 'T00:00:00').getTime();
+    const n = (end - start) / 86_400_000 + 1;
+    if (!(n > 0)) continue;
+    if (n > GANTT_MAX_SPAN_DAYS) {
+      over.push({
+        line: range.lineNumber,
+        what: 'This holiday range',
+        days: Math.round(n),
+      });
+    } else if (
+      holidayDays <= GANTT_MAX_SPAN_DAYS &&
+      holidayDays + n > GANTT_MAX_SPAN_DAYS
+    ) {
+      over.push({
+        line: range.lineNumber,
+        what: 'With this range the holiday ranges together',
+        days: Math.round(holidayDays + n),
+      });
+    }
+    holidayDays += n;
+  }
+
+  if (over.length === 0) return;
+  over.sort((a, b) => a.line - b.line);
+  for (const o of over) {
+    result.diagnostics.push(
+      emit(GANTT_DX.SPAN_TOO_LONG, o.line, { what: o.what, days: o.days })
+    );
+  }
+  // An error stops the calculator before it builds the holiday set or
+  // counts a business day, so nothing is walked.
+  result.error ??= formatDgmoError(
+    result.diagnostics.find((d) => d.code === GANTT_DX.SPAN_TOO_LONG.code)!
+  );
 }

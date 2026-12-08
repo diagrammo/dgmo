@@ -100,14 +100,101 @@ export function addBusinessDays(
   let remaining = days;
   let safety = days * 14 + 14;
 
+  // Jump whole weeks first (#2792). Any 7 consecutive days hold each weekday
+  // once, so a week holds `perWeek` workdays less the holidays that fall on
+  // them, which a binary search counts. A long span no longer costs one step
+  // per calendar day, and the end date is the one the walk below would reach:
+  // a jump never uses up the last business day, so the walk still finds it.
+  const perWeek = new Set(workweek).size;
+  if (perWeek > 0) {
+    const off = workdayHolidays(holidaySet, workweek);
+    while (remaining > perWeek && safety > 7) {
+      const weeks = Math.floor((remaining - 1) / perWeek);
+      const from = dayNumber(current);
+      current.setDate(current.getDate() + direction * 7 * weeks);
+      if (Number.isNaN(current.getTime())) return current;
+      const to = dayNumber(current);
+      // Forward the jump covers the days (from, to]; backward [to, from).
+      const lost =
+        direction === 1
+          ? countUpTo(off, to) - countUpTo(off, from)
+          : countUpTo(off, from - 1) - countUpTo(off, to - 1);
+      remaining -= weeks * perWeek - lost;
+      safety -= 7 * weeks;
+    }
+  }
+
   while (remaining > 0 && safety-- > 0) {
     current.setDate(current.getDate() + direction);
+    // Past the last representable date every step stays invalid (#2792).
+    if (Number.isNaN(current.getTime())) break;
     if (isWorkday(current, workweek, holidaySet)) {
       remaining--;
     }
   }
 
   return current;
+}
+
+/** Days since 1970-01-01 of a calendar date, whatever its year (#2792). */
+function utcDayNumber(year: number, month: number, day: number): number {
+  const t = new Date(0);
+  t.setUTCFullYear(year, month, day);
+  return Math.round(t.getTime() / 86_400_000);
+}
+
+function dayNumber(date: Date): number {
+  return utcDayNumber(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+/** Count of the sorted `days` that are at most `n`. */
+function countUpTo(days: readonly number[], n: number): number {
+  let lo = 0;
+  let hi = days.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (days[mid]! <= n) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+const workdayHolidayCache = new WeakMap<Set<string>, Map<string, number[]>>();
+
+/**
+ * The holidays that fall on a workday, as sorted day numbers. Cached per
+ * holiday set and workweek: one schedule asks for it once per bd duration.
+ */
+function workdayHolidays(
+  holidaySet: Set<string>,
+  workweek: readonly Weekday[]
+): readonly number[] {
+  if (holidaySet.size === 0) return [];
+  let byWeek = workdayHolidayCache.get(holidaySet);
+  if (!byWeek) {
+    byWeek = new Map();
+    workdayHolidayCache.set(holidaySet, byWeek);
+  }
+  // The size is in the key so a set that grew since is read again.
+  const key = `${workweek.join(',')}|${holidaySet.size}`;
+  let days = byWeek.get(key);
+  if (!days) {
+    days = [];
+    for (const k of holidaySet) {
+      const m = /^(-?\d+)-(\d{2})-(\d{2})$/.exec(k);
+      // Only a key formatDateKey can produce ever matches a day (no padded year).
+      const year = m?.[1];
+      if (!m || year === undefined || String(+year) !== year) continue;
+      const n = utcDayNumber(+year, +m[2]! - 1, +m[3]!);
+      if (Number.isNaN(n)) continue;
+      // 1970-01-01 was a Thursday; JS_DAY_TO_WEEKDAY starts at Sunday.
+      const weekday = JS_DAY_TO_WEEKDAY[(((n + 4) % 7) + 7) % 7]!;
+      if (workweek.includes(weekday)) days.push(n);
+    }
+    days.sort((a, b) => a - b);
+    byWeek.set(key, days);
+  }
+  return days;
 }
 
 /**
