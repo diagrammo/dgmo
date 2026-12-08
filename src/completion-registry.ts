@@ -30,6 +30,10 @@ import { chartTypes } from './chart-types';
 import { withoutInternalChartTypes } from './utils/offered-types';
 import { BUILT_IN_PALETTE_IDS } from './palettes/built-in-ids';
 import { GLYPH_SETS, type GlyphSet } from './glyphs/registry';
+import {
+  COMPARISON_MARK_SET_NAMES,
+  COMPARISON_PRESET_IDS,
+} from './comparison/scales';
 
 // ============================================================
 // Whiteboard shape sets (#1845)
@@ -788,6 +792,22 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
       'no-legend': SHARED_DIRECTIVES.noLegend,
       hide: SHARED_DIRECTIVES.hide,
       'active-tag': SHARED_DIRECTIVES.activeTag,
+    }),
+  ],
+  [
+    'comparison',
+    withGlobals({
+      scale: {
+        description:
+          'The default scale for every row: a built-in scale or a `tag … marks` group',
+        values: [...COMPARISON_PRESET_IDS],
+      },
+      'direction-lr': SHARED_DIRECTIVES.directionLrDefault,
+      'direction-tb': {
+        description: 'Options down the side, criteria across the top',
+      },
+      'active-tag': SHARED_DIRECTIVES.activeTag,
+      'no-legend': SHARED_DIRECTIVES.noLegend,
     }),
   ],
   [
@@ -1611,6 +1631,7 @@ export const STRUCTURAL_KEYWORDS = new Map<string, string[]>([
   ['family', ['tag']],
   ['kanban', ['tag']],
   ['swot', ['tag', 'strengths', 'weaknesses', 'opportunities', 'threats']],
+  ['comparison', ['tag', 'criteria']],
   ['ownership', ['tag']],
   ['calendar', ['tag']],
   ['sitemap', ['tag']],
@@ -1810,6 +1831,31 @@ export const WIREFRAME_FLAGS: readonly string[] = [...WIREFRAME_STATE_KEYWORDS];
 export const WIREFRAME_GROUP_ONLY_FLAGS: readonly string[] = [
   ...WIREFRAME_GROUP_ONLY_METADATA,
 ];
+
+// ============================================================
+// Comparison (#2819) — the words its lines end in
+// ============================================================
+
+/** The built-in scales, for `scale <id>` and a criterion's `scale: <id>`.
+ *  Declared `tag … marks` groups are document symbols: the app's extractor
+ *  adds them. */
+export const COMPARISON_SCALE_PRESETS: readonly string[] = [
+  ...COMPARISON_PRESET_IDS,
+];
+
+/** The mark sets a `tag <Name> marks <set>` line names. */
+export const COMPARISON_MARK_SETS: readonly string[] = [
+  ...COMPARISON_MARK_SET_NAMES,
+];
+
+/** Words that end a comparison line: `highlight` on an option, a direction
+ *  on a criterion, `colored` after `marks <set>`. */
+export const COMPARISON_TRAILING_WORDS: ReadonlyMap<string, string> = new Map([
+  ['highlight', 'After an option name: fill its column (one option)'],
+  ['lower-better', 'After a criterion: tint its numbers, lowest green'],
+  ['higher-better', 'After a criterion: tint its numbers, highest green'],
+  ['colored', 'After `marks <set>`: colour the values red to green'],
+]);
 
 // ============================================================
 // Pipe metadata for inline `| key value` on data lines

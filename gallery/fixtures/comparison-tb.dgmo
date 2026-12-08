@@ -1,0 +1,32 @@
+comparison Migration readiness by service
+direction-tb
+tag Risk as r
+  Watch yellow
+  Blocked red
+tag Status as st marks dots
+  Not started
+  In progress
+  Done
+criteria
+  Schema moved
+  Reads switched
+  Writes switched
+  Old tables dropped
+
+Billing
+  Schema: Done
+  Reads: Done
+  Writes: In progress, r: Watch
+    Dual-writes until the December close
+  Old: Not started
+Search  highlight
+  Schema: Done
+  Reads: Done
+  Writes: Done
+  Old: Done
+Accounts
+  Schema: In progress
+  Reads: Not started, r: Blocked
+    Waits on the new auth tokens
+  Writes: Not started
+  Old: Not started

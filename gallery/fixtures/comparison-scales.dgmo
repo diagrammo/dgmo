@@ -1,0 +1,49 @@
+comparison Picking a job scheduler
+scale Fit
+tag Risk as r
+  Low green
+  Medium yellow
+  High red
+tag Fit as f marks checks
+  Gap
+  Partly
+  Meets
+tag Effort as e marks stars colored
+  Painful
+  Hard
+  Fair
+  Easy
+  Effortless
+
+criteria
+  [Fit] teal
+    Retries with backoff
+    Cron and event triggers
+  [People] purple
+    Day-one setup  scale: Effort
+    On-call burden  scale: Effort
+  Cost per month  lower-better
+  Release status  scale: status
+
+Airflow
+  Retries: Meets, r: Low
+  Cron: Meets
+  Day-one: Hard
+  On-call: Fair, r: Medium
+  Cost: $1,900
+  Release: green
+Temporal  highlight
+  Retries: Meets
+  Cron: Partly
+    Cron through a schedule API; events are native
+  Day-one: Fair
+  On-call: Easy
+  Cost: $2,400
+  Release: green
+Cron and scripts
+  Retries: Gap, r: High
+  Cron: Partly
+  Day-one: Effortless
+  On-call: Painful, r: High
+  Cost: $300
+  Release: amber

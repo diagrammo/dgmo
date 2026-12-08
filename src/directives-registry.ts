@@ -619,6 +619,7 @@ export const DIRECTIVES_REGISTRY: readonly RegistryEntry[] = [
       'boxes-and-lines',
       'c4',
       'calendar',
+      'comparison',
       'cycle',
       'er',
       'event-line',
@@ -1051,6 +1052,7 @@ export const DIRECTIVES_REGISTRY: readonly RegistryEntry[] = [
     chartTypes: [
       'boxes-and-lines',
       'c4',
+      'comparison',
       'clock',
       'flowchart',
       'infra',
@@ -1068,6 +1070,7 @@ export const DIRECTIVES_REGISTRY: readonly RegistryEntry[] = [
     chartTypes: [
       'boxes-and-lines',
       'c4',
+      'comparison',
       'clock',
       'flowchart',
       'infra',
@@ -1314,6 +1317,13 @@ export const DIRECTIVES_REGISTRY: readonly RegistryEntry[] = [
   { token: 'threats', category: 'control', chartTypes: ['swot'] },
   { token: 'no-axes', category: 'directive', chartTypes: ['swot'] },
   { token: 'no-tint-items', category: 'directive', chartTypes: ['swot'] },
+
+  // ── Comparison (#2819) ───────────────────────────────────
+  { token: 'criteria', category: 'control', chartTypes: ['comparison'] },
+  { token: 'marks', category: 'directive', chartTypes: ['comparison'] },
+  { token: 'colored', category: 'directive', chartTypes: ['comparison'] },
+  { token: 'lower-better', category: 'directive', chartTypes: ['comparison'] },
+  { token: 'higher-better', category: 'directive', chartTypes: ['comparison'] },
 
   // ── Kanban status keywords (STATUS) ──────────────────────
   { token: 'na', category: 'status', chartTypes: ['kanban'] },

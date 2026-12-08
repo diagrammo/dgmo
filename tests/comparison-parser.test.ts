@@ -1,0 +1,238 @@
+import { describe, expect, it } from 'vitest';
+import {
+  parseComparison,
+  parseComparisonNumber,
+} from '../src/comparison/parser';
+import { spreadScale } from '../src/comparison/scales';
+import { validate } from '../src/index';
+
+const codes = (src: string) =>
+  parseComparison(src).diagnostics.map((d) => d.code);
+
+const BASE = `comparison Vendors
+criteria
+  Speed
+  Cost now
+  Cost later
+`;
+
+describe('comparison parser', () => {
+  it('reads criteria, options, cells and notes', () => {
+    const p = parseComparison(`${BASE}
+Alpha
+  Speed: full
+    Fast on our
+    biggest table
+  Cost now: $3,800
+  Cost later: next year
+Beta  highlight
+  Speed: half
+`);
+    expect(p.error).toBeNull();
+    expect(p.diagnostics).toEqual([]);
+    expect(p.criteria.map((c) => c.name)).toEqual([
+      'Speed',
+      'Cost now',
+      'Cost later',
+    ]);
+    expect(p.options.map((o) => o.name)).toEqual(['Alpha', 'Beta']);
+    expect(p.highlight).toBe(1);
+    const [speed, now, later] = p.options[0]!.cells;
+    expect(speed!.value).toEqual({ kind: 'mark', value: 'full' });
+    expect(speed!.note).toEqual(['Fast on our', 'biggest table']);
+    expect(now!.value).toEqual({
+      kind: 'number',
+      value: 3800,
+      raw: '$3,800',
+      unit: '$',
+    });
+    expect(later!.value).toEqual({ kind: 'text', text: 'next year' });
+  });
+
+  it('defaults to harvey, then the first declared scale, then `scale`', () => {
+    expect(parseComparison(`${BASE}\nA\n  Speed: full`).defaultScale).toBe(
+      'harvey'
+    );
+    const declared = `comparison V\ntag Fit marks checks\n  Gap\n  Meets\ncriteria\n  Speed\n\nA\n  Speed: Meets`;
+    expect(parseComparison(declared).defaultScale).toBe('Fit');
+    expect(
+      parseComparison(declared.replace('criteria', 'scale stars\ncriteria'))
+        .defaultScale
+    ).toBe('stars');
+  });
+
+  it('peels `marks <set> [colored]` off a tag line, leaving a tag group without', () => {
+    const p = parseComparison(`comparison V
+tag Effort as e marks stars colored
+  Hard
+  Easy
+tag Risk as r
+  Low green
+  High red
+criteria
+  Setup  scale: e
+
+A
+  Setup: Easy, r: High
+`);
+    expect(p.scales['Effort']).toMatchObject({ alias: 'e', set: 'stars' });
+    expect(p.scales['Effort']!.values.map((v) => [v.mark, v.ramp])).toEqual([
+      ['1', 0],
+      ['5', 1],
+    ]);
+    expect(p.tagGroups.map((g) => g.name)).toEqual(['Risk']);
+    expect(p.criteria[0]!.scale).toBe('Effort');
+    expect(p.options[0]!.cells[0]!.tags).toEqual({ risk: 'High' });
+    expect(p.diagnostics).toEqual([]);
+  });
+
+  it('gives an explicit mark word and colour their own place', () => {
+    const p = parseComparison(`comparison V
+tag Status marks circles
+  Not started  gray
+  In progress
+  Done  green full
+criteria
+  Build
+
+A
+  Build: Done
+`);
+    const v = p.scales['Status']!.values;
+    expect(v.map((x) => [x.value, x.mark, x.color])).toEqual([
+      ['Not started', 'empty', 'gray'],
+      ['In progress', 'full', undefined],
+      ['Done', 'full', 'green'],
+    ]);
+  });
+
+  it('matches a cell to a criterion by a unique prefix', () => {
+    const p = parseComparison(`${BASE}\nA\n  spe: full\n  Cost l: half`);
+    expect(p.options[0]!.cells.map((c) => c.criterion)).toEqual([0, 2]);
+  });
+
+  it('reads a quoted value as text, even when it is a scale value', () => {
+    const p = parseComparison(`${BASE}\nA\n  Speed: "full"`);
+    expect(p.options[0]!.cells[0]!.value).toEqual({
+      kind: 'text',
+      text: 'full',
+    });
+  });
+
+  it('reports every diagnostic the spec names', () => {
+    expect(codes(`${BASE}scale harvy\n\nA\n  Speed: full`)).toContain(
+      'W_COMPARISON_UNKNOWN_SCALE'
+    );
+    expect(
+      codes(`comparison V\ncriteria\n  Speed  scale: stras\n\nA\n  Speed: 1/5`)
+    ).toContain('W_COMPARISON_UNKNOWN_ROW_SCALE');
+    expect(
+      codes(
+        `comparison V\ntag Fit marks checks\n  Gap full\n  Meets\ncriteria\n  Speed\n\nA\n  Speed: Meets`
+      )
+    ).toContain('W_COMPARISON_MARK_NOT_IN_SET');
+    expect(
+      codes(
+        `comparison V\ntag Fit marks checks\n  A\n  B\n  C\n  D\ncriteria\n  Speed\n\nA\n  Speed: A`
+      )
+    ).toContain('W_COMPARISON_MORE_VALUES_THAN_MARKS');
+    expect(
+      codes(
+        `comparison V\ntag Fit marks circles\n  A\n  B\n  C\n  D\ncriteria\n  Speed\n\nA\n  Speed: A`
+      )
+    ).toContain('W_COMPARISON_UNEVEN_SPREAD');
+    expect(
+      codes(
+        `comparison V\ntag Fit marks tickz\n  A\ncriteria\n  Speed\n\nA\n  Speed: A`
+      )
+    ).toContain('W_COMPARISON_UNKNOWN_MARK_SET');
+    expect(codes(`${BASE}\nA\n  Speed: yes`)).toContain(
+      'W_COMPARISON_OTHER_SCALE_VALUE'
+    );
+    expect(codes(`${BASE}\nA\n  Sped: full`)).toContain(
+      'E_COMPARISON_UNKNOWN_CRITERION'
+    );
+    expect(codes(`${BASE}\nA\n  Cost: full`)).toContain(
+      'E_COMPARISON_AMBIGUOUS_CRITERION'
+    );
+    expect(codes(`${BASE}\nA\n  Speed: full\n  Speed: half`)).toContain(
+      'W_COMPARISON_DUPLICATE_CELL'
+    );
+    expect(
+      codes(`${BASE}\nA highlight\n  Speed: full\nB highlight\n  Speed: half`)
+    ).toContain('W_COMPARISON_SECOND_HIGHLIGHT');
+    expect(
+      codes(
+        `comparison V\ncriteria\n  Cost  lower-better\n\nA\n  Cost: $3\nB\n  Cost: 4 EUR`
+      )
+    ).toContain('W_COMPARISON_MIXED_UNITS');
+    expect(
+      codes(
+        `comparison V\ntag Risk as r\n  Low green\ncriteria\n  Speed\n\nA\n  Speed: full, r: Lo`
+      )
+    ).toContain('W_COMPARISON_UNKNOWN_TAG');
+    expect(codes(`comparison V\n\nA\n  Speed: full`)).toContain(
+      'E_COMPARISON_NO_CRITERIA'
+    );
+    expect(codes(`comparison V\ncriteria\n  Speed`)).toContain(
+      'E_COMPARISON_NO_OPTIONS'
+    );
+    expect(
+      codes(
+        `comparison V\nEarly\n${BASE.split('\n').slice(1).join('\n')}\nA\n  Speed: full`
+      )
+    ).toContain('E_COMPARISON_OPTION_BEFORE_CRITERIA');
+  });
+
+  it('draws despite a bad cell: only a missing table is fatal', () => {
+    expect(parseComparison(`${BASE}\nA\n  Sped: full`).error).toBeNull();
+    expect(
+      parseComparison(`comparison V\ncriteria\n  Speed`).error
+    ).not.toBeNull();
+  });
+
+  it('reaches validate() through the registry', () => {
+    const { diagnostics } = validate(`${BASE}\nA\n  Speed: yes`);
+    expect(diagnostics.map((d) => d.code)).toContain(
+      'W_COMPARISON_OTHER_SCALE_VALUE'
+    );
+  });
+});
+
+describe('comparison numbers', () => {
+  it.each([
+    ['$3,800', 3800, '$'],
+    ['-12%', -12, '%'],
+    ['1_200/mo', 1200, '/mo'],
+    ['€2.5 k', 2.5, '€k'],
+  ])('%s', (text, value, unit) => {
+    expect(parseComparisonNumber(text)).toMatchObject({ value, unit });
+  });
+  it('is not a number without a leading digit', () => {
+    expect(parseComparisonNumber('next year')).toBeNull();
+  });
+});
+
+describe('the spread', () => {
+  const raw = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({ value: `v${i}`, lineNumber: 1 }));
+  it('maps n values onto the set by round(i/(n-1)·(M-1))', () => {
+    expect(
+      spreadScale('circles', raw(4), false).values.map((v) => v.mark)
+    ).toEqual(['empty', 'quarter', 'three-quarter', 'full']);
+    expect(
+      spreadScale('circles', raw(3), false).values.map((v) => v.mark)
+    ).toEqual(['empty', 'half', 'full']);
+  });
+  it('gives a lone value the last mark', () => {
+    expect(spreadScale('checks', raw(1), false).values[0]!.mark).toBe('check');
+  });
+  it('flags uneven and overfull spreads, but never a dots scale', () => {
+    expect(spreadScale('circles', raw(4), false).uneven).toBe(true);
+    expect(spreadScale('circles', raw(3), false).uneven).toBe(false);
+    expect(spreadScale('checks', raw(4), false).overfull).toBe(true);
+    const dots = spreadScale('dots', raw(3), false);
+    expect([dots.overfull, dots.uneven]).toEqual([false, false]);
+    expect(dots.values.map((v) => v.ramp)).toEqual([0, 0.5, 1]);
+  });
+});

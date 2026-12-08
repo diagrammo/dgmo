@@ -85,6 +85,7 @@ import { parseClock } from './clock/parser';
 import { parseBracket } from './bracket/parser';
 import { parseRaci } from './raci/parser';
 import { parseSwot } from './swot/parser';
+import { parseComparison } from './comparison/parser';
 import { parseOwnership } from './ownership/parser';
 import { parseCalendar } from './calendar/parser';
 import { parseWaterfall } from './waterfall/parser';
@@ -143,6 +144,7 @@ const REGISTRY: Record<ChartTypeId, Omit<ChartTypeDescriptor, 'id'>> = {
   'journey-map': { category: 'diagram', parse: parseJourneyMap },
   raci: { category: 'diagram', parse: parseRaci },
   swot: { category: 'diagram', parse: parseSwot },
+  comparison: { category: 'diagram', parse: (c) => parseComparison(c) },
   ownership: { category: 'diagram', parse: parseOwnership },
 
   // ── Standard ECharts charts (parseChart) ──────────────────

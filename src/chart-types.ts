@@ -176,6 +176,12 @@ const chartTypesData = [
     description: 'Tasks × roles responsibility matrix with constraint linting',
   },
   {
+    id: 'comparison',
+    description:
+      'Options × criteria comparison table — each cell a Harvey ball, check, star, status dot or other mark from a scale, a number or short text, with an optional note (vendor and tool evaluations, build vs buy)',
+    beta: true,
+  },
+  {
     id: 'tech-radar',
     description: 'Technology adoption quadrants (adopt/trial/assess/hold)',
   },

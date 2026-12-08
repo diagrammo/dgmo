@@ -1,0 +1,11 @@
+comparison Minimal comparison
+criteria
+  Speed
+  Cost
+
+Alpha
+  Speed: full
+  Cost: half
+Beta
+  Speed: quarter
+  Cost: full

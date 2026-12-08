@@ -777,6 +777,17 @@ export const HOVER_SPECS: Record<string, HoverSpec> = {
     legend: true,
     legendMarkSelector: '.kanban-card',
   },
+  // comparison: hovering a row dims the others; the cell-colour legend pairs
+  // on the cells, which carry the active group's `data-tag-<slug>` (#2819).
+  comparison: {
+    markSelector: '.comparison-row',
+    strategy: 'structural',
+    groupSelector: '.comparison-row',
+    emphasis: 'dim',
+    selfEmphasis: false,
+    legend: true,
+    legendMarkSelector: '.comparison-cell',
+  },
   // swot: as kanban — hovering anywhere in a panel dims the other three, and the
   // tag legend pairs on the items, which carry `data-tag-<slug>`.
   swot: {

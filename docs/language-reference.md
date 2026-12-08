@@ -177,6 +177,7 @@ Valid markup is the floor, not the goal. A good diagram reads at a glance. Apply
 | `slope`           | change between two periods                                                                                                                                                                                                                                                                                                                                                  |
 | `waterfall`       | how a start became an end through signed steps, with running totals (revenue bridges, budget to actual) — one `Label N` per step, `Label total` for a total                                                                                                                                                                                                                 |
 | `dot`             | values as dots on one scale, a row per category — one value a dot plot, two a dumbbell (before and after), three or more a strip; `series` names the columns                                                                                                                                                                                                                |
+| `comparison`      | options × criteria table — each cell a mark from a scale (Harvey ball, check, stars, status dot…), a number or short text, with an optional note; `criteria` block, then options with `Criterion: value` cells                                                                                                                                                              |
 | `venn`            | set overlaps                                                                                                                                                                                                                                                                                                                                                                |
 | `wordcloud`       | term-frequency                                                                                                                                                                                                                                                                                                                                                              |
 | `function`        | mathematical expressions (colon required: `f(x): x^2`)                                                                                                                                                                                                                                                                                                                      |
@@ -233,7 +234,7 @@ tag GroupName as <alias>
 - Must appear before diagram content
 - Bare shorthand is not an alias (TD-18): `tag Priority p` declares a group _named_ "Priority p" — no alias registers, so `p:` assignments silently miss. The parser warns on this shape (spaced name, no alias, alias-shaped trailing word), suggesting `tag Priority as p` or a quoted name
 
-**Diagram types that support tags**: the tag model is near-universal across the structural types — sequence, infra, org, c4, er, kanban, gantt, sitemap, timeline, boxes-and-lines, state (§5.7), pert, swimlane, mindmap, journey-map, event-line, cycle, treemap, map, block, bracket, family, swot, ownership, calendar and whiteboard all accept `tag <Group> as <alias>` blocks (a whiteboard's names its colours — §24Ea). Check the per-type Options section for the exact directive set; if a type draws a tag legend, it takes tags. **Flowchart, wireframe, raci and class take no tags** — a `tag` block or `active-tag` on any of them is ignored with a warning, because what an element looks like is fixed by what it is (a flowchart's shape, a wireframe's state keywords, a class's trailing colour word) or by the roles (raci).
+**Diagram types that support tags**: the tag model is near-universal across the structural types — sequence, infra, org, c4, er, kanban, gantt, sitemap, timeline, boxes-and-lines, state (§5.7), pert, swimlane, mindmap, journey-map, event-line, cycle, treemap, map, block, bracket, family, swot, ownership, calendar, comparison and whiteboard all accept `tag <Group> as <alias>` blocks (a whiteboard's names its colours — §24Ea). Check the per-type Options section for the exact directive set; if a type draws a tag legend, it takes tags. **Flowchart, wireframe, raci and class take no tags** — a `tag` block or `active-tag` on any of them is ignored with a warning, because what an element looks like is fixed by what it is (a flowchart's shape, a wireframe's state keywords, a class's trailing colour word) or by the roles (raci).
 
 ### 1.4 Same-Line Metadata
 
@@ -6622,6 +6623,138 @@ Designer 141
 | `W_DOT_SORT_UNKNOWN_SERIES`  | `sort` naming no series; the rows stay as written                     |
 | `W_DOT_CONNECTOR_ONE_SERIES` | `connector direction` on a chart with one series; the line is ignored |
 | `W_DOT_BAD_CONNECTOR`        | `connector` with any value other than `direction` or `direction down` |
+
+## 25G. Comparison
+
+<!-- TYPE:comparison -->
+
+**Beta — expect rough edges and syntax changes.**
+
+<!-- TIPS start -->
+
+**Styling tips:** Use a comparison to weigh a few options on a handful of criteria. Pick one scale for most rows and give a row its own with `scale:` only when it measures something else. Keep cells to a mark, a number or two or three words, and put the reason in a note under the cell. Highlight the recommended option.
+
+<!-- TIPS end -->
+
+### 25G.1 Declaration
+
+```
+comparison [Title]
+```
+
+An options × criteria table. Options run across the top and criteria down the side; `direction-tb` swaps them. Each cell holds a **mark** from a scale (a Harvey ball, a check, stars, a status dot…), a **number**, or **free text**, and may carry a **note**.
+
+### 25G.2 Criteria, options and cells
+
+```
+comparison Where the nightly analytics jobs run
+criteria
+  Handles 2 TB a night
+  Our SQL dialect
+  Ships in
+
+BigQuery
+  Handles: full
+  Our SQL: half
+  Ships: this week
+Snowflake  highlight
+  Handles: full
+    Scales the warehouse up overnight
+  Our SQL: three-quarter
+  Ships: two weeks
+```
+
+- **`criteria`**: a line, then one criterion per indented line: `Name [scale: <scale>] [lower-better|higher-better]`. `scale:` gives the row its own scale. A `[Group] [colour]` line groups the criteria indented under it; the group draws as a header row with a pill in its colour.
+- **Options**: after the criteria block, each column-1 line is an option: `Name [highlight]`. One option may be highlighted: its column is filled, with no label.
+- **Cells**: indented under an option, `<criterion>: <value>`. The criterion is its exact name or the first letters of one, enough to name one alone (`Handles` for `Handles 2 TB a night`). An option with no line for a criterion leaves that cell blank.
+- **Notes**: lines indented under a cell line are its note, drawn small and muted under the value. Source lines reflow; a note shows at most three lines and ends in `…` when cut.
+- **Values** are read in this order: a `"quoted"` value is text; a value of the row's scale is a mark; a value of another scale warns and is drawn as text; a value starting with a digit (after an optional sign or currency symbol) is a number, drawn as written (`$3,800`, `12%`, `1,200/mo`); anything else is text (italic).
+
+### 25G.3 Scales
+
+A **scale** maps values to marks. Every row uses the chart's default scale unless its criterion says `scale:`.
+
+| Built-in | Marks   | Values, worst to best                    |
+| -------- | ------- | ---------------------------------------- |
+| `harvey` | circles | none, quarter, half, three-quarter, full |
+| `halves` | circles | none, half, full                         |
+| `check`  | checks  | no, partly, yes                          |
+| `stars`  | stars   | 1/5, 2/5, 3/5, 4/5, 5/5                  |
+| `status` | dots    | red, amber, green                        |
+| `score`  | numbers | 1, 2, 3, 4, 5                            |
+| `trend`  | arrows  | down, flat, up                           |
+| `pugh`   | signs   | worse, same, better                      |
+
+The default scale is the `scale <name>` line, else the first declared scale, else `harvey`.
+
+Declare your own scale with a tag group that names a mark set:
+
+```
+comparison Picking a job scheduler
+tag Fit as f marks checks
+  Gap
+  Partly
+  Meets
+tag Effort as e marks stars colored
+  Painful
+  Hard
+  Fair
+  Easy
+  Effortless
+criteria
+  Retries with backoff
+  Day-one setup  scale: Effort
+
+Airflow
+  Retries: Meets
+  Day-one: Hard
+```
+
+- **`tag <Name> [as <alias>] marks <set> [colored]`**. The sets and their mark words, worst to best: `circles` (empty, quarter, half, three-quarter, full), `checks` (cross, tilde, check), `stars` (1–5 filled stars of five), `dots` (dot), `numbers` (1–5, the digit drawn), `arrows` (down, flat, up), `signs` (minus, same, plus).
+- **Value lines**: `Value [colour] [mark-word]`. The values spread over the set's marks in order; a value with a mark word takes that mark instead. Four values on `circles` draw empty, quarter, three-quarter, full, with a warning that the spread is uneven.
+- **Colour**: a value's own colour wins. With `colored`, or on the `dots` set, the values ramp red → yellow → green. Otherwise marks draw in the text colour.
+- A scale's first value is **not** a default: a cell with no line stays blank.
+- A declared scale named like a built-in one replaces it.
+
+### 25G.4 Numbers and cell colours
+
+- **`lower-better` / `higher-better`** on a criterion tints each number in the row from green (best) to red (worst), when the row has two or more numbers in one unit. In the highlighted column the tint is a chip behind the number. Mixed units warn, and the row stays plain.
+- **Cell colours**: a tag group **without** `marks` tints cells. Add its values after the cell's value: `Handles: Meets, r: Low`. The first such group is active; `active-tag <Group>` picks another and `active-tag none` turns the tint off.
+
+### 25G.5 Options
+
+| Option                          | Effect                                                          |
+| ------------------------------- | --------------------------------------------------------------- |
+| `scale <name>`                  | The default scale for every row                                 |
+| `direction-tb`                  | Options down the side, criteria across the top                  |
+| `direction-lr`                  | Options across the top (the default)                            |
+| `active-tag <Group>` / `none`   | Which cell-colour group tints the cells                         |
+| `no-legend`                     | Hide the legend: a line per scale in use, then the cell colours |
+| `subtitle`, `footnote`, `align` | The chart frame (§1)                                            |
+| `palette`                       | Draw in a built-in palette                                      |
+
+Not in this version: weights and totals, a baseline column, custom marks.
+
+### 25G.6 Diagnostics
+
+| Code                                  | Fires on                                                                |
+| ------------------------------------- | ----------------------------------------------------------------------- |
+| `E_COMPARISON_NO_CRITERIA`            | a chart with no criteria                                                |
+| `E_COMPARISON_NO_OPTIONS`             | a chart with no options                                                 |
+| `E_COMPARISON_OPTION_BEFORE_CRITERIA` | an option line before the `criteria` block; it is not read              |
+| `E_COMPARISON_UNKNOWN_CRITERION`      | a cell naming no criterion; the cell is not drawn                       |
+| `E_COMPARISON_AMBIGUOUS_CRITERION`    | a cell whose name starts more than one criterion; the cell is not drawn |
+| `W_COMPARISON_UNKNOWN_SCALE`          | `scale` naming no scale; the default is used                            |
+| `W_COMPARISON_UNKNOWN_ROW_SCALE`      | `scale:` on a criterion naming no scale; the default is used            |
+| `W_COMPARISON_UNKNOWN_MARK_SET`       | `marks` naming no set; circles are used                                 |
+| `W_COMPARISON_MARK_NOT_IN_SET`        | a value's mark word from another set; it is ignored                     |
+| `W_COMPARISON_MORE_VALUES_THAN_MARKS` | more values than the set has marks; some share a mark                   |
+| `W_COMPARISON_UNEVEN_SPREAD`          | values that spread unevenly over the marks                              |
+| `W_COMPARISON_OTHER_SCALE_VALUE`      | a value of another scale in a row; it is drawn as text                  |
+| `W_COMPARISON_DUPLICATE_CELL`         | the same criterion twice under one option; the last wins                |
+| `W_COMPARISON_SECOND_HIGHLIGHT`       | a second `highlight`; the first wins                                    |
+| `W_COMPARISON_MIXED_UNITS`            | a ranked row with numbers in different units; the row stays plain       |
+| `W_COMPARISON_UNKNOWN_TAG`            | a cell colour naming no cell-colour group or value                      |
 
 ## 26. Colon Usage Summary
 

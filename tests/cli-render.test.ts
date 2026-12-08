@@ -340,6 +340,14 @@ opportunities
 threats
   The navy
 `,
+  comparison: `comparison Test Comparison
+criteria
+  Speed
+  Cost
+Alpha
+  Speed: full
+  Cost: $3,800
+`,
   raci: `raci Test RACI
 roles Cap, QM, Bos
 

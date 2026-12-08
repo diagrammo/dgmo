@@ -1,0 +1,29 @@
+comparison Where the nightly analytics jobs run
+subtitle Three options, scored by the data platform team
+criteria
+  Handles 2 TB a night
+  Our SQL dialect
+  Low on-call burden
+  Easy to leave later
+  Ships in
+
+BigQuery
+  Handles: full
+  Our SQL: half
+  Low on-call: three-quarter
+  Easy to leave: quarter
+  Ships: this week
+Snowflake  highlight
+  Handles: full
+    Scales the warehouse up overnight and back down by morning
+  Our SQL: three-quarter
+  Low on-call: full
+  Easy to leave: half
+  Ships: two weeks
+Self-hosted Spark
+  Handles: half
+    Needs a second cluster first
+  Our SQL: full
+  Low on-call: none
+  Easy to leave: full
+  Ships: next quarter

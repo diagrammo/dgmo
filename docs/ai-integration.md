@@ -66,7 +66,7 @@ To teach Claude about DGMO in a specific project without the global skill, paste
 <!-- DGMO-AI-CORE:START -->
 ## DGMO AI Core
 
-_Generated from `language-reference.md` — the anti-patterns and 57-type index below are identical across every DGMO AI surface._
+_Generated from `language-reference.md` — the anti-patterns and 58-type index below are identical across every DGMO AI surface._
 
 ### Disambiguation — where DGMO diverges from LLM priors
 
@@ -190,6 +190,7 @@ Valid markup is the floor, not the goal. A good diagram reads at a glance. Apply
 | `slope`           | change between two periods                                                                                                                                                                                                                                                                                                                                                  |
 | `waterfall`       | how a start became an end through signed steps, with running totals (revenue bridges, budget to actual) — one `Label N` per step, `Label total` for a total                                                                                                                                                                                                                 |
 | `dot`             | values as dots on one scale, a row per category — one value a dot plot, two a dumbbell (before and after), three or more a strip; `series` names the columns                                                                                                                                                                                                                |
+| `comparison`      | options × criteria table — each cell a mark from a scale (Harvey ball, check, stars, status dot…), a number or short text, with an optional note; `criteria` block, then options with `Criterion: value` cells                                                                                                                                                              |
 | `venn`            | set overlaps                                                                                                                                                                                                                                                                                                                                                                |
 | `wordcloud`       | term-frequency                                                                                                                                                                                                                                                                                                                                                              |
 | `function`        | mathematical expressions (colon required: `f(x): x^2`)                                                                                                                                                                                                                                                                                                                      |
@@ -200,7 +201,7 @@ Valid markup is the floor, not the goal. A good diagram reads at a glance. Apply
 
 ### Common examples (curated, parse-clean)
 
-_The most common types, inline so you can generate them without a fetch. For the other 49, get the per-type section (see below)._
+_The most common types, inline so you can generate them without a fetch. For the other 50, get the per-type section (see below)._
 
 #### journey-map
 
