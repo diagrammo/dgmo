@@ -304,9 +304,16 @@ export function computeTimeTicks(
       }
       startDate.setHours(startDate.getHours() + stepHour);
     }
-    // Ticks that all fall on one day carry no date: `HH:MM` alone, so the
-    // date costs a same-day axis none of its ticks.
-    if (ticks.every((t) => t.day === ticks[0]?.day)) {
+    // A domain that starts and ends on one calendar day carries no date:
+    // `HH:MM` alone, so the date costs a same-day axis none of its ticks.
+    // Decided from the domain, not the ticks: a window from 23:00 has no
+    // tick before midnight, yet it crosses a day and must name it.
+    const dayOf = (d: Date) =>
+      `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+    if (
+      dayOf(fromFractionalYear(domainMin)) ===
+      dayOf(fromFractionalYear(domainMax))
+    ) {
       for (const t of ticks) delete t.day;
     }
   } else {
