@@ -351,6 +351,50 @@ A
   });
 });
 
+describe('pert — trials has a maximum (#2792)', () => {
+  const source = (trials: string) => `pert
+time-unit w
+trials ${trials}
+A 1 2 4
+B 1 2 4
+A
+  -> B
+`;
+
+  it('refuses trials 4000000000 with an error before any simulation', () => {
+    const parsed = parsePert(source('4000000000'));
+    const err = parsed.diagnostics.find((d) => d.severity === 'error');
+    expect(err?.message).toBe("'trials' is at most 100000; got '4000000000'.");
+    expect(err?.line).toBe(3);
+    // The refused value never reaches the simulator.
+    expect(parsed.options.trials).toBeLessThanOrEqual(100_000);
+  });
+
+  it('refuses trials 1000000, one past the maximum by a power of ten', () => {
+    const parsed = parsePert(source('1000000'));
+    expect(
+      parsed.diagnostics.some(
+        (d) => d.severity === 'error' && d.message.includes('at most 100000')
+      )
+    ).toBe(true);
+  });
+
+  it('accepts trials 100000, the maximum itself', () => {
+    const parsed = parsePert(source('100000'));
+    expect(parsed.diagnostics.filter((d) => d.severity === 'error')).toEqual(
+      []
+    );
+    expect(parsed.options.trials).toBe(100_000);
+  });
+
+  it('refuses trials 100001', () => {
+    const parsed = parsePert(source('100001'));
+    expect(
+      parsed.diagnostics.some((d) => d.message.includes('at most 100000'))
+    ).toBe(true);
+  });
+});
+
 describe('pert analyzer — `analysis` directive does not force mode (AC6)', () => {
   it('analysis directive is inert; mode is data-driven', () => {
     // The directive is deprecated. Mode comes from data: M-only (with

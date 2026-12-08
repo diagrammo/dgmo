@@ -256,6 +256,15 @@ const DEFAULT_OPTIONS: PertOptions = {
 };
 
 /**
+ * The largest `trials` a diagram may ask for. The Monte Carlo run is
+ * synchronous and keeps one number per trial, so an unbounded value let a
+ * two-line diagram hold a renderer for seconds or exhaust its memory
+ * (diagrammo/diagrammo#2792: 1,000,000 took ~10 s, 4,000,000,000 was killed
+ * for memory). Five times the auto-derived ceiling below.
+ */
+const MAX_TRIALS = 100_000;
+
+/**
  * Auto-derive `trials` from activity count: small plans run fast, big
  * plans get more samples. Clamped to [5000, 20000].
  */
@@ -1593,6 +1602,10 @@ function applyDirective(
           lineNumber,
           `'trials' expects a positive integer; got '${value}'.`
         );
+        return;
+      }
+      if (n > MAX_TRIALS) {
+        error(lineNumber, `'trials' is at most ${MAX_TRIALS}; got '${value}'.`);
         return;
       }
       options.trials = n;
