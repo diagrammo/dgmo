@@ -20,7 +20,18 @@ const YEAR_TICKS_FROM = 3;
 /** Days from 1970-01-01 to Monday 1970-01-05: day slots count from it. */
 const MONDAY_EPOCH_DAY = 4;
 
-export type SlottedTick = { pos: number; label: string; slot: number };
+/**
+ * A standard tick before thinning. An hour tick carries its date in `day`
+ * (`Dec 5`); `fitTickLabels` prefixes it onto the first kept tick and onto
+ * each kept tick that starts a new day, so the date shows once per day
+ * whichever ticks survive the thinning (#2769).
+ */
+export type SlottedTick = {
+  pos: number;
+  label: string;
+  slot: number;
+  day?: string;
+};
 
 export const MONTH_ABBR = [
   'Jan',
@@ -266,9 +277,6 @@ export function computeTimeTicks(
     else if (spanHours > 24) stepHour = 3;
     else if (spanHours > 12) stepHour = 2;
 
-    // For single-day spans, just show HH:MM without the date prefix
-    const singleDay = spanHours <= 24;
-
     const startDate = fromFractionalYear(domainMin);
     // Round down to nearest step boundary
     startDate.setHours(
@@ -284,23 +292,22 @@ export function computeTimeTicks(
       if (val >= domainMin) {
         const hh = String(startDate.getHours()).padStart(2, '0');
         const mm = String(startDate.getMinutes()).padStart(2, '0');
-        if (singleDay) {
-          ticks.push({
-            pos: scale(val),
-            label: `${hh}:${mm}`,
-            slot: ticks.length,
-          });
-        } else {
-          const mon = MONTH_ABBR[startDate.getMonth()];
-          const d = startDate.getDate();
-          ticks.push({
-            pos: scale(val),
-            label: `${mon} ${d} ${hh}:${mm}`,
-            slot: ticks.length,
-          });
-        }
+        // The time on every tick; the date goes on in `fitTickLabels`,
+        // once at the start and at each day change, when the ticks cross a
+        // day (#2769).
+        ticks.push({
+          pos: scale(val),
+          label: `${hh}:${mm}`,
+          slot: ticks.length,
+          day: `${MONTH_ABBR[startDate.getMonth()]} ${startDate.getDate()}`,
+        });
       }
       startDate.setHours(startDate.getHours() + stepHour);
+    }
+    // Ticks that all fall on one day carry no date: `HH:MM` alone, so the
+    // date costs a same-day axis none of its ticks.
+    if (ticks.every((t) => t.day === ticks[0]?.day)) {
+      for (const t of ticks) delete t.day;
     }
   } else {
     // Day ticks for spans ≤ ~3 months (#1830). Slots count days from a
@@ -366,6 +373,10 @@ export function computeTimeTicks(
  * round interval rather than dropping labels at random. Boundary ticks are
  * kept; a standard tick whose label would touch one is dropped. A chart whose
  * labels already fit keeps every tick, so its axis is unchanged.
+ *
+ * Ticks with a `day` are labelled per stride, after the filter: the first
+ * kept tick and each kept tick on a later day than the one before it read
+ * `<day> <label>`, the rest `<label>` alone (#2769).
  */
 export function fitTickLabels(
   standard: SlottedTick[],
@@ -406,11 +417,20 @@ export function fitTickLabels(
     pos: s.pos,
     label: s.label,
   });
+  const dated = (ticks: SlottedTick[]): { pos: number; label: string }[] =>
+    ticks.map((t, i) =>
+      t.day !== undefined && (i === 0 || ticks[i - 1]!.day !== t.day)
+        ? { pos: t.pos, label: `${t.day} ${t.label}` }
+        : { pos: t.pos, label: t.label }
+    );
   for (const stride of strides) {
-    const kept = standard
-      .filter((t) => t.slot % stride === 0)
-      .map(span)
-      .filter((s) => pinned.every((p) => apart(p, s)));
+    const onStride = standard.filter((t) => t.slot % stride === 0);
+    const drawn = dated(onStride);
+    // Dated again after the boundary filter, so a dropped dated tick hands
+    // its date to the next one kept.
+    const kept = dated(
+      onStride.filter((_, i) => pinned.every((p) => apart(p, span(drawn[i]!))))
+    ).map(span);
     if (kept.length === 0 && pinned.length === 0) continue;
     if (fitsInOrder(kept)) {
       return withPinned(kept).map(strip);
