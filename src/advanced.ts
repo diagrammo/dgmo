@@ -851,6 +851,11 @@ export { parseWaterfall } from './waterfall/parser';
 export { renderWaterfall } from './waterfall/renderer';
 export type { ParsedWaterfall } from './waterfall/types';
 
+export { parseComparison } from './comparison/parser';
+export { renderComparison } from './comparison/renderer';
+export type { ComparisonRenderOptions } from './comparison/renderer';
+export type { ParsedComparison } from './comparison/types';
+
 export { parseDot } from './dot/parser';
 export { renderDot } from './dot/renderer';
 export type { ParsedDot } from './dot/types';
