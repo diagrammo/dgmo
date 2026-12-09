@@ -975,6 +975,8 @@ const FRAME_PADDING_TOP = 42;
 const FRAME_PADDING_X = 30;
 const FRAME_PADDING_BOTTOM = 15;
 const FRAME_LABEL_HEIGHT = 18;
+/** Gap between a nested block frame and its parent's sides and bottom (#2826). */
+const BLOCK_NEST_INSET = 6;
 const SELF_ARROW_FRAME_PAD = 10;
 
 // Group box layout constants
@@ -2746,7 +2748,24 @@ function layoutSequencePass(
   // (the next divider, or the frame's bottom). A bar with no return of its
   // own stops inside the branch it started in (#2666).
   const branchSpans: { indices: ReadonlySet<number>; bottom: number }[] = [];
-  const layoutBlockFrames = (els: readonly SequenceElement[]): void => {
+  // How many blocks open on the first call of `els`, outermost first. Each
+  // already has a BLOCK_HEADER_SPACE line reserved above that call
+  // (markBlockSpacing), so a parent's label sits one line above each block
+  // nested at its very top rather than on the same line (#2826).
+  const leadingBlockDepth = (els: readonly SequenceElement[]): number => {
+    for (const el of els) {
+      if (findFirstMsgIndex([el]) < 0) continue;
+      if (!isSequenceBlock(el)) return 0;
+      return findFirstMsgIndex(el.children) >= 0
+        ? 1 + leadingBlockDepth(el.children)
+        : 0;
+    }
+    return 0;
+  };
+  const layoutBlockFrames = (
+    els: readonly SequenceElement[],
+    parent?: { x: number; right: number; bottom: number }
+  ): void => {
     for (const el of els) {
       if (!isSequenceBlock(el)) continue;
 
@@ -2755,6 +2774,7 @@ function layoutSequencePass(
         label: branch.label,
         indices: collectMsgIndices(branch.children),
         lineNumber: branch.lineNumber,
+        children: branch.children,
       }));
       const elseIndices = collectMsgIndices(el.elseChildren);
       const allIndices = [
@@ -2816,22 +2836,35 @@ function layoutSequencePass(
         }
       }
 
-      const frameX = minPX - FRAME_PADDING_X;
-      const frameY = stepY(minStep) - FRAME_PADDING_TOP;
-      const frameW = maxPX - minPX + FRAME_PADDING_X * 2 + extraRight;
-      const frameH =
-        stepY(maxStep) -
-        stepY(minStep) +
-        FRAME_PADDING_TOP +
+      let frameX = minPX - FRAME_PADDING_X;
+      const frameY =
+        stepY(minStep) -
+        FRAME_PADDING_TOP -
+        leadingBlockDepth(el.children) * BLOCK_HEADER_SPACE;
+      let frameRight = maxPX + FRAME_PADDING_X + extraRight;
+      let frameBottom =
+        stepY(maxStep) +
         FRAME_PADDING_BOTTOM +
         (maxStepIsSelfCall ? sSelfCallHeight : 0);
+      // A nested block sits inside its parent with a gap at the sides and
+      // bottom, so two blocks over the same calls stay two boxes (#2826).
+      if (parent) {
+        frameX = Math.max(frameX, parent.x + BLOCK_NEST_INSET);
+        frameRight = Math.min(frameRight, parent.right - BLOCK_NEST_INSET);
+        frameBottom = Math.min(frameBottom, parent.bottom - BLOCK_NEST_INSET);
+      }
+      const frameW = frameRight - frameX;
+      const frameH = frameBottom - frameY;
 
       const divider = (
         firstStep: number,
         text: string,
-        lineNumber: number | undefined
+        lineNumber: number | undefined,
+        children: readonly SequenceElement[]
       ): BlockDivider => {
-        const dividerY = stepY(firstStep) - BLOCK_HEADER_SPACE;
+        const dividerY =
+          stepY(firstStep) -
+          (1 + leadingBlockDepth(children)) * BLOCK_HEADER_SPACE;
         return {
           x1: frameX,
           x2: frameX + frameW,
@@ -2849,7 +2882,8 @@ function layoutSequencePass(
             divider(
               firstBranchStep,
               `else if ${branchData.label}`,
-              branchData.lineNumber
+              branchData.lineNumber,
+              branchData.children
             )
           );
         }
@@ -2857,7 +2891,9 @@ function layoutSequencePass(
       // Else divider
       const firstElseStep = firstStepOf(elseIndices);
       if (firstElseStep < Infinity) {
-        dividers.push(divider(firstElseStep, 'else', el.elseLineNumber));
+        dividers.push(
+          divider(firstElseStep, 'else', el.elseLineNumber, el.elseChildren)
+        );
       }
 
       const branchIndexSets = [
@@ -2897,11 +2933,12 @@ function layoutSequencePass(
       });
 
       // Recurse into nested blocks
-      layoutBlockFrames(el.children);
+      const bounds = { x: frameX, right: frameRight, bottom: frameBottom };
+      layoutBlockFrames(el.children, bounds);
       for (const branch of el.elseIfBranches ?? []) {
-        layoutBlockFrames(branch.children);
+        layoutBlockFrames(branch.children, bounds);
       }
-      layoutBlockFrames(el.elseChildren);
+      layoutBlockFrames(el.elseChildren, bounds);
     }
   };
   if (elements && elements.length > 0) layoutBlockFrames(elements);

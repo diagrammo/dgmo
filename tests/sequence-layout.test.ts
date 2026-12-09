@@ -290,6 +290,58 @@ describe('layoutSequence', () => {
       });
     });
 
+    // A block opening on its parent's first call used to land on exactly
+    // the parent's rectangle, both labels printed on one line (#2826).
+    describe('a block nested at the top of its parent (#2826)', () => {
+      const nested = [
+        'sequence',
+        'A',
+        'B',
+        'A -go-> B',
+        'if WR is on',
+        '  loop while in WR',
+        '    B -wait-> A',
+        'A -done-> B',
+      ].join('\n');
+
+      it('gives each block its own label line, the child inset inside', () => {
+        const laid = layout(nested);
+        const [outer, inner] = laid.blockFrames;
+        expect(outer!.label.text).toBe('if WR is on');
+        expect(inner!.label.text).toBe('loop while in WR');
+        // One header line apart, the child's frame below the parent's label.
+        expect(inner!.y - outer!.y).toBe(30);
+        expect(inner!.y).toBeGreaterThan(outer!.label.y);
+        // Inset by the same gap at both sides and the bottom.
+        expect(inner!.x - outer!.x).toBe(6);
+        expect(outer!.x + outer!.width - (inner!.x + inner!.width)).toBe(6);
+        expect(outer!.y + outer!.height - (inner!.y + inner!.height)).toBe(6);
+        // The parent's top still clears the call above it.
+        expect(outer!.y).toBeGreaterThan(messageY(laid, 4));
+      });
+
+      it('puts a divider above a block that opens its branch', () => {
+        const laid = layout(
+          [
+            'sequence',
+            'A',
+            'B',
+            'if ok',
+            '  A -one-> B',
+            'else',
+            '  loop retry',
+            '    B -two-> A',
+          ].join('\n')
+        );
+        const [outer, loop] = laid.blockFrames;
+        const elseDivider = outer!.dividers[0]!;
+        // The divider's label line sits between it and the loop's top; the
+        // loop's top used to sit 12px ABOVE the divider.
+        expect(loop!.y - elseDivider.y).toBe(18);
+        expect(elseDivider.label.y).toBeLessThan(loop!.y);
+      });
+    });
+
     it("cuts a section's label out of the lifeline under it", () => {
       const laid = layout(
         [
