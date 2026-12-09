@@ -511,6 +511,11 @@ export interface RenderStep {
    * branch closed it.
    */
   resume?: boolean;
+  /**
+   * A return the author wrote (`C -> B` answering `B -> C`). It draws even
+   * unlabelled, as a dashed arrow; only inferred returns are dropped (#2843).
+   */
+  written?: boolean;
 }
 
 /**
@@ -657,6 +662,7 @@ export function buildRenderSequence(
           to: msg.to,
           label: msg.label,
           messageIndex: mi,
+          written: true,
         });
         continue;
       }
@@ -1555,8 +1561,8 @@ function layoutSequencePass(
     collectBranchPoints(elements, messages)
   );
   // A step survives into the laid-out sequence when it is not hidden by a
-  // collapsed section AND it is either a call or a *labeled* return. Unlabeled
-  // returns are dropped from the layout — they add vertical noise without
+  // collapsed section AND it is either a call, a written return, or a
+  // *labeled* return. Unlabeled inferred returns are dropped from the layout — they add vertical noise without
   // conveying information — but they still balance the activation stack, so
   // dropping them before computeActivations would corrupt nesting depth
   // (self-call returns are unlabeled; their pushes would never pop, shifting
@@ -1564,7 +1570,7 @@ function layoutSequencePass(
   // balanced sequence, then remap step indices to the laid-out array.
   const stepSurvives = (s: RenderStep): boolean =>
     (hiddenMsgIndices.size === 0 || !hiddenMsgIndices.has(s.messageIndex)) &&
-    (s.type === 'call' ? !s.resume : !!displayMessageLabel(s));
+    (s.type === 'call' ? !s.resume : !!s.written || !!displayMessageLabel(s));
   const renderSteps: RenderStep[] = [];
   // allRenderSteps index → laid-out (renderSteps) index. A dropped step maps to
   // the next surviving step, so an activation whose closing return was dropped
