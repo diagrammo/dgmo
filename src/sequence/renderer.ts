@@ -3928,7 +3928,9 @@ export function renderSequenceDiagram(
       if (msg) coveredLines.push(msg.lineNumber);
     }
 
-    // Determine activation color from triggering message's tag
+    // Activation colour: a tag written on the triggering message wins, else
+    // the bar wears its participant's colour (matching its box and lifeline),
+    // else the palette's primary.
     const triggerStep = renderSteps[act.startStep];
     const triggerMsg =
       triggerStep !== undefined
@@ -3938,7 +3940,8 @@ export function renderSequenceDiagram(
       ? tagMap?.messages.get(triggerMsg.lineNumber)
       : undefined;
     const actTagColor = getTagColor(actTagValue);
-    const actBaseColor = actTagColor ?? palette.primary;
+    const actBaseColor =
+      actTagColor ?? participantTagColor(act.participantId) ?? palette.primary;
     const actReceded = ground && !isLitParticipant(act.participantId);
 
     // Opaque background to mask the lifeline

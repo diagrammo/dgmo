@@ -155,11 +155,54 @@ describe('Sequence tag-driven recoloring', () => {
   // Activation bar coloring
   // ──────────────────────────────────────────────────
 
-  // Note: activation bar tag coloring is implemented but currently untestable
-  // through SVG rendering — unlabeled returns are filtered from render steps,
-  // and labeled return arrow syntax (<-label-) is deprecated. The activation
-  // code path is covered by the renderer changes (uses triggering message's
-  // tag color for fill/stroke and sets data-tag attribute).
+  it('an activation bar wears its participant colour when the message is untagged', () => {
+    const input = [
+      'sequence',
+      '',
+      'tag Owner as o',
+      '  Web green',
+      '  Data purple',
+      '',
+      'API o: Web',
+      'DB o: Data',
+      'API -query-> DB',
+      'DB -rows-> API',
+    ].join('\n');
+    const svg = renderToSvg(input);
+    const bar = svg!.querySelector('rect.activation[data-participant-id="DB"]');
+    expect(bar).not.toBeNull();
+    expect(bar!.getAttribute('stroke')).toBe(resolveColor('purple', palette));
+    expect(bar!.getAttribute('stroke')).not.toBe(palette.primary);
+  });
+
+  it('a tag written on the message still wins over the participant colour', () => {
+    const input = [
+      'sequence',
+      '',
+      'tag Owner as o',
+      '  Web green',
+      '  Data purple',
+      '',
+      'API o: Web',
+      'DB o: Data',
+      'API -query-> DB o: Web',
+      'DB -rows-> API',
+    ].join('\n');
+    const svg = renderToSvg(input);
+    const bar = svg!.querySelector('rect.activation[data-participant-id="DB"]');
+    expect(bar).not.toBeNull();
+    expect(bar!.getAttribute('stroke')).toBe(resolveColor('green', palette));
+  });
+
+  it('an untagged participant bar keeps the palette primary', () => {
+    const input = ['sequence', '', 'API -query-> DB', 'DB -rows-> API'].join(
+      '\n'
+    );
+    const svg = renderToSvg(input);
+    const bar = svg!.querySelector('rect.activation[data-participant-id="DB"]');
+    expect(bar).not.toBeNull();
+    expect(bar!.getAttribute('stroke')).toBe(palette.primary);
+  });
 
   // ──────────────────────────────────────────────────
   // Group box coloring

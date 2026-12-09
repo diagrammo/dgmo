@@ -1050,7 +1050,7 @@ parallel label
 - `else` is bare. A second condition is `else if <condition>`; `else <label>` means the same and draws as `else if <label>`
 - Blocks nest via indentation
 - **No `end`/terminator keyword** — a block closes by dedenting (like multi-line notes). `end` and `activate`/`deactivate` are not dgmo syntax (a bare `end` line is rejected); activation is controlled by the `activations` option (§2.7), not per-message keywords.
-- **Tags apply to participants, not messages** — there is no per-message tag/color. Color a participant by category with `<Participant> <tagAlias>: <Value>` after declaring a `tag <Name> as <alias>` group (§1.3). Message text is just the arrow label.
+- **Tag participants, not messages** — color a participant by category with `<Participant> <tagAlias>: <Value>` after declaring a `tag <Name> as <alias>` group (§1.3). Its activation bars take the same colour. A tag at the end of a message (`A -call-> B o: Web`) is accepted but rarely needed: it colours that arrow and the activation bar it starts, overriding the participant's colour. There is no `tag:` or `color:` key on a message.
 
 ### 2.7 Sequence Options
 
