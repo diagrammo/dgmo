@@ -3057,7 +3057,54 @@ function layoutSequencePass(
   }
 
   // ── Activation bars ──────────────────────────────────────
-  const activationBars: (ActivationBar | null)[] = activations.map((act) => {
+  // The step a bar with no return of its own is last busy at (#2824): its
+  // own opening call, or a later call its participant sends while the call
+  // stack still holds the bar open, or the last busy step of a callee it is
+  // waiting on. The frame clamp below keeps the bar inside the block branch
+  // of THAT step, so a participant that carries on after its branch runs on
+  // to its later call — into another block's frame too, where it then stops
+  // like any other bar. The #2666 case is unchanged: there the participant
+  // sends nothing later, so its bar is last busy where it started. A bar
+  // that started outside every block is never clamped, as before.
+  const busyUntil = activations.map((a) => a.startStep);
+  const inBranch = (step: number): boolean => {
+    const mi = renderSteps[step]?.messageIndex;
+    return mi !== undefined && branchSpans.some((sp) => sp.indices.has(mi));
+  };
+  const barEnd = (a: (typeof activations)[number]): number =>
+    a.endsAfterLast ? renderSteps.length : a.endStep;
+  activations.forEach((act, i) => {
+    if (!act.implicitEnd && !act.endsAfterLast) return;
+    if (!inBranch(act.startStep)) return;
+    for (let s = act.startStep + 1; s < barEnd(act); s++) {
+      const st = renderSteps[s]!;
+      if (st.type === 'call' && !st.resume && st.from === act.participantId) {
+        busyUntil[i] = s;
+      }
+    }
+  });
+  // A caller waits on the bars of the calls it made, so it is busy at least
+  // as long as they are.
+  for (let grew = true; grew; ) {
+    grew = false;
+    activations.forEach((caller, i) => {
+      if (!caller.implicitEnd && !caller.endsAfterLast) return;
+      if (!inBranch(caller.startStep)) return;
+      activations.forEach((callee, j) => {
+        if (
+          callee.startStep > caller.startStep &&
+          callee.startStep < barEnd(caller) &&
+          renderSteps[callee.startStep]?.from === caller.participantId &&
+          busyUntil[j]! > busyUntil[i]! &&
+          busyUntil[j]! < barEnd(caller)
+        ) {
+          busyUntil[i] = busyUntil[j]!;
+          grew = true;
+        }
+      });
+    });
+  }
+  const activationBars: (ActivationBar | null)[] = activations.map((act, i) => {
     const px = participantX.get(act.participantId);
     if (px === undefined) return null;
     const x = px - sActivationWidth / 2 + act.depth * ACTIVATION_NEST_OFFSET;
@@ -3080,10 +3127,12 @@ function layoutSequencePass(
     const implicitY2 = rawY2 - roomBefore - ACTIVATION_IMPLICIT_END_CLEARANCE;
     // A bar with no return of its own stays inside the block branch it
     // started in: the next event may sit in another branch or after the
-    // frame, and the bar must not cross the frame's edge to reach it (#2666).
+    // frame, and the bar must not cross the frame's edge to reach it (#2666)
+    // — counted from the branch it is last busy in, not the one it started
+    // in, when its participant carries on after that (#2824).
     let branchY2 = Infinity;
     if (act.implicitEnd || act.endsAfterLast) {
-      const startMsg = renderSteps[act.startStep]?.messageIndex;
+      const startMsg = renderSteps[busyUntil[i]!]?.messageIndex;
       const endMsg = act.endsAfterLast
         ? undefined
         : renderSteps[act.endStep]?.messageIndex;

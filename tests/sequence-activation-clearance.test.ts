@@ -456,6 +456,76 @@ describe('activation bars and block frames (#2666)', () => {
   });
 });
 
+// #2824: the #2666 clamp stopped a bar at its block's edge even when the
+// same participant sent a later call after the block, while the call stack
+// still held the bar open — the later call left from a bare lifeline.
+describe('a bar whose participant carries on after its block (#2824)', () => {
+  /** The bar on the column a message's arrow leaves from, at that arrow. */
+  function barUnder(svg: SVGSVGElement, msgIndex: number): Bar | undefined {
+    const l = svg.querySelector(`line[data-msg-index="${msgIndex}"]`)!;
+    const y = Number(l.getAttribute('y1'));
+    const x = Number(l.getAttribute('x1'));
+    return activationBars(svg).find(
+      (b) =>
+        y >= b.top - 0.5 &&
+        y <= b.bottom + 0.5 &&
+        x >= b.x - 1 &&
+        x <= b.x + b.w + 1
+    );
+  }
+  function frameBottoms(svg: SVGSVGElement): number[] {
+    return [...svg.querySelectorAll('rect.block-frame')].map(
+      (r) => Number(r.getAttribute('y')) + Number(r.getAttribute('height'))
+    );
+  }
+
+  it('runs the bar on to a later call after the block, callers with it', () => {
+    const svg = render(
+      [
+        'A -apiCall-> B',
+        'if pass',
+        '  B -forward-> C',
+        '  C -> D',
+        'D -> E',
+        'D -> F',
+      ].join('\n')
+    );
+    const [frameBottom] = frameBottoms(svg);
+    // D's later calls leave from D's bar, which crosses the frame's edge.
+    const dBar = barUnder(svg, 3);
+    expect(dBar).toBeDefined();
+    expect(dBar!.top).toBeLessThan(frameBottom!);
+    expect(barUnder(svg, 4)).toEqual(dBar);
+    // C called D and waits on it, so C's bar runs past the frame too.
+    const lastY = Number(
+      svg.querySelector('line[data-msg-index="4"]')!.getAttribute('y1')
+    );
+    const cBar = barUnder(svg, 2);
+    expect(cBar).toBeDefined();
+    expect(cBar!.bottom).toBeGreaterThanOrEqual(lastY);
+  });
+
+  it('runs into a later block to reach the call, and stops in it', () => {
+    const svg = render(
+      [
+        'A -apiCall-> B',
+        'if pass',
+        '  B -> C',
+        'if ok',
+        '  C -> D',
+        'E -> F',
+      ].join('\n')
+    );
+    const [, okBottom] = frameBottoms(svg);
+    const cBar = barUnder(svg, 2);
+    expect(cBar).toBeDefined();
+    // C's bar reaches its call inside `if ok`, then stays inside that frame.
+    expect(cBar!.bottom).toBeLessThanOrEqual(okBottom!);
+    const cToD = svg.querySelector('line[data-msg-index="2"]')!;
+    expect(cBar!.bottom).toBeGreaterThan(Number(cToD.getAttribute('y1')));
+  });
+});
+
 // #2682: an arrow sent after a self-call left from the ended self-call bar's
 // offset, not from the bar beneath it. And an `else` branch was laid out as
 // if it followed the `if` branch, so the `if` branch's returns had closed the
