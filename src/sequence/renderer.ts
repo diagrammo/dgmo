@@ -3085,7 +3085,8 @@ function layoutSequencePass(
   });
   // A caller waits on the bars of the calls it made, so it is busy at least
   // as long as they are.
-  for (let grew = true; grew; ) {
+  let grew = true;
+  while (grew) {
     grew = false;
     activations.forEach((caller, i) => {
       if (!caller.implicitEnd && !caller.endsAfterLast) return;
