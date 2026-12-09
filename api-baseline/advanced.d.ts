@@ -8933,6 +8933,11 @@ interface RenderStep {
      * branch closed it.
      */
     resume?: boolean;
+    /**
+     * A return the author wrote (`C -> B` answering `B -> C`). It draws even
+     * unlabelled, as a dashed arrow; only inferred returns are dropped (#2843).
+     */
+    written?: boolean;
 }
 /**
  * An `if` block with more than one branch, by message index: where the block
