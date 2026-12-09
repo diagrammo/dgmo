@@ -167,6 +167,41 @@ Q2 35`;
   });
 });
 
+describe('facet-free-y hint (#2837)', () => {
+  // The reporter's source: one ship drinks ten times the others.
+  const RUM = `line Rum Rations by Ship
+facet
+y-axis Barrels
+series
+  Black Pearl
+  Flying Dutchman
+  Queen Anne's Revenge
+  Jolly Roger
+Jan 12  9 150  7
+Feb 14 10 130  8
+Jun 15 14 210 12`;
+  const hintOf = (src: string) =>
+    parseChart(src, palette).diagnostics.filter((d) =>
+      d.message.includes('facet-free-y')
+    );
+
+  it('suggests facet-free-y when one series is ten times another', () => {
+    const [d] = hintOf(RUM);
+    expect(d?.severity).toBe('warning');
+    expect(d?.line).toBe(2);
+    expect(d?.hint).toContain('facet-free-y');
+  });
+
+  it('says nothing once facet-free-y is there', () => {
+    expect(hintOf(RUM.replace('facet\n', 'facet\nfacet-free-y\n'))).toEqual([]);
+  });
+
+  it('says nothing when the series are of a size, or without facet', () => {
+    expect(hintOf(LINE)).toEqual([]);
+    expect(hintOf(RUM.replace('facet\n', ''))).toEqual([]);
+  });
+});
+
 describe('facet render', () => {
   it('draws one panel per series in declaration order, headed in its colour', async () => {
     const h = await draw(LINE);

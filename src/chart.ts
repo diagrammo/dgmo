@@ -1878,12 +1878,49 @@ function settleFacet(
         '`no-context` applies only to a faceted line chart; bar panels draw no context.'
       );
   }
+  if (result.facet && !result.facetFreeY) {
+    const hint = facetFreeYHint(result);
+    if (hint) result.diagnostics.push(hint);
+  }
   if (!result.facet) {
     delete result.facetLineNumber;
     delete result.facetFreeY;
     delete result.noContext;
     delete result.facetColumns;
   }
+}
+
+/** Panels whose largest values differ by this factor read as flat lines on a
+ *  shared axis, so a faceted chart without `facet-free-y` is told about it. */
+const FACET_FREE_Y_HINT_RATIO = 10;
+
+/**
+ * A shared value axis flattens the small panels when one series is far
+ * larger than another (#2837): suggest `facet-free-y`. Compares each series'
+ * largest absolute value; a series of zeros is left out.
+ */
+function facetFreeYHint(result: ParsedChart): DgmoError | null {
+  const count = result.seriesNames?.length ?? 1;
+  const peaks: number[] = [];
+  for (let s = 0; s < count; s++) {
+    let peak = 0;
+    for (const d of result.data) {
+      const v = s === 0 ? d.value : (d.extraValues?.[s - 1] ?? 0);
+      if (Number.isFinite(v)) peak = Math.max(peak, Math.abs(v));
+    }
+    if (peak > 0) peaks.push(peak);
+  }
+  if (peaks.length < 2) return null;
+  const ratio = Math.max(...peaks) / Math.min(...peaks);
+  if (ratio < FACET_FREE_Y_HINT_RATIO) return null;
+  return {
+    ...makeDgmoError(
+      result.facetLineNumber ?? 1,
+      `The panels share one value axis, and one series is ${Math.floor(ratio)}× another, so the smaller panels draw nearly flat. Add \`facet-free-y\` under \`facet\` to give each panel its own axis.`,
+      'warning'
+    ),
+    hint: 'Add `facet-free-y` on the line after `facet`.',
+  };
 }
 
 /**
