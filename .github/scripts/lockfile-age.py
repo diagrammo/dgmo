@@ -17,16 +17,22 @@ versions. pnpm's `minimumReleaseAge` does not catch them either: a
 🔴 FAILS TOWARD HOLDING. A registry error, a missing time entry or an
 unparseable version counts as too young: the PR stays open for a human.
 
-Our own packages (@diagrammo/*, *-dgmo) are skipped: pnpm-workspace.yaml
-exempts them from the hold too, and Dependabot ignores them.
+Our own packages (@diagrammo/*, and the six unscoped wrappers in WRAPPERS) are
+skipped: pnpm-workspace.yaml's `minimumReleaseAgeExclude` exempts exactly those
+from the hold too, and Dependabot ignores them. A bare `*-dgmo` suffix is NOT
+exempt: anyone can publish one.
 
 This file is identical in every repo that carries it; change them all.
-`LOCKFILE_AGE_TIMES` names a JSON file of {"name@version": ISO time} that
+`--self-test` checks ours(). `LOCKFILE_AGE_TIMES` names a JSON file of {"name@version": ISO time} that
 replaces the registry, for tests.
 """
 import datetime, json, os, re, sys, urllib.parse, urllib.request
 
 HOLD_DAYS = 3
+WRAPPERS = frozenset({
+    "remark-dgmo", "astro-dgmo", "docusaurus-plugin-dgmo",
+    "fumadocs-dgmo", "nextra-dgmo", "vitepress-dgmo",
+})
 KEY = re.compile(r"^  '?(@?[^@'\s]+)@([^'(:\s]+)'?:\s*$")
 
 
@@ -47,7 +53,7 @@ def resolved(path):
 
 
 def ours(name):
-    return name.startswith("@diagrammo/") or name.endswith("-dgmo")
+    return name.startswith("@diagrammo/") or name in WRAPPERS
 
 
 def published(name, version, cache={}):
@@ -84,5 +90,15 @@ def main(base, head, now=None):
     return 1 if young else 0
 
 
+def self_test():
+    assert all(ours(n) for n in WRAPPERS) and len(WRAPPERS) == 6
+    assert ours("@diagrammo/x")
+    assert not ours("evil-dgmo") and not ours("dgmo") and not ours("x-dgmo")
+    print("self-test ok: 6 wrappers and @diagrammo/x are ours; evil-dgmo is not")
+    return 0
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--self-test"]:
+        sys.exit(self_test())
     sys.exit(main(sys.argv[1], sys.argv[2]))
