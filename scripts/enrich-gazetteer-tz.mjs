@@ -14,7 +14,7 @@
 //   • `zones`  — the distinct IANA ids, sorted
 //   • `tz`     — an array parallel to `cities`; tz[i] = index into `zones`
 //                (−1 when a city has no match, which is essentially never)
-// `cities` / `byName` / `alt` are preserved byte-for-byte, so nothing else in
+// `cities` / `alt` are preserved byte-for-byte, so nothing else in
 // the pipeline shifts. Re-runnable + deterministic (canonical emit).
 //
 //   node scripts/enrich-gazetteer-tz.mjs

@@ -40,12 +40,15 @@ export type GazetteerEntry = [
 ];
 
 export interface Gazetteer {
-  /** Every city, stored once. `byName`/`alt` reference cities by array index
-   *  (normalized — no tuple duplication; geonameid is a build-time-only linker). */
+  /** Every city, stored once, sorted by folded name. `alt` references cities
+   *  by array index (normalized — no tuple duplication; geonameid is a
+   *  build-time-only linker). */
   cities: GazetteerEntry[];
   /** Folded (NFD, diacritic-stripped, lowercased) name → indices into `cities`.
-   *  Always an array; length > 1 for same-named cities (Portland US-OR / US-ME). */
-  byName: Record<string, number[]>;
+   *  Always an array; length > 1 for same-named cities (Portland US-OR / US-ME).
+   *  No longer shipped in `gazetteer.json` (#2849): it is derived from `cities`
+   *  at first lookup. Older assets that still carry it are read as is. */
+  byName?: Record<string, number[]>;
   /** Folded alias → index into `cities`. Never collides with a `byName` key. */
   alt: Record<string, number>;
   /** BL-122 clock-on-map: distinct IANA zone ids (sorted), referenced by `tz`. */
@@ -65,14 +68,19 @@ export interface Gazetteer {
  *   always 0 (OurAirports has no enplanement column); `name` is the full airport
  *   name, used for COMPLETION DISPLAY only — airports resolve by IATA code, never
  *   by name. Coords are rounded to 2 decimals (~1km; sub-pixel at map scale).
- * - `airportIata` — folded 3-letter IATA code → index into `airports`. Consulted
- *   LAST in resolution (after city `byName` + `alt`), so a real city always wins
- *   a shared token (ADR-2). Airports never enter `cities[]`, so the city-scatter
- *   and reverse-geocode layers never see them.
+ * - `iata` — the folded 3-letter IATA codes, three letters per airport in
+ *   `airports` order (`iata.slice(3 * i, 3 * i + 3)` is airport `i`'s code). The
+ *   code → index lookup is derived from it at first use (#2849). Consulted LAST
+ *   in resolution (after city name + `alt`), so a real city always wins a shared
+ *   token (ADR-2). Airports never enter `cities[]`, so the city-scatter and
+ *   reverse-geocode layers never see them.
+ * - `airportIata` — the folded code → index map older assets shipped instead of
+ *   `iata`; still read when present.
  */
 export interface AirportData {
   readonly airports: GazetteerEntry[];
-  readonly airportIata: Record<string, number>;
+  readonly iata?: string;
+  readonly airportIata?: Record<string, number>;
 }
 
 /** Water-feature class (Natural Earth `featurecla`, rivers/reefs excluded). */

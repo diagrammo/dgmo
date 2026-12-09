@@ -395,8 +395,8 @@ describe('buildGazetteer', () => {
         lon: '-70.2',
       }),
     ];
-    const { gaz } = buildGazetteer(rows.join('\n'));
-    const subs = (gaz.byName['portland'] || [])
+    const { gaz, byName } = buildGazetteer(rows.join('\n'));
+    const subs = (byName['portland'] || [])
       .map((i: number) => gaz.cities[i][5])
       .sort();
     expect(subs).toEqual(['US-ME', 'US-OR']);
@@ -422,9 +422,9 @@ describe('buildGazetteer', () => {
       tsvRow({ name: 'Austin', country: 'US', admin1: 'TX', pop: '950000' }),
       tsvRow({ name: 'Paris', country: 'FR', admin1: '11', pop: '2100000' }),
     ];
-    const { gaz } = buildGazetteer(rows.join('\n'));
-    const austin = gaz.cities[gaz.byName['austin'][0]];
-    const paris = gaz.cities[gaz.byName['paris'][0]];
+    const { gaz, byName } = buildGazetteer(rows.join('\n'));
+    const austin = gaz.cities[byName['austin'][0]];
+    const paris = gaz.cities[byName['paris'][0]];
     expect(austin[5]).toBe('US-TX');
     expect(paris[5]).toBeUndefined();
   });

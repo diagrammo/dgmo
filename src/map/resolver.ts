@@ -9,6 +9,7 @@ import { MAP_DX } from './diagnostics';
 import type { Writable } from '../utils/brand';
 import type { ParsedMap, PoiPos } from './types';
 import type { GazetteerEntry } from './data/types';
+import { airportCodeIndex, cityNameIndex } from './data/indexes';
 import type {
   MapData,
   ResolvedMap,
@@ -496,7 +497,7 @@ export function resolveMap(parsed: ParsedMap, data: MapData): ResolvedMap {
     allowAmbiguous: boolean
   ): LookupResult => {
     const f = fold(name);
-    let idxs = data.gazetteer.byName[f];
+    let idxs = cityNameIndex(data.gazetteer)[f];
     if (!idxs?.length) {
       const aliasIdx = data.gazetteer.alt[f];
       if (aliasIdx !== undefined) idxs = [aliasIdx];
@@ -507,7 +508,7 @@ export function resolveMap(parsed: ParsedMap, data: MapData): ResolvedMap {
       // shared token. Exact folded-code match — never defers. Returns just
       // {lat,lon,iso} like a city; the POI renders the user's typed token ("JFK")
       // as its label, so there is no airport-specific label work.
-      const airIdx = data.airports?.airportIata?.[f];
+      const airIdx = data.airports && airportCodeIndex(data.airports)[f];
       if (airIdx !== undefined) {
         const a = data.airports!.airports[airIdx];
         if (a) return { kind: 'ok', lat: a[0], lon: a[1], iso: a[2] };
@@ -571,7 +572,8 @@ export function resolveMap(parsed: ParsedMap, data: MapData): ResolvedMap {
     // only for the `byName` overlap set (an `alt`-alias hit whose key differs from
     // the IATA fold is not flagged — a documented limit).
     if (
-      data.airports?.airportIata?.[f] !== undefined &&
+      data.airports &&
+      airportCodeIndex(data.airports)[f] !== undefined &&
       !shadowedAirports.has(f)
     ) {
       shadowedAirports.add(f);

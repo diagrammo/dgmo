@@ -117,7 +117,7 @@ function validate(data: MapData): MapData {
     !topoOk(data.usStates) ||
     !data.gazetteer ||
     !Array.isArray(data.gazetteer.cities) ||
-    !data.gazetteer.byName
+    !data.gazetteer.alt
   ) {
     throw new Error('map data assets are malformed (failed shape validation)');
   }

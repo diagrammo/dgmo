@@ -9,6 +9,7 @@
 // d3-geo / topojson imports that geo.ts pulls in. Keep it byte-identical to the
 // resolver/geo folding so matches agree.
 import type { Gazetteer, RegionName, AirportData } from './data/types';
+import { airportCodeIndex, cityNameIndex } from './data/indexes';
 
 const fold = (s: string): string =>
   s
@@ -68,11 +69,12 @@ export function completeMapPlaces(
 ): MapPlaceCompletion[] {
   const q = fold(query);
   if (!q) return [];
+  const byName = cityNameIndex(gazetteer);
   const limit = opts?.limit ?? 12;
 
   // Collect matching `cities` indices (de-duped) from names + aliases.
   const matched = new Set<number>();
-  for (const [key, list] of Object.entries(gazetteer.byName)) {
+  for (const [key, list] of Object.entries(byName)) {
     if (key.startsWith(q)) for (const i of list) matched.add(i);
   }
   for (const [key, idx] of Object.entries(gazetteer.alt)) {
@@ -85,8 +87,8 @@ export function completeMapPlaces(
   const airports = opts?.airports;
   const scopeCountry = opts?.scopeISO ? opts.scopeISO.slice(0, 2) : undefined;
   const airportHits: Array<{ code: string; name: string; iso: string }> = [];
-  if (airports?.airportIata) {
-    for (const [key, idx] of Object.entries(airports.airportIata)) {
+  if (airports) {
+    for (const [key, idx] of Object.entries(airportCodeIndex(airports))) {
       if (!key.startsWith(q)) continue;
       const a = airports.airports[idx];
       if (a) airportHits.push({ code: key, name: a[4], iso: a[2] });
@@ -112,7 +114,7 @@ export function completeMapPlaces(
     .map((i) => {
       const c = gazetteer.cities[i]!;
       const [, , iso, pop, name, sub] = c;
-      const ambiguous = (gazetteer.byName[fold(name)]?.length ?? 0) > 1;
+      const ambiguous = (byName[fold(name)]?.length ?? 0) > 1;
       const qualifier = sub ?? iso;
       const insert = ambiguous ? `${name} ${qualifier}` : name;
       const label = ambiguous ? `${name} — ${qualifier}` : name;
@@ -189,20 +191,21 @@ export function searchMapLocations(
 ): MapLocationMatch[] {
   const q = fold(query);
   if (!q) return [];
+  const byName = cityNameIndex(gazetteer);
   const limit = opts?.limit ?? 20;
 
   // rank: 0 exact, 1 prefix, 2 substring; -1 = no match.
   const rankOf = (hay: string): number =>
     hay === q ? 0 : hay.startsWith(q) ? 1 : hay.includes(q) ? 2 : -1;
 
-  // Cities — match on folded display name (via byName keys) + aliases.
+  // Cities — match on folded display name (via the name index's keys) + aliases.
   const cityRank = new Map<number, number>(); // city index → best rank
   const consider = (idx: number, rank: number): void => {
     if (rank < 0) return;
     const prev = cityRank.get(idx);
     if (prev === undefined || rank < prev) cityRank.set(idx, rank);
   };
-  for (const [key, list] of Object.entries(gazetteer.byName)) {
+  for (const [key, list] of Object.entries(byName)) {
     const r = rankOf(key);
     if (r >= 0) for (const i of list) consider(i, r);
   }
@@ -215,7 +218,7 @@ export function searchMapLocations(
     .map(([i, rank]) => {
       const c = gazetteer.cities[i]!;
       const [, , iso, pop, name, sub] = c;
-      const ambiguous = (gazetteer.byName[fold(name)]?.length ?? 0) > 1;
+      const ambiguous = (byName[fold(name)]?.length ?? 0) > 1;
       const qualifier = sub ?? iso;
       return {
         name,
@@ -232,8 +235,8 @@ export function searchMapLocations(
   // Airports — match on folded IATA code OR folded airport name.
   const airports = opts?.airports;
   const airportItems: Array<MapLocationMatch & { _rank: number }> = [];
-  if (airports?.airportIata) {
-    for (const [code, idx] of Object.entries(airports.airportIata)) {
+  if (airports) {
+    for (const [code, idx] of Object.entries(airportCodeIndex(airports))) {
       const a = airports.airports[idx];
       if (!a) continue;
       const codeRank = rankOf(code);

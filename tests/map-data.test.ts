@@ -11,6 +11,7 @@ import type {
   GazetteerEntry,
   AirportData,
 } from '../src/map/data/types';
+import { airportCodeIndex, cityNameIndex } from '../src/map/data/indexes';
 
 const DATA = resolve(__dirname, '../src/map/data');
 const load = <T>(name: string): T =>
@@ -21,6 +22,7 @@ const coarse = load<BoundaryTopology>('world-coarse.json');
 const detail = load<BoundaryTopology>('world-detail.json');
 const usStates = load<BoundaryTopology>('us-states.json');
 const gaz = load<Gazetteer>('gazetteer.json');
+const byName = cityNameIndex(gaz);
 
 const fold = (s: string) =>
   s
@@ -91,14 +93,14 @@ describe('map data — gazetteer shape (AC 5 / R13)', () => {
       if (c[5] !== undefined) expect(c[5]).toMatch(/^US-[A-Z]{2}$/);
     }
     // byName values are index arrays into cities
-    for (const idxs of Object.values(gaz.byName).slice(0, 50)) {
+    for (const idxs of Object.values(byName).slice(0, 50)) {
       expect(Array.isArray(idxs)).toBe(true);
       for (const i of idxs) expect(gaz.cities[i]).toBeDefined();
     }
     // alt maps to a valid city index and never collides with a byName key
     for (const [alias, i] of Object.entries(gaz.alt).slice(0, 50)) {
       expect(gaz.cities[i]).toBeDefined();
-      expect(gaz.byName[alias]).toBeUndefined();
+      expect(byName[alias]).toBeUndefined();
     }
   });
 
@@ -112,7 +114,7 @@ describe('map data — gazetteer shape (AC 5 / R13)', () => {
 
 describe('map data — disambiguation + aliases (AC 6 / AC 8)', () => {
   it('Portland resolves to both US-OR and US-ME (multi-entry, FM-H)', () => {
-    const candidates = (gaz.byName['portland'] ?? []).map((i) => gaz.cities[i]);
+    const candidates = (byName['portland'] ?? []).map((i) => gaz.cities[i]);
     const subs = new Set(candidates.map((c) => c[5]).filter(Boolean));
     expect(subs.has('US-OR')).toBe(true);
     expect(subs.has('US-ME')).toBe(true);
@@ -125,7 +127,7 @@ describe('map data — disambiguation + aliases (AC 6 / AC 8)', () => {
   });
 
   it('accented names resolve via folded key ("São Paulo")', () => {
-    const i = gaz.byName[fold('São Paulo')]?.[0];
+    const i = byName[fold('São Paulo')]?.[0];
     expect(i).toBeDefined();
     expect(gaz.cities[i!][4]).toBe('São Paulo');
   });
@@ -133,7 +135,7 @@ describe('map data — disambiguation + aliases (AC 6 / AC 8)', () => {
 
 describe('map data — sentinel cities (AC 9)', () => {
   const present = (q: string) =>
-    (gaz.byName[fold(q)]?.length ?? 0) > 0 || gaz.alt[fold(q)] !== undefined;
+    (byName[fold(q)]?.length ?? 0) > 0 || gaz.alt[fold(q)] !== undefined;
 
   it('global sentinels present', () => {
     for (const c of ['New York City', 'Tokyo', 'London', 'São Paulo']) {
@@ -167,7 +169,7 @@ describe('map data — sentinel cities (AC 9)', () => {
 
   it('a forced capital never takes a bundled airport code (MAN stays Manchester)', () => {
     for (const code of ['man', 'lae', 'nan', 'mao']) {
-      expect(gaz.byName[code], code).toBeUndefined();
+      expect(byName[code], code).toBeUndefined();
     }
   });
 
@@ -180,6 +182,7 @@ describe('map data — sentinel cities (AC 9)', () => {
 
 describe('map data — airports (map-airport-iata-codes)', () => {
   const air = load<AirportData>('airports.json');
+  const airportIata = airportCodeIndex(air);
   const collisionsFixture = load<{ collisions: string[] }>(
     'airport-collisions.json'
   );
@@ -187,8 +190,10 @@ describe('map data — airports (map-airport-iata-codes)', () => {
   it('airports.json has the typed shape; every index valid; tuples normalized', () => {
     expect(Array.isArray(air.airports)).toBe(true);
     expect(air.airports.length).toBeGreaterThan(800);
-    expect(typeof air.airportIata).toBe('object');
-    for (const [code, idx] of Object.entries(air.airportIata)) {
+    expect(typeof air.iata).toBe('string');
+    expect(air.iata!.length).toBe(air.airports.length * 3);
+    expect(Object.keys(airportIata).length).toBe(air.airports.length);
+    for (const [code, idx] of Object.entries(airportIata)) {
       expect(code).toMatch(/^[a-z]{3}$/); // folded 3-letter IATA
       expect(air.airports[idx]).toBeDefined();
     }
@@ -209,7 +214,7 @@ describe('map data — airports (map-airport-iata-codes)', () => {
   it('anchor airports resolve to exact known coords + names (drift trip-wire)', () => {
     // Small fixed set (AC1/AC7): catches silent data drift without a brittle
     // 1500-row snapshot. Coords are 2-decimal.
-    const at = (code: string) => air.airports[air.airportIata[code]!]!;
+    const at = (code: string) => air.airports[airportIata[code]!]!;
     expect(at('jfk')[2]).toBe('US');
     expect(at('jfk')[4]).toMatch(/Kennedy/);
     expect(at('lhr')[2]).toBe('GB');
@@ -222,13 +227,13 @@ describe('map data — airports (map-airport-iata-codes)', () => {
     // Every committed collision code is BOTH an airport code and a gazetteer city
     // name (byName), and the set is exactly the live overlap — so "city wins" is
     // a verified invariant, not an assumption.
-    const live = Object.keys(air.airportIata)
-      .filter((c) => gaz.byName[c])
+    const live = Object.keys(airportIata)
+      .filter((c) => byName[c])
       .sort();
     expect(live).toEqual([...collisionsFixture.collisions].sort());
     for (const c of collisionsFixture.collisions) {
-      expect(air.airportIata[c]).toBeDefined();
-      expect(gaz.byName[c]).toBeDefined();
+      expect(airportIata[c]).toBeDefined();
+      expect(byName[c]).toBeDefined();
     }
   });
 });

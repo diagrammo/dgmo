@@ -1086,8 +1086,12 @@ function buildGazetteer(tsv, airportCodes = new Set()) {
     else missingAliases.push(alias);
   }
 
+  // `byName` is NOT emitted (#2849): the runtime derives it from `cities`
+  // (src/map/data/indexes.ts). It is returned beside the asset for the build's
+  // own checks (aliases above, the airport collision report).
   return {
-    gaz: { cities, byName, alt, zones, tz },
+    gaz: { cities, alt, zones, tz },
+    byName,
     stats: {
       kept: cities.length,
       droppedRows,
@@ -1157,9 +1161,11 @@ function parseCsvLine(line) {
 }
 
 /** Build the airports layer from the committed OurAirports snapshot. Reads
- *  `gaz.byName` ONLY to compute the city↔IATA collision report (ADR-2: city
- *  wins, airport is the lowest tier); NEVER mutates the gazetteer. Emits a
- *  separate `airports.json` = `{ airports, airportIata }` with its own gz ceiling.
+ *  the gazetteer's city names ONLY to compute the city↔IATA collision report
+ *  (ADR-2: city wins, airport is the lowest tier); NEVER mutates the gazetteer.
+ *  Emits a separate `airports.json` = `{ airports, iata }` with its own gz
+ *  ceiling: `iata` is the folded codes, three letters per airport in order —
+ *  the runtime derives the code → index lookup from it (#2849).
  *
  *  Tuple `[lat, lon, iso_country, 0, name]`: pop is always 0 (OurAirports has no
  *  enplanement column — verified), name is the full airport name (completion
@@ -1241,19 +1247,17 @@ function buildAirports(gaz) {
     0,
     r.name,
   ]);
-  const airportIata = {};
-  recs.forEach((r, i) => {
-    airportIata[fold(r.iata)] = i;
-  });
+  const codes = recs.map((r) => fold(r.iata));
+  const iata = codes.join('');
   // Collision report (ADR-2 / AC4): folded IATA codes that ALSO name a gazetteer
-  // city via `byName`. The committed airport-collisions.json turns "city wins"
-  // from an assumption into a guarded invariant. (alt-alias overlaps are NOT
-  // tracked — the precedence rule is defined on byName; a known limit.)
-  const collisions = Object.keys(airportIata)
-    .filter((k) => gaz.byName[k])
-    .sort(cmp);
+  // city (a folded city name). The committed airport-collisions.json turns
+  // "city wins" from an assumption into a guarded invariant. (alt-alias overlaps
+  // are NOT tracked — the precedence rule is defined on city names; a known
+  // limit.)
+  const cityNames = new Set(gaz.cities.map((c) => fold(c[4])));
+  const collisions = codes.filter((k) => cityNames.has(k)).sort(cmp);
   return {
-    airports: { airports, airportIata },
+    airports: { airports, iata },
     collisions,
     stats: { count: recs.length, dups, blankOrBadIata },
   };
@@ -1360,7 +1364,7 @@ async function main() {
       `  ⚠ aliases not resolved: ${stats.missingAliases.join(', ')}`
     );
 
-  // Airports — reads gaz.byName for the collision report only; never mutates it.
+  // Airports — reads the city names for the collision report only; never mutates it.
   const airportsBuilt = buildAirports(gaz);
   console.log(
     `  kept ${airportsBuilt.stats.count} airports ` +
@@ -1475,12 +1479,14 @@ hand-edit — regenerate from source.
 - \`na-lakes.json\` — NA-clipped 10m major lakes (TopoJSON): the lakes counterpart to \`na-land.json\` for the US view.
 - \`mountain-ranges.json\` — notable mountain ranges (Natural Earth 50m geography regions, FEATURECLA "Range/mtn", TopoJSON), drawn as a subtle gradient relief cue when the \`relief\` directive is on. Optional; single tier (no elevation).
 - \`water-bodies.json\` — water-body orientation labels (\`{ entries: [lat, lon, name, tier, kind] }\`) from Natural Earth 110m+50m geography marine polys (oceans/seas/gulfs/bays/straits/channels/sounds; rivers + reefs excluded). Anchors are mapshaper inner points; \`tier\` is the NE scalerank. Drawn only when the \`context-labels\` directive is on. Optional.
-- \`gazetteer.json\` — \`{ cities, byName, alt }\` city index (see \`types.ts\`).
-  \`byName\`/\`alt\` reference \`cities\` by array index (normalized).
-- \`airports.json\` — \`{ airports, airportIata }\` IATA-coded airport index (see \`types.ts\`).
+- \`gazetteer.json\` — \`{ cities, alt, zones, tz }\` city index (see \`types.ts\`).
+  \`alt\` references \`cities\` by array index (normalized). The folded name → indices
+  lookup is not shipped: the runtime derives it from \`cities\` (\`indexes.ts\`).
+- \`airports.json\` — \`{ airports, iata }\` IATA-coded airport index (see \`types.ts\`).
   Built OFFLINE from the committed \`scripts/airports-snapshot.csv\` (OurAirports, public domain).
   \`airports\` reuses the gazetteer tuple (\`pop\` always 0; name = full airport name, completion-only);
-  \`airportIata\` maps a folded 3-letter IATA code → index. Resolves \`poi JFK\` / \`route JFK -> LAX\`.
+  \`iata\` is the folded 3-letter codes, three letters per airport in order; the runtime derives
+  the code → index lookup from it. Resolves \`poi JFK\` / \`route JFK -> LAX\`.
 - \`airport-collisions.json\` — \`{ collisions }\`: folded IATA codes shadowed by a gazetteer
   city (city wins, ADR-2). The data test asserts the build's set equals this committed fixture.
 - \`PROVENANCE.json\` — source versions + per-asset sha256/sizes + GeoNames date range.
