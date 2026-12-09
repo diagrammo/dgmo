@@ -61,6 +61,7 @@ import {
   ARROWHEAD_WIDTH,
   EDGE_DASH,
   HAIRLINE_DASH,
+  NODE_STROKE_WIDTH,
 } from '../utils/visual-conventions';
 import { collapseBarHeight, renderCollapseBar } from '../utils/card';
 import { resolveSequenceTags } from './tag-resolution';
@@ -3890,12 +3891,9 @@ export function renderSequenceDiagram(
         .attr('cursor', 'pointer');
 
       // Overlay rect replacing the standard participant box
-      const pFill = effectiveTagColor
-        ? mix(effectiveTagColor, themeBaseBg(palette, isDark), isDark ? 30 : 40)
-        : isDark
-          ? mix(palette.overlay, palette.surface, 50)
-          : mix(palette.bg, palette.surface, 50);
-      const pStroke = effectiveTagColor ?? palette.border;
+      // Same fill and stroke as an expanded participant (#2845).
+      const pFill = fill(palette, isDark, effectiveTagColor, fillMode);
+      const pStroke = stroke(palette, effectiveTagColor);
       const boxFill = pGround ? pGround.groundFill : pFill;
       const boxStroke = pGround ? pGround.groundStroke : pStroke;
 
@@ -3909,7 +3907,7 @@ export function renderSequenceDiagram(
         .attr('rx', 6)
         .attr('fill', boxFill)
         .attr('stroke', boxStroke)
-        .attr('stroke-width', 1.5);
+        .attr('stroke-width', NODE_STROKE_WIDTH);
 
       participantG
         .append('text')

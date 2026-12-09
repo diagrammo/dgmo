@@ -3,6 +3,7 @@
 // elements and applies fill, stroke and the highlight class in one place.
 
 import { SEQUENCE_CYLINDER_RY, SEQUENCE_QUEUE_CAP } from '../shape-caps';
+import { NODE_STROKE_WIDTH } from '../utils/visual-conventions';
 import type { ParticipantType } from './parser';
 
 /** A participant box's nominal height; the actor's figure scales against it. */
@@ -30,7 +31,7 @@ export interface ParticipantShape {
   dashed: boolean;
 }
 
-const STROKE_WIDTH = 1.5;
+const STROKE_WIDTH = NODE_STROKE_WIDTH;
 
 /**
  * A cylinder along `axis`: far cap, body, the two walls, near cap — drawn in

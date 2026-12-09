@@ -25,8 +25,14 @@
 
 // ── Universal (same value at every site) ──
 
-/** Node card + group border stroke width. */
-export const NODE_STROKE_WIDTH = 1.5;
+/**
+ * Node card + group border stroke width — the outline of every node shape in
+ * every chart type (whiteboard shapes, sequence participants, cards, swimlane
+ * tasks). 2px since 2026-12-09: at 1.5 shapes read muted beside the
+ * whiteboard's (diagrammo/diagrammo#2845). Never re-declare it locally;
+ * tests/node-stroke-conformance.test.ts fails a renderer that does.
+ */
+export const NODE_STROKE_WIDTH = 2;
 /** Edge / connector stroke width. */
 export const EDGE_STROKE_WIDTH = 1.5;
 /** Node card corner radius. */

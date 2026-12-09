@@ -30,6 +30,7 @@ import {
   ARROWHEAD_WIDTH,
   EDGE_DASH,
   HAIRLINE_DASH,
+  NODE_STROKE_WIDTH,
 } from '../utils/visual-conventions';
 import {
   TITLE_FONT_SIZE,
@@ -75,7 +76,7 @@ const EDGE_LABEL_MAX_LINES = 3;
 const EDGE_LABEL_MIN_WIDTH = 60;
 const EDGE_LABEL_LINE_HEIGHT = 1.2;
 const NODE_RX = 8;
-const NODE_STROKE = 1.5;
+const NODE_STROKE = NODE_STROKE_WIDTH;
 const EDGE_STROKE = 1.6;
 const EDGE_CORNER_R = 11; // fillet radius for orthogonal edge corners
 const LANE_RADIUS = 10;

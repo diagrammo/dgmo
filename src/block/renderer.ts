@@ -9,7 +9,7 @@
 // renders the authored state. Colours come from the tag group (cascaded in the
 // parser), resolved here via the shared tag-color helper.
 
-import { EDGE_DASH } from '../utils/visual-conventions';
+import { EDGE_DASH, NODE_STROKE_WIDTH } from '../utils/visual-conventions';
 import { renderCollapseBar } from '../utils/card';
 import * as d3Selection from 'd3-selection';
 import { FONT_FAMILY } from '../fonts';
@@ -382,7 +382,7 @@ function drawItems(
         .attr('rx', 10)
         .attr('fill', fill)
         .attr('stroke', stroke)
-        .attr('stroke-width', 1.5);
+        .attr('stroke-width', NODE_STROKE_WIDTH);
       const fs = it.labelFs ?? 12.5;
       const lines = it.labelLines ?? [it.label ?? ''];
       const lineH = blockLineH(fs);
@@ -432,7 +432,7 @@ function drawItems(
         .attr('rx', 10)
         .attr('fill', fill)
         .attr('stroke', stroke)
-        .attr('stroke-width', 1.5);
+        .attr('stroke-width', NODE_STROKE_WIDTH);
       // An expanded container's header scales (subtly) with the box size and
       // fades as it grows — a soft section watermark on big regions, crisp on
       // small ones (the treemap leaf-label treatment, applied to headers).

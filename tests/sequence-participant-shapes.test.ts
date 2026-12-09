@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { participantShape } from '../src/sequence/participant-shapes';
 import { SEQUENCE_CYLINDER_RY, SEQUENCE_QUEUE_CAP } from '../src/shape-caps';
+import { NODE_STROKE_WIDTH } from '../src/utils/visual-conventions';
 
 // The participant shape table (#1732): kind and size in, numbers out, no DOM.
 // `parts` reads tag:paint in drawing order; `body` is the part that carries
@@ -15,7 +16,7 @@ const rows = [
   {
     kind: 'default',
     parts: 'rect:shape',
-    sw: 1.5,
+    sw: NODE_STROKE_WIDTH,
     dashed: false,
     first: { x: -60, y: 0, width: W, height: H, rx: 2, ry: 2 },
   },
@@ -29,21 +30,21 @@ const rows = [
   {
     kind: 'database',
     parts: CYLINDER,
-    sw: 1.5,
+    sw: NODE_STROKE_WIDTH,
     dashed: false,
     first: { cx: 0, cy: H - RY, rx: W / 2, ry: RY },
   },
   {
     kind: 'cache',
     parts: CYLINDER,
-    sw: 1.5,
+    sw: NODE_STROKE_WIDTH,
     dashed: true,
     first: { cx: 0, cy: H - RY, rx: W / 2, ry: RY },
   },
   {
     kind: 'queue',
     parts: CYLINDER,
-    sw: 1.5,
+    sw: NODE_STROKE_WIDTH,
     dashed: false,
     first: { cx: W / 2 - CAP, cy: H / 2, rx: CAP, ry: H / 2 },
   },

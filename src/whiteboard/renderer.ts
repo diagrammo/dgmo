@@ -35,6 +35,7 @@ import { renderIntegratedLegend } from '../utils/legend-integration';
 import { getMaxLegendReservedHeight } from '../utils/legend-layout';
 import type { LegendGroupData } from '../utils/legend-types';
 import { growChartFrame } from '../utils/chart-frame';
+import { NODE_STROKE_WIDTH } from '../utils/visual-conventions';
 import {
   RECT_RADIUS,
   clipWhiteboardConnector,
@@ -189,7 +190,7 @@ function legendColor(el: WhiteboardElement): WhiteboardColor | null {
   if (el.kind === 'note' && el.color === WHITEBOARD_NOTE_COLOR) return null;
   return el.color;
 }
-const SHAPE_STROKE = 2;
+const SHAPE_STROKE = NODE_STROKE_WIDTH;
 const ARROW_STROKE = 2;
 const ARROW_HEAD_LEN = 12;
 const ARROW_HEAD_HALF = 6;

@@ -2,7 +2,11 @@
 // Arc renderer — Story 109.2 (arch-review). Extracted from d3.ts.
 // ============================================================
 
-import { GRID_DASH, scaleDash } from '../utils/visual-conventions';
+import {
+  GRID_DASH,
+  NODE_STROKE_WIDTH,
+  scaleDash,
+} from '../utils/visual-conventions';
 import * as d3Scale from 'd3-scale';
 import * as d3Selection from 'd3-selection';
 import * as d3Array from 'd3-array';
@@ -142,7 +146,7 @@ const ARC_MARGIN_BOTTOM = 60;
 const ARC_MARGIN_LEFT = 40;
 const ARC_MARGIN_LEFT_VERTICAL = 120;
 const ARC_NODE_RADIUS = 5;
-const ARC_NODE_STROKE_WIDTH = 1.5;
+const ARC_NODE_STROKE_WIDTH = NODE_STROKE_WIDTH;
 const ARC_NODE_LABEL_FONT = 11;
 const ARC_GROUP_LABEL_FONT = 12;
 const ARC_BAND_HALF_W = 60;
