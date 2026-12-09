@@ -134,7 +134,11 @@ export function computeTimeTicks(
   boundaryStartLabel?: string,
   boundaryEndLabel?: string,
   labelFit: TickLabelFit = { fontSize: 10 },
-  converters?: TickConverters
+  // Spelled out, not `TickConverters`: the published signature stays as is.
+  converters?: {
+    toFractionalYear: (d: Date) => number;
+    fromFractionalYear: (frac: number) => Date;
+  }
 ): { pos: number; label: string }[] {
   return timeTicks(
     domainMin,
