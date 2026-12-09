@@ -32,6 +32,7 @@ import { BUILT_IN_PALETTE_IDS } from './palettes/built-in-ids';
 import { GLYPH_SETS, type GlyphSet } from './glyphs/registry';
 import {
   COMPARISON_MARK_SET_NAMES,
+  COMPARISON_PRESETS,
   COMPARISON_PRESET_IDS,
 } from './comparison/scales';
 
@@ -1842,6 +1843,15 @@ export const WIREFRAME_GROUP_ONLY_FLAGS: readonly string[] = [
 export const COMPARISON_SCALE_PRESETS: readonly string[] = [
   ...COMPARISON_PRESET_IDS,
 ];
+
+/** Each built-in scale's values, worst to best — what a cell on a row with
+ *  that scale may hold. Sourced from the parser's presets, never re-typed.
+ *  A declared `tag … marks` scale's values are document symbols: the app's
+ *  extractor adds them. */
+export const COMPARISON_SCALE_VALUES: ReadonlyMap<string, readonly string[]> =
+  new Map(
+    COMPARISON_PRESET_IDS.map((id) => [id, [...COMPARISON_PRESETS[id]!.values]])
+  );
 
 /** The mark sets a `tag <Name> marks <set>` line names. */
 export const COMPARISON_MARK_SETS: readonly string[] = [

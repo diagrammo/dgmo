@@ -11,8 +11,11 @@ import {
   REFERENCE_GRAMMAR,
   RACI_MARKER_ALPHABETS,
   WIREFRAME_FLAGS,
+  COMPARISON_SCALE_PRESETS,
+  COMPARISON_SCALE_VALUES,
 } from '../src/completion-registry';
 import { parseDgmo } from '../src/dgmo-router';
+import { parseComparison } from '../src/comparison/parser';
 import { extractSymbols as extractErSymbols } from '../src/er/parser';
 import { extractSymbols as extractFlowchartSymbols } from '../src/graph/flowchart-parser';
 import { extractSymbols as extractInfraSymbols } from '../src/infra/parser';
@@ -712,6 +715,40 @@ describe('REFERENCE_GRAMMAR descriptor', () => {
   it('keeps map reference-free (geo completion owns route refs)', () => {
     expect(REFERENCE_GRAMMAR.get('map')?.hasReferenceGrammar).toBe(false);
   });
+});
+
+describe('comparison scale values (#2819)', () => {
+  it('lists every built-in scale, worst to best', () => {
+    expect([...COMPARISON_SCALE_VALUES.keys()]).toEqual([
+      ...COMPARISON_SCALE_PRESETS,
+    ]);
+    expect(COMPARISON_SCALE_VALUES.get('harvey')).toEqual([
+      'none',
+      'quarter',
+      'half',
+      'three-quarter',
+      'full',
+    ]);
+    expect(COMPARISON_SCALE_VALUES.get('pugh')).toEqual([
+      'worse',
+      'same',
+      'better',
+    ]);
+  });
+
+  it.each([...COMPARISON_SCALE_VALUES])(
+    'every %s value is a cell the parser accepts on that row',
+    (scale, values) => {
+      const cells = values.map((v, i) => `O${i}\n  Row: ${v}`).join('\n');
+      const p = parseComparison(
+        `comparison X\ncriteria\n  Row  scale: ${scale}\n${cells}`
+      );
+      expect(p.error).toBeNull();
+      expect(p.diagnostics.map((d) => d.code)).toEqual([]);
+      expect(p.options).toHaveLength(values.length);
+      for (const o of p.options) expect(o.cells[0]!.value.kind).toBe('mark');
+    }
+  );
 });
 
 describe('marker + flag enums (Task 5)', () => {
