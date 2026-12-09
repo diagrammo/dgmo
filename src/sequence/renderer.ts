@@ -2715,9 +2715,11 @@ function layoutSequencePass(
           }
         }
       } else if (!isSequenceSection(el) && !isSequenceNote(el)) {
-        // Narrowed to SequenceMessage by the discriminator (kind === 'message')
-        const idx = messages.indexOf(el);
-        if (idx >= 0) indices.push(idx);
+        // By line number, not messages.indexOf(): collapse projection copies
+        // messages[] and elements[] separately, so references never match
+        // and every block was skipped when a group was collapsed (#2823).
+        const idx = msgLineToIdx.get(el.lineNumber);
+        if (idx !== undefined) indices.push(idx);
       }
     }
     return indices;
@@ -2777,7 +2779,7 @@ function layoutSequencePass(
       const involved = new Set<string>();
       for (const mi of allIndices) {
         // In-bounds: allIndices is built from valid message indices via
-        // collectMsgIndices (only pushes `idx >= 0` from messages.indexOf).
+        // collectMsgIndices (only pushes indices found in msgLineToIdx).
         const m = messages[mi]!;
         involved.add(m.from);
         involved.add(m.to);

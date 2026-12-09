@@ -1413,3 +1413,50 @@ describe('a one-member group cannot collapse', () => {
     expect(wrapper(svg, 5).getAttribute('data-group-toggle')).toBe('');
   });
 });
+
+// #2823: collapsing a group dropped every if/loop frame, even ones whose
+// calls never touch the group, because frames matched messages by reference
+// and collapse projection copies messages[] and elements[] separately.
+describe('collapsing a group keeps block frames (#2823)', () => {
+  const diagram = [
+    'sequence Checkout',
+    '[Backend] collapsed: true',
+    '  API',
+    '  DB',
+    'User -browse-> Shop',
+    'if logged in',
+    '  Shop -load cart-> Cart',
+    'loop each item',
+    '  User -request-> API',
+    '  API -query-> DB',
+    'Shop -done-> User',
+  ].join('\n');
+  const palette = getPalette('nord').light;
+
+  const frames = (svg: string): string[] =>
+    [...svg.matchAll(/class="block-frame" data-block-line="(\d+)"/g)].map(
+      (m) => m[1]!
+    );
+
+  it('draws the same frames collapsed as expanded', async () => {
+    const collapsed = await renderForExport(
+      diagram,
+      'light',
+      palette,
+      undefined,
+      {
+        exportMode: true,
+      }
+    );
+    const expanded = await renderForExport(
+      diagram.replace(' collapsed: true', ''),
+      'light',
+      palette,
+      undefined,
+      { exportMode: true }
+    );
+    expect(collapsed).toContain('data-participant-id="Backend"');
+    expect(frames(expanded)).toEqual(['6', '8']);
+    expect(frames(collapsed)).toEqual(frames(expanded));
+  });
+});
