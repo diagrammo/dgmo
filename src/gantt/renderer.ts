@@ -21,6 +21,16 @@ import {
   getEraColors,
 } from '../palettes/color-utils';
 import { isResolverError, resolveTaskName } from './resolver';
+import {
+  DEP_ARROW_OPACITY,
+  FADE_OPACITY,
+  always,
+  applyCriticalPathHighlight,
+  attrIn,
+  byAttr,
+  fadeGantt,
+  resetHighlight,
+} from './highlight';
 import { resolveTagColor, resolveActiveTagGroup } from '../utils/tag-groups';
 import { ScaleContext } from '../utils/scaling';
 import { renderCollapseBar } from '../utils/card';
@@ -770,7 +780,7 @@ function drawGantt(
               applyCriticalPathHighlight(svg, g);
             } else {
               svg.attr('data-critical-path-active', null);
-              resetHighlightAll(svg, g);
+              resetHighlight(g, svg);
             }
           } else if (toggleId === 'dependencies') {
             dependenciesActive = active;
@@ -1714,41 +1724,7 @@ function drawGantt(
     const todayDateObj = todayDate;
     todayHoverG
       .on('mouseenter', () => {
-        // Fade everything
-        g.selectAll<SVGGElement, unknown>('.gantt-task').attr(
-          'opacity',
-          FADE_OPACITY
-        );
-        g.selectAll<SVGElement, unknown>('.gantt-milestone').attr(
-          'opacity',
-          FADE_OPACITY
-        );
-        g.selectAll<SVGElement, unknown>(
-          '.gantt-group-bar, .gantt-group-summary'
-        ).attr('opacity', FADE_OPACITY);
-        svg
-          .selectAll<SVGGElement, unknown>('.gantt-group-label')
-          .attr('opacity', FADE_OPACITY);
-        svg
-          .selectAll<SVGTextElement, unknown>('.gantt-task-label')
-          .attr('opacity', FADE_OPACITY);
-        svg
-          .selectAll<SVGGElement, unknown>('.gantt-lane-header')
-          .attr('opacity', FADE_OPACITY);
-        g.selectAll<SVGElement, unknown>(
-          '.gantt-lane-band, .gantt-lane-accent, .gantt-lane-band-group'
-        ).attr('opacity', FADE_OPACITY);
-        g.selectAll<SVGElement, unknown>(
-          '.gantt-dep-arrow, .gantt-dep-arrowhead'
-        ).attr('opacity', FADE_OPACITY);
-        g.selectAll<SVGElement, unknown>('.gantt-era-group').attr(
-          'opacity',
-          FADE_OPACITY
-        );
-        g.selectAll<SVGElement, unknown>('.gantt-marker-group').attr(
-          'opacity',
-          FADE_OPACITY
-        );
+        fadeGantt(g, svg);
         showGanttDateIndicators(
           g,
           xScale,
@@ -2212,95 +2188,6 @@ function arrowheadPoints(
 
 // ── Tag Legend Rendering ─────────────────────────────────────
 
-function applyCriticalPathHighlight(
-  svg: d3Selection.Selection<SVGSVGElement, unknown, null, undefined>,
-  chartG: d3Selection.Selection<SVGGElement, unknown, null, undefined>
-) {
-  svg.attr('data-critical-path-active', 'true');
-  chartG.selectAll<SVGGElement, unknown>('.gantt-task').each(function () {
-    const el = d3Selection.select(this);
-    el.attr(
-      'opacity',
-      el.attr('data-critical-path') === 'true' ? 1 : FADE_OPACITY
-    );
-  });
-  chartG
-    .selectAll<SVGElement, unknown>('.gantt-milestone')
-    .attr('opacity', FADE_OPACITY);
-  chartG
-    .selectAll<SVGElement, unknown>('.gantt-group-bar, .gantt-group-summary')
-    .attr('opacity', FADE_OPACITY);
-  svg.selectAll<SVGTextElement, unknown>('.gantt-task-label').each(function () {
-    const el = d3Selection.select(this);
-    el.attr(
-      'opacity',
-      el.attr('data-critical-path') === 'true' ? 1 : FADE_OPACITY
-    );
-  });
-  svg
-    .selectAll<SVGGElement, unknown>('.gantt-group-label')
-    .attr('opacity', FADE_OPACITY);
-  svg
-    .selectAll<SVGElement, unknown>(
-      '.gantt-group-band-bg, .gantt-group-band-accent'
-    )
-    .attr('opacity', FADE_OPACITY);
-  svg
-    .selectAll<SVGGElement, unknown>('.gantt-lane-header')
-    .attr('opacity', FADE_OPACITY);
-  svg
-    .selectAll<SVGElement, unknown>(
-      '.gantt-lane-band-bg, .gantt-lane-band-accent'
-    )
-    .attr('opacity', FADE_OPACITY);
-  chartG
-    .selectAll<SVGElement, unknown>('.gantt-lane-band, .gantt-lane-accent')
-    .attr('opacity', FADE_OPACITY);
-  // Show critical path arrows at full opacity, fade others
-  chartG
-    .selectAll<SVGElement, unknown>('.gantt-dep-arrow, .gantt-dep-arrowhead')
-    .each(function () {
-      const el = d3Selection.select(this);
-      el.attr(
-        'opacity',
-        el.attr('data-critical-path') === 'true' ? 0.7 : FADE_OPACITY
-      );
-    });
-}
-
-function resetHighlightAll(
-  svg: d3Selection.Selection<SVGSVGElement, unknown, null, undefined>,
-  chartG: d3Selection.Selection<SVGGElement, unknown, null, undefined>
-) {
-  chartG
-    .selectAll<SVGGElement, unknown>('.gantt-task, .gantt-milestone')
-    .attr('opacity', 1);
-  chartG
-    .selectAll<SVGElement, unknown>('.gantt-group-bar, .gantt-group-summary')
-    .attr('opacity', 1);
-  svg
-    .selectAll<SVGTextElement, unknown>('.gantt-task-label')
-    .attr('opacity', 1);
-  svg.selectAll<SVGGElement, unknown>('.gantt-group-label').attr('opacity', 1);
-  svg
-    .selectAll<SVGElement, unknown>(
-      '.gantt-group-band-bg, .gantt-group-band-accent'
-    )
-    .attr('opacity', 1);
-  svg.selectAll<SVGGElement, unknown>('.gantt-lane-header').attr('opacity', 1);
-  svg
-    .selectAll<SVGElement, unknown>(
-      '.gantt-lane-band-bg, .gantt-lane-band-accent'
-    )
-    .attr('opacity', 1);
-  chartG
-    .selectAll<SVGElement, unknown>('.gantt-lane-band, .gantt-lane-accent')
-    .attr('opacity', 1);
-  chartG
-    .selectAll<SVGElement, unknown>('.gantt-dep-arrow, .gantt-dep-arrowhead')
-    .attr('opacity', DEP_ARROW_OPACITY);
-}
-
 // ── Swimlane Icon Helper ─────────────────────────────────────
 
 // `parent` is the legend's group, which `LegendCallbacks.onGroupRendered`
@@ -2580,62 +2467,16 @@ function renderTagLegend(
       onEntryHover: (groupName, entryValue) => {
         const tagKey = tagAttrKey(groupName);
         if (entryValue) {
-          const ev = entryValue.toLowerCase();
-          chartG
-            .selectAll<SVGGElement, unknown>('.gantt-task')
-            .each(function () {
-              const el = d3Selection.select(this);
-              el.attr(
-                'opacity',
-                el.attr(`data-tag-${tagAttrKey(tagKey)}`) === ev
-                  ? 1
-                  : FADE_OPACITY
-              );
-            });
-          chartG
-            .selectAll<SVGElement, unknown>('.gantt-milestone')
-            .attr('opacity', FADE_OPACITY);
-          chartG
-            .selectAll<SVGElement, unknown>(
-              '.gantt-group-bar, .gantt-group-summary'
-            )
-            .attr('opacity', FADE_OPACITY);
-          svg
-            .selectAll<SVGTextElement, unknown>('.gantt-task-label')
-            .each(function () {
-              const el = d3Selection.select(this);
-              el.attr(
-                'opacity',
-                el.attr(`data-tag-${tagAttrKey(tagKey)}`) === ev
-                  ? 1
-                  : FADE_OPACITY
-              );
-            });
-          svg
-            .selectAll<SVGGElement, unknown>('.gantt-group-label')
-            .attr('opacity', FADE_OPACITY);
-          svg
-            .selectAll<SVGGElement, unknown>('.gantt-lane-header')
-            .each(function () {
-              const el = d3Selection.select(this);
-              el.attr(
-                'opacity',
-                el.attr(`data-tag-${tagAttrKey(tagKey)}`) === ev
-                  ? 1
-                  : FADE_OPACITY
-              );
-            });
-          chartG
-            .selectAll<SVGElement, unknown>(
-              '.gantt-lane-band, .gantt-lane-accent'
-            )
-            .attr('opacity', FADE_OPACITY);
+          const tagAttr = `data-tag-${tagAttrKey(tagKey)}`;
+          const hasValue = byAttr(tagAttr, entryValue.toLowerCase());
+          fadeGantt(chartG, svg, {
+            task: hasValue,
+            taskLabel: hasValue,
+            laneHeader: hasValue,
+            depArrow: always,
+          });
         } else {
-          if (criticalPathActive) {
-            applyCriticalPathHighlight(svg, chartG);
-          } else {
-            resetHighlightAll(svg, chartG);
-          }
+          resetHighlight(chartG, svg);
         }
       },
       onGroupRendered: (groupName, groupEl, _isActive) => {
@@ -2817,37 +2658,7 @@ function renderErasAndMarkers(
 
     eraG
       .on('mouseenter', () => {
-        // Fade everything
-        g.selectAll<SVGGElement, unknown>('.gantt-task').attr(
-          'opacity',
-          FADE_OPACITY
-        );
-        g.selectAll<SVGElement, unknown>('.gantt-milestone').attr(
-          'opacity',
-          FADE_OPACITY
-        );
-        g.selectAll<SVGElement, unknown>(
-          '.gantt-group-bar, .gantt-group-summary'
-        ).attr('opacity', FADE_OPACITY);
-        svg
-          .selectAll<SVGGElement, unknown>('.gantt-group-label')
-          .attr('opacity', FADE_OPACITY);
-        svg
-          .selectAll<SVGTextElement, unknown>('.gantt-task-label')
-          .attr('opacity', FADE_OPACITY);
-        svg
-          .selectAll<SVGGElement, unknown>('.gantt-lane-header')
-          .attr('opacity', FADE_OPACITY);
-        g.selectAll<SVGElement, unknown>(
-          '.gantt-lane-band, .gantt-lane-accent, .gantt-lane-band-group'
-        ).attr('opacity', FADE_OPACITY);
-        g.selectAll<SVGElement, unknown>(
-          '.gantt-dep-arrow, .gantt-dep-arrowhead'
-        ).attr('opacity', FADE_OPACITY);
-        g.selectAll<SVGElement, unknown>('.gantt-marker-group').attr(
-          'opacity',
-          FADE_OPACITY
-        );
+        fadeGantt(g, svg, { era: always });
         // Highlight this era
         eraRect.attr('opacity', hoverEraOpacity);
         if (eraTruncated) eraLabel.text(era.label);
@@ -2964,42 +2775,7 @@ function renderErasAndMarkers(
     const markerDiamond = markerG.select('path');
     markerG
       .on('mouseenter', () => {
-        // Fade everything
-        g.selectAll<SVGGElement, unknown>('.gantt-task').attr(
-          'opacity',
-          FADE_OPACITY
-        );
-        g.selectAll<SVGElement, unknown>('.gantt-milestone').attr(
-          'opacity',
-          FADE_OPACITY
-        );
-        g.selectAll<SVGElement, unknown>(
-          '.gantt-group-bar, .gantt-group-summary'
-        ).attr('opacity', FADE_OPACITY);
-        svg
-          .selectAll<SVGGElement, unknown>('.gantt-group-label')
-          .attr('opacity', FADE_OPACITY);
-        svg
-          .selectAll<SVGTextElement, unknown>('.gantt-task-label')
-          .attr('opacity', FADE_OPACITY);
-        svg
-          .selectAll<SVGGElement, unknown>('.gantt-lane-header')
-          .attr('opacity', FADE_OPACITY);
-        g.selectAll<SVGElement, unknown>(
-          '.gantt-lane-band, .gantt-lane-accent, .gantt-lane-band-group'
-        ).attr('opacity', FADE_OPACITY);
-        g.selectAll<SVGElement, unknown>(
-          '.gantt-dep-arrow, .gantt-dep-arrowhead'
-        ).attr('opacity', FADE_OPACITY);
-        g.selectAll<SVGElement, unknown>('.gantt-era-group').attr(
-          'opacity',
-          FADE_OPACITY
-        );
-        // Fade other markers but keep this one highlighted
-        g.selectAll<SVGElement, unknown>('.gantt-marker-group').attr(
-          'opacity',
-          FADE_OPACITY
-        );
+        fadeGantt(g, svg);
         markerG.attr('opacity', 1);
         markerLine.attr('opacity', 0.8);
         markerDiamond.attr('opacity', 0);
@@ -3149,66 +2925,16 @@ function renderSprintBands(
     const baseOpacity = sprint.number % 2 === 0 ? SPRINT_BAND_OPACITY : 0;
     sprintG
       .on('mouseenter', () => {
-        // Dim tasks NOT in this sprint, keep overlapping ones visible
-        g.selectAll<SVGGElement, unknown>('.gantt-task').each(function () {
-          const el = d3Selection.select(this);
-          const id = el.attr('data-task-id');
-          el.attr(
-            'opacity',
-            id && overlappingTaskIds.has(id) ? 1 : FADE_OPACITY
-          );
+        // Dim what is NOT in this sprint, keep overlapping tasks and groups
+        const inSprint = attrIn('data-task-id', overlappingTaskIds);
+        const groupInSprint = attrIn('data-group', overlappingGroupNames);
+        fadeGantt(g, svg, {
+          task: inSprint,
+          milestone: inSprint,
+          taskLabel: inSprint,
+          groupBar: groupInSprint,
+          groupLabel: groupInSprint,
         });
-        g.selectAll<SVGElement, unknown>('.gantt-milestone').each(function () {
-          const el = d3Selection.select(this);
-          const id = el.attr('data-task-id');
-          el.attr(
-            'opacity',
-            id && overlappingTaskIds.has(id) ? 1 : FADE_OPACITY
-          );
-        });
-        svg
-          .selectAll<SVGTextElement, unknown>('.gantt-task-label')
-          .each(function () {
-            const el = d3Selection.select(this);
-            const id = el.attr('data-task-id');
-            el.attr(
-              'opacity',
-              id && overlappingTaskIds.has(id) ? 1 : FADE_OPACITY
-            );
-          });
-        g.selectAll<SVGElement, unknown>(
-          '.gantt-group-bar, .gantt-group-summary'
-        ).each(function () {
-          const el = d3Selection.select(this);
-          const name = el.attr('data-group');
-          el.attr(
-            'opacity',
-            name && overlappingGroupNames.has(name) ? 1 : FADE_OPACITY
-          );
-        });
-        svg
-          .selectAll<SVGGElement, unknown>('.gantt-group-label')
-          .each(function () {
-            const el = d3Selection.select(this);
-            const name = el.attr('data-group');
-            el.attr(
-              'opacity',
-              name && overlappingGroupNames.has(name) ? 1 : FADE_OPACITY
-            );
-          });
-        svg
-          .selectAll<SVGGElement, unknown>('.gantt-lane-header')
-          .attr('opacity', FADE_OPACITY);
-        g.selectAll<SVGElement, unknown>(
-          '.gantt-lane-band, .gantt-lane-accent, .gantt-lane-band-group'
-        ).attr('opacity', FADE_OPACITY);
-        g.selectAll<SVGElement, unknown>(
-          '.gantt-dep-arrow, .gantt-dep-arrowhead'
-        ).attr('opacity', FADE_OPACITY);
-        g.selectAll<SVGElement, unknown>('.gantt-marker-group').attr(
-          'opacity',
-          FADE_OPACITY
-        );
         sprintRect.attr('opacity', SPRINT_HOVER_OPACITY);
         // Only show start date indicator if it's within the visible chart area
         const startVisible = rawSx >= chartMinX;
@@ -3302,15 +3028,6 @@ function resolveDepTarget(
   return resolved.tasks.find((t) => t.task.id === result.task.id);
 }
 
-const FADE_OPACITY = 0.1;
-
-/**
- * Dependency arrows are drawn opaque in a colour mixed toward the ground, so
- * they read in an exported image as well as on hover (#1958). They used to sit
- * at half of a 50% mix — a quarter of the text's contrast — which was fine
- * while exports hid them and too faint once they became the default.
- */
-const DEP_ARROW_OPACITY = 1;
 const DEP_ARROW_TEXT_PCT = 45;
 
 function highlightDeps(
@@ -3338,45 +3055,15 @@ function highlightDeps(
     if (target) related.add(target.task.id);
   }
 
-  // Fade all tasks not in related set
-  g.selectAll<SVGGElement, unknown>('.gantt-task').each(function () {
-    const el = d3Selection.select(this);
-    const id = el.attr('data-task-id');
-    el.attr('opacity', id && related.has(id) ? 1 : FADE_OPACITY);
+  // Fade every task and arrow not touching the related set
+  fadeGantt(g, svg, {
+    task: attrIn('data-task-id', related),
+    depArrow: (el) => {
+      const from = el.attr('data-dep-from');
+      const to = el.attr('data-dep-to');
+      return (!!from && related.has(from)) || (!!to && related.has(to));
+    },
   });
-  g.selectAll<SVGGElement, unknown>('.gantt-milestone').attr(
-    'opacity',
-    FADE_OPACITY
-  );
-  g.selectAll<SVGElement, unknown>(
-    '.gantt-group-bar, .gantt-group-summary'
-  ).attr('opacity', FADE_OPACITY);
-  svg
-    .selectAll<SVGGElement, unknown>('.gantt-group-label')
-    .attr('opacity', FADE_OPACITY);
-  svg
-    .selectAll<SVGGElement, unknown>('.gantt-lane-header')
-    .attr('opacity', FADE_OPACITY);
-  g.selectAll<SVGElement, unknown>('.gantt-lane-band, .gantt-lane-accent').attr(
-    'opacity',
-    FADE_OPACITY
-  );
-
-  // Fade dependency arrows not connected to related tasks
-  g.selectAll<SVGElement, unknown>(
-    '.gantt-dep-arrow, .gantt-dep-arrowhead'
-  ).each(function () {
-    const el = d3Selection.select(this);
-    const from = el.attr('data-dep-from');
-    const to = el.attr('data-dep-to');
-    const isRelated = (from && related.has(from)) || (to && related.has(to));
-    el.attr('opacity', isRelated ? DEP_ARROW_OPACITY : FADE_OPACITY);
-  });
-  // Fade markers
-  g.selectAll<SVGElement, unknown>('.gantt-marker-group').attr(
-    'opacity',
-    FADE_OPACITY
-  );
 }
 
 function highlightGroup(
@@ -3384,63 +3071,16 @@ function highlightGroup(
   svg: d3Selection.Selection<SVGSVGElement, unknown, null, undefined>,
   groupName: string
 ): void {
-  // Fade tasks not in this group
-  g.selectAll<SVGGElement, unknown>('.gantt-task').each(function () {
-    const el = d3Selection.select(this);
-    el.attr('opacity', el.attr('data-group') === groupName ? 1 : FADE_OPACITY);
+  const inGroup = byAttr('data-group', groupName);
+  fadeGantt(g, svg, {
+    task: inGroup,
+    milestone: inGroup,
+    groupBar: inGroup,
+    groupLabel: inGroup,
+    taskLabel: inGroup,
+    groupBand: inGroup,
+    depArrow: always,
   });
-  // Fade milestones not in this group
-  g.selectAll<SVGElement, unknown>('.gantt-milestone').each(function () {
-    const el = d3Selection.select(this);
-    el.attr('opacity', el.attr('data-group') === groupName ? 1 : FADE_OPACITY);
-  });
-  // Fade other group bars
-  g.selectAll<SVGElement, unknown>(
-    '.gantt-group-bar, .gantt-group-summary'
-  ).each(function () {
-    const el = d3Selection.select(this);
-    el.attr('opacity', el.attr('data-group') === groupName ? 1 : FADE_OPACITY);
-  });
-  // Fade other group labels
-  svg.selectAll<SVGGElement, unknown>('.gantt-group-label').each(function () {
-    const el = d3Selection.select(this);
-    el.attr('opacity', el.attr('data-group') === groupName ? 1 : FADE_OPACITY);
-  });
-  // Fade task labels not in this group
-  svg.selectAll<SVGTextElement, unknown>('.gantt-task-label').each(function () {
-    const el = d3Selection.select(this);
-    el.attr('opacity', el.attr('data-group') === groupName ? 1 : FADE_OPACITY);
-  });
-  // Fade group bands not matching
-  svg
-    .selectAll<SVGElement, unknown>(
-      '.gantt-group-band-bg, .gantt-group-band-accent'
-    )
-    .each(function () {
-      const el = d3Selection.select(this);
-      el.attr(
-        'opacity',
-        el.attr('data-group') === groupName ? 1 : FADE_OPACITY
-      );
-    });
-  // Fade lane elements
-  svg
-    .selectAll<SVGGElement, unknown>('.gantt-lane-header')
-    .attr('opacity', FADE_OPACITY);
-  svg
-    .selectAll<SVGElement, unknown>(
-      '.gantt-lane-band-bg, .gantt-lane-band-accent'
-    )
-    .attr('opacity', FADE_OPACITY);
-  g.selectAll<SVGElement, unknown>('.gantt-lane-band, .gantt-lane-accent').attr(
-    'opacity',
-    FADE_OPACITY
-  );
-  // Fade markers
-  g.selectAll<SVGElement, unknown>('.gantt-marker-group').attr(
-    'opacity',
-    FADE_OPACITY
-  );
 }
 
 function highlightLane(
@@ -3449,60 +3089,20 @@ function highlightLane(
   tagKey: string,
   laneName: string
 ): void {
-  const tagAttr = `data-tag-${tagAttrKey(tagKey)}`;
-  const laneValue = laneName.toLowerCase();
-
-  // Fade tasks not in this lane
-  g.selectAll<SVGGElement, unknown>('.gantt-task').each(function () {
-    const el = d3Selection.select(this);
-    el.attr('opacity', el.attr(tagAttr) === laneValue ? 1 : FADE_OPACITY);
-  });
-  // Fade milestones not in this lane
-  g.selectAll<SVGElement, unknown>('.gantt-milestone').each(function () {
-    const el = d3Selection.select(this);
-    el.attr('opacity', el.attr(tagAttr) === laneValue ? 1 : FADE_OPACITY);
-  });
-  // Fade task labels not in this lane
-  svg.selectAll<SVGTextElement, unknown>('.gantt-task-label').each(function () {
-    const el = d3Selection.select(this);
-    el.attr('opacity', el.attr(tagAttr) === laneValue ? 1 : FADE_OPACITY);
-  });
-  // Fade other lane headers
-  svg.selectAll<SVGGElement, unknown>('.gantt-lane-header').each(function () {
-    const el = d3Selection.select(this);
-    el.attr('opacity', el.attr('data-lane') === laneName ? 1 : FADE_OPACITY);
-  });
-  // Fade other lane band groups
-  g.selectAll<SVGElement, unknown>('.gantt-lane-band-group').each(function () {
-    const el = d3Selection.select(this);
-    el.attr('opacity', el.attr('data-lane') === laneName ? 1 : FADE_OPACITY);
-  });
-  // Fade lane bands not matching
-  svg
-    .selectAll<SVGElement, unknown>(
-      '.gantt-lane-band-bg, .gantt-lane-band-accent'
-    )
-    .each(function () {
-      const el = d3Selection.select(this);
-      el.attr('opacity', el.attr('data-lane') === laneName ? 1 : FADE_OPACITY);
-    });
-  // Fade group elements (not relevant in lane mode)
-  g.selectAll<SVGElement, unknown>(
-    '.gantt-group-bar, .gantt-group-summary'
-  ).attr('opacity', FADE_OPACITY);
-  svg
-    .selectAll<SVGGElement, unknown>('.gantt-group-label')
-    .attr('opacity', FADE_OPACITY);
-  svg
-    .selectAll<SVGElement, unknown>(
-      '.gantt-group-band-bg, .gantt-group-band-accent'
-    )
-    .attr('opacity', FADE_OPACITY);
-  // Fade markers
-  g.selectAll<SVGElement, unknown>('.gantt-marker-group').attr(
-    'opacity',
-    FADE_OPACITY
+  const taggedLane = byAttr(
+    `data-tag-${tagAttrKey(tagKey)}`,
+    laneName.toLowerCase()
   );
+  const isLane = byAttr('data-lane', laneName);
+  fadeGantt(g, svg, {
+    task: taggedLane,
+    milestone: taggedLane,
+    taskLabel: taggedLane,
+    laneHeader: isLane,
+    laneBar: isLane,
+    laneBand: isLane,
+    depArrow: always,
+  });
 }
 
 function highlightTask(
@@ -3510,52 +3110,8 @@ function highlightTask(
   svg: d3Selection.Selection<SVGSVGElement, unknown, null, undefined>,
   taskId: string
 ): void {
-  // Fade tasks not matching
-  g.selectAll<SVGGElement, unknown>('.gantt-task').each(function () {
-    const el = d3Selection.select(this);
-    el.attr('opacity', el.attr('data-task-id') === taskId ? 1 : FADE_OPACITY);
-  });
-  // Fade milestones not matching
-  g.selectAll<SVGElement, unknown>('.gantt-milestone').attr(
-    'opacity',
-    FADE_OPACITY
-  );
-  // Fade task labels not matching
-  svg.selectAll<SVGTextElement, unknown>('.gantt-task-label').each(function () {
-    const el = d3Selection.select(this);
-    el.attr('opacity', el.attr('data-task-id') === taskId ? 1 : FADE_OPACITY);
-  });
-  // Fade group/lane elements
-  g.selectAll<SVGElement, unknown>(
-    '.gantt-group-bar, .gantt-group-summary'
-  ).attr('opacity', FADE_OPACITY);
-  svg
-    .selectAll<SVGGElement, unknown>('.gantt-group-label')
-    .attr('opacity', FADE_OPACITY);
-  svg
-    .selectAll<SVGElement, unknown>(
-      '.gantt-group-band-bg, .gantt-group-band-accent'
-    )
-    .attr('opacity', FADE_OPACITY);
-  svg
-    .selectAll<SVGGElement, unknown>('.gantt-lane-header')
-    .attr('opacity', FADE_OPACITY);
-  svg
-    .selectAll<SVGElement, unknown>(
-      '.gantt-lane-band-bg, .gantt-lane-band-accent'
-    )
-    .attr('opacity', FADE_OPACITY);
-  g.selectAll<SVGElement, unknown>(
-    '.gantt-lane-band, .gantt-lane-accent, .gantt-lane-band-group'
-  ).attr('opacity', FADE_OPACITY);
-  g.selectAll<SVGElement, unknown>(
-    '.gantt-dep-arrow, .gantt-dep-arrowhead'
-  ).attr('opacity', FADE_OPACITY);
-  // Fade markers
-  g.selectAll<SVGElement, unknown>('.gantt-marker-group').attr(
-    'opacity',
-    FADE_OPACITY
-  );
+  const isTask = byAttr('data-task-id', taskId);
+  fadeGantt(g, svg, { task: isTask, taskLabel: isTask });
 }
 
 function highlightMilestone(
@@ -3563,52 +3119,8 @@ function highlightMilestone(
   svg: d3Selection.Selection<SVGSVGElement, unknown, null, undefined>,
   taskId: string
 ): void {
-  // Fade tasks
-  g.selectAll<SVGGElement, unknown>('.gantt-task').attr(
-    'opacity',
-    FADE_OPACITY
-  );
-  // Fade milestones not matching
-  g.selectAll<SVGElement, unknown>('.gantt-milestone').each(function () {
-    const el = d3Selection.select(this);
-    el.attr('opacity', el.attr('data-task-id') === taskId ? 1 : FADE_OPACITY);
-  });
-  // Fade task labels not matching
-  svg.selectAll<SVGTextElement, unknown>('.gantt-task-label').each(function () {
-    const el = d3Selection.select(this);
-    el.attr('opacity', el.attr('data-task-id') === taskId ? 1 : FADE_OPACITY);
-  });
-  // Fade group/lane elements
-  g.selectAll<SVGElement, unknown>(
-    '.gantt-group-bar, .gantt-group-summary'
-  ).attr('opacity', FADE_OPACITY);
-  svg
-    .selectAll<SVGGElement, unknown>('.gantt-group-label')
-    .attr('opacity', FADE_OPACITY);
-  svg
-    .selectAll<SVGElement, unknown>(
-      '.gantt-group-band-bg, .gantt-group-band-accent'
-    )
-    .attr('opacity', FADE_OPACITY);
-  svg
-    .selectAll<SVGGElement, unknown>('.gantt-lane-header')
-    .attr('opacity', FADE_OPACITY);
-  svg
-    .selectAll<SVGElement, unknown>(
-      '.gantt-lane-band-bg, .gantt-lane-band-accent'
-    )
-    .attr('opacity', FADE_OPACITY);
-  g.selectAll<SVGElement, unknown>(
-    '.gantt-lane-band, .gantt-lane-accent, .gantt-lane-band-group'
-  ).attr('opacity', FADE_OPACITY);
-  g.selectAll<SVGElement, unknown>(
-    '.gantt-dep-arrow, .gantt-dep-arrowhead'
-  ).attr('opacity', FADE_OPACITY);
-  // Fade markers
-  g.selectAll<SVGElement, unknown>('.gantt-marker-group').attr(
-    'opacity',
-    FADE_OPACITY
-  );
+  const isMilestone = byAttr('data-task-id', taskId);
+  fadeGantt(g, svg, { milestone: isMilestone, taskLabel: isMilestone });
 }
 
 function highlightTaskLabel(
@@ -3628,47 +3140,6 @@ function resetTaskLabels(
   svg
     .selectAll<SVGTextElement, unknown>('.gantt-task-label')
     .attr('opacity', 1);
-}
-
-function resetHighlight(
-  g: d3Selection.Selection<SVGGElement, unknown, null, undefined>,
-  svg: d3Selection.Selection<SVGSVGElement, unknown, null, undefined>
-): void {
-  // If critical path is actively toggled ON, restore its highlight instead of full reset
-  if (svg.attr('data-critical-path-active') === 'true') {
-    applyCriticalPathHighlight(svg, g);
-    return;
-  }
-  g.selectAll<SVGGElement, unknown>('.gantt-task, .gantt-milestone').attr(
-    'opacity',
-    1
-  );
-  g.selectAll<SVGElement, unknown>(
-    '.gantt-group-bar, .gantt-group-summary'
-  ).attr('opacity', 1);
-  svg.selectAll<SVGGElement, unknown>('.gantt-group-label').attr('opacity', 1);
-  svg
-    .selectAll<SVGElement, unknown>(
-      '.gantt-group-band-bg, .gantt-group-band-accent'
-    )
-    .attr('opacity', 1);
-  svg
-    .selectAll<SVGTextElement, unknown>('.gantt-task-label')
-    .attr('opacity', 1);
-  svg.selectAll<SVGGElement, unknown>('.gantt-lane-header').attr('opacity', 1);
-  svg
-    .selectAll<SVGElement, unknown>(
-      '.gantt-lane-band-bg, .gantt-lane-band-accent'
-    )
-    .attr('opacity', 1);
-  g.selectAll<SVGElement, unknown>(
-    '.gantt-lane-band, .gantt-lane-accent, .gantt-lane-band-group'
-  ).attr('opacity', 1);
-  g.selectAll<SVGElement, unknown>(
-    '.gantt-dep-arrow, .gantt-dep-arrowhead'
-  ).attr('opacity', DEP_ARROW_OPACITY);
-  g.selectAll<SVGElement, unknown>('.gantt-marker-group').attr('opacity', 1);
-  g.selectAll<SVGElement, unknown>('.gantt-era-group').attr('opacity', 1);
 }
 
 // ── Row Building ────────────────────────────────────────────
