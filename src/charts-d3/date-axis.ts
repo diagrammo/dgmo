@@ -16,6 +16,7 @@
 import { scaleLinear } from 'd3-scale';
 import type { DiagnosticSpec } from '../diagnostics';
 import {
+  computeClockTicks,
   computeTimeTicks,
   EXACT_FRACTIONAL_YEAR,
   type TickLabelFit,
@@ -247,17 +248,22 @@ export function buildDateAxis(
     hi += pad;
   }
   const scale = scaleLinear().domain([lo, hi]).range(range);
-  let ticks = computeTimeTicks(
-    lo,
-    hi,
-    scale,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    labelFit,
-    EXACT_FRACTIONAL_YEAR
-  );
+  // A bare-time axis strips the date from its ticks below, so the date
+  // must not widen them while they are fitted (#2769).
+  let ticks =
+    kind === 'time'
+      ? computeClockTicks(lo, hi, scale, labelFit, EXACT_FRACTIONAL_YEAR)
+      : computeTimeTicks(
+          lo,
+          hi,
+          scale,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          labelFit,
+          EXACT_FRACTIONAL_YEAR
+        );
   if (kind === 'time') {
     const anchor = new Date(TIME_ANCHOR.y, TIME_ANCHOR.m, TIME_ANCHOR.d);
     ticks = ticks.map((t) => {

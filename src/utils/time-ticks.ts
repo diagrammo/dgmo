@@ -134,10 +134,65 @@ export function computeTimeTicks(
   boundaryStartLabel?: string,
   boundaryEndLabel?: string,
   labelFit: TickLabelFit = { fontSize: 10 },
-  converters?: {
-    toFractionalYear: (d: Date) => number;
-    fromFractionalYear: (frac: number) => Date;
-  }
+  converters?: TickConverters
+): { pos: number; label: string }[] {
+  return timeTicks(
+    domainMin,
+    domainMax,
+    scale,
+    boundaryStart,
+    boundaryEnd,
+    boundaryStartLabel,
+    boundaryEndLabel,
+    labelFit,
+    converters,
+    true
+  );
+}
+
+/**
+ * `computeTimeTicks` for a bare-time axis (`HH:MM` rows), whose days are
+ * hidden anchor days it never prints: hour ticks carry no date, so a date
+ * the axis strips afterwards takes no part in fitting and a series that
+ * wraps past midnight keeps its stride (#2769).
+ */
+export function computeClockTicks(
+  domainMin: number,
+  domainMax: number,
+  scale: d3Scale.ScaleLinear<number, number>,
+  labelFit: TickLabelFit,
+  converters?: TickConverters
+): { pos: number; label: string }[] {
+  return timeTicks(
+    domainMin,
+    domainMax,
+    scale,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    labelFit,
+    converters,
+    false
+  );
+}
+
+type TickConverters = {
+  toFractionalYear: (d: Date) => number;
+  fromFractionalYear: (frac: number) => Date;
+};
+
+function timeTicks(
+  domainMin: number,
+  domainMax: number,
+  scale: d3Scale.ScaleLinear<number, number>,
+  boundaryStart: number | undefined,
+  boundaryEnd: number | undefined,
+  boundaryStartLabel: string | undefined,
+  boundaryEndLabel: string | undefined,
+  labelFit: TickLabelFit,
+  converters: TickConverters | undefined,
+  datedHours: boolean
 ): { pos: number; label: string }[] {
   const { toFractionalYear, fromFractionalYear } =
     converters ?? APPROXIMATE_CONVERTERS;
@@ -310,13 +365,14 @@ export function computeTimeTicks(
     // tick before midnight, yet it crosses a day and must name it. The
     // bounds are rounded to the second first: a fractional year read back
     // can land a millisecond before midnight, on the wrong day.
+    // A bare-time axis (`computeClockTicks`) never dates its ticks.
     const dayOf = (frac: number) => {
       const d = new Date(
         Math.round(fromFractionalYear(frac).getTime() / 1000) * 1000
       );
       return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
     };
-    if (dayOf(domainMin) === dayOf(domainMax)) {
+    if (!datedHours || dayOf(domainMin) === dayOf(domainMax)) {
       for (const t of ticks) delete t.day;
     }
   } else {

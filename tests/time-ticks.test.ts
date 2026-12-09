@@ -6,7 +6,7 @@ import {
   EXACT_FRACTIONAL_YEAR as EXACT,
 } from '../src/utils/time-ticks';
 import { measureText } from '../src/utils/text-measure';
-import { buildDateAxis } from '../src/charts-d3/date-axis';
+import { buildDateAxis, timeLabelsOf } from '../src/charts-d3/date-axis';
 
 // #1426: tick labels are measured, and the axis steps to a coarser interval
 // until no two labels overlap or touch.
@@ -385,4 +385,18 @@ describe('computeTimeTicks hour axis dates', () => {
       expect(minClearance(ticks)).toBeGreaterThanOrEqual(GAP);
     }
   );
+});
+
+describe('buildDateAxis bare-time axis across midnight (#2769)', () => {
+  // A bare-time axis never prints its anchor day, so the day must not take
+  // part in fitting: the "night shift" wrap keeps its hourly ticks.
+  const hours = [19, 20, 21, 22, 23, 0, 1, 2, 3, 4, 5, 6];
+  const labels = hours.map((h) => `${String(h).padStart(2, '0')}:00`);
+
+  it.each([500, 700])('keeps every hour on a %ipx axis', (width) => {
+    const t = timeLabelsOf(labels)!;
+    expect(t.kind).toBe('time');
+    const ax = buildDateAxis(t.dates, [0, width], { fontSize: 11 }, 'time');
+    expect(ax.ticks.map((k) => k.label)).toEqual(labels);
+  });
 });
