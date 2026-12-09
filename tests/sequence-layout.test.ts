@@ -342,6 +342,84 @@ describe('layoutSequence', () => {
       });
     });
 
+    // A note written as a block's last line used to hang below the frame,
+    // and the call after the block ran into it (#2842).
+    describe('a note that ends a block (#2842)', () => {
+      const noteBottom = (laid: ReturnType<typeof layout>): number => {
+        const [box] = [...laid.noteBoxes.values()];
+        return box!.y + box!.height;
+      };
+      const bottom = (f: { y: number; height: number }) => f.y + f.height;
+
+      it('sits inside a loop nested in an if, both frames grown to hold it', () => {
+        const laid = layout(
+          [
+            'sequence',
+            'A',
+            'B',
+            'if WR is on',
+            '  loop while in WR',
+            '    A -> B',
+            "    note if it's turned on",
+          ].join('\n')
+        );
+        const [outer, inner] = laid.blockFrames;
+        // Was: note 234–260, loop bottom 229, if bottom 235.
+        expect(bottom(inner!)).toBe(noteBottom(laid) + 15);
+        expect(bottom(outer!) - bottom(inner!)).toBe(6);
+      });
+
+      it('sits inside a single block', () => {
+        const laid = layout(
+          ['sequence', 'A', 'B', 'loop L', '  A -> B', '  note hello'].join(
+            '\n'
+          )
+        );
+        expect(bottom(laid.blockFrames[0]!)).toBe(noteBottom(laid) + 15);
+      });
+
+      it('pushes the call after the block below the frames', () => {
+        const laid = layout(
+          [
+            'sequence',
+            'A',
+            'B',
+            'if WR is on',
+            '  loop while in WR',
+            '    A -> B',
+            "    note if it's turned on",
+            'A -next-> B',
+          ].join('\n')
+        );
+        const [outer] = laid.blockFrames;
+        // The frame holds the note, and the call keeps the same 35 below the
+        // frame as after a block ending on a call. Was: the call 10 below the
+        // note's bottom, its label over the note.
+        expect(bottom(outer!)).toBeGreaterThan(noteBottom(laid));
+        expect(messageY(laid, 8) - bottom(outer!)).toBe(35);
+      });
+
+      it('pushes the next branch of the block below the note', () => {
+        const laid = layout(
+          [
+            'sequence',
+            'A',
+            'B',
+            'if ok',
+            '  loop retry',
+            '    A -> B',
+            '    note waiting',
+            'else',
+            '  B -no-> A',
+          ].join('\n')
+        );
+        const [outer, loop] = laid.blockFrames;
+        const elseDivider = outer!.dividers[0]!;
+        expect(bottom(loop!)).toBe(noteBottom(laid) + 15);
+        expect(elseDivider.y).toBeGreaterThan(bottom(loop!));
+      });
+    });
+
     it("cuts a section's label out of the lifeline under it", () => {
       const laid = layout(
         [

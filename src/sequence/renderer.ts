@@ -1778,7 +1778,66 @@ function layoutSequencePass(
   };
   let trailingNoteSpace = 0; // extra space for notes at the end with no following message
   const extraBeforeSection = new Map<number, number>(); // section lineNumber → room for notes above it
-  const markNoteSpacing = (els: readonly SequenceElement[]): void => {
+  /**
+   * Room a note needs below it, still to be reserved, and how many block
+   * frames close between the note and whatever follows. A note that ends a
+   * block has nothing after it in its own list; its room is owed to the first
+   * message after the block — reserved at the document's end instead, the
+   * next call's label ran into the note (#2842).
+   */
+  type NoteRoom = { room: number; frames: number };
+  const NO_NOTE_ROOM: NoteRoom = { room: 0, frames: 0 };
+  // The innermost frame's bottom fits inside the note's trailing gap as a
+  // message's does; each frame around it sits BLOCK_NEST_INSET lower.
+  const noteRoomAmount = (r: NoteRoom): number =>
+    r.room > 0 ? r.room + BLOCK_NEST_INSET * Math.max(0, r.frames - 1) : 0;
+  const widerNoteRoom = (a: NoteRoom, b: NoteRoom): NoteRoom =>
+    noteRoomAmount(b) > noteRoomAmount(a) ? b : a;
+  /**
+   * Reserves `room` above the first thing after `els[from - 1]` — a section
+   * divider or a message — and returns false when nothing follows in `els`.
+   */
+  const placeNoteRoom = (
+    els: readonly SequenceElement[],
+    from: number,
+    room: number
+  ): boolean => {
+    // Scan forward past blocks and other non-message elements to the next message
+    let nextMsgIdx = -1;
+    let sectionBetween: SequenceSection | null = null;
+    for (let k = from; k < els.length; k++) {
+      // In-bounds by loop guard.
+      const next = els[k]!;
+      if (isSequenceSection(next)) {
+        sectionBetween = next;
+        break;
+      }
+      nextMsgIdx = findFirstMsgIndex([next]);
+      if (nextMsgIdx >= 0) break;
+    }
+    // 🔴 A `==` divider between the note and the next message takes the
+    // room ABOVE itself. Reserved before the message instead, the divider
+    // stayed put — over the note — and the gap below it grew (#2384).
+    if (sectionBetween) {
+      extraBeforeSection.set(
+        sectionBetween.lineNumber,
+        Math.max(extraBeforeSection.get(sectionBetween.lineNumber) ?? 0, room)
+      );
+      return true;
+    }
+    if (nextMsgIdx < 0) return false;
+    // If a block follows, its frame extends FRAME_PADDING_TOP above the first
+    // message but only BLOCK_HEADER_SPACE is reserved. Add the difference so
+    // the note doesn't overlap the frame.
+    // In-bounds: from < els.length, since a message was found at or after it.
+    if (isSequenceBlock(els[from]!)) {
+      room += FRAME_PADDING_TOP - BLOCK_HEADER_SPACE;
+    }
+    addExtra(nextMsgIdx, room);
+    return true;
+  };
+  const markNoteSpacing = (els: readonly SequenceElement[]): NoteRoom => {
+    let owed = NO_NOTE_ROOM;
     for (let i = 0; i < els.length; i++) {
       // In-bounds by loop guard.
       const el = els[i]!;
@@ -1819,62 +1878,51 @@ function layoutSequencePass(
         const trailingGap = Math.max(NOTE_TRAILING_GAP, totalExtent * 0.3);
         totalExtent += trailingGap - NOTE_OFFSET_BELOW;
         // Only reserve space beyond the existing stepSpacing gap
-        let extraNeeded = Math.max(0, totalExtent - stepSpacing);
-        // Scan forward past sections, blocks, and other non-message elements to find next message
-        let nextMsgIdx = -1;
-        let sectionBetween: SequenceSection | null = null;
-        for (let k = j; k < els.length; k++) {
-          // In-bounds by loop guard.
-          const next = els[k]!;
-          if (isSequenceSection(next)) {
-            sectionBetween = next;
-            break;
-          }
-          nextMsgIdx = findFirstMsgIndex([next]);
-          if (nextMsgIdx >= 0) break;
-        }
-        // 🔴 A `==` divider between the note and the next message takes the
-        // room ABOVE itself. Reserved before the message instead, the divider
-        // stayed put — over the note — and the gap below it grew (#2384).
-        if (sectionBetween) {
-          extraBeforeSection.set(
-            sectionBetween.lineNumber,
-            Math.max(
-              extraBeforeSection.get(sectionBetween.lineNumber) ?? 0,
-              extraNeeded
-            )
-          );
-          i = j - 1;
-          continue;
-        }
-        // If a block follows, its frame extends FRAME_PADDING_TOP above the first
-        // message but only BLOCK_HEADER_SPACE is reserved. Add the difference so
-        // the note doesn't overlap the frame.
-        // In-bounds: j < els.length guard.
-        if (j < els.length && isSequenceBlock(els[j]!)) {
-          extraNeeded += FRAME_PADDING_TOP - BLOCK_HEADER_SPACE;
-        }
-        if (nextMsgIdx >= 0) {
-          addExtra(nextMsgIdx, extraNeeded);
-        } else {
-          // Notes at the end — reserve only the excess beyond stepSpacing
-          trailingNoteSpace = Math.max(trailingNoteSpace, extraNeeded);
+        const extraNeeded = Math.max(0, totalExtent - stepSpacing);
+        if (!placeNoteRoom(els, j, extraNeeded)) {
+          // Notes at the end of this list — owed to whatever follows it
+          owed = widerNoteRoom(owed, { room: extraNeeded, frames: 0 });
         }
         // Skip over the consecutive notes we just processed
         i = j - 1;
       } else if (isSequenceBlock(el)) {
-        markNoteSpacing(el.children);
-        if (el.elseIfBranches) {
-          for (const branch of el.elseIfBranches) {
-            markNoteSpacing(branch.children);
+        // A branch that ends in notes owes its room to the next branch's
+        // first message, under that branch's divider; the last branch owes it
+        // to what follows the block, one frame further out.
+        const branches = [
+          el.children,
+          ...(el.elseIfBranches ?? []).map((branch) => branch.children),
+          el.elseChildren,
+        ];
+        let carried = NO_NOTE_ROOM;
+        branches.forEach((branch, b) => {
+          const r = markNoteSpacing(branch);
+          if (r.room <= 0) return;
+          const nextBranch = branches
+            .slice(b + 1)
+            .find((later) => findFirstMsgIndex(later) >= 0);
+          if (nextBranch) {
+            addExtra(findFirstMsgIndex(nextBranch), noteRoomAmount(r));
+          } else {
+            carried = widerNoteRoom(carried, {
+              room: r.room,
+              frames: r.frames + 1,
+            });
           }
+        });
+        if (
+          carried.room > 0 &&
+          !placeNoteRoom(els, i + 1, noteRoomAmount(carried))
+        ) {
+          owed = widerNoteRoom(owed, carried);
         }
-        markNoteSpacing(el.elseChildren);
       }
     }
+    return owed;
   };
   if (elements && elements.length > 0) {
-    markNoteSpacing(elements);
+    // Notes at the end — reserve only the excess beyond stepSpacing
+    trailingNoteSpace = noteRoomAmount(markNoteSpacing(elements));
   }
 
   // --- Section-aware Y layout ---
@@ -2331,16 +2379,21 @@ function layoutSequencePass(
           layoutEndY
         )
       : layoutEndY;
-  for (const [note, noteTopY] of noteYMap) {
+  /** The bottom edge of a drawn note's box. */
+  const noteBottomY = (note: SequenceNote, noteTopY: number): number => {
     const maxW = noteEffectiveMaxW(
       note.participantId,
       effectiveNotePosition(note),
       isNoteAfterSelfCall(note)
     );
-    const noteH = computeNoteHeight(shownNoteText(note), noteTextWidth(maxW));
+    return (
+      noteTopY + computeNoteHeight(shownNoteText(note), noteTextWidth(maxW))
+    );
+  };
+  for (const [note, noteTopY] of noteYMap) {
     contentBottomY = Math.max(
       contentBottomY,
-      noteTopY + noteH + NOTE_TRAILING_GAP
+      noteBottomY(note, noteTopY) + NOTE_TRAILING_GAP
     );
   }
   const noteLayouts = new Map<SequenceNote, NoteLayout>();
@@ -2772,6 +2825,35 @@ function layoutSequencePass(
     }
     return 0;
   };
+  /**
+   * The lowest a block's frame must reach to hold the notes inside it, at any
+   * depth: FRAME_PADDING_BOTTOM below its own last note, BLOCK_NEST_INSET
+   * below a nested block's. A note ending a block used to hang below the
+   * frame, since the frame stopped at its last call (#2842).
+   */
+  const notesBottomIn = (els: readonly SequenceElement[]): number => {
+    let bottom = -Infinity;
+    for (const el of els) {
+      if (isSequenceNote(el)) {
+        const noteTopY = noteYMap.get(el);
+        if (noteTopY !== undefined) {
+          bottom = Math.max(
+            bottom,
+            noteBottomY(el, noteTopY) + FRAME_PADDING_BOTTOM
+          );
+        }
+      } else if (isSequenceBlock(el)) {
+        bottom = Math.max(bottom, blockNotesBottom(el) + BLOCK_NEST_INSET);
+      }
+    }
+    return bottom;
+  };
+  const blockNotesBottom = (block: SequenceBlock): number =>
+    Math.max(
+      notesBottomIn(block.children),
+      ...(block.elseIfBranches ?? []).map((b) => notesBottomIn(b.children)),
+      notesBottomIn(block.elseChildren)
+    );
   const layoutBlockFrames = (
     els: readonly SequenceElement[],
     parent?: { x: number; right: number; bottom: number }
@@ -2856,6 +2938,7 @@ function layoutSequencePass(
         stepY(maxStep) +
         FRAME_PADDING_BOTTOM +
         (maxStepIsSelfCall ? sSelfCallHeight : 0);
+      frameBottom = Math.max(frameBottom, blockNotesBottom(el));
       // A nested block sits inside its parent with a gap at the sides and
       // bottom, so two blocks over the same calls stay two boxes (#2826).
       if (parent) {
