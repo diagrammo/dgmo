@@ -2207,6 +2207,8 @@ function layoutSequencePass(
   }
 
   const stepYPositions: number[] = [];
+  // Where step i would sit with no section heading before it (#2828).
+  const stepYBeforeSection: number[] = [];
   const sectionYPositions = new Map<number, number>(); // section lineNumber → Y
   let layoutEndY: number; // final Y after all steps and trailing sections
   let stepsEndY: number; // where a step after the last one would sit
@@ -2215,6 +2217,7 @@ function layoutSequencePass(
     for (let i = 0; i < renderSteps.length; i++) {
       // Insert section padding before this step if needed
       const sections = sectionsBeforeStep.get(i);
+      stepYBeforeSection.push(curY);
       if (sections) {
         for (const sec of sections) {
           const bandPad = collapsedBandPad(sec);
@@ -3065,7 +3068,8 @@ function layoutSequencePass(
   // to its later call — into another block's frame too, where it then stops
   // like any other bar. The #2666 case is unchanged: there the participant
   // sends nothing later, so its bar is last busy where it started. A bar
-  // that started outside every block is never clamped, as before.
+  // that started outside every block is never clamped, as before. The same
+  // step decides whether the bar may cross a section heading (#2828).
   const busyUntil = activations.map((a) => a.startStep);
   const inBranch = (step: number): boolean => {
     const mi = renderSteps[step]?.messageIndex;
@@ -3075,7 +3079,6 @@ function layoutSequencePass(
     a.endsAfterLast ? renderSteps.length : a.endStep;
   activations.forEach((act, i) => {
     if (!act.implicitEnd && !act.endsAfterLast) return;
-    if (!inBranch(act.startStep)) return;
     for (let s = act.startStep + 1; s < barEnd(act); s++) {
       const st = renderSteps[s]!;
       if (st.type === 'call' && !st.resume && st.from === act.participantId) {
@@ -3090,7 +3093,6 @@ function layoutSequencePass(
     grew = false;
     activations.forEach((caller, i) => {
       if (!caller.implicitEnd && !caller.endsAfterLast) return;
-      if (!inBranch(caller.startStep)) return;
       activations.forEach((callee, j) => {
         if (
           callee.startStep > caller.startStep &&
@@ -3132,7 +3134,7 @@ function layoutSequencePass(
     // — counted from the branch it is last busy in, not the one it started
     // in, when its participant carries on after that (#2824).
     let branchY2 = Infinity;
-    if (act.implicitEnd || act.endsAfterLast) {
+    if ((act.implicitEnd || act.endsAfterLast) && inBranch(act.startStep)) {
       const startMsg = renderSteps[busyUntil[i]!]?.messageIndex;
       const endMsg = act.endsAfterLast
         ? undefined
@@ -3151,10 +3153,36 @@ function layoutSequencePass(
         }
       }
     }
-    const unclamped =
+    // A bar with no return of its own stops above a section heading when it
+    // is not busy past it: it ends where the next step would sit without the
+    // heading, as tall as an unreturned bar followed by a plain step. A bar
+    // whose participant still calls, or waits on a callee that still calls,
+    // under the heading carries on across it (#2828).
+    let sectionEnd = Infinity;
+    if (act.implicitEnd || act.endsAfterLast) {
+      for (
+        let s = busyUntil[i]! + 1;
+        s < barEnd(act) + (act.endsAfterLast ? 0 : 1);
+        s++
+      ) {
+        if (sectionsBeforeStep.has(s)) {
+          sectionEnd = s;
+          break;
+        }
+      }
+    }
+    const sectionY2 =
+      sectionEnd === Infinity
+        ? Infinity
+        : stepYBeforeSection[sectionEnd]! - ACTIVATION_IMPLICIT_END_CLEARANCE;
+    const unclampedRaw =
       act.implicitEnd && implicitY2 > y1 + sActivationWidth
         ? implicitY2
         : rawY2;
+    const unclamped =
+      sectionY2 < unclampedRaw
+        ? Math.max(sectionY2, y1 + sActivationWidth)
+        : unclampedRaw;
     // The frame bound wins even over the minimum bar height: a bar that
     // starts on a branch's last message is short, not outside its frame.
     const y2 =

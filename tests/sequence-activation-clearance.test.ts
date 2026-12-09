@@ -588,3 +588,43 @@ describe('activation bars across a self-call and an else branch (#2682)', () => 
     expect(onBar(bars, error.from, error.y)).toBe(false);
   });
 });
+
+// #2828: a bar with no reply ran on through the section heading below it to
+// the first call of the next section, though nothing it was part of happened
+// there. It now stops in its own section; a bar whose participant still
+// calls under the heading carries on across it, as #2824 wants for frames.
+describe('a bar with no reply and a section heading (#2828)', () => {
+  function sectionBandTop(svg: SVGSVGElement): number {
+    const band = svg.querySelector('rect.section-divider')!;
+    return Number(band.getAttribute('y'));
+  }
+
+  it('stops in its own section when nothing it waits on happens under the next heading', () => {
+    const svg = render(
+      ['A -first-> B', 'A -pick-> C', '== Next ==', 'D -> E'].join('\n')
+    );
+    const top = sectionBandTop(svg);
+    // The bars that start above the heading: B's and C's.
+    const bars = activationBars(svg).filter((b) => b.top < top);
+    expect(bars).toHaveLength(2);
+    for (const b of bars) expect(b.bottom).toBeLessThan(top);
+    // As tall as the bar of the plain call above it.
+    const heights = bars.map((b) => b.bottom - b.top);
+    expect(new Set(heights).size).toBe(1);
+  });
+
+  it('runs across the heading when its participant still calls under it', () => {
+    const svg = render(
+      ['A -apiCall-> B', '== Next ==', 'B -> C', 'D -> E'].join('\n')
+    );
+    const top = sectionBandTop(svg);
+    const l = svg.querySelector('line[data-msg-index="1"]')!;
+    const y = Number(l.getAttribute('y1'));
+    const x = Number(l.getAttribute('x1'));
+    const bBar = activationBars(svg).find(
+      (b) => x >= b.x - 1 && x <= b.x + b.w + 1 && b.top < top
+    );
+    expect(bBar).toBeDefined();
+    expect(bBar!.bottom).toBeGreaterThanOrEqual(y);
+  });
+});
