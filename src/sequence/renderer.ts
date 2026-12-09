@@ -4016,21 +4016,11 @@ export function renderSequenceDiagram(
       .attr('pointer-events', 'none')
       .attr('class', 'section-divider');
 
-    // A folded section carries the collapse bar along the band's bottom edge,
-    // like every other folded thing (conventions §3); the hidden-message count
-    // in the label stays. Expanded: the bar's hover preview instead (#1741).
-    renderCollapseBar(sectionG, {
-      expanded: !isCollapsed,
-      x: band.x,
-      y: secY - BAND_HEIGHT / 2,
-      width: band.width,
-      height: BAND_HEIGHT,
-      rx: 2,
-      fill: lineColor,
-      clipId: `seq-section-clip-${sec.lineNumber}`,
-      prefix: 'sequence-section',
-      scale: ctx,
-    });
+    // No collapse bar and no hover preview of one on a section band, folded or
+    // open (#2829, owner 2026-12-08). A band spans the whole diagram, so the
+    // card's bar became a heavy rule; the taller filled band, the hidden-message
+    // count and the marks row already say it is folded. The one exception to
+    // conventions §1 Collapse bar.
 
     // Build display label. Centred in both states — the lifelines are cut
     // around it (see sectionLabelBoxes) rather than the label moving aside,

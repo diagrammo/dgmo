@@ -5,8 +5,9 @@
 //
 // The static path (`render()`) is the one Obsidian, the docs sites, the CLI and
 // every PNG/SVG export draw through, so it is the path under test. Every type
-// is driven through its SOURCE `collapsed` marker (slice 3a) — no runtime set —
-// except sequence sections, which still fold through the share-link view state.
+// is driven through its SOURCE `collapsed` marker (slice 3a) — no runtime set.
+// Sequence `== X ==` sections are the one exception: they draw no bar and no
+// preview in either state (#2829, owner 2026-12-08), tested at the end.
 import { describe, it, expect, beforeAll } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -111,11 +112,6 @@ const STATIC: Record<string, StaticCase> = {
     folded:
       'sequence Flow\n[Backend] collapsed\n  API\n  DB\nUser -request-> API',
     expanded: 'sequence Flow\n[Backend]\n  API\n  DB\nUser -request-> API',
-  },
-  'sequence section': {
-    folded: 'sequence Flow\nA -hi-> B\n== Phase ==\nA -one-> B\nB -two-> A',
-    expanded: 'sequence Flow\nA -hi-> B\n== Phase ==\nA -one-> B\nB -two-> A',
-    viewState: { cs: [3] },
   },
   block: {
     folded:
@@ -418,4 +414,23 @@ describe('no renderer draws its own collapse bar (#1741)', () => {
     walk(root);
     expect(offenders).toEqual([]);
   });
+});
+
+describe('sequence sections draw no bar and no preview (#2829)', () => {
+  const SECTION =
+    'sequence Flow\nA -hi-> B\n== Phase ==\nA -one-> B\nB -two-> A';
+  for (const [state, viewState] of [
+    ['folded', { cs: [3] }],
+    ['expanded', undefined],
+  ] as const) {
+    it(state, async () => {
+      const doc = await staticDoc(SECTION, viewState);
+      const section = doc.querySelector('[data-section]')!;
+      expect(section.getAttribute('aria-expanded')).toBe(
+        String(state === 'expanded')
+      );
+      expect(doc.querySelectorAll(BAR).length).toBe(0);
+      expect(doc.querySelectorAll(`.${PREVIEW}`).length).toBe(0);
+    });
+  }
 });
