@@ -51,8 +51,8 @@ const PAYLOADS = [
   '</strong><a href=javascript:alert(1)>x</a>',
 ] as const;
 
-// The three paths that reach showTooltip(): plain horizontal, grouped
-// horizontal (swimlanes) and vertical. Each builder wraps the payload as an
+// The paths that reach showTooltip(): plain horizontal and grouped
+// horizontal (swimlanes). Each builder wraps the payload as an
 // event label, passed through literally — no escaping at the source, so the
 // raw payload flows parser → renderer → tooltip.
 //
@@ -79,30 +79,10 @@ no-scale
 [Beta]
   2024-04 -> 2024-06 Other event`,
   },
-  {
-    name: 'vertical',
-    build: (label: string) => `timeline
-no-scale
-  2024-01 ${label}
-  2024-04 Other event`,
-    // renderTimelineVertical() owns two of the eight showTooltip() call sites
-    // and no directive reaches it: `orientation` is set to 'vertical' only for
-    // `arc` (src/visualizations/parse.ts:1038) and a parsed timeline always
-    // carries the 'horizontal' default from :85. renderTimeline() reads the
-    // field off the parsed object, so flipping it here is how a caller that
-    // builds ParsedTimeline itself would select that path.
-    mutate: (parsed: { orientation: 'horizontal' | 'vertical' }) => {
-      parsed.orientation = 'vertical';
-    },
-  },
 ] as const;
 
-function renderToContainer(
-  src: string,
-  mutate?: (parsed: { orientation: 'horizontal' | 'vertical' }) => void
-): HTMLDivElement {
+function renderToContainer(src: string): HTMLDivElement {
   const parsed = parseVisualization(src, palette);
-  mutate?.(parsed as unknown as { orientation: 'horizontal' | 'vertical' });
   const container = document.createElement('div') as HTMLDivElement;
   document.body.appendChild(container);
   renderTimeline(container, parsed, palette, false, undefined, {
@@ -128,10 +108,7 @@ describe('timeline hover tooltip escapes its event label', () => {
   for (const path of PATHS) {
     for (const payload of PAYLOADS) {
       it(`${path.name}: ${payload} reaches the tooltip as text`, () => {
-        const container = renderToContainer(
-          path.build(payload),
-          'mutate' in path ? path.mutate : undefined
-        );
+        const container = renderToContainer(path.build(payload));
         const tooltip = hoverFirstEvent(container);
 
         // The tooltip was actually populated by the hover.

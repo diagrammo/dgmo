@@ -5,7 +5,7 @@
 import { growChartFrame } from '../utils/chart-frame';
 import { escapeHtml } from '../embed/escape';
 import { tagAttrKey } from '../utils/tag-groups';
-import { GRID_DASH, EDGE_DASH, scaleDash } from '../utils/visual-conventions';
+import { GRID_DASH, EDGE_DASH } from '../utils/visual-conventions';
 import { getPalette, DEFAULT_PALETTE_ID } from '../palettes';
 import * as d3Scale from 'd3-scale';
 import * as d3Selection from 'd3-selection';
@@ -117,8 +117,6 @@ function renderEras(
   g: d3Selection.Selection<SVGGElement, unknown, null, undefined>,
   eras: TimelineEra[],
   scale: d3Scale.ScaleLinear<number, number>,
-  isVertical: boolean,
-  innerWidth: number,
   innerHeight: number,
   onEnter: (eraStart: number, eraEnd: number) => void,
   onLeave: () => void,
@@ -157,12 +155,6 @@ function renderEras(
       .attr('data-era-end', String(endVal))
       .style('cursor', 'pointer');
 
-    let labelEl: d3Selection.Selection<
-      SVGTextElement,
-      unknown,
-      null,
-      undefined
-    >;
     let displayLabel = era.label;
     let truncated = false;
 
@@ -180,62 +172,39 @@ function renderEras(
       }
     };
 
-    if (isVertical) {
-      const y = Math.min(start, end);
-      const h = Math.abs(end - start);
-      applyEraFill(
-        eraG
-          .append('rect')
-          .attr('x', 0)
-          .attr('y', y)
-          .attr('width', innerWidth)
-          .attr('height', h)
-      );
-      labelEl = eraG
-        .append('text')
-        .attr('x', 6)
-        .attr('y', y + 18)
-        .attr('text-anchor', 'start')
-        .attr('fill', color)
-        .attr('font-size', 13)
-        .attr('font-weight', 'bold')
-        .attr('opacity', 0.8)
-        .text(displayLabel);
-    } else {
-      const x = Math.min(start, end);
-      const w = Math.abs(end - start);
-      // Reserved-row mode: rect lives inside the chart, label sits in its
-      // own row above. Legacy mode (no reserved row): keep the era rect
-      // extending above the chart so the label has space when scale is on.
-      const useReservedRow = reservedLabelY != null;
-      const rectTop = useReservedRow ? 0 : hasScale ? -48 : 0;
-      const labelY = useReservedRow ? reservedLabelY : hasScale ? -32 : 18;
-      applyEraFill(
-        eraG
-          .append('rect')
-          .attr('x', x)
-          .attr('y', rectTop)
-          .attr('width', w)
-          .attr('height', innerHeight - rectTop)
-      );
-      if (useReservedRow) {
-        // Truncate to era's own span so labels stay inside their tinted band.
-        const maxW = Math.max(0, w - 8);
-        // Drawn at 600 below; the legend pills further down are not.
-        displayLabel = truncateLegendText(era.label, 13, maxW, { bold: true });
-        truncated = displayLabel !== era.label;
-      }
-      labelEl = eraG
-        .append('text')
-        .attr('x', x + w / 2)
-        .attr('y', labelY)
-        .attr('text-anchor', 'middle')
-        .attr('fill', color)
-        .attr('font-size', 13)
-        .attr('font-weight', 'bold')
-        .attr('opacity', 0.8)
-        .text(displayLabel);
+    const x = Math.min(start, end);
+    const w = Math.abs(end - start);
+    // Reserved-row mode: rect lives inside the chart, label sits in its
+    // own row above. Legacy mode (no reserved row): keep the era rect
+    // extending above the chart so the label has space when scale is on.
+    const useReservedRow = reservedLabelY != null;
+    const rectTop = useReservedRow ? 0 : hasScale ? -48 : 0;
+    const labelY = useReservedRow ? reservedLabelY : hasScale ? -32 : 18;
+    applyEraFill(
+      eraG
+        .append('rect')
+        .attr('x', x)
+        .attr('y', rectTop)
+        .attr('width', w)
+        .attr('height', innerHeight - rectTop)
+    );
+    if (useReservedRow) {
+      // Truncate to era's own span so labels stay inside their tinted band.
+      const maxW = Math.max(0, w - 8);
+      // Drawn at 600 below; the legend pills further down are not.
+      displayLabel = truncateLegendText(era.label, 13, maxW, { bold: true });
+      truncated = displayLabel !== era.label;
     }
+    const labelEl = eraG
+      .append('text')
+      .attr('x', x + w / 2)
+      .attr('y', labelY)
+      .attr('text-anchor', 'middle')
+      .attr('fill', color)
+      .attr('font-size', 13)
+      .attr('font-weight', 'bold')
+      .attr('opacity', 0.8)
+      .text(displayLabel);
 
     eraG
       .on('mouseenter', function () {
@@ -256,7 +225,6 @@ function renderMarkers(
   g: d3Selection.Selection<SVGGElement, unknown, null, undefined>,
   markers: TimelineMarker[],
   scale: d3Scale.ScaleLinear<number, number>,
-  isVertical: boolean,
   innerWidth: number,
   innerHeight: number,
   onEnter: (markerDate: number) => void,
@@ -283,7 +251,7 @@ function renderMarkers(
     const v = parseTimelineDate(m.date);
     return Number.isFinite(v) ? scale(v) : NaN;
   });
-  const useReservedRow = reservedLabelY != null && !isVertical;
+  const useReservedRow = reservedLabelY != null;
 
   markers.forEach((marker, i) => {
     const dateVal = parseTimelineDate(marker.date);
@@ -316,121 +284,78 @@ function renderMarkers(
       .attr('data-line-number', String(marker.lineNumber))
       .style('cursor', 'pointer');
 
-    if (isVertical) {
-      // Vertical orientation: horizontal dashed line across the chart
-      markerG
-        .append('line')
-        .attr('x1', 0)
-        .attr('y1', pos)
-        .attr('x2', innerWidth)
-        .attr('y2', pos)
-        .attr('stroke', color)
-        .attr('stroke-width', 1.5)
-        .attr('stroke-dasharray', EDGE_DASH)
-        .attr('opacity', lineOpacity);
+    // Horizontal orientation: vertical dashed line down the chart.
+    // Reserved-row mode lifts the label above the chart edge; legacy mode
+    // keeps it at y=6 inside the chart top.
+    const labelY = useReservedRow ? reservedLabelY : 6;
+    // Diamond sits fully above the chart edge in reserved-row mode so it
+    // isn't clipped by group bars that start at y=0; legacy mode keeps the
+    // diamond inside the chart top below the label.
+    const diamondY = useReservedRow ? -(diamondSize + 1) : labelY + 14;
+    const lineTop = diamondY + diamondSize;
 
-      // Label above diamond
-      markerG
-        .append('text')
-        .attr('x', -diamondSize - 8)
-        .attr('y', pos - diamondSize - 4)
-        .attr('text-anchor', 'middle')
-        .attr('fill', color)
-        .attr('font-size', 11)
-        .attr('font-weight', 'bold')
-        .text(marker.label);
-
-      // Diamond at the left edge
-      applyDiamondFill(
-        markerG
-          .append('path')
-          .attr(
-            'd',
-            `M${-diamondSize - 8},${pos} l${diamondSize},-${diamondSize} l${diamondSize},${diamondSize} l-${diamondSize},${diamondSize} Z`
-          )
-      );
-
-      markerG
-        .on('mouseenter', function () {
-          onEnter(dateVal);
-        })
-        .on('mouseleave', function () {
-          onLeave();
-        });
-    } else {
-      // Horizontal orientation: vertical dashed line down the chart.
-      // Reserved-row mode lifts the label above the chart edge; legacy mode
-      // keeps it at y=6 inside the chart top.
-      const labelY = useReservedRow ? reservedLabelY : 6;
-      // Diamond sits fully above the chart edge in reserved-row mode so it
-      // isn't clipped by group bars that start at y=0; legacy mode keeps the
-      // diamond inside the chart top below the label.
-      const diamondY = useReservedRow ? -(diamondSize + 1) : labelY + 14;
-      const lineTop = diamondY + diamondSize;
-
-      // Compute available label width based on nearest-neighbor distance.
-      // Both labels truncate symmetrically and meet in the middle of the gap.
-      let displayLabel = marker.label;
-      let truncated = false;
-      if (useReservedRow) {
-        let nearestDist = Math.min(pos, innerWidth - pos);
-        for (let j = 0; j < positions.length; j++) {
-          if (j === i) continue;
-          // In-bounds by loop guard.
-          const other = positions[j]!;
-          if (!Number.isFinite(other)) continue;
-          const d = Math.abs(other - pos);
-          if (d < nearestDist) nearestDist = d;
-        }
-        const maxW = Math.max(0, nearestDist - 8);
-        displayLabel = truncateLegendText(marker.label, 11, maxW, {
-          bold: true,
-        });
-        truncated = displayLabel !== marker.label;
+    // Compute available label width based on nearest-neighbor distance.
+    // Both labels truncate symmetrically and meet in the middle of the gap.
+    let displayLabel = marker.label;
+    let truncated = false;
+    if (useReservedRow) {
+      let nearestDist = Math.min(pos, innerWidth - pos);
+      for (let j = 0; j < positions.length; j++) {
+        if (j === i) continue;
+        // In-bounds by loop guard.
+        const other = positions[j]!;
+        if (!Number.isFinite(other)) continue;
+        const d = Math.abs(other - pos);
+        if (d < nearestDist) nearestDist = d;
       }
-
-      const labelEl = markerG
-        .append('text')
-        .attr('x', pos)
-        .attr('y', labelY)
-        .attr('text-anchor', 'middle')
-        .attr('fill', color)
-        .attr('font-size', 11)
-        .attr('font-weight', 'bold')
-        .text(displayLabel);
-
-      // Diamond
-      applyDiamondFill(
-        markerG
-          .append('path')
-          .attr(
-            'd',
-            `M${pos},${diamondY - diamondSize} l${diamondSize},${diamondSize} l-${diamondSize},${diamondSize} l-${diamondSize},-${diamondSize} Z`
-          )
-      );
-
-      // Dashed line down the chart
-      markerG
-        .append('line')
-        .attr('x1', pos)
-        .attr('y1', lineTop)
-        .attr('x2', pos)
-        .attr('y2', innerHeight)
-        .attr('stroke', color)
-        .attr('stroke-width', 1.5)
-        .attr('stroke-dasharray', EDGE_DASH)
-        .attr('opacity', lineOpacity);
-
-      markerG
-        .on('mouseenter', function () {
-          onEnter(dateVal);
-          if (truncated) labelEl.text(marker.label);
-        })
-        .on('mouseleave', function () {
-          onLeave();
-          if (truncated) labelEl.text(displayLabel);
-        });
+      const maxW = Math.max(0, nearestDist - 8);
+      displayLabel = truncateLegendText(marker.label, 11, maxW, {
+        bold: true,
+      });
+      truncated = displayLabel !== marker.label;
     }
+
+    const labelEl = markerG
+      .append('text')
+      .attr('x', pos)
+      .attr('y', labelY)
+      .attr('text-anchor', 'middle')
+      .attr('fill', color)
+      .attr('font-size', 11)
+      .attr('font-weight', 'bold')
+      .text(displayLabel);
+
+    // Diamond
+    applyDiamondFill(
+      markerG
+        .append('path')
+        .attr(
+          'd',
+          `M${pos},${diamondY - diamondSize} l${diamondSize},${diamondSize} l-${diamondSize},${diamondSize} l-${diamondSize},-${diamondSize} Z`
+        )
+    );
+
+    // Dashed line down the chart
+    markerG
+      .append('line')
+      .attr('x1', pos)
+      .attr('y1', lineTop)
+      .attr('x2', pos)
+      .attr('y2', innerHeight)
+      .attr('stroke', color)
+      .attr('stroke-width', 1.5)
+      .attr('stroke-dasharray', EDGE_DASH)
+      .attr('opacity', lineOpacity);
+
+    markerG
+      .on('mouseenter', function () {
+        onEnter(dateVal);
+        if (truncated) labelEl.text(marker.label);
+      })
+      .on('mouseleave', function () {
+        onLeave();
+        if (truncated) labelEl.text(displayLabel);
+      });
   });
 }
 
@@ -454,8 +379,7 @@ function renderTimelineNowMarker(
   isDark: boolean,
   o: {
     scale: d3Scale.ScaleLinear<number, number>;
-    vertical: boolean;
-    /** The tab row's centre; on a vertical axis the tab sits at the rule's end. */
+    /** The tab row's centre. */
     tabCross?: number;
     ruleFrom: number;
     ruleTo: number;
@@ -487,7 +411,7 @@ function renderTimelineNowMarker(
     spanEnd,
     posOf: (d) =>
       o.scale(parseTimelineDate(nowMarkerIso({ at: d, hasTime: true }))),
-    axis: o.vertical ? 'y' : 'x',
+    axis: 'x',
     lo: Math.min(a, b),
     hi: Math.max(a, b),
     tabCross: o.tabCross ?? o.ruleTo - nowTabWidth(label) / 2,
@@ -570,8 +494,6 @@ function formatBoundaryLabel(dateStr: string, otherDateStr: string): string {
 function renderTimeScale(
   g: d3Selection.Selection<SVGGElement, unknown, null, undefined>,
   scale: d3Scale.ScaleLinear<number, number>,
-  isVertical: boolean,
-  innerWidth: number,
   innerHeight: number,
   textColor: string,
   boundaryStart?: number,
@@ -589,7 +511,7 @@ function renderTimeScale(
     boundaryEnd,
     boundaryStartLabel,
     boundaryEndLabel,
-    { fontSize: 10, vertical: isVertical }
+    { fontSize: 10 }
   );
   if (ticks.length < 2) return;
 
@@ -599,112 +521,59 @@ function renderTimeScale(
   const guideOpacity = 0.15;
 
   for (const tick of ticks) {
-    if (isVertical) {
-      // Guide line spanning full width
-      g.append('line')
-        .attr('x1', 0)
-        .attr('y1', tick.pos)
-        .attr('x2', innerWidth)
-        .attr('y2', tick.pos)
-        .attr('stroke', textColor)
-        .attr('stroke-width', 1)
-        .attr('stroke-dasharray', GRID_DASH)
-        .attr('opacity', guideOpacity);
+    // Guide line spanning full height
+    g.append('line')
+      .attr('class', 'tl-scale-tick')
+      .attr('x1', tick.pos)
+      .attr('y1', 0)
+      .attr('x2', tick.pos)
+      .attr('y2', innerHeight)
+      .attr('stroke', textColor)
+      .attr('stroke-width', 1)
+      .attr('stroke-dasharray', GRID_DASH)
+      .attr('opacity', guideOpacity);
 
-      // Left edge
-      g.append('line')
-        .attr('x1', -tickLen)
-        .attr('y1', tick.pos)
-        .attr('x2', 0)
-        .attr('y2', tick.pos)
-        .attr('stroke', textColor)
-        .attr('stroke-width', 1)
-        .attr('opacity', opacity);
+    // Bottom edge
+    g.append('line')
+      .attr('class', 'tl-scale-tick')
+      .attr('x1', tick.pos)
+      .attr('y1', innerHeight)
+      .attr('x2', tick.pos)
+      .attr('y2', innerHeight + tickLen)
+      .attr('stroke', textColor)
+      .attr('stroke-width', 1)
+      .attr('opacity', opacity);
 
-      g.append('text')
-        .attr('x', -tickLen - 3)
-        .attr('y', tick.pos)
-        .attr('dy', '0.35em')
-        .attr('text-anchor', 'end')
-        .attr('fill', textColor)
-        .attr('font-size', 10)
-        .attr('opacity', opacity)
-        .text(tick.label);
+    g.append('text')
+      .attr('class', 'tl-scale-tick')
+      .attr('x', tick.pos)
+      .attr('y', innerHeight + tickLen + 12)
+      .attr('text-anchor', 'middle')
+      .attr('fill', textColor)
+      .attr('font-size', 10)
+      .attr('opacity', opacity)
+      .text(tick.label);
 
-      // Right edge
-      g.append('line')
-        .attr('x1', innerWidth)
-        .attr('y1', tick.pos)
-        .attr('x2', innerWidth + tickLen)
-        .attr('y2', tick.pos)
-        .attr('stroke', textColor)
-        .attr('stroke-width', 1)
-        .attr('opacity', opacity);
+    // Top edge
+    g.append('line')
+      .attr('class', 'tl-scale-tick')
+      .attr('x1', tick.pos)
+      .attr('y1', -tickLen)
+      .attr('x2', tick.pos)
+      .attr('y2', 0)
+      .attr('stroke', textColor)
+      .attr('stroke-width', 1)
+      .attr('opacity', opacity);
 
-      g.append('text')
-        .attr('x', innerWidth + tickLen + 3)
-        .attr('y', tick.pos)
-        .attr('dy', '0.35em')
-        .attr('text-anchor', 'start')
-        .attr('fill', textColor)
-        .attr('font-size', 10)
-        .attr('opacity', opacity)
-        .text(tick.label);
-    } else {
-      // Guide line spanning full height
-      g.append('line')
-        .attr('class', 'tl-scale-tick')
-        .attr('x1', tick.pos)
-        .attr('y1', 0)
-        .attr('x2', tick.pos)
-        .attr('y2', innerHeight)
-        .attr('stroke', textColor)
-        .attr('stroke-width', 1)
-        .attr('stroke-dasharray', GRID_DASH)
-        .attr('opacity', guideOpacity);
-
-      // Bottom edge
-      g.append('line')
-        .attr('class', 'tl-scale-tick')
-        .attr('x1', tick.pos)
-        .attr('y1', innerHeight)
-        .attr('x2', tick.pos)
-        .attr('y2', innerHeight + tickLen)
-        .attr('stroke', textColor)
-        .attr('stroke-width', 1)
-        .attr('opacity', opacity);
-
-      g.append('text')
-        .attr('class', 'tl-scale-tick')
-        .attr('x', tick.pos)
-        .attr('y', innerHeight + tickLen + 12)
-        .attr('text-anchor', 'middle')
-        .attr('fill', textColor)
-        .attr('font-size', 10)
-        .attr('opacity', opacity)
-        .text(tick.label);
-
-      // Top edge
-      g.append('line')
-        .attr('class', 'tl-scale-tick')
-        .attr('x1', tick.pos)
-        .attr('y1', -tickLen)
-        .attr('x2', tick.pos)
-        .attr('y2', 0)
-        .attr('stroke', textColor)
-        .attr('stroke-width', 1)
-        .attr('opacity', opacity);
-
-      g.append('text')
-        .attr('class', 'tl-scale-tick')
-        .attr('x', tick.pos)
-        .attr('y', -tickLen - 4)
-        .attr('text-anchor', 'middle')
-        .attr('fill', textColor)
-        .attr('font-size', 10)
-        .attr('opacity', opacity)
-        .text(tick.label);
-    }
+    g.append('text')
+      .attr('class', 'tl-scale-tick')
+      .attr('x', tick.pos)
+      .attr('y', -tickLen - 4)
+      .attr('text-anchor', 'middle')
+      .attr('fill', textColor)
+      .attr('font-size', 10)
+      .attr('opacity', opacity)
+      .text(tick.label);
   }
 }
 
@@ -915,7 +784,6 @@ type Lane = { name: string; events: TimelineEvent[] };
 type TimelineSetup = {
   width: number;
   height: number;
-  isVertical: boolean;
   tooltip: HTMLDivElement;
   fillMode: 'solid' | 'outline' | undefined;
   textColor: string;
@@ -964,7 +832,6 @@ function setupTimeline(
     timelineEras,
     timelineMarkers,
     timelineSort,
-    orientation,
   } = parsed;
   if (timelineEvents.length === 0) return null;
 
@@ -982,8 +849,6 @@ function setupTimeline(
   const width = exportDims?.width ?? container.clientWidth;
   const height = exportDims?.height ?? container.clientHeight;
   if (width <= 0 || height <= 0) return null;
-
-  const isVertical = orientation === 'vertical';
 
   const textColor = palette.text;
   const mutedColor = palette.border;
@@ -1121,9 +986,7 @@ function setupTimeline(
         })
       : 0;
 
-  const idealWidth = isVertical
-    ? 500
-    : Math.max(600, timelineEvents.length * 40 + 200);
+  const idealWidth = Math.max(600, timelineEvents.length * 40 + 200);
   const ctx = exportDims
     ? ScaleContext.identity()
     : ScaleContext.from(width, idealWidth);
@@ -1131,7 +994,6 @@ function setupTimeline(
   return {
     width,
     height,
-    isVertical,
     tooltip,
     fillMode,
     textColor,
@@ -1187,7 +1049,7 @@ type TimelineHoverHelpers = {
 
 /**
  * Shared hover helpers for timeline rendering. Operate on CSS classes,
- * orientation-agnostic. Used by all three rendering branches.
+ * Used by both rendering branches.
  */
 function makeTimelineHoverHelpers(): TimelineHoverHelpers {
   const FADE_OPACITY = 0.1;
@@ -1830,8 +1692,6 @@ function renderTimelineHorizontalTimeSort(
     g,
     timelineEras,
     xScale,
-    false,
-    innerWidth,
     innerHeight,
     (s, e) => fadeToEra(g, s, e),
     () => fadeReset(g),
@@ -1847,7 +1707,6 @@ function renderTimelineHorizontalTimeSort(
     g,
     timelineMarkers,
     xScale,
-    false,
     innerWidth,
     innerHeight,
     (d) => fadeToMarker(g, d),
@@ -1861,7 +1720,6 @@ function renderTimelineHorizontalTimeSort(
   );
   renderTimelineNowMarker(g, parsed, setup, palette, isDark, {
     scale: xScale,
-    vertical: false,
     tabCross: nowLabelY,
     ruleFrom: 0,
     ruleTo: innerHeight,
@@ -1871,8 +1729,6 @@ function renderTimelineHorizontalTimeSort(
     renderTimeScale(
       g,
       xScale,
-      false,
-      innerWidth,
       innerHeight,
       textColor,
       minDate,
@@ -2268,8 +2124,6 @@ function renderTimelineHorizontalGrouped(
     g,
     timelineEras,
     xScale,
-    false,
-    innerWidth,
     innerHeight,
     (s, e) => fadeToEra(g, s, e),
     () => fadeReset(g),
@@ -2285,7 +2139,6 @@ function renderTimelineHorizontalGrouped(
     g,
     timelineMarkers,
     xScale,
-    false,
     innerWidth,
     innerHeight,
     (d) => fadeToMarker(g, d),
@@ -2299,7 +2152,6 @@ function renderTimelineHorizontalGrouped(
   );
   renderTimelineNowMarker(g, parsed, setup, palette, isDark, {
     scale: xScale,
-    vertical: false,
     tabCross: nowLabelY,
     ruleFrom: 0,
     ruleTo: innerHeight,
@@ -2309,8 +2161,6 @@ function renderTimelineHorizontalGrouped(
     renderTimeScale(
       g,
       xScale,
-      false,
-      innerWidth,
       innerHeight,
       textColor,
       minDate,
@@ -2659,652 +2509,6 @@ function renderTimelineHorizontalGrouped(
   }
 }
 
-// ============================================================
-// Timeline — vertical-orientation renderer (extracted from renderTimeline)
-// ============================================================
-
-function renderTimelineVertical(
-  container: HTMLDivElement,
-  parsed: ParsedTimeline,
-  palette: PaletteColors,
-  isDark: boolean,
-  setup: TimelineSetup,
-  hovers: TimelineHoverHelpers,
-  onClickItem: ((lineNumber: number) => void) | undefined,
-  exportDims: D3ExportDimensions | undefined,
-  _swimlaneTagGroup: string | null | undefined,
-  _activeTagGroup: string | null | undefined,
-  _onTagStateChange:
-    | ((activeTagGroup: string | null, swimlaneTagGroup: string | null) => void)
-    | undefined,
-  _viewMode: boolean | undefined
-): void {
-  const {
-    width,
-    height,
-    tooltip,
-    fillMode,
-    textColor,
-    mutedColor,
-    bgColor,
-    bg,
-    groupColorMap,
-    tagLanes,
-    eventColor,
-    minDate,
-    maxDate,
-    datePadding,
-    earliestStartDateStr,
-    latestEndDateStr,
-    tagLegendReserve,
-    ctx,
-  } = setup;
-  const { fadeToGroup, fadeToEra, fadeToMarker, fadeReset, setTagAttrs } =
-    hovers;
-  const {
-    timelineEvents,
-    timelineGroups,
-    timelineEras,
-    timelineMarkers,
-    timelineSort,
-    timelineScale,
-    timelineSwimlanes,
-  } = parsed;
-  const title = parsed.noTitle ? null : parsed.title;
-
-  const sPointR = ctx.structural(4);
-  const sPointStroke = ctx.structural(2);
-  const sBarRx = ctx.structural(4);
-  const sBarStroke = ctx.structural(2);
-  const sBarW = ctx.structural(12);
-  const sEventFont = ctx.text(10);
-  const sEventFontSm = ctx.text(11);
-  const sDateFont = ctx.text(10);
-  const sLaneHeaderFont = ctx.text(12);
-  const sDash = scaleDash(GRID_DASH, (n) => ctx.structural(n));
-
-  const useGroupedVertical =
-    tagLanes != null || (timelineSort === 'group' && timelineGroups.length > 0);
-  if (useGroupedVertical) {
-    // === GROUPED: one column/lane per group, vertical ===
-    let laneNames: string[];
-    let laneEventsByName: Map<string, TimelineEvent[]>;
-
-    if (tagLanes) {
-      laneNames = tagLanes.map((l) => l.name);
-      laneEventsByName = new Map(tagLanes.map((l) => [l.name, l.events]));
-    } else {
-      const groupNames = timelineGroups.map((gr) => gr.name);
-      const ungroupedEvents = timelineEvents.filter(
-        (ev) => ev.group === null || !groupNames.includes(ev.group)
-      );
-      laneNames =
-        ungroupedEvents.length > 0 ? [...groupNames, '(Other)'] : groupNames;
-      laneEventsByName = new Map(
-        laneNames.map((name) => [
-          name,
-          timelineEvents.filter((ev) =>
-            name === '(Other)'
-              ? ev.group === null || !groupNames.includes(ev.group)
-              : ev.group === name
-          ),
-        ])
-      );
-    }
-
-    const laneCount = laneNames.length;
-    const scaleMargin = timelineScale ? ctx.aesthetic(40) : 0;
-    const markerMargin = timelineMarkers.length > 0 ? ctx.aesthetic(30) : 0;
-    const margin = {
-      top:
-        ctx.aesthetic(104) +
-        wrappedTitleExtra(title, width) +
-        markerMargin +
-        tagLegendReserve,
-      right: ctx.aesthetic(40) + scaleMargin,
-      bottom: ctx.aesthetic(40),
-      left: ctx.aesthetic(60) + scaleMargin,
-    };
-    const innerWidth = width - margin.left - margin.right;
-    const innerHeight = height - margin.top - margin.bottom;
-    const laneWidth = innerWidth / laneCount;
-
-    const yScale = d3Scale
-      .scaleLinear()
-      .domain([minDate - datePadding, maxDate + datePadding])
-      .range([0, innerHeight]);
-
-    const svg = d3Selection
-      .select(container)
-      .append('svg')
-      .attr('viewBox', `0 0 ${width} ${height}`)
-      .attr('width', exportDims ? width : '100%')
-      .attr('preserveAspectRatio', 'xMidYMin meet')
-      .style('background', bgColor);
-
-    const g = svg
-      .append('g')
-      .attr('transform', `translate(${margin.left},${margin.top})`);
-
-    renderChartTitle(
-      svg,
-      title,
-      parsed.titleLineNumber,
-      width,
-      textColor,
-      onClickItem,
-      2
-    );
-
-    renderEras(
-      g,
-      timelineEras,
-      yScale,
-      true,
-      innerWidth,
-      innerHeight,
-      (s, e) => fadeToEra(g, s, e),
-      () => fadeReset(g),
-      timelineScale,
-      tooltip,
-      palette,
-      undefined,
-      fillMode,
-      bg
-    );
-
-    renderMarkers(
-      g,
-      timelineMarkers,
-      yScale,
-      true,
-      innerWidth,
-      innerHeight,
-      (d) => fadeToMarker(g, d),
-      () => fadeReset(g),
-      timelineScale,
-      tooltip,
-      palette,
-      undefined,
-      fillMode,
-      bg
-    );
-    renderTimelineNowMarker(g, parsed, setup, palette, isDark, {
-      scale: yScale,
-      vertical: true,
-      ruleFrom: 0,
-      ruleTo: innerWidth,
-    });
-
-    if (timelineScale) {
-      renderTimeScale(
-        g,
-        yScale,
-        true,
-        innerWidth,
-        innerHeight,
-        textColor,
-        minDate,
-        maxDate,
-        formatBoundaryLabel(earliestStartDateStr, latestEndDateStr),
-        formatBoundaryLabel(latestEndDateStr, earliestStartDateStr)
-      );
-    }
-
-    // Render swimlane backgrounds for vertical lanes
-    if (timelineSwimlanes || tagLanes) {
-      laneNames.forEach((laneName, laneIdx) => {
-        const laneX = laneIdx * laneWidth;
-        const fillColor = laneIdx % 2 === 0 ? textColor : 'transparent';
-        g.append('rect')
-          .attr('class', 'tl-swimlane')
-          .attr('data-group', laneName)
-          .attr('x', laneX)
-          .attr('y', 0)
-          .attr('width', laneWidth)
-          .attr('height', innerHeight)
-          .attr('fill', fillColor)
-          .attr('opacity', 0.06);
-      });
-    }
-
-    laneNames.forEach((laneName, laneIdx) => {
-      const laneX = laneIdx * laneWidth;
-      const laneColor = groupColorMap.get(laneName) ?? textColor;
-      const laneCenter = laneX + laneWidth / 2;
-
-      const headerG = g
-        .append('g')
-        .attr('class', 'tl-lane-header')
-        .attr('data-group', laneName)
-        .style('cursor', 'pointer')
-        .on('mouseenter', () => fadeToGroup(g, laneName))
-        .on('mouseleave', () => fadeReset(g));
-
-      headerG
-        .append('text')
-        .attr('x', laneCenter)
-        .attr('y', -ctx.structural(15))
-        .attr('text-anchor', 'middle')
-        .attr('fill', laneColor)
-        .attr('font-size', sLaneHeaderFont)
-        .attr('font-weight', 'bold')
-        .text(laneName);
-
-      g.append('line')
-        .attr('x1', laneCenter)
-        .attr('y1', 0)
-        .attr('x2', laneCenter)
-        .attr('y2', innerHeight)
-        .attr('stroke', mutedColor)
-        .attr('stroke-width', 1)
-        .attr('stroke-dasharray', sDash);
-
-      const laneEvents = laneEventsByName.get(laneName) ?? [];
-
-      for (const ev of laneEvents) {
-        const y = yScale(parseTimelineDate(ev.date));
-        const evG = g
-          .append('g')
-          .attr('class', 'tl-event')
-          .attr('data-group', laneName)
-          .attr('data-line-number', String(ev.lineNumber))
-          .attr('data-date', String(parseTimelineDate(ev.date)))
-          .attr(
-            'data-end-date',
-            ev.endDate ? String(parseTimelineDate(ev.endDate)) : null
-          )
-          .style('cursor', 'pointer')
-          .on('mouseenter', function (event: MouseEvent) {
-            fadeToGroup(g, laneName);
-            showTooltip(tooltip, buildEventTooltipHtml(ev), event);
-          })
-          .on('mouseleave', function () {
-            fadeReset(g);
-            hideTooltip(tooltip);
-          })
-          .on('mousemove', function (event: MouseEvent) {
-            showTooltip(tooltip, buildEventTooltipHtml(ev), event);
-          })
-          .on('click', () => {
-            if (onClickItem && ev.lineNumber) onClickItem(ev.lineNumber);
-          });
-        setTagAttrs(evG, ev);
-
-        const evColor = eventColor(ev);
-
-        if (ev.endDate) {
-          const y2 = yScale(parseTimelineDate(ev.endDate));
-          const rectH = Math.max(y2 - y, 4);
-
-          let fill: string = shapeFill(palette, evColor, isDark, {
-            mode: fillMode,
-          });
-          let stroke: string = evColor;
-          if (ev.uncertain) {
-            const gradientId = `uncertain-vg-${ev.lineNumber}`;
-            const strokeGradientId = `uncertain-vg-s-${ev.lineNumber}`;
-            const defs = svg.select('defs').node() ?? svg.append('defs').node();
-            const defsEl = d3Selection.select(defs as Element);
-            defsEl
-              .append('linearGradient')
-              .attr('id', gradientId)
-              .attr('x1', '0%')
-              .attr('y1', '0%')
-              .attr('x2', '0%')
-              .attr('y2', '100%')
-              .selectAll('stop')
-              .data([
-                { offset: '0%', opacity: 1 },
-                { offset: '80%', opacity: 1 },
-                { offset: '100%', opacity: 0 },
-              ])
-              .enter()
-              .append('stop')
-              .attr('offset', (d) => d.offset)
-              .attr(
-                'stop-color',
-                fillMode === 'outline' ? bg : mix(laneColor, bg, 30)
-              )
-              .attr('stop-opacity', (d) => d.opacity);
-            defsEl
-              .append('linearGradient')
-              .attr('id', strokeGradientId)
-              .attr('x1', '0%')
-              .attr('y1', '0%')
-              .attr('x2', '0%')
-              .attr('y2', '100%')
-              .selectAll('stop')
-              .data([
-                { offset: '0%', opacity: 1 },
-                { offset: '80%', opacity: 1 },
-                { offset: '100%', opacity: 0 },
-              ])
-              .enter()
-              .append('stop')
-              .attr('offset', (d) => d.offset)
-              .attr('stop-color', evColor)
-              .attr('stop-opacity', (d) => d.opacity);
-            fill = `url(#${gradientId})`;
-            stroke = `url(#${strokeGradientId})`;
-          }
-
-          evG
-            .append('rect')
-            .attr('x', laneCenter - sBarW / 2)
-            .attr('y', y)
-            .attr('width', sBarW)
-            .attr('height', rectH)
-            .attr('rx', sBarRx)
-            .attr('fill', fill)
-            .attr('stroke', stroke)
-            .attr('stroke-width', sBarStroke);
-          evG
-            .append('text')
-            .attr('x', laneCenter + sBarW + ctx.aesthetic(2))
-            .attr('y', y + rectH / 2)
-            .attr('dy', '0.35em')
-            .attr('fill', textColor)
-            .attr('font-size', sEventFont)
-            .text(ev.label);
-        } else {
-          evG
-            .append('circle')
-            .attr('cx', laneCenter)
-            .attr('cy', y)
-            .attr('r', sPointR)
-            .attr(
-              'fill',
-              shapeFill(palette, evColor, isDark, { mode: fillMode })
-            )
-            .attr('stroke', evColor)
-            .attr('stroke-width', sPointStroke);
-          evG
-            .append('text')
-            .attr('x', laneCenter + ctx.aesthetic(10))
-            .attr('y', y)
-            .attr('dy', '0.35em')
-            .attr('fill', textColor)
-            .attr('font-size', sEventFont)
-            .text(ev.label);
-        }
-      }
-    });
-  } else {
-    // === TIME SORT, vertical: single vertical axis ===
-    const scaleMargin = timelineScale ? ctx.aesthetic(40) : 0;
-    const markerMargin = timelineMarkers.length > 0 ? ctx.aesthetic(30) : 0;
-    const margin = {
-      top:
-        ctx.aesthetic(104) +
-        wrappedTitleExtra(title, width) +
-        markerMargin +
-        tagLegendReserve,
-      right: ctx.aesthetic(200),
-      bottom: ctx.aesthetic(40),
-      left: ctx.aesthetic(60) + scaleMargin,
-    };
-    const innerWidth = width - margin.left - margin.right;
-    const innerHeight = height - margin.top - margin.bottom;
-    const axisX = ctx.structural(20);
-
-    const yScale = d3Scale
-      .scaleLinear()
-      .domain([minDate - datePadding, maxDate + datePadding])
-      .range([0, innerHeight]);
-
-    const sorted = timelineEvents
-      .slice()
-      .sort((a, b) => parseTimelineDate(a.date) - parseTimelineDate(b.date));
-
-    const svg = d3Selection
-      .select(container)
-      .append('svg')
-      .attr('viewBox', `0 0 ${width} ${height}`)
-      .attr('width', exportDims ? width : '100%')
-      .attr('preserveAspectRatio', 'xMidYMin meet')
-      .style('background', bgColor);
-
-    const g = svg
-      .append('g')
-      .attr('transform', `translate(${margin.left},${margin.top})`);
-
-    renderChartTitle(
-      svg,
-      title,
-      parsed.titleLineNumber,
-      width,
-      textColor,
-      onClickItem,
-      2
-    );
-
-    renderEras(
-      g,
-      timelineEras,
-      yScale,
-      true,
-      innerWidth,
-      innerHeight,
-      (s, e) => fadeToEra(g, s, e),
-      () => fadeReset(g),
-      timelineScale,
-      tooltip,
-      palette,
-      undefined,
-      fillMode,
-      bg
-    );
-
-    renderMarkers(
-      g,
-      timelineMarkers,
-      yScale,
-      true,
-      innerWidth,
-      innerHeight,
-      (d) => fadeToMarker(g, d),
-      () => fadeReset(g),
-      timelineScale,
-      tooltip,
-      palette,
-      undefined,
-      fillMode,
-      bg
-    );
-    renderTimelineNowMarker(g, parsed, setup, palette, isDark, {
-      scale: yScale,
-      vertical: true,
-      ruleFrom: 0,
-      ruleTo: innerWidth,
-    });
-
-    if (timelineScale) {
-      renderTimeScale(
-        g,
-        yScale,
-        true,
-        innerWidth,
-        innerHeight,
-        textColor,
-        minDate,
-        maxDate,
-        formatBoundaryLabel(earliestStartDateStr, latestEndDateStr),
-        formatBoundaryLabel(latestEndDateStr, earliestStartDateStr)
-      );
-    }
-
-    if (timelineGroups.length > 0 && !parsed.noLegend) {
-      renderTimelineGroupLegend(
-        g,
-        timelineGroups,
-        groupColorMap,
-        textColor,
-        palette,
-        isDark,
-        -ctx.aesthetic(55),
-        (name) => fadeToGroup(g, name),
-        () => fadeReset(g)
-      );
-    }
-
-    g.append('line')
-      .attr('x1', axisX)
-      .attr('y1', 0)
-      .attr('x2', axisX)
-      .attr('y2', innerHeight)
-      .attr('stroke', mutedColor)
-      .attr('stroke-width', 1)
-      .attr('stroke-dasharray', sDash);
-
-    for (const ev of sorted) {
-      const y = yScale(parseTimelineDate(ev.date));
-      const color = eventColor(ev);
-
-      const evG = g
-        .append('g')
-        .attr('class', 'tl-event')
-        .attr('data-group', ev.group ?? '')
-        .attr('data-line-number', String(ev.lineNumber))
-        .attr('data-date', String(parseTimelineDate(ev.date)))
-        .attr(
-          'data-end-date',
-          ev.endDate ? String(parseTimelineDate(ev.endDate)) : null
-        )
-        .style('cursor', 'pointer')
-        .on('mouseenter', function (event: MouseEvent) {
-          if (ev.group && timelineGroups.length > 0) fadeToGroup(g, ev.group);
-          showTooltip(tooltip, buildEventTooltipHtml(ev), event);
-        })
-        .on('mouseleave', function () {
-          fadeReset(g);
-          hideTooltip(tooltip);
-        })
-        .on('mousemove', function (event: MouseEvent) {
-          showTooltip(tooltip, buildEventTooltipHtml(ev), event);
-        })
-        .on('click', () => {
-          if (onClickItem && ev.lineNumber) onClickItem(ev.lineNumber);
-        });
-      setTagAttrs(evG, ev);
-
-      if (ev.endDate) {
-        const y2 = yScale(parseTimelineDate(ev.endDate));
-        const rectH = Math.max(y2 - y, 4);
-
-        let fill: string = shapeFill(palette, color, isDark, {
-          mode: fillMode,
-        });
-        let stroke: string = color;
-        if (ev.uncertain) {
-          const gradientId = `uncertain-v-${ev.lineNumber}`;
-          const strokeGradientId = `uncertain-v-s-${ev.lineNumber}`;
-          const defs = svg.select('defs').node() ?? svg.append('defs').node();
-          const defsEl = d3Selection.select(defs as Element);
-          defsEl
-            .append('linearGradient')
-            .attr('id', gradientId)
-            .attr('x1', '0%')
-            .attr('y1', '0%')
-            .attr('x2', '0%')
-            .attr('y2', '100%')
-            .selectAll('stop')
-            .data([
-              { offset: '0%', opacity: 1 },
-              { offset: '80%', opacity: 1 },
-              { offset: '100%', opacity: 0 },
-            ])
-            .enter()
-            .append('stop')
-            .attr('offset', (d) => d.offset)
-            .attr(
-              'stop-color',
-              fillMode === 'outline' ? bg : mix(color, bg, 30)
-            )
-            .attr('stop-opacity', (d) => d.opacity);
-          defsEl
-            .append('linearGradient')
-            .attr('id', strokeGradientId)
-            .attr('x1', '0%')
-            .attr('y1', '0%')
-            .attr('x2', '0%')
-            .attr('y2', '100%')
-            .selectAll('stop')
-            .data([
-              { offset: '0%', opacity: 1 },
-              { offset: '80%', opacity: 1 },
-              { offset: '100%', opacity: 0 },
-            ])
-            .enter()
-            .append('stop')
-            .attr('offset', (d) => d.offset)
-            .attr('stop-color', color)
-            .attr('stop-opacity', (d) => d.opacity);
-          fill = `url(#${gradientId})`;
-          stroke = `url(#${strokeGradientId})`;
-        }
-
-        evG
-          .append('rect')
-          .attr('x', axisX - sBarW / 2)
-          .attr('y', y)
-          .attr('width', sBarW)
-          .attr('height', rectH)
-          .attr('rx', sBarRx)
-          .attr('fill', fill)
-          .attr('stroke', stroke)
-          .attr('stroke-width', sBarStroke);
-        evG
-          .append('text')
-          .attr('x', axisX + sBarW + ctx.aesthetic(4))
-          .attr('y', y + rectH / 2)
-          .attr('dy', '0.35em')
-          .attr('fill', textColor)
-          .attr('font-size', sEventFontSm)
-          .text(ev.label);
-      } else {
-        evG
-          .append('circle')
-          .attr('cx', axisX)
-          .attr('cy', y)
-          .attr('r', sPointR)
-          .attr('fill', shapeFill(palette, color, isDark, { mode: fillMode }))
-          .attr('stroke', color)
-          .attr('stroke-width', sPointStroke);
-        evG
-          .append('text')
-          .attr('x', axisX + sBarW + ctx.aesthetic(4))
-          .attr('y', y)
-          .attr('dy', '0.35em')
-          .attr('fill', textColor)
-          .attr('font-size', sEventFontSm)
-          .text(ev.label);
-      }
-
-      evG
-        .append('text')
-        .attr('x', axisX - ctx.aesthetic(14))
-        .attr(
-          'y',
-          ev.endDate
-            ? yScale(parseTimelineDate(ev.date)) +
-                Math.max(
-                  yScale(parseTimelineDate(ev.endDate)) -
-                    yScale(parseTimelineDate(ev.date)),
-                  4
-                ) /
-                  2
-            : y
-        )
-        .attr('dy', '0.35em')
-        .attr('text-anchor', 'end')
-        .attr('fill', mutedColor)
-        .attr('font-size', sDateFont)
-        .text(ev.date + (ev.endDate ? `→${ev.endDate}` : ''));
-    }
-  }
-}
-
 /**
  * Per-container lane fold state. The renderer owns it (clicks toggle
  * `collapsed` locally). `markers` remembers the source `collapsed` markers
@@ -3358,7 +2562,7 @@ export function renderTimeline(
       exportMode
     );
     // Chart frame (#1827): subtitle under the title, footer under the chart.
-    // Every layout (vertical, grouped, time-sort) ends here. A preview whose
+    // Every layout (grouped, time-sort) ends here. A preview whose
     // content is taller than the pane is scaled down to the pane (height attr
     // below the viewBox height); that canvas keeps its size ('fit').
     const root = container.querySelector<SVGSVGElement>('svg');
@@ -3401,7 +2605,7 @@ function drawTimeline(
   if (!setup) return;
   swimlaneTagGroup = setup.swimlaneTagGroup;
 
-  const { isVertical, tagLanes } = setup;
+  const { tagLanes } = setup;
   const hovers = makeTimelineHoverHelpers();
 
   let foldState = timelineCollapseState.get(container);
@@ -3435,24 +2639,6 @@ function drawTimeline(
       viewMode,
       exportMode
     );
-  }
-
-  if (isVertical) {
-    renderTimelineVertical(
-      container,
-      parsed,
-      palette,
-      isDark,
-      setup,
-      hovers,
-      onClickItem,
-      exportDims,
-      swimlaneTagGroup,
-      activeTagGroup,
-      onTagStateChange,
-      viewMode
-    );
-    return;
   }
 
   const useGroupedHorizontal =
