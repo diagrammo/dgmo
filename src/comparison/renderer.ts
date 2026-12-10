@@ -19,7 +19,6 @@ import type { PaletteColors } from '../palettes';
 import { mix, themeBaseBg } from '../palettes/color-utils';
 import { growChartFrame } from '../utils/chart-frame';
 import { frameAlign } from '../utils/chart-frame-parse';
-import { naturalCanvasWidth } from '../utils/fit-canvas';
 import { fitLabel, type FittedLabel } from '../utils/fit-label';
 import { FULL_TEXT_ATTR } from '../utils/full-text';
 import {
@@ -83,6 +82,9 @@ const LEGEND_ITEM_GAP = 14;
 const TINT_PCT = 25;
 const HIGHLIGHT_PCT = 30;
 const CHIP_PAD_X = 6;
+/** The dot that carries a cell-colour tag beside content it cannot colour. */
+const TAG_DOT_R = 4;
+const TAG_DOT_GAP = 6;
 
 /** The width a mark of `set` takes at `size`. */
 function markWidth(set: ComparisonMarkSet, size: number): number {
@@ -343,8 +345,30 @@ export function renderComparison(
   // ── Measure every cell's natural width ───────────────────
   const cellAt = (o: number, k: number) =>
     opts[o]!.cells.find((c) => c.criterion === k);
+  /** The active cell-colour tag on a cell, when it has one. */
+  const tagEntry = (c: ComparisonCell) => {
+    const v = activeKey ? c.tags[activeKey] : undefined;
+    return v ? activeGroup!.entries.find((e) => e.value === v) : undefined;
+  };
+  /** A mark whose scale gives it no colour takes the tag's colour; anything
+   *  else (a coloured mark, a number, text) carries a dot beside it. */
+  const scaleValueOf = (c: ComparisonCell) =>
+    c.value.kind === 'mark'
+      ? scales[criteria[c.criterion]!.scale]!.values.find(
+          (s) => s.value === (c.value as { value: string }).value
+        )
+      : undefined;
+  const tagDot = (c: ComparisonCell): boolean => {
+    if (!tagEntry(c)) return false;
+    if (c.value.kind !== 'mark') return true;
+    const sv = scaleValueOf(c);
+    return !!sv && (sv.color !== undefined || sv.ramp !== undefined);
+  };
   const naturalW = (c: ComparisonCell | undefined): number => {
     if (!c) return 0;
+    return contentW(c) + (tagDot(c) ? 2 * (TAG_DOT_GAP + 2 * TAG_DOT_R) : 0);
+  };
+  const contentW = (c: ComparisonCell): number => {
     const v = c.value;
     if (v.kind === 'mark')
       return markWidth(scales[criteria[c.criterion]!.scale]!.set, MARK);
@@ -394,12 +418,11 @@ export function renderComparison(
     ? measureText(parsed.title, TITLE_FONT_SIZE, { bold: true })
     : 0;
   const naturalWidth = Math.ceil(2 * PAD + Math.max(tableW, titleWidth));
-  const width = naturalCanvasWidth(
-    container,
-    naturalWidth,
-    options?.exportMode ?? false
-  );
-  const left = PAD + Math.floor((width - naturalWidth) / 2);
+  // Drawn at its own size, never stretched to the pane: the host scales it
+  // to fit and centres it, so it stays centred as the pane resizes
+  // (diagrammo/diagrammo#2864, #2868).
+  const width = naturalWidth;
+  const left = PAD;
 
   // ── Fit headers, labels, cells and notes ─────────────────
   const headers = Array.from({ length: colCount }, (_, j) =>
@@ -453,13 +476,21 @@ export function renderComparison(
     l.note
       ? NOTE_GAP + l.note.fit.lines.length * Math.round(l.note.size * 1.3)
       : 0;
+  // Every cell in a row puts its content on one line, the row's band, level
+  // with the row's label; notes hang beneath it. Centring each cell's
+  // content and note as one block lifted a glyph above its neighbours
+  // whenever it carried a note (diagrammo/diagrammo#2870).
+  const rowBand = layouts.map((row, i) =>
+    Math.max(
+      labels[i]!.lines.length * LINE_H,
+      MARK,
+      ...row.map((l) => (l ? l.contentH : 0))
+    )
+  );
   const rowH = layouts.map(
     (row, i) =>
-      Math.max(
-        labels[i]!.lines.length * LINE_H,
-        MARK,
-        ...row.map((l) => (l ? l.contentH + noteH(l) : 0))
-      ) +
+      rowBand[i]! +
+      Math.max(0, ...row.map((l) => (l ? noteH(l) : 0))) +
       2 * CELL_PAD_Y
   );
 
@@ -507,7 +538,10 @@ export function renderComparison(
           o.cells.some((x) => x.criterion === kk && x.value.kind === 'mark')
         )
     );
-    if (used && k >= 0) usedScales.push(s);
+    // A preset's glyphs say what they mean (a star, an arrow, a digit), so
+    // its legend line only restates them; a declared scale's words are the
+    // author's own and keep theirs (diagrammo/diagrammo#2862, #2866).
+    if (used && k >= 0 && !s.preset) usedScales.push(s);
   }
   const legendLines = showLegend
     ? usedScales.map((s) => layoutScaleLegend(s, tableW))
@@ -690,7 +724,22 @@ export function renderComparison(
   headers.forEach((h, j) => {
     const cx = colX[j]! + colW[j]! / 2;
     const base = bodyTop - CELL_PAD_Y - 4;
-    const t = header
+    // A column's header is its hover target: hovering it dims the other
+    // columns, as hovering a row dims the other rows (#2863). The clear rect
+    // makes the whole header cell hoverable, not only the glyphs of its name.
+    const col = header
+      .append('g')
+      .attr('class', 'comparison-col')
+      .attr('data-col', j);
+    col
+      .append('rect')
+      .attr('class', 'comparison-col-hit')
+      .attr('x', colX[j]!)
+      .attr('y', headerTop)
+      .attr('width', colW[j]!)
+      .attr('height', headerH)
+      .attr('fill', 'transparent');
+    const t = col
       .append('text')
       .attr('class', 'comparison-col-name')
       .attr('data-line-number', colLine(j))
@@ -725,7 +774,10 @@ export function renderComparison(
       .attr('font-weight', 700)
       .attr('fill', palette.text);
     if (lab.truncated) lt.attr(FULL_TEXT_ATTR, rowName(i));
-    const ly = ry + rh / 2 - ((lab.lines.length - 1) * LINE_H) / 2;
+    const band = rowBand[i]!;
+    const bandTop = ry + CELL_PAD_Y;
+    const lineY = bandTop + band / 2;
+    const ly = lineY - ((lab.lines.length - 1) * LINE_H) / 2;
     lab.lines.forEach((l, k) =>
       lt
         .append('tspan')
@@ -744,29 +796,16 @@ export function renderComparison(
       const cg = row
         .append('g')
         .attr('class', 'comparison-cell')
-        .attr('data-line-number', cell.lineNumber);
+        .attr('data-line-number', cell.lineNumber)
+        .attr('data-col', j);
       const inHighlight = hl !== undefined && lay.option === hl;
-      // The active cell-colour group tints the cell.
-      if (activeGroup && activeKey) {
-        const v = cell.tags[activeKey];
-        const entry = v
-          ? activeGroup.entries.find((e) => e.value === v)
-          : undefined;
-        if (entry) {
-          cg.attr(`data-tag-${activeKey}`, entry.value.toLowerCase());
-          cg.append('rect')
-            .attr('class', 'comparison-cell-tint')
-            .attr('x', cx + 2)
-            .attr('y', ry + 2)
-            .attr('width', cw - 4)
-            .attr('height', rh - 4)
-            .attr('rx', 4)
-            .attr('fill', mix(entry.color, bg, TINT_PCT));
-        }
-      }
-      const totalH = lay.contentH + noteH(lay);
-      const contentTop = ry + (rh - totalH) / 2;
-      const ccy = contentTop + lay.contentH / 2;
+      // The active cell-colour group colours the glyph, or puts a dot beside
+      // what it cannot colour. A tint behind the whole cell read as a broken
+      // table (diagrammo/diagrammo#2869).
+      const entry = tagEntry(cell);
+      if (entry) cg.attr(`data-tag-${activeKey}`, entry.value.toLowerCase());
+      const ccy = lineY;
+      const contentTop = ccy - lay.contentH / 2;
       const v = cell.value;
       if (v.kind === 'mark') {
         const scale = scales[criteria[lay.criterion]!.scale]!;
@@ -779,7 +818,9 @@ export function renderComparison(
             mid,
             ccy,
             MARK,
-            comparisonValueColor(sv, palette),
+            entry && !tagDot(cell)
+              ? entry.color
+              : comparisonValueColor(sv, palette),
             inHighlight ? mix(palette.colors.yellow, bg, HIGHLIGHT_PCT) : bg
           );
       } else if (v.kind === 'number') {
@@ -835,9 +876,21 @@ export function renderComparison(
             .text(l)
         );
       }
+      if (entry && tagDot(cell)) {
+        const half =
+          v.kind === 'text' && lay.text
+            ? Math.max(...lay.text.lines.map((l) => measureText(l, FONT))) / 2
+            : contentW(cell) / 2;
+        cg.append('circle')
+          .attr('class', 'comparison-tag-dot')
+          .attr('cx', mid - half - TAG_DOT_GAP - TAG_DOT_R)
+          .attr('cy', ccy)
+          .attr('r', TAG_DOT_R)
+          .attr('fill', entry.color);
+      }
       if (lay.note) {
         const nl = Math.round(lay.note.size * 1.3);
-        const ny = contentTop + lay.contentH + NOTE_GAP;
+        const ny = bandTop + band + NOTE_GAP;
         const t = cg
           .append('text')
           .attr('class', 'comparison-note')

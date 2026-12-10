@@ -30,7 +30,11 @@ import { tagAttrKey } from './tag-groups';
 /** How a chart's cross-highlight rules are shaped. `self` = self-emphasis only
  *  (no cross-highlight — single-series / non-relational charts). */
 export type HoverStrategy =
-  'enumerated' | 'structural' | 'connection' | 'lineage' | 'self';
+  | 'enumerated'
+  | 'structural'
+  | 'connection'
+  | 'lineage'
+  | 'self';
 
 /** Lift the matched group, or dim everything else. Default `lift` (ADR-5). */
 export type HoverEmphasis = 'lift' | 'dim';
@@ -72,7 +76,14 @@ export interface HoverSpec {
   selfEmphasis?: boolean;
   /** Chart-specific cross rules the strategies cannot express, appended
    *  inside the `@media (hover:hover)` block. Given the dim opacity. */
-  extraCross?: (dimOpacity: number) => readonly string[];
+  extraCross?: (
+    dimOpacity: number,
+    extraValues: readonly string[]
+  ) => readonly string[];
+  /** The attr whose distinct values `extraCross` receives, read off the
+   *  rendered marks — for cross rules keyed on a count only the render knows
+   *  (comparison's columns, #2863). Capped at `MAX_HOVER_GROUPS`. */
+  extraCrossAttr?: string;
   /** Chart already animates opacity (infra pulse) — skip the transition. */
   animatesOpacity?: boolean;
   // ── connection strategy (graph-family node→edge highlight) ──
@@ -116,6 +127,8 @@ export interface HoverDerived {
   /** Distinct values of `legendAttr`, read off the marks (never off the
    *  legend — a legend entry with no matching mark would dim everything). */
   legendValues?: string[];
+  /** Distinct values of `spec.extraCrossAttr`. */
+  extraValues?: string[];
 }
 
 /**
@@ -401,7 +414,11 @@ export function buildHoverCss(
   // hover, so `@media (hover:hover)` prevents stuck/absent dimming there. Self
   // emphasis is intentionally global (a tap counts as :hover on touch).
   const parts = [...base];
-  if (spec.extraCross) cross.push(...spec.extraCross(dimOpacity));
+  if (spec.extraCross) {
+    const extra = derived.extraValues ?? [];
+    if (extra.length <= MAX_HOVER_GROUPS)
+      cross.push(...spec.extraCross(dimOpacity, extra));
+  }
   if (cross.length) parts.push(`@media (hover:hover){${cross.join('')}}`);
   return parts.join('');
 }
@@ -779,6 +796,7 @@ export const HOVER_SPECS: Record<string, HoverSpec> = {
   },
   // comparison: hovering a row dims the others; the cell-colour legend pairs
   // on the cells, which carry the active group's `data-tag-<slug>` (#2819).
+  // Hovering a column header dims the other columns and their headers (#2863).
   comparison: {
     markSelector: '.comparison-row',
     strategy: 'structural',
@@ -787,6 +805,14 @@ export const HOVER_SPECS: Record<string, HoverSpec> = {
     selfEmphasis: false,
     legend: true,
     legendMarkSelector: '.comparison-cell',
+    extraCrossAttr: 'data-col',
+    extraCross: (dim, cols) =>
+      cols.map(
+        (c) =>
+          `svg:has(.comparison-col[data-col="${escCssString(c)}"]:hover) ` +
+          `:is(.comparison-cell:not([data-col="${escCssString(c)}"]),` +
+          `.comparison-col:not([data-col="${escCssString(c)}"])){opacity:${dim}}`
+      ),
   },
   // swot: as kanban — hovering anywhere in a panel dims the other three, and the
   // tag legend pairs on the items, which carry `data-tag-<slug>`.
@@ -1048,6 +1074,11 @@ function deriveFromSvg(svg: string, spec: HoverSpec): HoverDerived {
     };
   };
 
+  const extraCross = (): HoverDerived =>
+    spec.extraCrossAttr
+      ? { extraValues: distinctAttrValues(root, '', spec.extraCrossAttr) }
+      : {};
+
   if (spec.strategy === 'enumerated') {
     // Resolve the group attr. Fixed name (`groupAttr`), or — for tag-group
     // charts — the single ACTIVE tag group, discovered from the legend's
@@ -1062,11 +1093,12 @@ function deriveFromSvg(svg: string, spec: HoverSpec): HoverDerived {
             ? spec.legendAttr
             : undefined))
         : spec.groupAttr;
-    if (!groupAttr) return { ...legendExtra() };
+    if (!groupAttr) return { ...legendExtra(), ...extraCross() };
     return {
       values: distinctAttrValues(root, spec.markSelector, groupAttr),
       groupAttr,
       ...legendExtra(),
+      ...extraCross(),
     };
   }
   if (
@@ -1081,9 +1113,10 @@ function deriveFromSvg(svg: string, spec: HoverSpec): HoverDerived {
         const v = el.getAttribute(spec.hoverAttr!);
         if (v != null) seen.add(v);
       });
-    return { ids: [...seen], ...legendExtra() };
+    return { ids: [...seen], ...legendExtra(), ...extraCross() };
   }
-  return { ...legendExtra() }; // structural needs no enumerated values
+  // structural needs no enumerated values
+  return { ...legendExtra(), ...extraCross() };
 }
 
 /**

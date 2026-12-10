@@ -6,6 +6,7 @@ import { parseComparison } from '../src/comparison/parser';
 import { renderComparison } from '../src/comparison/renderer';
 import { getPalette } from '../src/palettes';
 import { render } from '../src/render';
+import { hoverCssFor } from '../src/utils/hover-styles';
 import { resolveActiveTagGroup } from '../src/utils/tag-groups';
 
 const palette = getPalette('nord').light;
@@ -91,10 +92,11 @@ B
     ).toHaveLength(0);
   });
 
-  it('tints cells by the active cell-colour group and pairs them with the legend', () => {
+  it('colours cells by the active cell-colour group, never with a tint behind the cell, and pairs them with the legend', () => {
     const c = draw(fixture('comparison-scales.dgmo'));
     const tinted = c.querySelectorAll('.comparison-cell[data-tag-risk]');
     expect(tinted).toHaveLength(4);
+    expect(c.querySelectorAll('.comparison-cell-tint')).toHaveLength(0);
     expect(c.querySelector('.dgmo-legend')).not.toBeNull();
     const none = draw(
       fixture('comparison-scales.dgmo').replace(
@@ -105,13 +107,24 @@ B
     expect(none.querySelectorAll('.comparison-cell-tint')).toHaveLength(0);
   });
 
-  it('draws a legend line per scale in use, hidden by no-legend', () => {
+  it('draws a legend line per declared scale in use, none for a preset, hidden by no-legend', () => {
     const c = draw(fixture('comparison-scales.dgmo'));
+    // Status is the built-in status preset: its dots say what they mean.
     expect(
       [...c.querySelectorAll('.comparison-legend-scale')].map(
         (t) => t.textContent
       )
-    ).toEqual(['Fit', 'Effort', 'Status']);
+    ).toEqual(['Fit', 'Effort']);
+    for (const preset of ['stars', 'status', 'score', 'trend', 'halves']) {
+      const p = draw(`comparison P
+scale ${preset}
+criteria
+  One
+A
+  One: ${preset === 'stars' ? '3/5' : preset === 'status' ? 'green' : preset === 'score' ? '3' : preset === 'trend' ? 'up' : 'half'}
+`);
+      expect(p.querySelector('.comparison-scale-legend'), preset).toBeNull();
+    }
     const hidden = draw(
       fixture('comparison-scales.dgmo').replace(
         'criteria',
@@ -120,6 +133,75 @@ B
     );
     expect(hidden.querySelector('.comparison-scale-legend')).toBeNull();
     expect(hidden.querySelector('.dgmo-legend')).toBeNull();
+  });
+
+  it('puts a dot beside text, and colours an uncoloured glyph, by the cell-colour tag', () => {
+    const c = draw(`comparison Risk
+scale check
+tag Risk as r
+  Low   green
+  High  red
+criteria
+  Skills
+  SQL
+A
+  Skills: we'd have to hire, r: High
+  SQL: yes, r: Low
+`);
+    const text = c.querySelector('.comparison-cell[data-tag-risk="high"]')!;
+    expect(text.querySelector('.comparison-tag-dot')).not.toBeNull();
+    const mark = c.querySelector('.comparison-cell[data-tag-risk="low"]')!;
+    expect(mark.querySelector('.comparison-tag-dot')).toBeNull();
+    const green = palette.colors.green.toLowerCase();
+    expect(mark.innerHTML.toLowerCase()).toContain(green);
+  });
+
+  it('puts every glyph in a row on one line, notes or not', () => {
+    const c = draw(`comparison Contract renewals
+scale halves
+criteria
+  Price holds
+A
+  Price holds: full
+B
+  Price holds: half
+    a 4% rise is capped
+C
+  Price holds: none
+    rises with their own costs, which they do not publish, and the last two renewals each added more
+`);
+    const row = c.querySelector('.comparison-row')!;
+    const ys = [...row.querySelectorAll('.comparison-cell')].map((cell) => {
+      const m = cell.querySelector('circle, path')!;
+      return (
+        m.getAttribute('cy') ??
+        m.getAttribute('d')!.match(/[\d.]+[ ,]([\d.]+)/)![1]
+      );
+    });
+    expect(new Set(ys.map((y) => Number(y).toFixed(2))).size).toBe(1);
+  });
+
+  it('draws at its own width whatever the pane, for the host to fit and centre', () => {
+    const parsed = parseComparison(fixture('comparison.dgmo'), palette);
+    const wide = document.createElement('div');
+    vi.spyOn(wide, 'getBoundingClientRect').mockReturnValue({
+      width: 3000,
+    } as DOMRect);
+    renderComparison(wide, parsed, palette, false);
+    const natural = draw(fixture('comparison.dgmo')).querySelector('svg')!;
+    expect(wide.querySelector('svg')!.getAttribute('viewBox')).toBe(
+      natural.getAttribute('viewBox')
+    );
+  });
+
+  it('dims the other columns while a column header is hovered', () => {
+    const svg = draw(fixture('comparison.dgmo')).querySelector('svg')!;
+    expect(svg.querySelectorAll('.comparison-col[data-col]')).toHaveLength(3);
+    const css = hoverCssFor(svg.outerHTML, 'comparison');
+    for (const j of ['0', '1', '2'])
+      expect(css).toContain(
+        `svg:has(.comparison-col[data-col="${j}"]:hover) :is(.comparison-cell:not([data-col="${j}"])`
+      );
   });
 
   it('draws through render() in the dark theme', async () => {
