@@ -204,6 +204,31 @@ C
       );
   });
 
+  it('hovering a cell is a cross-hair: its row and its column stay', () => {
+    const svg = draw(fixture('comparison.dgmo')).querySelector('svg')!;
+    const cells = svg.querySelectorAll('.comparison-cell');
+    // Every cell and every row label has a full-size hit rect (#2863).
+    expect(svg.querySelectorAll('.comparison-cell-hit')).toHaveLength(
+      cells.length
+    );
+    expect(svg.querySelectorAll('.comparison-row-hit')).toHaveLength(
+      svg.querySelectorAll('.comparison-row').length
+    );
+    const css = hoverCssFor(svg.outerHTML, 'comparison');
+    for (const j of ['0', '1', '2'])
+      expect(css).toContain(
+        `svg:has(.comparison-cell[data-col="${j}"]:hover) :is(.comparison-row:not(:hover) .comparison-cell:not([data-col="${j}"]),.comparison-row:not(:hover) .comparison-row-name,.comparison-col:not([data-col="${j}"]))`
+      );
+    // The whole-row dim stands only while no cell is hovered; a dimmed row
+    // group could not un-dim the hovered column's cell inside it.
+    expect(css).toContain(
+      'svg:has(.comparison-row:hover):not(:has(.comparison-cell:hover)) .comparison-row:not(:hover)'
+    );
+    expect(css).not.toMatch(
+      /svg:has\(\.comparison-row:hover\) \.comparison-row:not/
+    );
+  });
+
   it('draws through render() in the dark theme', async () => {
     const { svg } = await render(fixture('comparison-scales.dgmo'), {
       theme: 'dark',

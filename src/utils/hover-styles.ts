@@ -790,26 +790,32 @@ export const HOVER_SPECS: Record<string, HoverSpec> = {
     legend: true,
     legendMarkSelector: '.kanban-card',
   },
-  // comparison: hovering a row dims the others; the cell-colour legend pairs
-  // on the cells, which carry the active group's `data-tag-<slug>` (#2819).
-  // Hovering a column header dims the other columns and their headers (#2863).
+  // comparison (#2863): hovering a row's label dims the other rows; hovering a
+  // column header dims the other columns and their headers; hovering a cell
+  // is a cross-hair — its row and its column stay, everything else dims. The
+  // dim is per cell, never on the row group, because a dimmed group cannot
+  // un-dim the cell of the hovered column inside it. The cell-colour legend
+  // pairs on the cells, which carry the active group's `data-tag-<slug>` (#2819).
   comparison: {
     markSelector: '.comparison-row',
     strategy: 'structural',
-    groupSelector: '.comparison-row',
     emphasis: 'dim',
     selfEmphasis: false,
     legend: true,
     legendMarkSelector: '.comparison-cell',
     extraCrossAttr: 'data-col',
-    extraCross: (dim, cols) =>
-      cols.map(
-        (c) =>
-          `svg:has(.comparison-col[data-col="${escCssString(c)}"]:hover) ` +
-          `:is(.comparison-cell:not([data-col="${escCssString(c)}"]),` +
-          `.comparison-col:not([data-col="${escCssString(c)}"])){opacity:${dim}}`
-      ),
+    extraCross: (dim, cols) => [
+      `svg:has(.comparison-row:hover):not(:has(.comparison-cell:hover)) .comparison-row:not(:hover){opacity:${dim}}`,
+      ...cols.flatMap((c) => {
+        const col = `[data-col="${escCssString(c)}"]`;
+        return [
+          `svg:has(.comparison-col${col}:hover) :is(.comparison-cell:not(${col}),.comparison-col:not(${col})){opacity:${dim}}`,
+          `svg:has(.comparison-cell${col}:hover) :is(.comparison-row:not(:hover) .comparison-cell:not(${col}),.comparison-row:not(:hover) .comparison-row-name,.comparison-col:not(${col})){opacity:${dim}}`,
+        ];
+      }),
+    ],
   },
+
   // swot: as kanban — hovering anywhere in a panel dims the other three, and the
   // tag legend pairs on the items, which carry `data-tag-<slug>`.
   swot: {

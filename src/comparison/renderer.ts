@@ -766,6 +766,17 @@ export function renderComparison(
       .append('g')
       .attr('class', 'comparison-row')
       .attr('data-line-number', rowLine(i));
+    // Clear hit rects make the whole label cell, and each whole cell, a hover
+    // target: the row hover and the cell cross-hair (#2863) must not need the
+    // pointer on the glyph or the words themselves.
+    row
+      .append('rect')
+      .attr('class', 'comparison-row-hit')
+      .attr('x', left)
+      .attr('y', ry)
+      .attr('width', labelW)
+      .attr('height', rh)
+      .attr('fill', 'transparent');
     const lab = labels[i]!;
     const lt = row
       .append('text')
@@ -798,6 +809,13 @@ export function renderComparison(
         .attr('class', 'comparison-cell')
         .attr('data-line-number', cell.lineNumber)
         .attr('data-col', j);
+      cg.append('rect')
+        .attr('class', 'comparison-cell-hit')
+        .attr('x', cx)
+        .attr('y', ry)
+        .attr('width', cw)
+        .attr('height', rh)
+        .attr('fill', 'transparent');
       const inHighlight = hl !== undefined && lay.option === hl;
       // The active cell-colour group colours the glyph, or puts a dot beside
       // what it cannot colour. A tint behind the whole cell read as a broken
