@@ -30,11 +30,7 @@ import { tagAttrKey } from './tag-groups';
 /** How a chart's cross-highlight rules are shaped. `self` = self-emphasis only
  *  (no cross-highlight — single-series / non-relational charts). */
 export type HoverStrategy =
-  | 'enumerated'
-  | 'structural'
-  | 'connection'
-  | 'lineage'
-  | 'self';
+  'enumerated' | 'structural' | 'connection' | 'lineage' | 'self';
 
 /** Lift the matched group, or dim everything else. Default `lift` (ADR-5). */
 export type HoverEmphasis = 'lift' | 'dim';
