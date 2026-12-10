@@ -293,6 +293,10 @@ API
     expect(css).toContain(
       `svg:has(.comparison-cell${sv}:hover):has(.comparison-legend-item${sv}) .comparison-legend-item:not(${sv})`
     );
+    // A row dims the entries it never uses; a glyph-less row dims none (#2913).
+    expect(css).toContain(
+      `svg:has(.comparison-row:hover .comparison-cell[data-scale-value]):not(:has(.comparison-row:hover .comparison-cell${sv})) .comparison-legend-item${sv}`
+    );
   });
 
   describe('automatic colour (#2872, #2873, #2874)', () => {

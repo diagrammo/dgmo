@@ -800,7 +800,8 @@ export const HOVER_SPECS: Record<string, HoverSpec> = {
   // pairs on the cells, which carry the active group's `data-tag-<slug>` (#2819).
   // The scale legend pairs on `data-scale-value` (#2905): hovering an entry
   // dims every cell not showing that value and the other entries; hovering a
-  // cell dims the entries for other values, on top of its cross-hair.
+  // cell dims the entries for other values, on top of its cross-hair; hovering
+  // a row dims the entries for values the row never shows (#2913).
   comparison: {
     markSelector: '.comparison-row',
     strategy: 'structural',
@@ -816,6 +817,8 @@ export const HOVER_SPECS: Record<string, HoverSpec> = {
         return [
           `svg:has(.comparison-legend-item${sv}:hover) :is(.comparison-cell:not(${sv}),.comparison-legend-item:not(${sv})){opacity:${dim}}`,
           `svg:has(.comparison-cell${sv}:hover):has(.comparison-legend-item${sv}) .comparison-legend-item:not(${sv}){opacity:${dim}}`,
+          // A hovered row with glyphs dims the entries it never uses (#2913).
+          `svg:has(.comparison-row:hover .comparison-cell[data-scale-value]):not(:has(.comparison-row:hover .comparison-cell${sv})) .comparison-legend-item${sv}{opacity:${dim}}`,
         ];
       }),
       ...(extra['data-col'] ?? []).flatMap((c) => {
