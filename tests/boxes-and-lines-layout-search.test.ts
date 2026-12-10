@@ -309,14 +309,34 @@ describe('the search returns a layout rather than throwing', () => {
    * empty candidate pool lands on the fallback directly, with no dependence on
    * how busy this machine is. That matters more than mimicking the original
    * route: a wall-clock reproduction would measure the machine.
+   *
+   * The choke itself is stubbed, for the same reason (#2871). Through dagre
+   * 3.1.1 this fixture choked for real: dagre's ordering paired one
+   * parallel-edge dummy with two others and dropped the first from the rank, so
+   * it kept a stale order and an edge ended at a box's own centre. 3.1.2 pairs
+   * each dummy once, and the fixture lays out reserved. So the reserved
+   * placement is made to throw the error it used to, and the unreserved retry
+   * runs dagre unchanged.
    */
   it('falls back when label reservation chokes every candidate', async () => {
     const parsed = parseBoxesAndLines(OAUTH_RESERVE_CHOKER);
 
+    const realLayout = dagre.layout;
+    const spy = vi.spyOn(dagre, 'layout').mockImplementation((g, opts) => {
+      const reserved = g
+        .edges()
+        .some((e) => ((g.edge(e) as { width?: number }).width ?? 0) > 0);
+      if (reserved)
+        throw new Error(
+          'Not possible to find intersection inside of the rectangle'
+        );
+      return realLayout(g, opts);
+    });
     const layout = await layoutBoxesAndLinesSearch(parsed, undefined, {
       reserveEdgeLabels: true,
       configs: [],
     });
+    spy.mockRestore();
 
     // A real layout, not an empty shell: every node placed, every edge routed.
     expect(layout.nodes).toHaveLength(parsed.nodes.length);

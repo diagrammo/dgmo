@@ -457,6 +457,31 @@ async function layoutPlaced(
       placed = relaidPlaced;
       chosen = relaidChosen;
     }
+    // The relayout above still ranks its candidates by crossings, and this step
+    // exists to place labels (#2871). With dagre 3.1.2 pairing parallel-edge
+    // dummies correctly, the OAUTH fixture's crossing winner leaves two of the
+    // four Client ⇄ Authorization Server labels unplaced, while the third of
+    // the same six configs, laid out alone, places all thirteen. So when
+    // labels are still left, try each config alone in rank order, keep the first
+    // that places the most, and stop at one that places every label. A layout
+    // the combined relayout already clears never reaches this.
+    if (placed.unresolved.length > 0 && topConfigs !== undefined)
+      for (const cfg of topConfigs) {
+        const one = await layoutBoxesAndLinesSearch(parsed, collapseInfo, {
+          ...searchOpts,
+          reserveEdgeLabels: true,
+          configs: [cfg],
+        });
+        const oneChosen = applyParallelEdgeOffsets(
+          spreadCrowdedPorts(aligned(one))
+        );
+        const onePlaced = placeEdgeLabels(oneChosen, labelOpts);
+        if (onePlaced.unresolved.length < placed.unresolved.length) {
+          placed = onePlaced;
+          chosen = oneChosen;
+        }
+        if (placed.unresolved.length === 0) break;
+      }
   }
   // Last resort, AFTER the relayout decision (#703): a label still on a box in
   // the chosen layout gets the wider search. Never before it — a label placed

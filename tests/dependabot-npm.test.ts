@@ -72,15 +72,15 @@ describe('Dependabot npm version updates', () => {
     );
   });
 
-  // dagre 3.1.2+ regresses our layouts (diagrammo/diagrammo#2871).
-  it('holds dagre at 3.1.1', () => {
+  // dagre 3.1.3+ regresses our layouts (diagrammo/diagrammo#2871).
+  it('holds dagre at 3.1.2', () => {
     const pkg = JSON.parse(read('package.json'));
     expect(
       pkg.dependencies['@dagrejs/dagre'] ??
         pkg.devDependencies['@dagrejs/dagre']
-    ).toBe('3.1.1');
+    ).toBe('3.1.2');
     expect(npmEntry()).toMatch(
-      /- dependency-name:\s*['"]?@dagrejs\/dagre['"]?\s*\n\s*versions:\s*\[\s*['"]>=3\.1\.2['"]\s*\]/
+      /- dependency-name:\s*['"]?@dagrejs\/dagre['"]?\s*\n\s*versions:\s*\[\s*['"]>=3\.1\.3['"]\s*\]/
     );
   });
 
