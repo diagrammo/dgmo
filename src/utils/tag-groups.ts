@@ -507,7 +507,7 @@ const BRACKETED_COLOR_RE = /^(.+?)\s*\(\s*([A-Za-z]+)\s*\)$/;
  * Warn on a tag entry written `Value(colour)`. DGMO puts the colour after
  * the value as a bare token (`Exists green`); the bracketed form is parsed
  * as one value with an auto colour, so every node tagged `Exists` matches
- * nothing and the chart draws uncoloured (#2894).
+ * nothing and the chart draws with no tag colours (#2894).
  */
 function warnBracketedTagColors(
   tagGroups: ReadonlyArray<TagGroup>,
