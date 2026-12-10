@@ -92,6 +92,53 @@ export const GENERATORS_B: Record<string, Generator> = {
       return lines.join('\n');
     },
   },
+  // n criteria (rows) scored for four options, in groups of five. The rows
+  // cycle through the built-in scales, a lower-better number and short text,
+  // so every cell kind is drawn; one option is highlighted and every seventh
+  // cell carries a note, as the gallery fixtures do (#2877).
+  comparison: {
+    gen: (n) => {
+      const kinds = [
+        {
+          scale: '',
+          values: ['none', 'quarter', 'half', 'three-quarter', 'full'],
+        },
+        { scale: 'check', values: ['no', 'partly', 'yes'] },
+        { scale: 'stars', values: ['1/5', '2/5', '3/5', '4/5', '5/5'] },
+        { scale: 'status', values: ['red', 'amber', 'green'] },
+        { scale: 'trend', values: ['down', 'flat', 'up'] },
+        { scale: 'lower-better', values: ['$300', '$1,900', '$2,400'] },
+        { scale: 'text', values: ['this week', 'next quarter'] },
+      ];
+      const kindOf = (i: number) => kinds[i % kinds.length]!;
+      const options = ['Option A', 'Option B', 'Option C', 'Option D'];
+      const lines = ['comparison Growth evaluation', 'criteria'];
+      for (const i of range(n)) {
+        if (i % 5 === 0)
+          lines.push(`  [Group ${i / 5}] ${COLORS[(i / 5) % 6]}`);
+        const { scale } = kindOf(i);
+        const suffix =
+          scale === '' || scale === 'text'
+            ? ''
+            : scale === 'lower-better'
+              ? '  lower-better'
+              : `  scale: ${scale}`;
+        lines.push(`    Criterion ${i}${suffix}`);
+      }
+      lines.push('');
+      options.forEach((name, o) => {
+        lines.push(name);
+        if (o === 1) lines.push('  highlight');
+        for (const i of range(n)) {
+          const { values } = kindOf(i);
+          lines.push(`  Criterion ${i}: ${values[(i + o) % values.length]}`);
+          if ((i + o) % 7 === 0)
+            lines.push(`    A note on option ${o} against criterion ${i}`);
+        }
+      });
+      return lines.join('\n');
+    },
+  },
   // n categories, three grouped series.
   bar: {
     max: BAR_MAX_CATEGORIES,
