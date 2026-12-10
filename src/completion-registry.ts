@@ -1858,10 +1858,9 @@ export const COMPARISON_MARK_SETS: readonly string[] = [
   ...COMPARISON_MARK_SET_NAMES,
 ];
 
-/** Words that end a comparison line: `highlight` on an option, a direction
- *  on a criterion, `colored` after `marks <set>`. */
+/** Words that end a comparison line: a direction on a criterion, `colored`
+ *  after `marks <set>`. (`highlight` is its own indented line.) */
 export const COMPARISON_TRAILING_WORDS: ReadonlyMap<string, string> = new Map([
-  ['highlight', 'After an option name: fill its column (one option)'],
   ['lower-better', 'After a criterion: tint its numbers, lowest green'],
   ['higher-better', 'After a criterion: tint its numbers, highest green'],
   ['colored', 'After `marks <set>`: colour the values red to green'],

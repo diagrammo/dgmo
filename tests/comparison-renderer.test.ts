@@ -57,6 +57,15 @@ describe('comparison renderer', () => {
     expect(c.textContent).not.toMatch(/highlight/i);
   });
 
+  it('fills the highlighted column in the colour its line names', () => {
+    const src = fixture('comparison.dgmo');
+    const plain = draw(src).querySelector('.comparison-highlight')!;
+    const teal = draw(
+      src.replace(/^(\s+)highlight$/m, '$1highlight teal')
+    ).querySelector('.comparison-highlight')!;
+    expect(teal.getAttribute('fill')).not.toBe(plain.getAttribute('fill'));
+  });
+
   it('swaps the axes under direction-tb', () => {
     const c = draw(fixture('comparison-tb.dgmo'));
     expect(

@@ -25,7 +25,8 @@ Alpha
     biggest table
   Cost now: $3,800
   Cost later: next year
-Beta  highlight
+Beta
+  highlight
   Speed: half
 `);
     expect(p.error).toBeNull();
@@ -159,7 +160,9 @@ A
       'W_COMPARISON_DUPLICATE_CELL'
     );
     expect(
-      codes(`${BASE}\nA highlight\n  Speed: full\nB highlight\n  Speed: half`)
+      codes(
+        `${BASE}\nA\n  highlight\n  Speed: full\nB\n  highlight\n  Speed: half`
+      )
     ).toContain('W_COMPARISON_SECOND_HIGHLIGHT');
     expect(
       codes(
@@ -182,6 +185,28 @@ A
         `comparison V\nEarly\n${BASE.split('\n').slice(1).join('\n')}\nA\n  Speed: full`
       )
     ).toContain('E_COMPARISON_OPTION_BEFORE_CRITERIA');
+  });
+
+  it('takes the highlight as an indented line, with an optional colour', () => {
+    const p = parseComparison(
+      `${BASE}\nAlpha\n  Speed: full\nBeta\n  highlight teal\n  Speed: half`
+    );
+    expect(p.diagnostics).toEqual([]);
+    expect(p.highlight).toBe(1);
+    expect(p.highlightColor).toBe('teal');
+    // A name ending in "highlight" is a name, read whole.
+    const named = parseComparison(`${BASE}\nHair highlight\n  Speed: full`);
+    expect(named.options[0]!.name).toBe('Hair highlight');
+    expect(named.highlight).toBeUndefined();
+    // Anything but a colour warns, and the column is still filled.
+    const bad = parseComparison(
+      `${BASE}\nA\n  highlight bright\n  Speed: full`
+    );
+    expect(bad.highlight).toBe(0);
+    expect(bad.highlightColor).toBeUndefined();
+    expect(bad.diagnostics.map((d) => d.code)).toContain(
+      'W_COMPARISON_HIGHLIGHT_ARG'
+    );
   });
 
   it('draws despite a bad cell: only a missing table is fatal', () => {

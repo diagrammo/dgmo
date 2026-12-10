@@ -98,6 +98,8 @@ export interface ParsedComparison {
   readonly options: readonly ComparisonOption[];
   /** Index of the `highlight` option. */
   readonly highlight?: number;
+  /** The colour word on that option's `highlight` line, if any. */
+  readonly highlightColor?: string;
   /** Header options as read (`no-legend`, `active-tag`, `no-title`). */
   readonly settings: Readonly<Record<string, string>>;
   readonly diagnostics: readonly DgmoError[];

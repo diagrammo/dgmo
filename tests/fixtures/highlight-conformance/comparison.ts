@@ -12,7 +12,8 @@ criteria
   Review the roles list
   Compute  lower-better
 
-BigQuery  highlight
+BigQuery
+  highlight
   Review: Meets
   Compute: $3,800
 `,

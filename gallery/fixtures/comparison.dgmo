@@ -13,7 +13,8 @@ BigQuery
   Low on-call: three-quarter
   Easy to leave: quarter
   Ships: this week
-Snowflake  highlight
+Snowflake
+  highlight
   Handles: full
     Scales the warehouse up overnight and back down by morning
   Our SQL: three-quarter

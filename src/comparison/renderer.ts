@@ -610,7 +610,11 @@ export function renderComparison(
   // The highlighted option: a filled column (lr) or row (tb), no label.
   const hl = parsed.highlight;
   if (hl !== undefined) {
-    const fill = mix(palette.colors.yellow, bg, HIGHLIGHT_PCT);
+    const base =
+      (parsed.highlightColor
+        ? resolveColor(parsed.highlightColor, palette)
+        : null) ?? palette.colors.yellow;
+    const fill = mix(base, bg, HIGHLIGHT_PCT);
     const r = table
       .append('rect')
       .attr('class', 'comparison-highlight')

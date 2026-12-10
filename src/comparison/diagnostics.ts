@@ -132,7 +132,17 @@ export const COMPARISON_DX = {
     message: (p) =>
       `'${s(p.option, 'This option')}' is a second highlight; only '${s(p.first, 'the first')}' is highlighted.`,
     hint: 'Highlight one option.',
-    example: `comparison Vendors\ncriteria\n  Speed\n\nA highlight\n  Speed: full\nB highlight\n  Speed: half`,
+    example: `comparison Vendors\ncriteria\n  Speed\n\nA\n  highlight\n  Speed: full\nB\n  highlight\n  Speed: half`,
+  },
+  HIGHLIGHT_ARG: {
+    code: 'W_COMPARISON_HIGHLIGHT_ARG',
+    severity: 'warning',
+    chartType: 'comparison',
+    title: 'highlight takes only a colour',
+    message: (p) =>
+      `'highlight ${s(p.arg, '…')}': the option above names what is lit, so highlight takes only a colour here; the default colour is used.`,
+    hint: 'Write highlight, or highlight orange.',
+    example: `comparison Vendors\ncriteria\n  Speed\n\nA\n  highlight bright\n  Speed: full`,
   },
   MIXED_UNITS: {
     code: 'W_COMPARISON_MIXED_UNITS',

@@ -6657,7 +6657,8 @@ BigQuery
   Handles: full
   Our SQL: half
   Ships: this week
-Snowflake  highlight
+Snowflake
+  highlight
   Handles: full
     Scales the warehouse up overnight
   Our SQL: three-quarter
@@ -6665,7 +6666,7 @@ Snowflake  highlight
 ```
 
 - **`criteria`**: a line, then one criterion per indented line: `Name [scale: <scale>] [lower-better|higher-better]`. `scale:` gives the row its own scale. A `[Group] [colour]` line groups the criteria indented under it; the group draws as a header row with a pill in its colour.
-- **Options**: after the criteria block, each column-1 line is an option: `Name [highlight]`. One option may be highlighted: its column is filled, with no label.
+- **Options**: after the criteria block, each column-1 line is an option, its name read whole. A `highlight [colour]` line indented under one option fills its column, with no label; the colour is any palette colour word, yellow when none is given. Anything else after `highlight` warns. Only one option may be highlighted.
 - **Cells**: indented under an option, `<criterion>: <value>`. The criterion is its exact name or the first letters of one, enough to name one alone (`Handles` for `Handles 2 TB a night`). An option with no line for a criterion leaves that cell blank.
 - **Notes**: lines indented under a cell line are its note, drawn small and muted under the value. Source lines reflow; a note shows at most three lines and ends in `…` when cut.
 - **Values** are read in this order: a `"quoted"` value is text; a value of the row's scale is a mark; a value of another scale warns and is drawn as text; a value starting with a digit (after an optional sign or currency symbol) is a number, drawn as written (`$3,800`, `12%`, `1,200/mo`); anything else is text (italic).
@@ -6753,6 +6754,7 @@ Not in this version: weights and totals, a baseline column, custom marks.
 | `W_COMPARISON_OTHER_SCALE_VALUE`      | a value of another scale in a row; it is drawn as text                  |
 | `W_COMPARISON_DUPLICATE_CELL`         | the same criterion twice under one option; the last wins                |
 | `W_COMPARISON_SECOND_HIGHLIGHT`       | a second `highlight`; the first wins                                    |
+| `W_COMPARISON_HIGHLIGHT_ARG`          | `highlight` followed by a word that is not a colour                     |
 | `W_COMPARISON_MIXED_UNITS`            | a ranked row with numbers in different units; the row stays plain       |
 | `W_COMPARISON_UNKNOWN_TAG`            | a cell colour naming no cell-colour group or value                      |
 
