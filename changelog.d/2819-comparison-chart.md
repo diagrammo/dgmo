@@ -1,3 +1,0 @@
-### Added
-
-- `comparison` chart type (beta): an options × criteria table. Each cell holds a mark from a scale, a number or short text, with an optional note under it. Eight built-in scales (`harvey`, `halves`, `check`, `stars`, `status`, `score`, `trend`, `pugh`); a `tag <Name> marks <set> [colored]` group declares your own, over seven mark sets. `criteria` takes `[Group] colour` rows, `scale:` per row and `lower-better` / `higher-better` number tints; `Name highlight` fills one option's column; a tag group without `marks` tints cells; `direction-tb` transposes the table. Sixteen diagnostics (`E_COMPARISON_*`, `W_COMPARISON_*`). Language reference §25G.

@@ -9,6 +9,96 @@ Unreleased changes are not written here. Each change adds one file to
 `changelog.d/` (see its README), and the release folds them in under the new
 version.
 
+## [0.105.0] - 2026-12-10
+
+### Added
+
+- Whiteboard: an arrow or line end that sits on another connector's stroke, or inside its label, is attached to that connector (`whiteboardLineAttachments`, `whiteboardConnectorLabelBox`, `WHITEBOARD_LINE_ATTACH_PX`, plus `whiteboardSegmentPoint`, `whiteboardSegmentNormal` and `whiteboardNearestOnSegment`). No new syntax: like a shape, the binding is read off where the end sits (diagrammo/diagrammo#2688).
+
+- Whiteboard: a meaning owns its colour. An element names an entry of the first `tag` block with its alias or name as the key (`l: Tracker`) and takes that entry's colour, so changing the colour on the tag line repaints every element that names it. Plain `color:` stays for an element with no meaning. New warnings `W_WHITEBOARD_UNKNOWN_MEANING` and `W_WHITEBOARD_MEANING_AND_COLOR`; the emitter writes the meaning, never `color:` beside it (`emitWhiteboardElement(el, meaningKey)`, `whiteboardMeaningKey`) (diagrammo/diagrammo#2689).
+
+- `now` is a value in every date or time slot of gantt, timeline, event-line,
+  pert, countdown and calendar. It means today at day grain and this minute
+  where a time is allowed, and it resolves each time the chart is drawn, so
+  open ranges such as `2020 -> now` work (diagrammo/diagrammo#2816).
+- `now-marker <value> [caption] [color]` marks a moment on gantt, timeline,
+  event-line and calendar. The value is required (`now`, a date, a time or
+  both); the tab reads the resolved value (`Dec 8`, `14:30`), red by default.
+  Outside the chart's span the mark stands past the edge with a break and the
+  distance (`9 days`).
+
+- `comparison` chart type (beta): an options × criteria table. Each cell holds a mark from a scale, a number or short text, with an optional note under it. Eight built-in scales (`harvey`, `halves`, `check`, `stars`, `status`, `score`, `trend`, `pugh`); a `tag <Name> marks <set> [colored]` group declares your own, over seven mark sets. `criteria` takes `[Group] colour` rows, `scale:` per row and `lower-better` / `higher-better` number tints; `Name highlight` fills one option's column; a tag group without `marks` tints cells; `direction-tb` transposes the table. Sixteen diagnostics (`E_COMPARISON_*`, `W_COMPARISON_*`). Language reference §25G.
+
+- `@diagrammo/dgmo/completion` exports `COMPARISON_SCALE_VALUES`: each built-in comparison scale's values, worst to best, so an editor can complete a cell on a row with that scale (#2819).
+
+### Changed
+
+- Word clouds lay out with dgmo's own packer everywhere. The browser no longer uses a separate layout, so a cloud looks the same in the app, the CLI, MCP and doc sites. Browser clouds are a little looser than before.
+
+- A word cloud with room to spare grows to fill its frame, up to twice its size range, instead of sitting small in the middle.
+
+- **Word clouds are multi-coloured by default.** Each word takes the next colour in the palette's default order, by line order. `color-by none` brings back one hue; `heat <Label> [low] [high]` colours words along a ramp by weight; a colour name before a word's weight (`rum purple 65`) colours that word and wins over both.
+
+- Pert: `end-date now` is legal, and `start-date now` is no longer frozen into
+  share links; a link carries `now` as written.
+- Calendar draws no automatic today ring. Write `now-marker now`; the ring then
+  draws in exports too.
+
+- **Sequence: an activation bar wears its participant's tag colour.** The bar now matches the box and lifeline above it, instead of the palette's main colour. A tag written on the message that starts the bar still wins (diagrammo/diagrammo#2822).
+
+- Node shapes in every chart type are outlined at 2px (was 1.5px; ownership 1.3px), the same as whiteboard shapes, so sequence participants and cards no longer read muted beside a whiteboard. Swimlane, kanban, arc, block, ownership, whiteboard and sequence participants now take the width from the one shared constant. A collapsed sequence participant uses the same fill as an expanded one (the 25% tint, or the fill-mode chosen) instead of its own 30/40% mix.
+
+- Gantt hover: every hover now fades the same set of parts and a hover's end restores all of them, from one table (diagrammo/diagrammo#2846). Before, ten copies of the list differed: today, sprint, dependency and critical-path hovers left group and lane row backgrounds bright, and most hovers left eras and lane bars bright. Group, lane and legend hovers still keep dependency arrows lit.
+
+- Map data is about 106 KB smaller raw (37 KB gzipped): `gazetteer.json` no longer ships the `byName` name index and `airports.json` replaces its `airportIata` map with `iata`, the codes three letters per airport. Both lookups are built from the data on first use, so the web editor's map chunk and every bundle that embeds the map data shrink (diagrammo/diagrammo#2849). `Gazetteer.byName` and `AirportData.airportIata` are now optional in the types; data that still carries them is read as is.
+
+### Removed
+
+- Whiteboard `image` lines no longer take an `https://` URL: a ref is a path relative to the diagram (`board.assets/9f3c.webp`) and nothing else. A URL of any scheme warns `W_WHITEBOARD_BAD_IMAGE_REF` and the line is skipped. With no `resolveImage` given, every image draws as the _image not uploaded_ box, and the CLI no longer passes a URL through to SVG output (diagrammo/diagrammo#2720).
+
+- The `d3-cloud` dependency.
+
+- Gantt `today-marker` and `no-today-marker`, and event-line's `now` directive
+  line. Write `now-marker now` (or `now-marker <date>`).
+- `normalizePertSourceForShare` and the pert share-normalize module.
+
+### Fixed
+
+- Mindmap preview: a map shorter than the pane now sits just under its title or legend instead of being centred in the leftover height, which left a gap that grew with the pane (diagrammo/diagrammo#2687). A map with no title and no legend is still centred.
+
+- Whiteboard: a connector label no longer steps away from an arrow that ends in it, and a stroke no longer hops over another one that ends on it (diagrammo/diagrammo#2688).
+
+- Scatter: hovering a legend group now dims the other groups' point labels and leader lines along with their dots, as line and bar charts already do (diagrammo/diagrammo#2757).
+
+- A band drawn as a column (`band x` on scatter, a band on horizontal bars) now names itself in a lane above the plot, centred over the band, so its label never runs into the data's value labels. A label that would touch its neighbour in the lane stays inside its band as before (diagrammo/diagrammo#2759).
+
+- Hour ticks on a time axis name the date once: on the first tick and on the
+  first tick of each new day, with `HH:MM` alone on the rest. A window that
+  crossed midnight in under a day showed no date, and one over a day
+  repeated the date on every tick. An axis whose window starts and ends on
+  one day still shows `HH:MM` alone (#2769).
+- A bare-time axis (`HH:MM` rows) that wraps past midnight fits its hour
+  ticks without the hidden date, so a 19:00 to 06:00 axis at 500 px keeps
+  a tick every hour instead of thinning to every 2 h (#2769).
+
+- Sequence: collapsing a participant group no longer hides every `if`, `loop` and other block frame in the diagram. Frames now match their calls by line number, as sections already did (diagrammo/diagrammo#2823).
+
+- Sequence: an activation bar that starts inside an `if` block now runs on past the block when its participant sends a later call while the bar is still open, and the callers waiting on it run on with it. Before, the bar stopped at the block's edge and the later call left from a bare lifeline. A bar whose participant sends nothing later still stops inside its block (diagrammo/diagrammo#2824).
+
+- Sequence: an activation bar with no return no longer runs through the section heading below it when nothing it waits on happens in the next section. It now stops in its own section, as tall as a bar followed by a plain call. A bar whose participant still calls under the heading, or waits on one that does, still runs across it (diagrammo/diagrammo#2828).
+
+- Sequence: a note written as the last line of a block (`loop`, `if`, …) is drawn inside its frame. The frame, and every frame around it, now grows to hold the note; before, the note hung below the frames and read as outside them. A call after the block moves down to clear the note and the frames, and the next `else` branch starts below a note that ends the branch before it.
+
+- Sequence: a reply you write to the caller with no label (`C -> B` after `B -> C`) now draws as a dashed return arrow instead of nothing. It still ends the activation bar. Unlabelled replies between members of a collapsed group stay hidden (diagrammo/diagrammo#2843).
+
+### Security
+
+- gantt: a gantt covers at most 36525 days (100 years). A longer duration, offset, lag, sprint length or holiday range, holiday ranges longer than that together, or a schedule reaching past it, is an error (`E_GANTT_SPAN_TOO_LONG`), so a two-line diagram such as `Build 100000bd` can no longer stall or exhaust the renderer. Business days are now counted a week at a time, with the same end dates (diagrammo/diagrammo#2792).
+
+- pert: `trials` is capped at 100000. A larger value is an error, so a two-line diagram can no longer ask the Monte Carlo run for millions of synchronous trials and stall or exhaust the renderer (diagrammo/diagrammo#2792).
+
+- wireframe: a wireframe draws at most 2500 table cells, counted across all its tables. More is an error (`E_WIREFRAME_TABLE_TOO_LARGE`) and nothing is drawn, so a two-line diagram such as `table 400x400` can no longer exhaust the renderer's memory — whether the cells come from the `RxC` shorthand, a header row that widens it, a header row over data rows, or a header row alone (diagrammo/diagrammo#2792).
+
 ## [0.104.0] - 2026-12-04
 
 ### Added
