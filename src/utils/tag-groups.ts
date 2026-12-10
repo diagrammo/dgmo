@@ -500,8 +500,12 @@ export function resolveTagColor(
 /** What may follow a half-typed tag value: more of the same word or words. */
 const TYPING_CONTINUATION_RE = /^[\p{L}\p{N} _-]*$/u;
 
-/** `Exists(green)` — a value with a recognized colour name in brackets. */
-const BRACKETED_COLOR_RE = /^(.+?)\s*\(\s*([A-Za-z]+)\s*\)$/;
+/**
+ * `Exists(green)` — a value with a recognized colour name in brackets. The
+ * `(?<!\s)` stops the lazy value at a whitespace run's start; without it the
+ * `\s*` rescans the run at every step, which is quadratic (#2878).
+ */
+const BRACKETED_COLOR_RE = /^(.+?)(?<!\s)\s*\(\s*([A-Za-z]+)\s*\)$/;
 
 /**
  * Warn on a tag entry written `Value(colour)`. DGMO puts the colour after

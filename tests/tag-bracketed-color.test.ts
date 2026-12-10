@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseBoxesAndLines } from '../src/boxes-and-lines/parser';
+import { measureGrowth } from './perf-helpers';
 
 // #2894: `Exists(green)` is not DGMO colour syntax. It parsed as one value,
 // every node tagged `Exists` matched nothing, and the still-typing prefix
@@ -66,5 +67,28 @@ A p: Beta(internal)
     expect(messages(notColour).filter((m) => m.includes('brackets'))).toEqual(
       []
     );
+  });
+
+  it('names the bracketed colour after a long whitespace run (#2878)', () => {
+    const spaced = bracketed.replace(
+      'Exists(green)',
+      `Exists${' '.repeat(300)}(green)`
+    );
+    expect(
+      messages(spaced).some((m) => m.includes("write 'Exists green'"))
+    ).toBe(true);
+  });
+
+  it('checks a tag entry with a long whitespace run in linear time (#2878)', () => {
+    const limit = 1.5;
+    const exponent = measureGrowth({
+      small: 1000,
+      large: 4000,
+      prepare: (n) =>
+        `boxes-and-lines T\n\ntag Status as s\n  Ex${' '.repeat(n)}ists\n\nA s: Exists\n`,
+      run: (src) => parseBoxesAndLines(src),
+      limit,
+    });
+    expect(exponent).toBeLessThan(limit);
   });
 });

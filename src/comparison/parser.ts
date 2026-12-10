@@ -88,8 +88,12 @@ import type {
   ParsedComparison,
 } from './types';
 
-/** `marks <set> [colored]` at the end of a `tag` line. */
-const MARKS_RE = /\s+marks(?:\s+(\S+))?(\s+colored)?\s*$/;
+/**
+ * `marks <set> [colored]` at the end of a `tag` line. The `(?<!\s)` enters a
+ * whitespace run only at its start; without it the leading `\s+` is retried
+ * from every position inside a long run, which is quadratic (#2878).
+ */
+const MARKS_RE = /(?<!\s)\s+marks(?:\s+(\S+))?(\s+colored)?\s*$/;
 const GROUP_RE = /^\[(.+?)\]\s*(.*)$/;
 const DIRECTION_WORDS = new Set<string>(['lower-better', 'higher-better']);
 /** `scale: Name` or `scale: "Two words"` on a criterion line. */

@@ -5,6 +5,7 @@ import {
 } from '../src/comparison/parser';
 import { spreadScale } from '../src/comparison/scales';
 import { validate } from '../src/index';
+import { measureGrowth } from './perf-helpers';
 
 const codes = (src: string) =>
   parseComparison(src).diagnostics.map((d) => d.code);
@@ -85,6 +86,47 @@ A
     expect(p.criteria[0]!.scale).toBe('Effort');
     expect(p.options[0]!.cells[0]!.tags).toEqual({ risk: 'High' });
     expect(p.diagnostics).toEqual([]);
+  });
+
+  it('peels `marks` the same after a long whitespace run (#2878)', () => {
+    const src = (gap: string, tail: string) => `comparison V
+tag Effort as e${gap}marks${tail}
+  Hard
+  Easy
+criteria
+  Setup  scale: e
+
+A
+  Setup: Easy
+`;
+    for (const [gap, tail] of [
+      [' '.repeat(500), ' stars colored'],
+      [' '.repeat(500), ' stars'],
+      [' '.repeat(500), ''],
+      ['\t  \t', '   stars   colored'],
+    ] as const) {
+      const plain = parseComparison(
+        src(' ', tail.trim() && ` ${tail.trim().replace(/\s+/g, ' ')}`)
+      );
+      const p = parseComparison(src(gap, tail));
+      expect(p.scales['Effort']).toEqual(plain.scales['Effort']);
+      expect(p.scales['Effort']).toBeDefined();
+      expect(p.tagGroups).toEqual([]);
+      expect(p.diagnostics).toEqual(plain.diagnostics);
+    }
+  });
+
+  it('reads a tag line with a long whitespace run in linear time (#2878)', () => {
+    const limit = 1.5;
+    const exponent = measureGrowth({
+      small: 1000,
+      large: 4000,
+      prepare: (n) =>
+        `comparison V\ntag Fit${' '.repeat(n)}Gap\n  Low\ncriteria\n  Speed\n\nA\n  Speed: 1`,
+      run: (src) => parseComparison(src),
+      limit,
+    });
+    expect(exponent).toBeLessThan(limit);
   });
 
   it('gives an explicit mark word and colour their own place', () => {
