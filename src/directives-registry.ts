@@ -1218,7 +1218,11 @@ export const DIRECTIVES_REGISTRY: readonly RegistryEntry[] = [
     chartTypes: ['bar', 'countdown', 'goal', 'line'],
   },
   { token: 'no-note', category: 'directive', chartTypes: ['goal'] },
-  { token: 'no-auto-color', category: 'directive', chartTypes: ['goal'] },
+  {
+    token: 'no-auto-color',
+    category: 'directive',
+    chartTypes: ['comparison', 'goal'],
+  },
 
   // ── Control-flow + wireframe element keywords (CONTROL) ──
   { token: 'if', category: 'control', chartTypes: ['sequence'] },

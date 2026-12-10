@@ -1,0 +1,33 @@
+comparison Q4 against Q3
+scale trend
+criteria
+  Weekly active editors
+  Diagrams created
+  Crash-free sessions
+  Support tickets  lower-better
+  Against plan  scale: pugh
+  Team mood  scale: score
+
+Web
+  Weekly: up
+  Diagrams: up
+  Crash-free: flat
+  Support: down
+  Against plan: better
+  Team mood: 4
+Desktop
+  highlight
+  Weekly: up
+  Diagrams: flat
+  Crash-free: up
+  Support: flat
+  Against plan: same
+  Team mood: 5
+Obsidian plugin
+  Weekly: flat
+  Diagrams: down
+    a breaking Obsidian update in October
+  Crash-free: flat
+  Support: up
+  Against plan: worse
+  Team mood: 2

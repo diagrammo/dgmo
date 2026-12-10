@@ -116,24 +116,39 @@ B
     expect(none.querySelectorAll('.comparison-cell-tint')).toHaveLength(0);
   });
 
-  it('draws a legend line per declared scale in use, none for a preset, hidden by no-legend', () => {
+  it('draws a legend line per declared scale in use and per coloured preset, hidden by no-legend', () => {
     const c = draw(fixture('comparison-scales.dgmo'));
-    // Status is the built-in status preset: its dots say what they mean.
+    // Status is the built-in status preset: its words are its colours.
     expect(
       [...c.querySelectorAll('.comparison-legend-scale')].map(
         (t) => t.textContent
       )
     ).toEqual(['Fit', 'Effort']);
-    for (const preset of ['stars', 'status', 'score', 'trend', 'halves']) {
-      const p = draw(`comparison P
-scale ${preset}
+    const sample: Record<string, string> = {
+      check: 'yes',
+      stars: '3/5',
+      status: 'green',
+      score: '3',
+      trend: 'up',
+      pugh: 'same',
+      harvey: 'half',
+      halves: 'half',
+    };
+    const legendFor = (preset: string, extra = '') =>
+      draw(`comparison P
+${extra}scale ${preset}
 criteria
   One
 A
-  One: ${preset === 'stars' ? '3/5' : preset === 'status' ? 'green' : preset === 'score' ? '3' : preset === 'trend' ? 'up' : 'half'}
-`);
-      expect(p.querySelector('.comparison-scale-legend'), preset).toBeNull();
-    }
+  One: ${sample[preset]}
+`).querySelector('.comparison-scale-legend');
+    // A verdict preset's colour is not in its words, so it earns a line.
+    for (const preset of ['check', 'stars', 'score', 'trend', 'pugh'])
+      expect(legendFor(preset), preset).not.toBeNull();
+    for (const preset of ['status', 'harvey', 'halves'])
+      expect(legendFor(preset), preset).toBeNull();
+    // With the colour off, the glyphs say it all again.
+    expect(legendFor('trend', 'no-auto-color\n')).toBeNull();
     const hidden = draw(
       fixture('comparison-scales.dgmo').replace(
         'criteria',
@@ -145,8 +160,9 @@ A
   });
 
   it('puts a dot beside text, and colours an uncoloured glyph, by the cell-colour tag', () => {
+    // Harvey is an amount scale, so its glyphs are uncoloured.
     const c = draw(`comparison Risk
-scale check
+scale harvey
 tag Risk as r
   Low   green
   High  red
@@ -155,7 +171,7 @@ criteria
   SQL
 A
   Skills: we'd have to hire, r: High
-  SQL: yes, r: Low
+  SQL: full, r: Low
 `);
     const text = c.querySelector('.comparison-cell[data-tag-risk="high"]')!;
     expect(text.querySelector('.comparison-tag-dot')).not.toBeNull();
@@ -236,6 +252,109 @@ C
     expect(css).not.toMatch(
       /svg:has\(\.comparison-row:hover\) \.comparison-row:not/
     );
+  });
+
+  describe('automatic colour (#2872, #2873, #2874)', () => {
+    const c = palette.colors;
+    /** Every stroke or fill a cell's mark draws with. */
+    const inks = (cell: Element | undefined) =>
+      new Set(
+        [...(cell?.querySelectorAll('.comparison-mark *') ?? [])].flatMap(
+          (el) =>
+            ['stroke', 'fill']
+              .map((a) => el.getAttribute(a))
+              .filter((v): v is string => !!v && v !== 'none')
+              .map((v) => v.toLowerCase())
+        )
+      );
+    const cells = (svg: HTMLElement) => [
+      ...svg.querySelectorAll('.comparison-table .comparison-cell'),
+    ];
+    const trend = (extra = '', row = 'Support tickets') =>
+      draw(`comparison Q4
+${extra}scale trend
+criteria
+  ${row}
+
+Down
+  Support: down
+Flat
+  Support: flat
+Up
+  Support: up
+`);
+
+    it('draws a verdict preset red to green, its no-change middle gray', () => {
+      const [down, flat, up] = cells(trend());
+      expect(inks(down)).toContain(c.red.toLowerCase());
+      expect(inks(flat)).toContain(c.gray.toLowerCase());
+      expect(inks(up)).toContain(c.green.toLowerCase());
+    });
+
+    it('turns the colours end for end in a lower-better row', () => {
+      const [down, flat, up] = cells(
+        trend('', 'Support tickets  lower-better')
+      );
+      expect(inks(down)).toContain(c.green.toLowerCase());
+      expect(inks(flat)).toContain(c.gray.toLowerCase());
+      expect(inks(up)).toContain(c.red.toLowerCase());
+    });
+
+    it('draws every mark in the text colour under no-auto-color', () => {
+      for (const cell of cells(trend('no-auto-color\n')))
+        expect([...inks(cell)]).toEqual([palette.text.toLowerCase()]);
+    });
+
+    it('keeps an amount preset in the text colour', () => {
+      const svg = draw(fixture('comparison.dgmo'));
+      const marks = cells(svg).filter((x) =>
+        x.querySelector('.comparison-mark')
+      );
+      expect(marks.length).toBeGreaterThan(0);
+      for (const cell of marks)
+        expect(inks(cell)).toContain(palette.text.toLowerCase());
+      for (const cell of marks)
+        for (const hue of ['red', 'green'] as const)
+          expect(inks(cell)).not.toContain(c[hue].toLowerCase());
+    });
+
+    it('draws a status cell in the palette colour it names, written colours surviving no-auto-color', () => {
+      for (const extra of ['', 'no-auto-color\n']) {
+        const svg = draw(`comparison S
+${extra}scale status
+criteria
+  Health
+A
+  Health: orange
+B
+  Health: purple
+`);
+        const [orange, purple] = cells(svg);
+        expect(inks(orange)).toContain(c.orange.toLowerCase());
+        expect(inks(purple)).toContain(c.purple.toLowerCase());
+      }
+    });
+
+    it('lists a declared scale with its own colours in the legend', () => {
+      const svg = draw(`comparison W
+tag Work marks dots
+  Not started gray
+  Blocked red
+  In progress orange
+  Done green
+criteria
+  Build
+A
+  Build: Blocked
+`);
+      const legend = svg.querySelector('.comparison-scale-legend')!;
+      expect(
+        [...legend.querySelectorAll('.comparison-legend-value')].map(
+          (t) => t.textContent
+        )
+      ).toEqual(['Not started', 'Blocked', 'In progress', 'Done']);
+      expect(legend.innerHTML.toLowerCase()).toContain(c.orange.toLowerCase());
+    });
   });
 
   it('draws through render() in the dark theme', async () => {

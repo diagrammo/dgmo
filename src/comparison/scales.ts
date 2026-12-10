@@ -6,6 +6,7 @@
 // their own spread over the set in declared order, worst to best:
 // index = round(i / (n − 1) · (M − 1)); a lone value takes the last mark.
 
+import { RECOGNIZED_COLOR_NAMES } from '../colors';
 import type {
   ComparisonMarkSet,
   ComparisonScale,
@@ -33,24 +34,60 @@ export function isMarkSet(word: string): word is ComparisonMarkSet {
   return Object.prototype.hasOwnProperty.call(COMPARISON_MARK_SETS, word);
 }
 
+/** A built-in scale. `verdict` scales state a good and a bad, so their marks
+ *  ramp red (worst) to green (best) unless the chart says `no-auto-color`;
+ *  `neutral` names the no-change middle, drawn gray. `colors` gives values a
+ *  colour of their own, which always draws (the status words ARE colours).
+ *  Amount scales (`harvey`, `halves`) stay in the text colour. */
+export interface ComparisonPreset {
+  readonly set: ComparisonMarkSet;
+  readonly values: readonly string[];
+  readonly verdict?: boolean;
+  readonly neutral?: string;
+  readonly colors?: Readonly<Record<string, string>>;
+}
+
+/** `status` takes red, amber and green, then every other palette colour. */
+const STATUS_VALUES: readonly string[] = [
+  'red',
+  'amber',
+  'green',
+  ...RECOGNIZED_COLOR_NAMES.filter((c) => c !== 'red' && c !== 'green'),
+];
+
 /** The built-in scales, usable without declaring them. */
-export const COMPARISON_PRESETS: Readonly<
-  Record<
-    string,
-    { readonly set: ComparisonMarkSet; readonly values: readonly string[] }
-  >
-> = {
+export const COMPARISON_PRESETS: Readonly<Record<string, ComparisonPreset>> = {
   harvey: {
     set: 'circles',
     values: ['none', 'quarter', 'half', 'three-quarter', 'full'],
   },
   halves: { set: 'circles', values: ['none', 'half', 'full'] },
-  check: { set: 'checks', values: ['no', 'partly', 'yes'] },
-  stars: { set: 'stars', values: ['1/5', '2/5', '3/5', '4/5', '5/5'] },
-  status: { set: 'dots', values: ['red', 'amber', 'green'] },
-  score: { set: 'numbers', values: ['1', '2', '3', '4', '5'] },
-  trend: { set: 'arrows', values: ['down', 'flat', 'up'] },
-  pugh: { set: 'signs', values: ['worse', 'same', 'better'] },
+  check: { set: 'checks', values: ['no', 'partly', 'yes'], verdict: true },
+  stars: {
+    set: 'stars',
+    values: ['1/5', '2/5', '3/5', '4/5', '5/5'],
+    verdict: true,
+  },
+  status: {
+    set: 'dots',
+    values: STATUS_VALUES,
+    colors: Object.fromEntries(
+      STATUS_VALUES.map((v) => [v, v === 'amber' ? 'yellow' : v])
+    ),
+  },
+  score: { set: 'numbers', values: ['1', '2', '3', '4', '5'], verdict: true },
+  trend: {
+    set: 'arrows',
+    values: ['down', 'flat', 'up'],
+    verdict: true,
+    neutral: 'flat',
+  },
+  pugh: {
+    set: 'signs',
+    values: ['worse', 'same', 'better'],
+    verdict: true,
+    neutral: 'same',
+  },
 };
 
 export const COMPARISON_PRESET_IDS = Object.keys(COMPARISON_PRESETS);
@@ -119,14 +156,31 @@ export function spreadScale(
   return { values, overfull, uneven, spreadCount: n };
 }
 
-/** A built-in scale, ready to draw. */
-export function presetScale(id: string): ComparisonScale | undefined {
+/** A built-in scale, ready to draw. `autoColor` false (`no-auto-color`)
+ *  drops the verdict ramp; a value's own colour stays. */
+export function presetScale(
+  id: string,
+  autoColor = true
+): ComparisonScale | undefined {
   const p = COMPARISON_PRESETS[id];
   if (!p) return undefined;
+  const colored = autoColor && !!p.verdict;
   const { values } = spreadScale(
     p.set,
-    p.values.map((value) => ({ value, lineNumber: 0 })),
-    false
+    p.values.map((value) => ({
+      value,
+      ...(p.colors?.[value] !== undefined && { color: p.colors[value] }),
+      lineNumber: 0,
+    })),
+    colored
   );
-  return { name: id, set: p.set, values, preset: true, lineNumber: 0 };
+  return {
+    name: id,
+    set: p.set,
+    values: values.map((v) =>
+      colored && v.value === p.neutral ? { ...v, neutral: true } : v
+    ),
+    preset: true,
+    lineNumber: 0,
+  };
 }

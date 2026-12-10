@@ -809,6 +809,10 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
       },
       'active-tag': SHARED_DIRECTIVES.activeTag,
       'no-legend': SHARED_DIRECTIVES.noLegend,
+      'no-auto-color': {
+        description:
+          'Draw marks in the text colour: no preset or `colored` ramp (colours written on values still draw)',
+      },
     }),
   ],
   [
@@ -1861,7 +1865,10 @@ export const COMPARISON_MARK_SETS: readonly string[] = [
 /** Words that end a comparison line: a direction on a criterion, `colored`
  *  after `marks <set>`. (`highlight` is its own indented line.) */
 export const COMPARISON_TRAILING_WORDS: ReadonlyMap<string, string> = new Map([
-  ['lower-better', 'After a criterion: tint its numbers, lowest green'],
+  [
+    'lower-better',
+    'After a criterion: lowest number green; its verdict marks turn end for end',
+  ],
   ['higher-better', 'After a criterion: tint its numbers, highest green'],
   ['colored', 'After `marks <set>`: colour the values red to green'],
 ]);

@@ -7354,6 +7354,9 @@ interface ComparisonScaleValue {
     /** The ramp position, 0 (red) to 1 (green), for a coloured scale value
      *  with no colour of its own. Absent: the mark draws in the ink colour. */
     readonly ramp?: number;
+    /** A verdict preset's no-change middle (`flat`, `same`): drawn gray, not
+     *  on the ramp. */
+    readonly neutral?: boolean;
     readonly lineNumber: number;
 }
 /** A scale: a declared `tag … marks <set>` group, or a built-in preset. */

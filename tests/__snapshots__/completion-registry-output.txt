@@ -623,6 +623,7 @@ comparison	direction-lr	{"description":"Left-to-right layout (the default)"}
 comparison	direction-tb	{"description":"Options down the side, criteria across the top"}
 comparison	active-tag	{"description":"Active tag group name"}
 comparison	no-legend	{"description":"Hide the legend"}
+comparison	no-auto-color	{"description":"Draw marks in the text colour: no preset or `colored` ramp (colours written on values still draw)"}
 swot	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
 swot	no-title	{"description":"Hide the diagram title"}
 swot	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}

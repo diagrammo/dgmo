@@ -261,3 +261,150 @@ describe('the spread', () => {
     expect(dots.values.map((v) => v.ramp)).toEqual([0, 0.5, 1]);
   });
 });
+
+describe('automatic colour (#2872, #2873, #2874)', () => {
+  const chart = (scale: string, extra = '') =>
+    parseComparison(
+      `comparison V\n${extra}scale ${scale}\ncriteria\n  One\n\nA\n  One: x`
+    );
+
+  it('ramps the verdict presets red to green, with a gray no-change middle', () => {
+    for (const id of ['check', 'stars', 'score', 'trend', 'pugh']) {
+      const values = chart(id).scales[id]!.values;
+      expect(values[0]!.ramp, id).toBe(0);
+      expect(values[values.length - 1]!.ramp, id).toBe(1);
+    }
+    expect(
+      chart('trend').scales['trend']!.values.map((v) => !!v.neutral)
+    ).toEqual([false, true, false]);
+    expect(
+      chart('pugh').scales['pugh']!.values.map((v) => !!v.neutral)
+    ).toEqual([false, true, false]);
+    // `partly` is a half yes, not no change: it stays on the ramp (yellow).
+    expect(chart('check').scales['check']!.values[1]).toMatchObject({
+      ramp: 0.5,
+    });
+  });
+
+  it('leaves the amount presets in the text colour', () => {
+    for (const id of ['harvey', 'halves'])
+      expect(
+        chart(id).scales[id]!.values.every(
+          (v) => v.ramp === undefined && v.color === undefined
+        ),
+        id
+      ).toBe(true);
+  });
+
+  it('no-auto-color drops preset and `colored` ramps, keeps written colours', () => {
+    const p = parseComparison(`comparison V
+no-auto-color
+tag Effort marks stars colored
+  Hard
+  Easy
+tag Trend-own marks arrows
+  down red
+  up green
+criteria
+  One  scale: trend
+  Two  scale: Effort
+  Three  scale: Trend-own
+  Four  scale: status
+
+A
+  One: up
+  Two: Easy
+  Three: up
+  Four: orange
+`);
+    expect(p.diagnostics).toEqual([]);
+    expect(p.settings['no-auto-color']).toBe('on');
+    for (const name of ['trend', 'Effort'])
+      expect(
+        p.scales[name]!.values.every((v) => v.ramp === undefined && !v.neutral),
+        name
+      ).toBe(true);
+    expect(p.scales['Trend-own']!.values.map((v) => v.color)).toEqual([
+      'red',
+      'green',
+    ]);
+    expect(
+      p.scales['status']!.values.find((v) => v.value === 'orange')!.color
+    ).toBe('orange');
+  });
+
+  it('status takes every palette colour as a value, and keeps amber', () => {
+    const p = parseComparison(`comparison V
+scale status
+criteria
+  Health
+  Load
+  Open
+
+A
+  Health: orange
+  Load: amber
+  Open: 2
+B
+  Health: purple
+  Load: "on hold"
+`);
+    expect(p.diagnostics).toEqual([]);
+    const [health, load, open] = p.options[0]!.cells;
+    expect(health!.value).toEqual({ kind: 'mark', value: 'orange' });
+    expect(load!.value).toEqual({ kind: 'mark', value: 'amber' });
+    expect(open!.value.kind).toBe('number');
+    const values = p.scales['status']!.values;
+    expect(values.find((v) => v.value === 'amber')!.color).toBe('yellow');
+    expect(values.find((v) => v.value === 'purple')!.color).toBe('purple');
+  });
+
+  it('warns on a status cell that is no colour, pointing at `tag … marks`', () => {
+    const p = parseComparison(`comparison V
+scale status
+criteria
+  Health
+
+A
+  Health: blocked
+`);
+    expect(p.diagnostics.map((d) => d.code)).toEqual([
+      'W_COMPARISON_NOT_A_STATUS',
+    ]);
+    expect(p.diagnostics[0]!.message).toContain('blocked');
+    expect(p.options[0]!.cells[0]!.value).toEqual({
+      kind: 'text',
+      text: 'blocked',
+    });
+    // Free text in any other row stays quiet.
+    expect(
+      codes(`comparison V\ncriteria\n  Ships\n\nA\n  Ships: this week`)
+    ).toEqual([]);
+  });
+
+  it('a declared scale takes every palette colour on its values', () => {
+    const p = parseComparison(`comparison V
+tag Work marks dots
+  Not started gray
+  Blocked red
+  In progress orange
+  Done green
+  Review purple
+  Shipped teal
+criteria
+  Build
+
+A
+  Build: In progress
+`);
+    expect(p.diagnostics).toEqual([]);
+    expect(p.scales['Work']!.values.map((v) => v.color)).toEqual([
+      'gray',
+      'red',
+      'orange',
+      'green',
+      'purple',
+      'teal',
+    ]);
+  });
+});

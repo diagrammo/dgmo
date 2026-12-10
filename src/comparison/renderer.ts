@@ -9,8 +9,9 @@
 // column with no label. A ranked number row (`lower-better` /
 // `higher-better`) tints each number from bad red to good green; in the
 // highlighted column the tint is a chip behind the number, so the column
-// fill stays whole. The legend sits under the table: a line per scale in
-// use, then the active cell-colour group.
+// fill stays whole. A verdict preset's marks ramp red to green, end for
+// end in a `lower-better` row. The legend sits under the table: a line per
+// scale in use, then the active cell-colour group.
 
 import * as d3Selection from 'd3-selection';
 import { resolveColor } from '../colors';
@@ -264,13 +265,17 @@ export function comparisonRampColor(t: number, palette: PaletteColors): string {
     : mix(c.green, c.yellow, (u - 0.5) * 200);
 }
 
-/** The colour a scale value's mark draws in. */
+/** The colour a scale value's mark draws in. `reversed` (a `lower-better`
+ *  row) turns the ramp end for end; a value's own colour never turns. */
 export function comparisonValueColor(
   v: ComparisonScaleValue,
-  palette: PaletteColors
+  palette: PaletteColors,
+  reversed = false
 ): string {
   if (v.color) return resolveColor(v.color, palette) ?? palette.text;
-  if (v.ramp !== undefined) return comparisonRampColor(v.ramp, palette);
+  if (v.neutral) return palette.colors.gray;
+  if (v.ramp !== undefined)
+    return comparisonRampColor(reversed ? 1 - v.ramp : v.ramp, palette);
   return palette.text;
 }
 
@@ -538,10 +543,14 @@ export function renderComparison(
           o.cells.some((x) => x.criterion === kk && x.value.kind === 'mark')
         )
     );
-    // A preset's glyphs say what they mean (a star, an arrow, a digit), so
-    // its legend line only restates them; a declared scale's words are the
-    // author's own and keep theirs (diagrammo/diagrammo#2862, #2866).
-    if (used && k >= 0 && !s.preset) usedScales.push(s);
+    // A plain preset's glyphs say what they mean (a star, an arrow, a
+    // digit), so its legend line would only restate them; a declared
+    // scale's words are the author's own and keep theirs
+    // (diagrammo/diagrammo#2862, #2866). A verdict preset's ramp colours are
+    // not in its words, so they earn a line (#2873); status words ARE colours.
+    const explains =
+      !s.preset || s.values.some((v) => v.ramp !== undefined || v.neutral);
+    if (used && k >= 0 && explains) usedScales.push(s);
   }
   const legendLines = showLegend
     ? usedScales.map((s) => layoutScaleLegend(s, tableW))
@@ -842,7 +851,11 @@ export function renderComparison(
             MARK,
             entry && !tagDot(cell)
               ? entry.color
-              : comparisonValueColor(sv, palette),
+              : comparisonValueColor(
+                  sv,
+                  palette,
+                  criteria[lay.criterion]!.direction === 'lower-better'
+                ),
             inHighlight ? mix(palette.colors.yellow, bg, HIGHLIGHT_PCT) : bg
           );
       } else if (v.kind === 'number') {

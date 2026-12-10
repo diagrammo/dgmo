@@ -379,6 +379,11 @@ function parseComparisonRaw(
       mode = { kind: 'none' };
       continue;
     }
+    if (word === 'no-auto-color' && !rest) {
+      settings['no-auto-color'] = 'on';
+      mode = { kind: 'none' };
+      continue;
+    }
     if (word === 'active-tag' && rest) {
       settings['active-tag'] = rest;
       activeTagLine = lineNumber;
@@ -411,9 +416,12 @@ function parseComparisonRaw(
   }
 
   // ── Scales: declared, then the presets a name reaches ────
+  // `no-auto-color` drops the automatic colours: a verdict preset's ramp and
+  // a `colored` ramp. A colour written on a value still draws.
+  const autoColor = settings['no-auto-color'] !== 'on';
   const scales: Record<string, ComparisonScale> = {};
   for (const d of declared) {
-    const spread = spreadScale(d.set, d.raw, d.colored);
+    const spread = spreadScale(d.set, d.raw, d.colored && autoColor);
     if (spread.overfull)
       report(COMPARISON_DX.MORE_VALUES_THAN_MARKS, d.lineNumber, {
         scale: d.name,
@@ -455,7 +463,7 @@ function parseComparisonRaw(
         d.alias?.toLowerCase() === lower
     );
     if (own) return scales[own.name];
-    const preset = presetScale(lower);
+    const preset = presetScale(lower, autoColor);
     if (preset) scales[preset.name] ??= preset;
     return preset ? scales[preset.name] : undefined;
   };
@@ -523,7 +531,7 @@ function parseComparisonRaw(
     if (parseComparisonNumber(lower)) return false;
     const pools = [
       ...declared.map((d) => scales[d.name]!),
-      ...COMPARISON_PRESET_IDS.map((id) => presetScale(id)!),
+      ...COMPARISON_PRESET_IDS.map((id) => presetScale(id, autoColor)!),
     ];
     return pools.some(
       (s) =>
@@ -549,7 +557,16 @@ function parseComparisonRaw(
       });
       return { kind: 'text', text: raw };
     }
-    return parseComparisonNumber(raw) ?? { kind: 'text', text: raw };
+    const number = parseComparisonNumber(raw);
+    if (number) return number;
+    // A status cell names a colour; any other word is a slip, or a state
+    // that wants its own scale.
+    if (rowScale.preset && rowScale.name === 'status')
+      report(COMPARISON_DX.NOT_A_STATUS, lineNumber, {
+        value: raw,
+        colors: rowScale.values.map((v) => v.value).join(', '),
+      });
+    return { kind: 'text', text: raw };
   };
 
   const names = criteria.map((c) => c.name);

@@ -6669,7 +6669,7 @@ Snowflake
 - **Options**: after the criteria block, each column-1 line is an option, its name read whole. A `highlight [colour]` line indented under one option fills its column, with no label; the colour is any palette colour word, yellow when none is given. Anything else after `highlight` warns. Only one option may be highlighted.
 - **Cells**: indented under an option, `<criterion>: <value>`. The criterion is its exact name or the first letters of one, enough to name one alone (`Handles` for `Handles 2 TB a night`). An option with no line for a criterion leaves that cell blank.
 - **Notes**: lines indented under a cell line are its note, drawn small and muted under the value. Source lines reflow; a note shows at most three lines and ends in `…` when cut.
-- **Values** are read in this order: a `"quoted"` value is text; a value of the row's scale is a mark; a value of another scale warns and is drawn as text; a value starting with a digit (after an optional sign or currency symbol) is a number, drawn as written (`$3,800`, `12%`, `1,200/mo`); anything else is text (italic).
+- **Values** are read in this order: a `"quoted"` value is text; a value of the row's scale is a mark; a value of another scale warns and is drawn as text; a value starting with a digit (after an optional sign or currency symbol) is a number, drawn as written (`$3,800`, `12%`, `1,200/mo`); anything else is text (italic). In a `status` row, a word that is no palette colour warns (`W_COMPARISON_NOT_A_STATUS`) and is drawn as text.
 
 ### 25G.3 Scales
 
@@ -6681,12 +6681,14 @@ A **scale** maps values to marks. Every row uses the chart's default scale unles
 | `halves` | circles | none, half, full                         |
 | `check`  | checks  | no, partly, yes                          |
 | `stars`  | stars   | 1/5, 2/5, 3/5, 4/5, 5/5                  |
-| `status` | dots    | red, amber, green                        |
+| `status` | dots    | red, amber, green, or any palette colour |
 | `score`  | numbers | 1, 2, 3, 4, 5                            |
 | `trend`  | arrows  | down, flat, up                           |
 | `pugh`   | signs   | worse, same, better                      |
 
 The default scale is the `scale <name>` line, else the first declared scale, else `harvey`.
+
+**Verdict presets colour, amount presets do not.** `check`, `stars`, `score`, `trend` and `pugh` state a good and a bad, so their marks draw red (worst) to green (best); the no-change middle of `trend` (`flat`) and `pugh` (`same`) is gray, and `partly` stays on the ramp (yellow). `harvey` and `halves` measure an amount and draw in the text colour. A `status` cell draws a dot in the colour it names: `red`, `amber` (yellow), `green`, or any other palette colour (`orange`, `purple`, …). A coloured preset in use gets a legend line; `status` does not, as its words are its colours. `lower-better` on a criterion turns its row's colours end for end, and `no-auto-color` turns the automatic colours off (§25G.4).
 
 Declare your own scale with a tag group that names a mark set:
 
@@ -6713,13 +6715,14 @@ Airflow
 
 - **`tag <Name> [as <alias>] marks <set> [colored]`**. The sets and their mark words, worst to best: `circles` (empty, quarter, half, three-quarter, full), `checks` (cross, tilde, check), `stars` (1–5 filled stars of five), `dots` (dot), `numbers` (1–5, the digit drawn), `arrows` (down, flat, up), `signs` (minus, same, plus).
 - **Value lines**: `Value [colour] [mark-word]`. The values spread over the set's marks in order; a value with a mark word takes that mark instead. Four values on `circles` draw empty, quarter, three-quarter, full, with a warning that the spread is uneven.
-- **Colour**: a value's own colour wins. With `colored`, or on the `dots` set, the values ramp red → yellow → green. Otherwise marks draw in the text colour.
+- **Colour**: a value's own colour wins. With `colored`, or on the `dots` set, the values ramp red → yellow → green. Otherwise marks draw in the text colour. A value's colour is any palette colour (red, orange, yellow, green, blue, purple, teal, cyan, gray, black, white). Every value with a colour shows in the scale's legend line, so `tag Work marks dots` with `Blocked red`, `In progress orange`, `Done green` is a status scale of your own.
 - A scale's first value is **not** a default: a cell with no line stays blank.
 - A declared scale named like a built-in one replaces it.
 
 ### 25G.4 Numbers and cell colours
 
-- **`lower-better` / `higher-better`** on a criterion tints each number in the row from green (best) to red (worst), when the row has two or more numbers in one unit. In the highlighted column the tint is a chip behind the number. Mixed units warn, and the row stays plain.
+- **`lower-better` / `higher-better`** on a criterion tints each number in the row from green (best) to red (worst), when the row has two or more numbers in one unit. In the highlighted column the tint is a chip behind the number. Mixed units warn, and the row stays plain. `lower-better` also turns the row's mark colours end for end: on `Support tickets  lower-better`, `up` is red and `down` green. A colour written on a value never turns.
+- **`no-auto-color`**, a bare line, draws every mark in the text colour: no verdict-preset colours and no `colored` ramp. A colour written on a value, and a `status` colour word, still draw. The `dots` set keeps its ramp, since colour is all that tells its values apart.
 - **Cell colours**: a tag group **without** `marks` tints cells. Add its values after the cell's value: `Handles: Meets, r: Low`. The first such group is active; `active-tag <Group>` picks another and `active-tag none` turns the tint off.
 
 ### 25G.5 Options
@@ -6731,6 +6734,7 @@ Airflow
 | `direction-lr`                  | Options across the top (the default)                            |
 | `active-tag <Group>` / `none`   | Which cell-colour group tints the cells                         |
 | `no-legend`                     | Hide the legend: a line per scale in use, then the cell colours |
+| `no-auto-color`                 | Marks in the text colour: no preset or `colored` ramp           |
 | `subtitle`, `footnote`, `align` | The chart frame (§1)                                            |
 | `palette`                       | Draw in a built-in palette                                      |
 
@@ -6752,6 +6756,7 @@ Not in this version: weights and totals, a baseline column, custom marks.
 | `W_COMPARISON_MORE_VALUES_THAN_MARKS` | more values than the set has marks; some share a mark                   |
 | `W_COMPARISON_UNEVEN_SPREAD`          | values that spread unevenly over the marks                              |
 | `W_COMPARISON_OTHER_SCALE_VALUE`      | a value of another scale in a row; it is drawn as text                  |
+| `W_COMPARISON_NOT_A_STATUS`           | a `status` cell that is no palette colour; it is drawn as text          |
 | `W_COMPARISON_DUPLICATE_CELL`         | the same criterion twice under one option; the last wins                |
 | `W_COMPARISON_SECOND_HIGHLIGHT`       | a second `highlight`; the first wins                                    |
 | `W_COMPARISON_HIGHLIGHT_ARG`          | `highlight` followed by a word that is not a colour                     |

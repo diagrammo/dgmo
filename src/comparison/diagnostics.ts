@@ -94,6 +94,16 @@ export const COMPARISON_DX = {
     hint: 'Use a value of the row’s scale, set the row’s scale with `scale:`, or quote the value to keep it as text.',
     example: `comparison Vendors\ncriteria\n  Speed\n\nA\n  Speed: yes`,
   },
+  NOT_A_STATUS: {
+    code: 'W_COMPARISON_NOT_A_STATUS',
+    severity: 'warning',
+    chartType: 'comparison',
+    title: 'Not a status colour',
+    message: (p) =>
+      `'${s(p.value, 'This value')}' is not a status colour; a status cell is one of ${s(p.colors, 'the palette colours')}. It is drawn as text.`,
+    hint: 'For states of your own, declare a scale: `tag Health marks dots`, then one state per line with its colour (`Blocked red`). Quote the value to keep it as text.',
+    example: `comparison Services\nscale status\ncriteria\n  Health\n\nA\n  Health: blocked`,
+  },
   UNKNOWN_CRITERION: {
     code: 'E_COMPARISON_UNKNOWN_CRITERION',
     severity: 'error',
