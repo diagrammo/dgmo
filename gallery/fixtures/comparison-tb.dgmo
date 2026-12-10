@@ -19,7 +19,8 @@ Billing
   Writes: In progress, r: Watch
     Dual-writes until the December close
   Old: Not started
-Search  highlight
+Search
+  highlight
   Schema: Done
   Reads: Done
   Writes: Done

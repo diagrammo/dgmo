@@ -20,7 +20,8 @@
 //   BigQuery
 //     Handles: Meets, r: Low
 //     Compute: $3,800
-//   Snowflake  highlight
+//   Snowflake
+//     highlight teal
 //     Handles: Meets
 //       a note, indented under the cell line
 //
@@ -139,6 +140,8 @@ interface ReadCell {
 interface ReadOption {
   name: string;
   highlight: boolean;
+  /** The colour word on its `highlight` line, if any. */
+  highlightColor?: string;
   cells: ReadCell[];
   lineNumber: number;
 }
@@ -315,6 +318,18 @@ function parseComparisonRaw(
         if (!option) continue; // under an option line that was refused
         if (cellIndent < 0) cellIndent = indent;
         const last = option.cells[option.cells.length - 1];
+        // `highlight [colour]` under the option fills its column (§1.11's
+        // data-chart form). A cell always has a colon, so none is read here.
+        const hlLine = /^highlight(?:\s+(.*))?$/.exec(trimmed);
+        if (hlLine && indent <= cellIndent) {
+          option.highlight = true;
+          const arg = hlLine[1]?.trim();
+          if (arg) {
+            if (COLOR_WORDS.has(arg)) option.highlightColor = arg;
+            else report(COMPARISON_DX.HIGHLIGHT_ARG, lineNumber, { arg });
+          }
+          continue;
+        }
         if (indent > cellIndent && last) {
           last.note.push(trimmed);
           continue;
@@ -375,14 +390,8 @@ function parseComparisonRaw(
       continue;
     }
 
-    // ── An option: `Name [highlight]` ────────────────────────
-    let name = trimmed;
-    let highlight = false;
-    const hl = /\s+highlight$/.exec(name);
-    if (hl) {
-      highlight = true;
-      name = name.slice(0, hl.index).trim();
-    }
+    // ── An option: `Name`, read whole ────────────────────────
+    const name = trimmed;
     cellIndent = -1;
     if (!criteriaSeen) {
       report(COMPARISON_DX.OPTION_BEFORE_CRITERIA, lineNumber, {
@@ -393,7 +402,7 @@ function parseComparisonRaw(
     }
     const option: ReadOption = {
       name: stripQuotes(name),
-      highlight,
+      highlight: false,
       cells: [],
       lineNumber,
     };
@@ -665,7 +674,11 @@ function parseComparisonRaw(
   result.groups = groups;
   result.criteria = criteria;
   result.options = builtOptions;
-  if (highlight !== undefined) result.highlight = highlight;
+  if (highlight !== undefined) {
+    result.highlight = highlight;
+    const color = options[highlight]!.highlightColor;
+    if (color) result.highlightColor = color;
+  }
 
   if (criteria.length === 0) fatal(COMPARISON_DX.NO_CRITERIA, 1);
   else if (builtOptions.length === 0) fatal(COMPARISON_DX.NO_OPTIONS, 1);

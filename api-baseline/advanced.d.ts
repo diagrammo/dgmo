@@ -2,11 +2,11 @@ import { D as DgmoError, C as ChartFrame, T as TagGroup, g as TagEntry } from '.
 export { b as DgmoFix, c as DgmoSeverity, h as autoTagColorCycle, f as formatDgmoError, m as makeDgmoError, r as resolveActiveTagGroup, i as resolveTagColor, j as resolveTagValue, t as tagAttrKey, k as takeFootnoteBlock } from './tag-groups-B4RSR_mP.js';
 import { P as PaletteConfig, c as PaletteColors, C as CompactViewState } from './chart-types-DbZ3hSXK.js';
 export { a as ChartTypeId, b as ChartTypeMeta, D as DecodedDiagramUrl, E as EncodeDiagramUrlOptions, e as EncodeDiagramUrlResult, d as chartTypes, f as decodeDiagramUrl, h as decodeViewState, i as encodeDiagramUrl, j as encodeViewState, k as getAvailablePalettes, g as getPalette, l as isValidHex, m as registerPalette } from './chart-types-DbZ3hSXK.js';
-import { d as RenderForExportOptions, b as MapData, P as ParsedMap, e as ResolvedMap, f as MapNote, g as MapLayoutLegend, h as GeoExtent } from './export-context-DT4AvVZQ.js';
+import { d as RenderForExportOptions, b as MapData, P as ParsedMap, e as ResolvedMap, f as MapNote, g as MapLayoutLegend, h as GeoExtent } from './export-context-B5esY2k8.js';
 import { MapDataSource } from './block.js';
-export { A as AirportData, B as BoundaryTopology, G as Gazetteer, a as GazetteerEntry, i as MapDirectives, j as MapEdge, k as MapPoi, l as MapRegion, m as MapRoute, n as PoiPos, o as ProjectionFamily, R as RegionName, c as RegionNames, p as ResolvedEdge, q as ResolvedPoi, r as ResolvedRegion, s as ResolvedRoute } from './export-context-DT4AvVZQ.js';
+export { A as AirportData, B as BoundaryTopology, G as Gazetteer, a as GazetteerEntry, i as MapDirectives, j as MapEdge, k as MapPoi, l as MapRegion, m as MapRoute, n as PoiPos, o as ProjectionFamily, R as RegionName, c as RegionNames, p as ResolvedEdge, q as ResolvedPoi, r as ResolvedRegion, s as ResolvedRoute } from './export-context-B5esY2k8.js';
 import { InkPoint } from './index.js';
-export { C as CHART_TYPE_DESCRIPTIONS, M as MapCompletionOptions, d as MapLocationMatch, e as MapPlaceCompletion, f as MapRegionCompletion, R as RenderCategory, T as Theme, l as chartTypeParsers, g as completeMapPlaces, h as completeMapRegions, m as getAllChartTypes, n as getRenderCategory, o as isExtendedChartType, q as knownChartTypeIds, p as palettes, k as parseDgmo, s as searchMapLocations, t as themes, k as validate } from './themes-BN9518pX.js';
+export { C as CHART_TYPE_DESCRIPTIONS, M as MapCompletionOptions, d as MapLocationMatch, e as MapPlaceCompletion, f as MapRegionCompletion, R as RenderCategory, T as Theme, l as chartTypeParsers, g as completeMapPlaces, h as completeMapRegions, m as getAllChartTypes, n as getRenderCategory, o as isExtendedChartType, q as knownChartTypeIds, p as palettes, k as parseDgmo, s as searchMapLocations, t as themes, k as validate } from './themes-C0VfpaVJ.js';
 import { E as EmphasisDirective, P as ParsedOrg, F as FillMode, R as RaciMarker, a as ParsedRaci, b as RaciVariant, c as RaciTask } from './chart-meta-CUPHJPts.js';
 export { A as ALL_CHART_TYPES, I as ImportSource, O as OrgNode, d as RaciPhase, e as RaciRoleAssignment, f as ReadFileFn, g as ResolveImportsResult, h as contrastText, i as findOrgNodeIdByName, j as getSeriesColors, k as hexToHSL, l as hexToHSLString, m as hslToHex, n as mix, p as parseDgmoChartType, o as parseFirstLine, q as parseOrg, r as parseRaci, s as resolveOrgImports, t as shade, u as shapeFill, v as tint } from './chart-meta-CUPHJPts.js';
 import { Selection } from 'd3-selection';
@@ -7431,6 +7431,8 @@ interface ParsedComparison {
     readonly options: readonly ComparisonOption[];
     /** Index of the `highlight` option. */
     readonly highlight?: number;
+    /** The colour word on that option's `highlight` line, if any. */
+    readonly highlightColor?: string;
     /** Header options as read (`no-legend`, `active-tag`, `no-title`). */
     readonly settings: Readonly<Record<string, string>>;
     readonly diagnostics: readonly DgmoError[];

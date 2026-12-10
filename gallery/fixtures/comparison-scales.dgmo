@@ -32,7 +32,8 @@ Airflow
   On-call: Fair, r: Medium
   Cost: $1,900
   Release: green
-Temporal  highlight
+Temporal
+  highlight
   Retries: Meets
   Cron: Partly
     Cron through a schedule API; events are native
