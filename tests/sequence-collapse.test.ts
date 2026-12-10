@@ -837,6 +837,26 @@ describe('renderForExport applies sequence share-link viewState', () => {
     expect(collapsed).not.toContain('class="message-arrow"');
   });
 
+  it('a collapsed section hides a self-call on a collapsed group (#2911)', async () => {
+    const src = [
+      'sequence Repro',
+      '',
+      '[Edge] collapsed: true',
+      '  EdgeA',
+      '  EdgeB',
+      '',
+      '== Phase == collapsed: true',
+      'User -> EdgeA',
+      'EdgeA -> EdgeB',
+      'EdgeB -> User',
+    ].join('\n');
+    const out = await renderForExport(src, 'light', palette, undefined, {
+      exportMode: true,
+    });
+    expect(out).not.toContain('self-call');
+    expect(out).not.toContain('class="activation"');
+  });
+
   it('ignores malformed viewState.cg entries without throwing', async () => {
     const out = await renderForExport(
       diagram,
@@ -1383,7 +1403,7 @@ describe('a one-member group cannot collapse', () => {
     '  [NEC] collapsed: true',
     '    ACP',
     '  ProVenue',
-    '[Edge]',
+    '[Edge] collapsed: true',
     '  [Inner]',
     '    Camera',
     '    ZMQ',

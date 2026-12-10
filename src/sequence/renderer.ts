@@ -371,6 +371,22 @@ export function groupMessagesBySection(
     // Messages before the first section are ungrouped — skip
   }
 
+  // A message the collapse projection dropped from `elements` (an unlabeled
+  // message between two members of one collapsed group) is still drawn from
+  // `messages`, as a self-call on the group. Claim it by source line for the
+  // top-level section that precedes it, or a collapsed section leaks it.
+  const claimed = new Set<number>();
+  for (const g of groups) for (const i of g.messageIndices) claimed.add(i);
+  messages.forEach((m, i) => {
+    if (claimed.has(i)) return;
+    let owner: SectionMessageGroup | undefined;
+    for (const g of groups) {
+      if (g.section.lineNumber < m.lineNumber) owner = g;
+    }
+    owner?.messageIndices.push(i);
+  });
+  for (const g of groups) g.messageIndices.sort((a, b) => a - b);
+
   return groups;
 }
 
@@ -1589,29 +1605,40 @@ function layoutSequencePass(
   // then remapped to laid-out indices for Y positioning.
   const activations = activationsOff
     ? []
-    : computeActivations(allRenderSteps).map((a) => {
-        const closingStep = allRenderSteps[a.endStep];
-        const openingStep = allRenderSteps[a.startStep];
-        return {
-          ...a,
-          startStep: clampStep(allToFiltered[a.startStep] ?? 0),
-          endStep: clampStep(allToFiltered[a.endStep] ?? 0),
-          // True when the return that closes this bar was dropped from the
-          // layout, so `endStep` is not the bar's own event but whatever
-          // happens next. The bar has to stop short of it — see the render.
-          implicitEnd: closingStep !== undefined && !stepSurvives(closingStep),
-          // True when nothing laid out follows the dropped return, so
-          // `endStep` clamps back onto the last step and the bar ends where
-          // a next step WOULD sit instead (#1436); a last unreturned call's
-          // bar used to draw 0 tall. Only for a bar whose own call is laid
-          // out: one opened inside a collapsed section clamps onto a step
-          // that is not its own, and stays the 0-tall bar it always was.
-          endsAfterLast:
-            openingStep !== undefined &&
-            (stepSurvives(openingStep) || !!openingStep.resume) &&
-            (allToFiltered[a.endStep] ?? 0) >= renderSteps.length,
-        };
-      });
+    : computeActivations(allRenderSteps)
+        // A bar opened AND closed inside a collapsed section has nothing on
+        // screen to stand beside: drop it, or it leaks under the band (#2911).
+        .filter((a) => {
+          const open = allRenderSteps[a.startStep];
+          const close = allRenderSteps[a.endStep];
+          const hidden = (s: RenderStep | undefined): boolean =>
+            s === undefined || hiddenMsgIndices.has(s.messageIndex);
+          return !(hidden(open) && hidden(close));
+        })
+        .map((a) => {
+          const closingStep = allRenderSteps[a.endStep];
+          const openingStep = allRenderSteps[a.startStep];
+          return {
+            ...a,
+            startStep: clampStep(allToFiltered[a.startStep] ?? 0),
+            endStep: clampStep(allToFiltered[a.endStep] ?? 0),
+            // True when the return that closes this bar was dropped from the
+            // layout, so `endStep` is not the bar's own event but whatever
+            // happens next. The bar has to stop short of it — see the render.
+            implicitEnd:
+              closingStep !== undefined && !stepSurvives(closingStep),
+            // True when nothing laid out follows the dropped return, so
+            // `endStep` clamps back onto the last step and the bar ends where
+            // a next step WOULD sit instead (#1436); a last unreturned call's
+            // bar used to draw 0 tall. Only for a bar whose own call is laid
+            // out: one opened inside a collapsed section clamps onto a step
+            // that is not its own, and stays the 0-tall bar it always was.
+            endsAfterLast:
+              openingStep !== undefined &&
+              (stepSurvives(openingStep) || !!openingStep.resume) &&
+              (allToFiltered[a.endStep] ?? 0) >= renderSteps.length,
+          };
+        });
   // Vertical spacing is NOT compressed by ScaleContext — the container scrolls
   // vertically, so keeping full spacing preserves message readability at all scales.
   const stepSpacing = 35;
