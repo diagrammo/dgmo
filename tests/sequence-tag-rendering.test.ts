@@ -3,6 +3,10 @@ import { JSDOM } from 'jsdom';
 import { parseSequenceDgmo } from '../src/sequence/parser';
 import { renderSequenceDiagram } from '../src/sequence/renderer';
 import type { SequenceRenderOptions } from '../src/sequence/renderer';
+import {
+  collapsedMemberDots,
+  COLLAPSED_DOT_CAP,
+} from '../src/sequence/renderer';
 import { getPalette } from '../src/palettes';
 import { resolveColor } from '../src/colors';
 
@@ -428,5 +432,67 @@ describe('Quoted multi-word tag group name (display label + DOM-safe slug key)',
   it('shows the original spaced name as the legend label', () => {
     const svg = renderToSvg(diagram);
     expect(svg!.textContent).toContain('Trust Zone');
+  });
+});
+
+// A collapsed group carries a dot per member in its tag colour, so a legend
+// hover can show a match the box hides (#2906).
+describe('collapsed group member dots', () => {
+  const grouped = [
+    'sequence',
+    '',
+    'tag Team',
+    '  Identity orange',
+    '  Web green',
+    '',
+    'User is a actor',
+    '[MLB] collapsed: true',
+    '  Login is a service | team: Identity',
+    '  Tickets is a service | team: Web',
+    '  Seats is a service',
+    'User -go-> Login',
+  ].join('\n');
+
+  it('draws one dot per member, tagged dots carrying the tag', () => {
+    const svg = renderToSvg(grouped, { activeTagGroup: 'team' });
+    const dots = svg!.querySelectorAll('.collapsed-member-dot');
+    expect(dots.length).toBe(3);
+    const login = svg!.querySelector(
+      '.collapsed-member-dot[data-member-id="Login"]'
+    );
+    expect(login?.getAttribute('data-tag-team')).toBe('identity');
+    expect(login?.getAttribute('fill')).toBe(resolveColor('orange', palette));
+    // Seats has no tag of its own, so it takes the group's default (Identity).
+    const tickets = svg!.querySelector(
+      '.collapsed-member-dot[data-member-id="Tickets"]'
+    );
+    expect(tickets?.getAttribute('data-tag-team')).toBe('web');
+    // The dots sit inside the box that the legend hover rings.
+    expect(
+      login?.closest('.participant')?.querySelector('.collapsed-group-box')
+    ).not.toBeNull();
+  });
+
+  it('draws no dots without an active tag group', () => {
+    const svg = renderToSvg(grouped, { activeTagGroup: null });
+    expect(svg!.querySelectorAll('.collapsed-member-dot').length).toBe(0);
+  });
+
+  it('folds to one dot per tag, with a count, past the cap', () => {
+    const ids = Array.from(
+      { length: COLLAPSED_DOT_CAP + 2 },
+      (_, i) => `P${i}`
+    );
+    const tag = (id: string): string | undefined =>
+      id === 'P0' ? undefined : Number(id.slice(1)) % 2 ? 'Identity' : 'Web';
+    const dots = collapsedMemberDots(ids, tag);
+    expect(dots).toEqual([
+      { value: 'Identity', count: 5 },
+      { value: 'Web', count: 4 },
+      { value: undefined, count: 1 },
+    ]);
+    expect(
+      collapsedMemberDots(ids.slice(0, COLLAPSED_DOT_CAP), tag)
+    ).toHaveLength(COLLAPSED_DOT_CAP);
   });
 });

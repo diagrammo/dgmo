@@ -1122,6 +1122,53 @@ interface GroupFrame {
   labelY: number;
 }
 
+/** A member dot's radius inside a collapsed group box (#2906). */
+const COLLAPSED_DOT_RADIUS = 3;
+/**
+ * Past this many members a collapsed group draws one dot per tag value with a
+ * count, not one per member: the row's width then follows the tag count (#2906).
+ */
+export const COLLAPSED_DOT_CAP = 8;
+
+interface CollapsedMemberDot {
+  /** The member's value in the active tag group; undefined when untagged. */
+  value: string | undefined;
+  /** The member's participant id, when the dot stands for one member. */
+  id?: string;
+  /** How many members share the value, when the row folds to one per tag. */
+  count?: number;
+}
+
+/**
+ * The dots a collapsed group draws for its members: one per member up to
+ * `COLLAPSED_DOT_CAP`, past it one per tag value in first-seen order, with
+ * untagged members last.
+ */
+export function collapsedMemberDots(
+  memberIds: readonly string[],
+  tagOf: (id: string) => string | undefined
+): CollapsedMemberDot[] {
+  if (memberIds.length <= COLLAPSED_DOT_CAP) {
+    return memberIds.map((id) => ({ value: tagOf(id), id }));
+  }
+  const counts = new Map<string, { value: string; count: number }>();
+  let untagged = 0;
+  for (const id of memberIds) {
+    const value = tagOf(id);
+    if (!value) {
+      untagged++;
+      continue;
+    }
+    const key = value.toLowerCase();
+    const hit = counts.get(key);
+    if (hit) hit.count++;
+    else counts.set(key, { value, count: 1 });
+  }
+  const dots: CollapsedMemberDot[] = [...counts.values()];
+  if (untagged > 0) dots.push({ value: undefined, count: untagged });
+  return dots;
+}
+
 /** A collapsed group, drawn as one box standing in its participant column. */
 interface CollapsedGroupBox {
   /** The group's name — its label. Keyed by collapsedGroupId, which may differ. */
@@ -4010,6 +4057,7 @@ export function renderSequenceDiagram(
       // Local coords — y=0 is the participant's own box top.
       participantG
         .append('rect')
+        .attr('class', 'collapsed-group-box')
         .attr('x', -boxW / 2)
         .attr('y', -padTop)
         .attr('width', boxW)
@@ -4019,10 +4067,19 @@ export function renderSequenceDiagram(
         .attr('stroke', boxStroke)
         .attr('stroke-width', NODE_STROKE_WIDTH);
 
+      // With a tag group active, the members ride inside the box as dots in
+      // their tag colours, so a legend hover can show a hidden match (#2906).
+      const memberDots = tagKey
+        ? collapsedMemberDots(meta.participantIds, (id) =>
+            tagMap?.participants.get(id)
+          )
+        : [];
+      const dotLift = memberDots.length > 0 ? ctx.aesthetic(6) : 0;
+
       participantG
         .append('text')
         .attr('x', 0)
-        .attr('y', nameY)
+        .attr('y', nameY - dotLift)
         .attr('text-anchor', 'middle')
         .attr('dominant-baseline', 'central')
         // The participant label's own type and colour: a collapsed group is a
@@ -4039,6 +4096,60 @@ export function renderSequenceDiagram(
         // participant <g> would change what lights up.
         .attr('class', 'collapsed-group-label')
         .text(truncateText(participant.label, sLabelFontSize, sLabelTextWidth));
+
+      if (memberDots.length > 0 && tagKey) {
+        const r = ctx.aesthetic(COLLAPSED_DOT_RADIUS);
+        const countSize = ctx.aesthetic(9);
+        const dotY = nameY + ctx.aesthetic(9);
+        // Each slot is a dot, plus its count when the row folds to one dot per
+        // tag. Measured, so the row centres under the name.
+        const slots = memberDots.map((d) => {
+          const countW =
+            d.count === undefined
+              ? 0
+              : ctx.aesthetic(2) + measureText(String(d.count), countSize);
+          return { ...d, w: r * 2 + countW };
+        });
+        const gap = ctx.aesthetic(memberDots[0]!.count === undefined ? 4 : 7);
+        const rowW =
+          slots.reduce((sum, d) => sum + d.w, 0) + gap * (slots.length - 1);
+        const untaggedFill = mix(
+          palette.textMuted,
+          themeBaseBg(palette, isDark),
+          50
+        );
+        const dotsG = participantG
+          .append('g')
+          .attr('class', 'collapsed-member-dots');
+        let x = -rowW / 2;
+        for (const d of slots) {
+          const color = getTagColor(d.value) ?? untaggedFill;
+          const dot = dotsG
+            .append('circle')
+            .attr('class', 'collapsed-member-dot')
+            .attr('cx', x + r)
+            .attr('cy', dotY)
+            .attr('r', r)
+            .attr('fill', pGround ? pGround.groundStroke : color)
+            .attr('data-color', color);
+          if (d.value) {
+            dot.attr(`data-tag-${tagKey}`, d.value.toLowerCase());
+          }
+          if (d.id) dot.attr('data-member-id', d.id);
+          if (d.count !== undefined) {
+            dotsG
+              .append('text')
+              .attr('class', 'collapsed-member-count')
+              .attr('x', x + r * 2 + ctx.aesthetic(2))
+              .attr('y', dotY)
+              .attr('dominant-baseline', 'central')
+              .attr('font-size', countSize)
+              .attr('fill', pGround ? pGround.groundText : palette.textMuted)
+              .text(String(d.count));
+          }
+          x += d.w + gap;
+        }
+      }
 
       renderCollapseBar(participantG, {
         x: -boxW / 2,
