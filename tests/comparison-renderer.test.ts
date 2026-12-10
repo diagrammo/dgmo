@@ -254,6 +254,47 @@ C
     );
   });
 
+  it('pairs the scale legend with the cells on hover, both ways (#2905)', () => {
+    const svg = draw(`comparison Service health
+scale status
+tag Work as w marks dots
+  Not started gray
+  Blocked red
+  Done green
+
+criteria
+  Error rate
+  Migration  scale: Work
+
+Web
+  Error rate: green
+  Migration: Done
+
+API
+  Error rate: orange
+  Migration: Blocked
+`).querySelector('svg')!;
+    const items = svg.querySelectorAll('.comparison-legend-item');
+    expect([...items].map((i) => i.getAttribute('data-scale-value'))).toEqual([
+      'Work:Not started',
+      'Work:Blocked',
+      'Work:Done',
+    ]);
+    expect(svg.querySelectorAll('.comparison-legend-hit')).toHaveLength(3);
+    const done = svg.querySelectorAll(
+      '.comparison-cell[data-scale-value="Work:Done"]'
+    );
+    expect(done).toHaveLength(1);
+    const css = hoverCssFor(svg.outerHTML, 'comparison');
+    const sv = '[data-scale-value="Work:Done"]';
+    expect(css).toContain(
+      `svg:has(.comparison-legend-item${sv}:hover) :is(.comparison-cell:not(${sv}),.comparison-legend-item:not(${sv}))`
+    );
+    expect(css).toContain(
+      `svg:has(.comparison-cell${sv}:hover):has(.comparison-legend-item${sv}) .comparison-legend-item:not(${sv})`
+    );
+  });
+
   describe('automatic colour (#2872, #2873, #2874)', () => {
     const c = palette.colors;
     /** Every stroke or fill a cell's mark draws with. */

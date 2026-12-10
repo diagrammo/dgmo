@@ -841,6 +841,8 @@ export function renderComparison(
       if (v.kind === 'mark') {
         const scale = scales[criteria[lay.criterion]!.scale]!;
         const sv = scale.values.find((s) => s.value === v.value);
+        // Pairs the cell with its scale legend entry on hover (#2905).
+        if (sv) cg.attr('data-scale-value', scaleValueKey(scale, sv));
         if (sv)
           drawComparisonMark(
             cg,
@@ -977,8 +979,21 @@ export function renderComparison(
           } else {
             const sv = item.value!;
             const mw = markWidth(line.scale.set, LEGEND_MARK);
+            // Each entry is a hover target that lights the cells showing its
+            // value (#2905); the clear rect spans the glyph and the words.
+            const ig = lg
+              .append('g')
+              .attr('class', 'comparison-legend-item')
+              .attr('data-scale-value', scaleValueKey(line.scale, sv));
+            ig.append('rect')
+              .attr('class', 'comparison-legend-hit')
+              .attr('x', ix)
+              .attr('y', rowY - LEGEND_LINE_H / 2)
+              .attr('width', mw + 5 + measureText(item.text, LEGEND_FONT))
+              .attr('height', LEGEND_LINE_H)
+              .attr('fill', 'transparent');
             drawComparisonMark(
-              lg,
+              ig,
               line.scale.set,
               sv.mark,
               ix + mw / 2,
@@ -987,7 +1002,7 @@ export function renderComparison(
               comparisonValueColor(sv, palette),
               bg
             );
-            lg.append('text')
+            ig.append('text')
               .attr('class', 'comparison-legend-value')
               .attr('x', ix + mw + 5)
               .attr('y', rowY)
@@ -1028,6 +1043,14 @@ interface LegendItem {
   text: string;
   value?: ComparisonScaleValue;
   x: number;
+}
+
+/** The key a cell and its scale legend entry share, for hover pairing. */
+function scaleValueKey(
+  scale: ComparisonScale,
+  sv: ComparisonScaleValue
+): string {
+  return `${scale.name}:${sv.value}`;
 }
 
 /** One scale's legend line, wrapped to `maxW`. */
