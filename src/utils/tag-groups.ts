@@ -503,7 +503,7 @@ const TYPING_CONTINUATION_RE = /^[\p{L}\p{N} _-]*$/u;
 /**
  * `Exists(green)` — a value with a recognized colour name in brackets. The
  * `(?<!\s)` stops the lazy value at a whitespace run's start; without it the
- * `\s*` rescans the run at every step, which is quadratic (#2878).
+ * `\s*` scans the run again at every step, which is quadratic (#2878).
  */
 const BRACKETED_COLOR_RE = /^(.+?)(?<!\s)\s*\(\s*([A-Za-z]+)\s*\)$/;
 
