@@ -484,23 +484,25 @@ describe('seed search stops once a base config is already perfect (#981)', () =>
 });
 
 // Sifting (#1135): a local pass after the search. This graph is one the seed
-// search leaves at 3 badness and sifting a box or a line's bend takes lower.
+// search leaves at 5 badness and sifting a box or a line's bend takes to 3
+// (dagre 3.1.4). The graph before it was left at 2 by the search on 3.1.4,
+// with no single move lower, so it no longer reached the pass (#2871).
 const SIFTABLE = [
   'boxes-and-lines',
-  'A -> E',
-  'E -> H',
-  'D -> G',
-  'B -> C',
-  'D -> H',
-  'C -> F',
-  'G -> I',
-  'E -> F',
-  'A -> H',
-  'C -> E',
-  'A -> G',
-  'B -> D',
+  'C -> H',
   'D -> I',
+  'B -> F',
+  'A -> D',
+  'E -> I',
+  'A -> E',
+  'H -> I',
+  'C -> F',
+  'D -> H',
+  'A -> I',
   'C -> D',
+  'G -> H',
+  'E -> F',
+  'A -> G',
 ].join('\n');
 
 /** The search's own total: true crossings + overlap runs + pierces + group overlaps. */

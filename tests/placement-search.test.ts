@@ -94,8 +94,10 @@ describe('searchPlacement — when the seed-shuffles stop (#1281)', () => {
     expect(calls).toEqual(['network-simplex']);
   });
 
-  it('stops after two seed-shuffles in a row that do not lower badness', () => {
+  it('stops after four seed-shuffles in a row that do not lower badness', () => {
     // A crossing no candidate removes: before #1281 all 6 seeds ran (9 layouts).
+    // Two until dagre 3.1.4, whose class and ER gallery fixtures reach zero
+    // crossings only at the fourth seed, after three that lose (#2871).
     const { place, calls } = fakePlace(() => CROSSED);
     const { g } = searchPlacement('TB', place, (p) => p);
     expect(g).toBe(CROSSED);
@@ -105,6 +107,8 @@ describe('searchPlacement — when the seed-shuffles stop (#1281)', () => {
       'longest-path',
       'seed0',
       'seed1',
+      'seed2',
+      'seed3',
     ]);
   });
 

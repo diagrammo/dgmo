@@ -192,8 +192,10 @@ export function layoutClassDiagram(
   }
 
   // One dagre placement. `shuffle` (a seeded search candidate, #1240) varies
-  // the insertion order of nodes and edges, which is what dagre's within-rank
-  // ordering starts from.
+  // the insertion order of the edges, which is what dagre's within-rank
+  // ordering starts from. Classes keep their source order: dagre breaks a
+  // cycle in node order, so a shuffled class list mostly turns an edge
+  // backward, and the search refuses that candidate (#2871).
   const place = (ranker: string, shuffle?: Shuffle): DagreGraph => {
     const ord = shuffle ?? sourceOrder;
     const g = newDagreGraph();
@@ -205,7 +207,7 @@ export function layoutClassDiagram(
       edgesep: 20,
     });
     g.setDefaultEdgeLabel(() => ({}));
-    for (const node of ord(parsed.classes)) {
+    for (const node of parsed.classes) {
       const dims = dimMap.get(node.id)!;
       g.setNode(node.id, {
         label: node.name,

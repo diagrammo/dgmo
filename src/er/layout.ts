@@ -245,8 +245,12 @@ function layoutComponent(
   }
 
   // One dagre placement. `shuffle` (a seeded search candidate, #1240) varies
-  // the insertion order of tables and relationships, which is what dagre's
-  // within-rank ordering starts from.
+  // the insertion order of the relationships, which is what dagre's
+  // within-rank ordering starts from. Tables keep their source order: dagre
+  // breaks a cycle in node order, so a shuffled table list mostly turns a
+  // relationship backward, and the search refuses that candidate. On dagre
+  // 3.1.4 all 9 of the gallery fixture's first seeds were refused that way,
+  // 6 of them with no crossing (#2871).
   const place = (
     ranker: NonNullable<GraphLabel['ranker']>,
     shuffle?: Shuffle
@@ -261,7 +265,7 @@ function layoutComponent(
       edgesep: 20,
     });
     g.setDefaultEdgeLabel(() => ({}));
-    for (const table of ord(tables)) {
+    for (const table of tables) {
       const dims = dimMap.get(table.id)!;
       g.setNode(table.id, { width: dims.width, height: dims.height });
     }

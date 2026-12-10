@@ -116,10 +116,13 @@ const SEARCH_SEEDS = 6;
 // Seed-shuffles stop after this many in a row that do not lower badness
 // (#1281). A diagram that cannot reach zero crossings otherwise pays for every
 // seed: the state example's winner is the second ranker, and its six seeds
-// all lost, so 9 dagre layouts cost ~245 ms per edit. On the flowchart, state,
-// class and ER gallery and example fixtures, every winning seed came first or
-// straight after one losing seed. The rankers always run.
-const SEED_PATIENCE = 2;
+// all lost, so 9 dagre layouts cost ~245 ms per edit. Under dagre 3.1.1 every
+// winning seed on the flowchart, state, class and ER gallery and example
+// fixtures came first or straight after one losing seed. Under 3.1.4 (which
+// also sorts the last rank) the class and ER gallery fixtures reach zero
+// crossings only at the fourth seed, after three that lose (#2871). The
+// rankers always run.
+const SEED_PATIENCE = 4;
 // Above this many nodes plus edges the plain placement is drawn as is, with no
 // search and no scoring (#1890). Every candidate is scored by an all-pairs
 // crossing count, so the search grew with about the square of the diagram:
