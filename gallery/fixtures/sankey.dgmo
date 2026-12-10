@@ -1,6 +1,6 @@
 sankey Website Traffic Flow
 
-// Source channels — colored by type
+// Source channels
 Organic Search green
   Landing Page 450
 Paid Ads orange
@@ -12,7 +12,7 @@ Email purple
 Direct teal
   Landing Page 90
 
-// Engagement & Conversion
+// Engage, convert
 Landing Page
   Sign Up 340
   Browse Products 520

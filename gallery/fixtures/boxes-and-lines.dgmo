@@ -35,7 +35,7 @@ OrderService t: Backend, heat: 290
   -writes-> OrderDB
   -publishes-> OrderQueue
 
-// --- Data Stores ---
+// Data stores
 UserDB t: Platform
 ProductDB t: Platform
 OrderDB t: Platform
@@ -65,7 +65,7 @@ Admin t: Backend
     ProductDB
     OrderDB
 
-// --- Cross-links (flat form — nodes already declared above) ---
+// Cross-links
 OrderService -charges-> PaymentGateway
 OrderQueue -> PaymentGateway
 SessionCache <-syncs-> ProductCache p: Medium

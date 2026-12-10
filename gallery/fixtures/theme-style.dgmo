@@ -4,7 +4,7 @@ flowchart Decision Flow
   -yes-> [Process Data] -> (Done)
   -no-> [Show Error] -> /Get Input/
 
-// A brand theme: square corners and hairline strokes (#1836).
+// Brand theme
 palette Press
   radius 0
   stroke-weight 1

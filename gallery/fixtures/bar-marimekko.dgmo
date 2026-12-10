@@ -10,7 +10,7 @@ stack
   GCP   green
   Other gray
 
-// region  width  AWS Azure GCP Other
+// name width values
 US     42%  38 30 18 14
 EU     28%  30 36 16 18
 APAC   22%  28 24 20 28

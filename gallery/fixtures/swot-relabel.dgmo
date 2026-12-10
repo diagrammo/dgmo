@@ -3,7 +3,7 @@ no-axes
 x-axis Atouts, Risques
 y-axis Interne, Externe
 
-// The source order is deliberately T O W S; the panels stay S W / O T.
+// Source: T O W S
 threats Menaces
   Blocus de la marine royale, qui ferme le port principal pendant toute la saison des alizés
 opportunities Opportunités teal
