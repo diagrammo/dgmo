@@ -6,6 +6,7 @@ import { peelQuotedName, stripQuotes, tokenizeQuoteAware } from './parsing';
 import {
   CATEGORICAL_COLOR_ORDER,
   RECOGNIZED_COLOR_NAMES,
+  isRecognizedColorName,
   resolveColor,
 } from '../colors';
 import { suggest } from '../diagnostics';
@@ -496,6 +497,35 @@ export function resolveTagColor(
 
 // ── Tag Validation ────────────────────────────────────────
 
+/** What may follow a half-typed tag value: more of the same word or words. */
+const TYPING_CONTINUATION_RE = /^[\p{L}\p{N} _-]*$/u;
+
+/** `Exists(green)` — a value with a recognized colour name in brackets. */
+const BRACKETED_COLOR_RE = /^(.+?)\s*\(\s*([A-Za-z]+)\s*\)$/;
+
+/**
+ * Warn on a tag entry written `Value(colour)`. DGMO puts the colour after
+ * the value as a bare token (`Exists green`); the bracketed form is parsed
+ * as one value with an auto colour, so every node tagged `Exists` matches
+ * nothing and the chart draws uncoloured (#2894).
+ */
+function warnBracketedTagColors(
+  tagGroups: ReadonlyArray<TagGroup>,
+  pushWarning: (lineNumber: number, message: string) => void
+): void {
+  for (const g of tagGroups) {
+    for (const e of g.entries) {
+      const m = BRACKETED_COLOR_RE.exec(e.value);
+      if (!m || !isRecognizedColorName(m[2]!)) continue;
+      pushWarning(
+        e.lineNumber,
+        `Tag value '${e.value}' puts its colour in brackets — ` +
+          `write '${m[1]} ${m[2]!.toLowerCase()}', with the colour after a space`
+      );
+    }
+  }
+}
+
 /**
  * Validate tag metadata values on a collection of entities against declared
  * tag groups. Emits warnings (via `pushWarning`) for unknown values with
@@ -517,6 +547,8 @@ export function validateTagValues(
 ): void {
   if (tagGroups.length === 0) return;
 
+  warnBracketedTagColors(tagGroups, pushWarning);
+
   const groupMap = new Map<string, TagGroup>();
   for (const g of tagGroups) groupMap.set(tagAttrKey(g.name), g);
 
@@ -530,10 +562,17 @@ export function validateTagValues(
       if (!match) {
         // Suppress warning if the value is a prefix of any valid entry —
         // the user is likely still typing (live parse during editing).
+        // Only a WORD still being typed earns the excuse: the rest of the
+        // declared value must be word characters, so `Exists` is not excused
+        // against `Exists(green)` (#2894).
         const valueLower = value.toLowerCase();
-        const isPrefix = group.entries.some((e) =>
-          e.value.toLowerCase().startsWith(valueLower)
-        );
+        const isPrefix = group.entries.some((e) => {
+          const declared = e.value.toLowerCase();
+          return (
+            declared.startsWith(valueLower) &&
+            TYPING_CONTINUATION_RE.test(declared.slice(valueLower.length))
+          );
+        });
         if (!isPrefix) {
           const defined = group.entries.map((e) => e.value);
           let msg =
