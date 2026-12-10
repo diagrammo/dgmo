@@ -57,6 +57,12 @@ updates:
       # bundler and typescript-eslint both load (diagrammo/diagrammo#2761).
       - dependency-name: 'typescript'
         versions: ['>=7.0.0']
+      # dagre 3.1.2-3.1.4 change parallel-edge ordering and in-group edge
+      # routing; our layout search was tuned to 3.1.1, and on 3.1.4 lines cross
+      # labels and classes/ER gain crossings (11 layout tests fail). Held at
+      # 3.1.1 until the search is re-tuned (diagrammo/diagrammo#2871).
+      - dependency-name: '@dagrejs/dagre'
+        versions: ['>=3.1.2']
     groups:
       npm-minor-patch:
         applies-to: version-updates
