@@ -1851,6 +1851,46 @@ function layoutSequencePass(
     return lines.length * sNoteLineH + sNotePadV * 2;
   };
   let trailingNoteSpace = 0; // extra space for notes at the end with no following message
+  /** A note's height as drawn: a folded note shows its first line only. */
+  const shownNoteHeight = (note: SequenceNote): number =>
+    computeNoteHeight(
+      shownNoteText(note),
+      noteTextWidth(
+        noteEffectiveMaxW(
+          note.participantId,
+          effectiveNotePosition(note),
+          isNoteAfterSelfCall(note)
+        )
+      )
+    );
+  // A note with no call above it — one at the top of the file, or before the
+  // first participant was named (#2976) — has no step to hang below. These
+  // stack under the participant row, in source order, and the first call
+  // sits below them; they were dropped from the drawing before.
+  const isLeadingNote = (note: SequenceNote): boolean =>
+    closestPrecedingMsgIndex(note) < 0;
+  /** Each leading note's top, below the top of the leading stack. */
+  const leadingNoteRel = new Map<SequenceNote, number>();
+  /** The leading stack's height, or 0 with no leading note. */
+  let leadingNotesHeight = 0;
+  {
+    let y = 0;
+    const walkLeading = (els: readonly SequenceElement[]): void => {
+      for (const el of els) {
+        if (isSequenceNote(el)) {
+          if (!isLeadingNote(el) || isNoteHiddenByCollapse(el)) continue;
+          leadingNoteRel.set(el, y);
+          leadingNotesHeight = y + shownNoteHeight(el);
+          y = leadingNotesHeight + NOTE_OFFSET_BELOW;
+        } else if (isSequenceBlock(el)) {
+          walkLeading(el.children);
+          for (const b of el.elseIfBranches ?? []) walkLeading(b.children);
+          walkLeading(el.elseChildren);
+        }
+      }
+    };
+    if (elements && elements.length > 0) walkLeading(elements);
+  }
   const extraBeforeSection = new Map<number, number>(); // section lineNumber → room for notes above it
   /**
    * Room a note needs below it, still to be reserved, and how many block
@@ -1923,7 +1963,9 @@ function layoutSequencePass(
         // collapsed above piled up there: 668px between the `After purchase`
         // divider and its first message, against 56px expanded (#899).
         // Consecutive notes follow the same message, so the run hides together.
-        if (isNoteHiddenByCollapse(el)) {
+        // A note with no call above it is laid out above the first call
+        // (`leadingNotesBottom`), so the room below a call is not its own.
+        if (isNoteHiddenByCollapse(el) || isLeadingNote(el)) {
           while (i + 1 < els.length && isSequenceNote(els[i + 1]!)) i++;
           continue;
         }
@@ -2508,8 +2550,20 @@ function layoutSequencePass(
   const sectionYPositions = new Map<number, number>(); // section lineNumber → Y
   let layoutEndY: number; // final Y after all steps and trailing sections
   let stepsEndY: number; // where a step after the last one would sit
+  // Notes with no call above them stack here, clear of the participant row,
+  // an actor's name and a group frame's foot (#2976).
+  const leadingNotesTop =
+    lifelineStartY0 +
+    (messageStartOffset - sMsgStartOffset) +
+    NOTE_OFFSET_BELOW;
   {
     let curY = lifelineStartY0 + messageStartOffset;
+    if (leadingNoteRel.size > 0) {
+      curY = Math.max(
+        curY,
+        leadingNotesTop + leadingNotesHeight + NOTE_TRAILING_GAP
+      );
+    }
     for (let i = 0; i < renderSteps.length; i++) {
       // Insert section padding before this step if needed
       const sections = sectionsBeforeStep.get(i);
@@ -2569,41 +2623,35 @@ function layoutSequencePass(
   // Compute absolute Y positions for each note element
   const noteYMap = new Map<SequenceNote, number>();
   {
+    // The lowest bottom of the notes placed so far below each call's step.
+    // Every note under one call stacks below all the others, wherever each
+    // sits in the source — a note after a block used to take the same Y as
+    // the note ending that block (#2976).
+    const stackBottom = new Map<number, number>();
     const computeNotePositions = (els: readonly SequenceElement[]): void => {
       for (let i = 0; i < els.length; i++) {
         // In-bounds by loop guard.
         const el = els[i]!;
         if (isSequenceNote(el)) {
+          const leadingRel = leadingNoteRel.get(el);
+          if (leadingRel !== undefined) {
+            noteYMap.set(el, leadingNotesTop + leadingRel);
+            continue;
+          }
           const si = findAssociatedLastStep(el);
           if (si < 0) continue;
-          // Check if there's a preceding note that we should stack below
-          // In-bounds: i > 0 guard.
-          const prevNote =
-            i > 0 && isSequenceNote(els[i - 1]!)
-              ? (els[i - 1]! as SequenceNote)
-              : null;
-          const prevNoteY = prevNote ? noteYMap.get(prevNote) : undefined;
-          let noteTopY: number;
           const ledTopRel = noteLedTopRel.get(el);
-          if (ledTopRel !== undefined) {
-            // Below a note-led branch's header (#2957)
-            noteTopY = stepY(si) + ledTopRel;
-          } else if (prevNoteY !== undefined && prevNote) {
-            // Stack below previous note
-            const prevMaxW = noteEffectiveMaxW(
-              prevNote.participantId,
-              effectiveNotePosition(prevNote),
-              isNoteAfterSelfCall(prevNote)
-            );
-            const prevNoteH = computeNoteHeight(
-              prevNote.text,
-              noteTextWidth(prevMaxW)
-            );
-            noteTopY = prevNoteY + prevNoteH + NOTE_OFFSET_BELOW;
-          } else {
-            // First note after a message — use larger offset after self-calls
-            noteTopY = stepY(si) + noteOffsetBelow(el);
+          let noteTopY =
+            ledTopRel !== undefined
+              ? // Below a note-led branch's header (#2957)
+                stepY(si) + ledTopRel
+              : // Larger offset after self-calls
+                stepY(si) + noteOffsetBelow(el);
+          const below = stackBottom.get(si);
+          if (below !== undefined) {
+            noteTopY = Math.max(noteTopY, below + NOTE_OFFSET_BELOW);
           }
+          stackBottom.set(si, noteTopY + shownNoteHeight(el));
           noteYMap.set(el, noteTopY);
         } else if (isSequenceBlock(el)) {
           computeNotePositions(el.children);

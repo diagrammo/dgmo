@@ -1026,6 +1026,9 @@ Content formatting:
 - Inline markdown: `**bold**`, `*italic*`, `` `code` ``
 - Links: `[text](url)` and bare URLs (auto-truncated in display)
 - The note ends where the indentation does — there is **no `end` terminator** (a bare `end` line is rejected).
+- `note Text` goes on the sender of the message above it. With no message above it, it goes on the first participant and is drawn above the first message.
+- A note may name a participant that a later line brings in. A note naming a participant that no other line uses gives it a column of its own and warns, so check the name.
+- Every note takes its own space. Notes under one message stack in source order, even across the edge of a block.
 - Body lines join into one paragraph — a blank line or a trailing `\` keeps a break (§1.11).
 - **Fold a multi-line note** with a bare `collapsed` flag (or `collapsed: true`) at the end of its opening line: `note right of API collapsed`. It draws only the first body line, with the collapse bar. The flag counts only on a line followed by an indented body, so `note right of DB collapsed` with no body is a note that reads "collapsed".
 

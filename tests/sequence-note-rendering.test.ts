@@ -640,3 +640,172 @@ describe('#2957 a branch holding only a note gets its own height', () => {
     expect(inner!.y + inner!.height).toBeLessThan(g.dividers[0]!);
   });
 });
+
+// ── #2976: every note reserves its own space ─────────────────────
+/** Every drawn note: its source line and its box. */
+function noteRects(svg: SVGSVGElement) {
+  return [...svg.querySelectorAll('g.note')].map((g) => {
+    const n = (g.querySelector('.note-box')!.getAttribute('d') ?? '')
+      .match(/-?[\d.]+/g)!
+      .map(Number);
+    return {
+      line: Number(g.getAttribute('data-line-number')),
+      x: n[0]!,
+      y: n[1]!,
+      right: n[4]!,
+      bottom: n[7]!,
+    };
+  });
+}
+
+/** Pairs of note boxes that intersect, as source line pairs. */
+function overlappingNotes(svg: SVGSVGElement): [number, number][] {
+  const rects = noteRects(svg);
+  const pairs: [number, number][] = [];
+  rects.forEach((a, i) => {
+    for (const b of rects.slice(i + 1)) {
+      if (a.x < b.right && b.x < a.right && a.y < b.bottom && b.y < a.bottom)
+        pairs.push([a.line, b.line]);
+    }
+  });
+  return pairs;
+}
+
+/** Note boxes lying on a message arrow or the label line above it. */
+function notesOnMessages(svg: SVGSVGElement): number[] {
+  const hits: number[] = [];
+  for (const l of svg.querySelectorAll('line[data-msg-index]')) {
+    const y = Number(l.getAttribute('y1'));
+    const xs = [Number(l.getAttribute('x1')), Number(l.getAttribute('x2'))];
+    const lo = Math.min(...xs);
+    const hi = Math.max(...xs);
+    for (const r of noteRects(svg)) {
+      if (r.x < hi && lo < r.right && y - 14 < r.bottom && r.y < y + 2)
+        hits.push(r.line);
+    }
+  }
+  return hits;
+}
+
+const lifelineXOf = (svg: SVGSVGElement, id: string): number =>
+  Number(
+    svg
+      .querySelector(`.lifeline[data-participant-id="${id}"]`)!
+      .getAttribute('x1')
+  );
+
+describe('#2976 every note reserves its own space', () => {
+  // The owner's pressure file, verbatim (two parse errors in it are deliberate).
+  const AVALANCHE = [
+    'sequence Pressure: note avalanche',
+    'note Note before any participant exists',
+    'Client -start-> Server',
+    'note left of Client left of the leftmost',
+    'note right of Store right of a participant not yet seen',
+    'note right of Ghost right of a participant that never appears',
+    'note one',
+    'note two',
+    'note three',
+    'note four',
+    'note five',
+    'note right of Server',
+    '  - A bullet long enough to wrap several times inside the note box and test how wrapping interacts with the column next door',
+    '  - **bold** *italic* `code` [link](https://example.com/a/very/long/path/that/should/truncate?with=query&and=more)',
+    '  https://example.com/bare/url/that/is/also/very/long/and/should/be/truncated/somewhere',
+    '  Line kept apart \\',
+    '  Next line',
+    '  ',
+    '  Paragraph after a blank line',
+    'note left of Server collapsed',
+    '  First line shows when folded',
+    '  - hidden bullet one',
+    '  - hidden bullet two',
+    'loop notes at every depth',
+    '  note depth one',
+    '  if',
+    '    note depth two',
+    '    parallel p',
+    '      note depth three',
+    '      Server -x-> Store',
+    '      note right of Store depth three right',
+    'note right of Store collapsed',
+    'note left of Store',
+    '  Single body line',
+    'Server -done-> Client',
+    'note Trailing note at the very end',
+  ].join('\n');
+
+  it('draws every note of the avalanche file, none on another or on a message', () => {
+    const svg = renderToSvg(AVALANCHE)!;
+    const noteLines = AVALANCHE.split('\n')
+      .map((l, i) => (/^\s*note\b/.test(l) ? i + 1 : 0))
+      .filter((n) => n > 0);
+    expect(noteRects(svg).map((r) => r.line)).toEqual(noteLines);
+    expect(overlappingNotes(svg)).toEqual([]);
+    expect(notesOnMessages(svg)).toEqual([]);
+  });
+
+  it('a note after a block stacks below the note ending it, on the same call', () => {
+    const svg = renderToSvg(
+      [
+        'A -go-> B',
+        'loop retry',
+        '  A -try-> B',
+        '  note right of B inside the loop',
+        'note right of B after the loop',
+        'B -done-> A',
+      ].join('\n')
+    )!;
+    const [inside, after] = noteRects(svg);
+    expect(after!.y).toBeGreaterThan(inside!.bottom);
+    expect(overlappingNotes(svg)).toEqual([]);
+    expect(notesOnMessages(svg)).toEqual([]);
+  });
+
+  it('a note before the first message is drawn above it, on the first participant', () => {
+    const svg = renderToSvg(
+      ['sequence t', 'note opening remark', 'A -hello-> B'].join('\n')
+    )!;
+    const [note] = noteRects(svg);
+    expect(note).toBeDefined();
+    const arrowY = Number(
+      svg.querySelector('line[data-msg-index]')!.getAttribute('y1')
+    );
+    expect(note!.bottom).toBeLessThan(arrowY - 14);
+    expect(note!.x).toBeGreaterThan(lifelineXOf(svg, 'A'));
+  });
+
+  it('a note naming a participant a later message brings in goes on it', () => {
+    const svg = renderToSvg(
+      ['A -hello-> B', 'note right of C waiting', 'B -pass-> C'].join('\n')
+    )!;
+    const parsed = parseSequenceDgmo(
+      ['A -hello-> B', 'note right of C waiting', 'B -pass-> C'].join('\n')
+    );
+    expect(parsed.participants.map((p) => p.id)).toEqual(['A', 'B', 'C']);
+    expect(parsed.diagnostics).toEqual([]);
+    const [note] = noteRects(svg);
+    // C is the rightmost column, so its right note flips into the lane on its left.
+    expect(note!.right).toBeGreaterThan(lifelineXOf(svg, 'B'));
+    expect(notesOnMessages(svg)).toEqual([]);
+  });
+
+  it('a note after a folded note stacks below the fold, not below the full body', () => {
+    const svg = renderToSvg(
+      [
+        'A -go-> B',
+        'note right of B collapsed',
+        '  first line',
+        '  - one',
+        '  - two',
+        '  - three',
+        'note right of B after the fold',
+        'B -done-> A',
+      ].join('\n')
+    )!;
+    const [folded, after] = noteRects(svg);
+    expect(after!.y).toBeGreaterThan(folded!.bottom);
+    expect(after!.y - folded!.bottom).toBeLessThan(20);
+    expect(notesOnMessages(svg)).toEqual([]);
+  });
+});

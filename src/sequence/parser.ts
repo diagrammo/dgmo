@@ -442,7 +442,17 @@ type NoteParseResult =
       position: 'right' | 'left';
       participantId: ParticipantId;
     }
-  | { kind: 'skip' }
+  | {
+      // Nothing to hang the note on yet: no message before it, or a
+      // participant no line has named so far. Resolved once the whole file
+      // is read (#2976). `target` is the text after `of` (the name, then any
+      // note text), or null for "the first participant"; `text` is the note
+      // text when it is already known.
+      kind: 'pending';
+      position: 'right' | 'left';
+      target: string | null;
+      text: string;
+    }
   | null; // not a note line at all
 
 /**
@@ -477,7 +487,9 @@ function parseNoteLine(
       (multiMatch[1]?.toLowerCase() as 'right' | 'left') || 'right';
     let participantId = multiMatch[2] ?? null;
     if (!participantId) {
-      if (!lastMsgFrom) return { kind: 'skip' };
+      if (!lastMsgFrom) {
+        return { kind: 'pending', position, target: null, text: '' };
+      }
       participantId = lastMsgFrom;
     }
     // §2.2: quotes around the target name are delimiters, not part of it.
@@ -517,9 +529,8 @@ function parseNoteLine(
 
       if (!afterPos) {
         // Just `note left` or `note right` — multi-line head
-        if (!lastMsgFrom) return { kind: 'skip' };
-        if (!participantIds.has(normalizeName(lastMsgFrom)))
-          return { kind: 'skip' };
+        if (!lastMsgFrom || !participantIds.has(normalizeName(lastMsgFrom)))
+          return { kind: 'pending', position, target: null, text: '' };
         // Verified — participantIds.has confirmed lastMsgFrom is registered.
         return {
           kind: 'multi-head',
@@ -554,14 +565,15 @@ function parseNoteLine(
       }
 
       // No known participant matched.
-      // If `of` was explicit (`note right of Z ...`), the user intended a specific
-      // participant — skip when it doesn't exist rather than defaulting.
-      if (hadOf) return { kind: 'skip' };
+      // If `of` was explicit (`note right of Z ...`), the user intended a
+      // specific participant: one named later in the file, or none (#2976).
+      if (hadOf) {
+        return { kind: 'pending', position, target: afterPos, text: '' };
+      }
 
       // Without `of`, treat remaining text as note content on the last-msg sender
-      if (!lastMsgFrom) return { kind: 'skip' };
-      if (!participantIds.has(normalizeName(lastMsgFrom)))
-        return { kind: 'skip' };
+      if (!lastMsgFrom || !participantIds.has(normalizeName(lastMsgFrom)))
+        return { kind: 'pending', position, target: null, text: afterPos };
       return {
         kind: 'single',
         position,
@@ -572,9 +584,8 @@ function parseNoteLine(
     }
 
     // Plain `note text` — default position, last msg sender
-    if (!lastMsgFrom) return { kind: 'skip' };
-    if (!participantIds.has(normalizeName(lastMsgFrom)))
-      return { kind: 'skip' };
+    if (!lastMsgFrom || !participantIds.has(normalizeName(lastMsgFrom)))
+      return { kind: 'pending', position: 'right', target: null, text: rest };
     return {
       kind: 'single',
       position: 'right',
@@ -1004,6 +1015,13 @@ export function parseSequenceDgmo(
 
   // Track last message sender for default note positioning
   let lastMsgFrom: string | null = null;
+  /** Notes read before their participant could be told (#2976). */
+  const pendingNotes: {
+    note: Writable<SequenceNote>;
+    container: SequenceElement[];
+    target: string | null;
+    nameOnly: boolean;
+  }[] = [];
 
   for (let i = 0; i < lines.length; i++) {
     // In-bounds by loop guard.
@@ -1837,15 +1855,19 @@ export function parseSequenceDgmo(
         measureIndent(bodyRaw) > indent
       ) {
         const peeled = peelNoteHeadMarker(trimmed);
+        const head = peeled
+          ? parseNoteLine(
+              peeled.head,
+              result.participants,
+              participantIds,
+              getSortedParticipants(),
+              lastMsgFrom
+            )
+          : null;
         if (
           peeled &&
-          parseNoteLine(
-            peeled.head,
-            result.participants,
-            participantIds,
-            getSortedParticipants(),
-            lastMsgFrom
-          )?.kind === 'multi-head'
+          (head?.kind === 'multi-head' ||
+            (head?.kind === 'pending' && head.text === ''))
         ) {
           noteLine = peeled.head;
           noteCollapsed = peeled.collapsed;
@@ -1899,8 +1921,44 @@ export function parseSequenceDgmo(
           currentContainer().push(note);
           continue;
         }
-        // 'skip' — note was incomplete (no preceding message, unknown participant)
-        continue;
+        if (noteParsed.kind === 'pending') {
+          // Placed once the whole file is read (#2976): the note keeps its
+          // spot in the timeline, and its participant is filled in below.
+          const noteLines: string[] = [];
+          while (i + 1 < lines.length) {
+            // In-bounds by the length check above.
+            const nextRaw = lines[i + 1]!;
+            const nextTrimmed = nextRaw.trim();
+            if (!nextTrimmed) break;
+            if (measureIndent(nextRaw) <= indent) break;
+            noteLines.push(nextTrimmed);
+            i++;
+          }
+          const hasBody = noteLines.length > 0;
+          // A head with no body and no text is still being typed.
+          if (!hasBody && noteParsed.text === '' && noteParsed.target === null)
+            continue;
+          const note: Writable<SequenceNote> = {
+            kind: 'note',
+            text: hasBody ? noteLines.join('\n') : noteParsed.text,
+            position: noteParsed.position,
+            participantId: '' as ParticipantId,
+            lineNumber,
+            endLineNumber: hasBody ? i + 1 : lineNumber,
+            ...(hasBody && noteCollapsed && { collapsed: true }),
+          };
+          const container = currentContainer();
+          pendingNotes.push({
+            note,
+            container,
+            target: noteParsed.target,
+            // A one-line `note right of X text` still holds its text.
+            nameOnly: hasBody || noteParsed.text !== '',
+          });
+          bodyStarted = true;
+          container.push(note);
+          continue;
+        }
       }
     }
 
@@ -1909,6 +1967,64 @@ export function parseSequenceDgmo(
       lineNumber,
       `Unexpected line: '${trimmed}'. Expected a message ('A -> B' or 'A -label-> B'), participant ('Name', '"Two Words"' or 'Name is a actor'), note ('note right of A Text'), section ('== Name =='), or block ('if/loop/parallel <label>').`
     );
+  }
+
+  // A note read before its participant could be told is placed now that the
+  // whole file is read (#2976): it used to be dropped without a word. One
+  // with no message above it goes on the first participant; one naming a
+  // participant that a later line brings in goes on that participant; one
+  // naming a participant no other line uses gives it a column of its own.
+  for (const { note, container, target, nameOnly } of pendingNotes) {
+    let name: string | null = null;
+    let participantId: ParticipantId | undefined;
+    if (target === null) {
+      participantId = result.participants[0]?.id;
+    } else if (nameOnly) {
+      name = target;
+    } else {
+      const resolved = resolveParticipantAndText(
+        target,
+        result.participants,
+        participantIds,
+        getSortedParticipants()
+      );
+      if (resolved) {
+        participantId = resolved.participantId;
+        note.text = resolved.text;
+      } else {
+        // The name is the quoted run, or the first word; the rest is text.
+        const quoted = /^(["'])(.+?)\1\s*(.*)$/.exec(target);
+        const word = /^(\S+)\s*(.*)$/.exec(target);
+        const split = quoted
+          ? { name: quoted[2]!, text: quoted[3]! }
+          : { name: word?.[1] ?? target, text: word?.[2] ?? '' };
+        name = split.name;
+        note.text = split.text;
+      }
+    }
+    if (name !== null && note.text !== '') {
+      // `note right of B: text` names B: the colon is not part of the name.
+      const bare = name.replace(/:$/, '');
+      const key = normalizeName(peelQuotedName(bare));
+      const found = result.participants.find(
+        (p) => normalizeName(p.id) === key
+      );
+      if (found) {
+        participantId = found.id;
+      } else {
+        participantId = addParticipant(bare, note.lineNumber);
+        pushWarning(
+          note.lineNumber,
+          `'${peelQuotedName(bare)}' is named only by this note, so it gets a column of its own. Check the name, or add the messages it takes part in.`
+        );
+      }
+    }
+    if (participantId === undefined || note.text === '') {
+      // Nothing to hang it on, or nothing to say yet: still being typed.
+      container.splice(container.indexOf(note), 1);
+      continue;
+    }
+    note.participantId = participantId;
   }
 
   // Validate: if no explicit chart line, check for arrow-based inference

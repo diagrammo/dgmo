@@ -1186,8 +1186,9 @@ describe('Story 47.5 — note syntax', () => {
     });
   });
 
-  describe('tolerance — incomplete notes are skipped', () => {
-    it('note with no preceding message is skipped', () => {
+  describe('tolerance — incomplete notes never blank the diagram', () => {
+    // #2976: a note is never dropped without a word — these two were skipped.
+    it('note with no preceding message goes on the first participant', () => {
       const orphanContent = [
         'sequence',
         'note orphan note',
@@ -1196,15 +1197,28 @@ describe('Story 47.5 — note syntax', () => {
       const result = parseSequenceDgmo(orphanContent);
       expect(result.error).toBeNull();
       expect(result.messages).toHaveLength(1);
-      expect(result.elements).toHaveLength(1);
+      expect(result.elements).toHaveLength(2);
+      const note = result.elements[0] as SequenceNote;
+      expect(note.kind).toBe('note');
+      expect(note.participantId).toBe('A');
+      expect(note.text).toBe('orphan note');
     });
 
-    it('note referencing unknown participant is skipped', () => {
+    it('note referencing unknown participant gives it a column and warns', () => {
       const content = ['A -login-> B', 'note right of Z unknown'].join('\n');
       const result = parseSequenceDgmo(content);
       expect(result.error).toBeNull();
       expect(result.messages).toHaveLength(1);
-      expect(result.elements).toHaveLength(1);
+      expect(result.elements).toHaveLength(2);
+      const note = result.elements[1] as SequenceNote;
+      expect(note.participantId).toBe('Z');
+      expect(note.text).toBe('unknown');
+      expect(result.participants.map((p) => p.id)).toEqual(['A', 'B', 'Z']);
+      expect(
+        result.diagnostics.some(
+          (d) => d.severity === 'warning' && d.message.includes("'Z'")
+        )
+      ).toBe(true);
     });
 
     it('default note with no preceding message in multi-line form is skipped', () => {
