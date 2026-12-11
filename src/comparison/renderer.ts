@@ -9,7 +9,10 @@
 // column with no label. A ranked number row (`lower-better` /
 // `higher-better`) tints each number from bad red to good green; in the
 // highlighted column the tint is a chip behind the number, so the column
-// fill stays whole. A verdict preset's marks ramp red to green, end for
+// fill stays whole. A criteria group is a band in its colour across the
+// whole table, with a rail of the same colour down its rows, so the rows
+// read as inside it (diagrammo/diagrammo#2875); under `direction-tb` the
+// band tops the group's columns and the rail runs along its foot. A verdict preset's marks ramp red to green, end for
 // end in a `lower-better` row. The legend sits under the table: a line per
 // scale in use, then the active cell-colour group.
 
@@ -72,9 +75,12 @@ const COL_MIN = 92;
 const COL_MAX = 200;
 const LABEL_MAX = 240;
 const GROUP_ROW_H = 28;
-const PILL_FONT = 11;
-const PILL_H = 18;
-const PILL_PAD_X = 8;
+/** A group band's name: the RACI phase band's weight, a size under a row's. */
+const BAND_FONT = 12;
+/** A group band sits this far inside its header row, top and bottom. */
+const BAND_INSET = 3;
+/** The colour rail down a group's rows, at the table's left edge. */
+const RAIL_W = 4;
 const LEGEND_GAP = 20;
 const LEGEND_FONT = 12;
 const LEGEND_LINE_H = 24;
@@ -402,18 +408,14 @@ export function renderComparison(
     colInner.push(clampInner(w));
   }
   const colW = colInner.map((w) => w + 2 * CELL_PAD_X);
+  // A group's name rides a band across the whole table, so it never
+  // widens the label column.
   const labelInner = Math.min(
     LABEL_MAX - 2 * CELL_PAD_X,
     Math.max(
       ...Array.from({ length: rowCount }, (_, i) =>
         measureText(rowName(i), FONT, { bold: true })
-      ),
-      ...(tb
-        ? []
-        : groups.map(
-            (g) =>
-              measureText(g.name, PILL_FONT, { bold: true }) + 2 * PILL_PAD_X
-          ))
+      )
     )
   );
   const labelW = labelInner + 2 * CELL_PAD_X;
@@ -506,19 +508,22 @@ export function renderComparison(
   const bodyTop = headerTop + headerH;
   /** Each row's top; in lr a group's header row comes before its first criterion. */
   const rowTop: number[] = [];
-  const groupRowTop: { group: number; y: number }[] = [];
+  /** In lr, each run of criteria in one group: its band's top and its last row's foot. */
+  const groupRowTop: { group: number; y: number; end: number }[] = [];
   let y = bodyTop;
   for (let i = 0; i < rowCount; i++) {
     if (!tb) {
       const g = criteria[i]!.group;
       const prev = i > 0 ? criteria[i - 1]!.group : undefined;
       if (g !== undefined && g !== prev) {
-        groupRowTop.push({ group: g, y });
+        groupRowTop.push({ group: g, y, end: y });
         y += GROUP_ROW_H;
       }
     }
     rowTop.push(y);
     y += rowH[i]!;
+    const run = groupRowTop[groupRowTop.length - 1];
+    if (run && criteria[i]!.group === run.group) run.end = y;
   }
   const tableBottom = y;
   const right = left + tableW;
@@ -660,73 +665,97 @@ export function renderComparison(
   for (const gr of groupRowTop) if (gr.y > bodyTop) rule(gr.y, faint, 1);
   rule(tableBottom, strong, 1);
 
-  // ── Group pills ───────────────────────────────────────────
-  const pill = (gi: number, px: number, cy: number, maxW: number) => {
+  // ── Group bands ───────────────────────────────────────────
+  // A group is a band in its colour, its name on it, the width of the run it
+  // heads; in lr a rail of the same colour runs from the band down the
+  // group's rows, so containment reads at a glance (#2875, option 1 — the
+  // RACI phase band). The band is drawn over the highlight column: the group
+  // runs across every option.
+  const groupColor = (gi: number) => {
     const grp = groups[gi]!;
-    const color = grp.color
+    return grp.color
       ? (resolveColor(grp.color, palette) ?? palette.textMuted)
       : palette.textMuted;
-    const fit = fitLabel(grp.name, PILL_FONT, maxW - 2 * PILL_PAD_X, 1, {
-      bold: true,
-    });
-    const w =
-      measureText(fit.lines[0]!, PILL_FONT, { bold: true }) + 2 * PILL_PAD_X;
-    const pg = table
+  };
+  const band = (
+    gi: number,
+    bx: number,
+    by: number,
+    bw: number,
+    bh: number,
+    rail: { x: number; y: number; width: number; height: number }
+  ) => {
+    const grp = groups[gi]!;
+    const color = groupColor(gi);
+    const gg = table
       .append('g')
       .attr('class', 'comparison-group')
       .attr('data-line-number', grp.lineNumber);
-    pg.append('rect')
-      .attr('x', px)
-      .attr('y', cy - PILL_H / 2)
-      .attr('width', w)
-      .attr('height', PILL_H)
-      .attr('rx', PILL_H / 2)
-      .attr('fill', mix(color, bg, TINT_PCT))
-      .attr('stroke', color)
-      .attr('stroke-width', 1);
-    const t = pg
+    gg.append('rect')
+      .attr('class', 'comparison-group-band')
+      .attr('x', bx)
+      .attr('y', by)
+      .attr('width', bw)
+      .attr('height', bh)
+      .attr('rx', 4)
+      .attr('fill', mix(color, bg, TINT_PCT));
+    gg.append('rect')
+      .attr('class', 'comparison-group-rail')
+      .attr('x', rail.x)
+      .attr('y', rail.y)
+      .attr('width', rail.width)
+      .attr('height', rail.height)
+      .attr('rx', Math.min(rail.width, rail.height) / 2)
+      .attr('fill', color);
+    const textX = bx + CELL_PAD_X;
+    const fit = fitLabel(
+      grp.name,
+      BAND_FONT,
+      Math.max(0, bx + bw - textX - CELL_PAD_X / 2),
+      1,
+      { bold: true }
+    );
+    const t = gg
       .append('text')
-      .attr('x', px + PILL_PAD_X)
-      .attr('y', cy)
+      .attr('class', 'comparison-group-name')
+      .attr('x', textX)
+      .attr('y', by + bh / 2)
       .attr('dy', '0.35em')
-      .attr('font-size', PILL_FONT)
-      .attr('font-weight', 600)
+      .attr('font-size', BAND_FONT)
+      .attr('font-weight', 700)
       .attr('fill', palette.text)
-      .text(fit.lines[0]!);
+      .text(fit.lines[0] ?? '');
     if (fit.truncated) t.attr(FULL_TEXT_ATTR, grp.name);
   };
   if (!tb)
-    for (const gr of groupRowTop)
-      pill(
-        gr.group,
-        left + CELL_PAD_X,
-        gr.y + GROUP_ROW_H / 2,
-        labelW + colW.reduce((a, b) => a + b, 0) - CELL_PAD_X
-      );
+    for (const gr of groupRowTop) {
+      const by = gr.y + BAND_INSET;
+      band(gr.group, left, by, tableW, GROUP_ROW_H - 2 * BAND_INSET, {
+        x: left,
+        y: by,
+        width: RAIL_W,
+        height: gr.end - BAND_INSET - by,
+      });
+    }
   else if (bandH) {
-    // A band above each run of criteria in one group.
+    // A band above each run of criteria in one group; its rail is the
+    // band's foot, the edge that meets the group's columns.
     let j = 0;
     while (j < colCount) {
       const g = criteria[j]!.group;
       let end = j;
       while (end + 1 < colCount && criteria[end + 1]!.group === g) end++;
       if (g !== undefined) {
-        const bx = colX[j]!;
-        const bw = colX[end]! + colW[end]! - bx;
-        const grp = groups[g]!;
-        const color = grp.color
-          ? (resolveColor(grp.color, palette) ?? palette.textMuted)
-          : palette.textMuted;
-        table
-          .append('line')
-          .attr('class', 'comparison-group-band')
-          .attr('x1', bx + 4)
-          .attr('x2', bx + bw - 4)
-          .attr('y1', top + GROUP_ROW_H - 3)
-          .attr('y2', top + GROUP_ROW_H - 3)
-          .attr('stroke', color)
-          .attr('stroke-width', 2);
-        pill(g, bx + 4, top + GROUP_ROW_H / 2 - 2, bw - 8);
+        const bx = colX[j]! + 2;
+        const bw = colX[end]! + colW[end]! - 2 - bx;
+        const by = top + BAND_INSET;
+        const bh = GROUP_ROW_H - 2 * BAND_INSET;
+        band(g, bx, by, bw, bh, {
+          x: bx,
+          y: by + bh - RAIL_W / 2,
+          width: bw,
+          height: RAIL_W / 2,
+        });
       }
       j = end + 1;
     }

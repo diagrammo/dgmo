@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
+import { resolveColor } from '../src/colors';
 import { parseComparison } from '../src/comparison/parser';
 import { renderComparison } from '../src/comparison/renderer';
 import { getPalette } from '../src/palettes';
@@ -399,6 +400,124 @@ A
         )
       ).toEqual(['Not started', 'Blocked', 'In progress', 'Done']);
       expect(legend.innerHTML.toLowerCase()).toContain(c.orange.toLowerCase());
+    });
+  });
+
+  describe('criteria groups (#2875)', () => {
+    const grouped = `comparison Where the nightly analytics jobs run
+criteria
+  [Fit] teal
+    Handles 2 TB a night
+    Our SQL dialect
+  [People] purple
+    On-call burden
+    Upgrades
+  Compute per month
+BigQuery
+  Handles: full
+  Our SQL: half
+  On-call: full
+  Upgrades: full
+  Compute: $3,800
+Snowflake  highlight
+  Handles: full
+  Our SQL: full
+  On-call: full
+  Upgrades: full
+  Compute: $2,900
+`;
+    const bandOf = (g: Element) => g.querySelector('.comparison-group-band')!;
+    const railOf = (g: Element) => g.querySelector('.comparison-group-rail')!;
+    const rowOf = (svg: Element, name: string) =>
+      [...svg.querySelectorAll('.comparison-row')]
+        .find((r) =>
+          r.querySelector('.comparison-row-name')!.textContent!.startsWith(name)
+        )!
+        .querySelector('.comparison-row-hit')!;
+
+    it('draws each group as a band across the whole table, not a pill', () => {
+      const svg = draw(grouped);
+      const groups = [...svg.querySelectorAll('.comparison-group')];
+      expect(groups.map((g) => g.textContent)).toEqual(['Fit', 'People']);
+      const rules = [...svg.querySelectorAll('.comparison-rules line')];
+      const x1 = num(rules[0]!, 'x1');
+      const x2 = num(rules[0]!, 'x2');
+      for (const g of groups) {
+        const b = bandOf(g);
+        expect(num(b, 'x')).toBeCloseTo(x1, 5);
+        expect(num(b, 'width')).toBeCloseTo(x2 - x1, 5);
+        // Not a pill: a pill's corner radius is half its height.
+        expect(num(b, 'rx')).toBeLessThan(num(b, 'height') / 2);
+      }
+    });
+
+    it('runs a rail in the group colour from its band down to its last row, and no further', () => {
+      const svg = draw(grouped);
+      const [fit, people] = [...svg.querySelectorAll('.comparison-group')];
+      const teal = (resolveColor('teal', palette) ?? '').toLowerCase();
+      const purple = (resolveColor('purple', palette) ?? '').toLowerCase();
+      expect(railOf(fit!).getAttribute('fill')!.toLowerCase()).toBe(teal);
+      expect(railOf(people!).getAttribute('fill')!.toLowerCase()).toBe(purple);
+      for (const [g, first, last] of [
+        [fit!, 'Handles', 'Our SQL'],
+        [people!, 'On-call', 'Upgrades'],
+      ] as const) {
+        const rail = railOf(g);
+        const top = num(rail, 'y');
+        const foot = top + num(rail, 'height');
+        expect(top).toBeCloseTo(num(bandOf(g), 'y'), 5);
+        const firstRow = rowOf(svg, first);
+        const lastRow = rowOf(svg, last);
+        expect(foot).toBeGreaterThan(num(firstRow, 'y'));
+        expect(foot).toBeGreaterThan(
+          num(lastRow, 'y') + num(lastRow, 'height') / 2
+        );
+        expect(foot).toBeLessThanOrEqual(
+          num(lastRow, 'y') + num(lastRow, 'height')
+        );
+      }
+      // The ungrouped row after the People group is outside its rail.
+      const compute = rowOf(svg, 'Compute');
+      const peopleRail = railOf(people!);
+      expect(
+        num(peopleRail, 'y') + num(peopleRail, 'height')
+      ).toBeLessThanOrEqual(num(compute, 'y'));
+    });
+
+    it('never widens the label column for a long group name', () => {
+      const short = draw(grouped);
+      const long = draw(
+        grouped.replace(
+          '[Fit] teal',
+          '[Fit for a two terabyte nightly workload] teal'
+        )
+      );
+      expect(long.querySelector('svg')!.getAttribute('width')).toBe(
+        short.querySelector('svg')!.getAttribute('width')
+      );
+    });
+
+    it('under direction-tb, bands the group columns with the rail along the foot', () => {
+      const svg = draw(
+        grouped.replace('criteria\n', 'direction-tb\ncriteria\n')
+      );
+      const groups = [...svg.querySelectorAll('.comparison-group')];
+      expect(groups.map((g) => g.textContent)).toEqual(['Fit', 'People']);
+      const cols = [...svg.querySelectorAll('.comparison-col-hit')];
+      const [fit] = groups;
+      const b = bandOf(fit!);
+      const rail = railOf(fit!);
+      // Fit heads the first two columns.
+      expect(num(b, 'x')).toBeGreaterThanOrEqual(num(cols[0]!, 'x'));
+      expect(num(b, 'x') + num(b, 'width')).toBeLessThanOrEqual(
+        num(cols[1]!, 'x') + num(cols[1]!, 'width')
+      );
+      expect(num(b, 'x') + num(b, 'width')).toBeGreaterThan(num(cols[1]!, 'x'));
+      expect(num(rail, 'y') + num(rail, 'height')).toBeCloseTo(
+        num(b, 'y') + num(b, 'height'),
+        5
+      );
+      expect(num(rail, 'width')).toBeCloseTo(num(b, 'width'), 5);
     });
   });
 
