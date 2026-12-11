@@ -1033,7 +1033,7 @@ Content formatting:
 - Every note takes its own space. Notes under one message stack in source order, even across the edge of a block.
 - Body lines join into one paragraph — a blank line or a trailing `\` keeps a break (§1.11).
 - A note draws as a yellow sticky note in the lane beside its participant, tied to the lifeline by a hairline leader. Every note in a lane shares one column; lanes never widen for a note, so its text wraps.
-- **Collapse any note** with a bare `collapsed` flag (or `collapsed: true`) at the end of its opening line: `note right of API collapsed`, or `note right of DB Retries on timeout collapsed` for a one-line note. It draws as a small grey `...` chip; clicking it opens the note. On a one-line note the flag counts only when text is left after it, so `note right of DB collapsed` is a note that reads "collapsed".
+- **Collapse any note** with a bare `collapsed` flag (or `collapsed: true`) at the end of its opening line: `note right of API collapsed`, or `note right of DB Retries on timeout collapsed` for a one-line note. It draws as a small `...` chip, the note shrunk to a mini sticky; clicking it opens the note. On a one-line note the flag counts only when text is left after it, so `note right of DB collapsed` is a note that reads "collapsed".
 
 ### 2.6 Structural Blocks
 

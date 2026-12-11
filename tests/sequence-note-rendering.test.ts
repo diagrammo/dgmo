@@ -606,15 +606,22 @@ describe('Rendered in-arrow label plain-text (TD-1)', () => {
       expect(g.getAttribute('aria-expanded')).toBe('false');
       expect(g.querySelector('.note-box')).toBeNull();
       expect(g.querySelector('.note-text')).toBeNull();
+      // A mini sticky (#2986): 20 by 12, the note's fold and fill, and a
+      // leader fainter than its outline.
       const chip = g.querySelector('.note-chip')!;
-      expect(chip.getAttribute('width')).toBe('20');
-      expect(chip.getAttribute('height')).toBe('12');
-      expect(chip.getAttribute('rx')).toBe('6');
-      expect(chip.getAttribute('stroke')).toBe(palette.textMuted);
-      expect(Number(chip.getAttribute('x'))).toBeCloseTo(
-        lifelineX(shut, 'A') + 14,
-        6
+      const box = pathBox(chip);
+      expect(box.right - box.x).toBe(20);
+      expect(box.bottom - box.y).toBe(12);
+      expect(g.querySelector('.note-chip-fold')).not.toBeNull();
+      const openBox = open.querySelector('.note-box')!;
+      expect(chip.getAttribute('fill')).toBe(openBox.getAttribute('fill'));
+      expect(chip.getAttribute('stroke')).toBe(openBox.getAttribute('stroke'));
+      const leader = g.querySelector('.note-leader')!.getAttribute('stroke');
+      expect(leader).not.toBe(chip.getAttribute('stroke'));
+      expect(g.querySelector('.note-leader-dot')!.getAttribute('fill')).toBe(
+        leader
       );
+      expect(box.x).toBeCloseTo(lifelineX(shut, 'A') + 14, 6);
       const dots = [...g.querySelectorAll('.note-chip-dot')];
       expect(dots).toHaveLength(3);
       expect(dots.map((d) => d.getAttribute('r'))).toEqual(['1', '1', '1']);
@@ -809,6 +816,24 @@ describe('#2957 a branch holding only a note gets its own height', () => {
   });
 });
 
+/** The bounding box of a path from the coordinates in its `d`. */
+function pathBox(el: Element): {
+  x: number;
+  y: number;
+  right: number;
+  bottom: number;
+} {
+  const n = (el.getAttribute('d') ?? '').match(/-?[\d.]+/g)!.map(Number);
+  const xs = n.filter((_, i) => i % 2 === 0);
+  const ys = n.filter((_, i) => i % 2 === 1);
+  return {
+    x: Math.min(...xs),
+    y: Math.min(...ys),
+    right: Math.max(...xs),
+    bottom: Math.max(...ys),
+  };
+}
+
 // ── #2976: every note reserves its own space ─────────────────────
 /** Every drawn note: its source line and its box. */
 function noteRects(svg: SVGSVGElement) {
@@ -816,15 +841,9 @@ function noteRects(svg: SVGSVGElement) {
     // A collapsed note is a `...` chip (#2981).
     const chip = g.querySelector('.note-chip');
     if (chip) {
-      const [x, y, w, h] = ['x', 'y', 'width', 'height'].map((a) =>
-        Number(chip.getAttribute(a))
-      );
       return {
         line: Number(g.getAttribute('data-line-number')),
-        x: x!,
-        y: y!,
-        right: x! + w!,
-        bottom: y! + h!,
+        ...pathBox(chip),
       };
     }
     const n = (g.querySelector('.note-box')!.getAttribute('d') ?? '')

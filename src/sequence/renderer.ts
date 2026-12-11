@@ -125,6 +125,8 @@ const NOTE_CHIP_ROW = 26;
 const NOTE_CHIP_DOT_R = 1;
 const NOTE_CHIP_DOT_SPACING = 4;
 const NOTE_CHIP_LEADER_DOT_R = 1.5;
+const NOTE_CHIP_FOLD = 4;
+const NOTE_CHIP_RADIUS = 1.5;
 const ACTIVATION_WIDTH = 10;
 /**
  * Gap between the bottom of an activation bar with no explicit return and the
@@ -5326,9 +5328,16 @@ export function renderSequenceDiagram(
   const noteStroke = noteTint
     ? mix(noteYellow, noteBase, isDark ? 60 : 65)
     : palette.textMuted;
-  // The chip is grey whatever the tint: it lifts just off the ground, its
-  // outline and leader in the lifeline's colour.
-  const chipFill = mix(palette.textMuted, noteBase, 8);
+  // The chip is the open note shrunk (#2986): the same fill, fold and outline,
+  // its `...` in a deeper yellow, and a leader fainter than the outline.
+  const chipDot = noteTint
+    ? isDark
+      ? noteStroke
+      : mix(noteYellow, palette.text, 55)
+    : palette.textMuted;
+  const chipLeader = noteTint
+    ? mix(noteYellow, noteBase, isDark ? 35 : 40)
+    : mix(palette.textMuted, noteBase, 50);
 
   const renderNoteElements = (els: readonly SequenceElement[]): void => {
     for (const el of els) {
@@ -5355,13 +5364,8 @@ export function renderSequenceDiagram(
           .attr('aria-label', el.text.split('\n')[0]!)
           .style('cursor', 'pointer');
 
-        const outline = box.collapsed
-          ? noteGround
-            ? noteGround.groundStroke
-            : palette.textMuted
-          : noteGround
-            ? noteGround.groundStroke
-            : noteStroke;
+        const outline = noteGround ? noteGround.groundStroke : noteStroke;
+        const leaderColor = box.collapsed && !noteGround ? chipLeader : outline;
 
         // Leader: a hairline from the lifeline (or bar edge) to the near edge.
         const { leader } = box;
@@ -5373,7 +5377,7 @@ export function renderSequenceDiagram(
             .attr('y1', leader.y)
             .attr('x2', leader.endX)
             .attr('y2', leader.y)
-            .attr('stroke', outline)
+            .attr('stroke', leaderColor)
             .attr('stroke-width', NOTE_LEADER_W);
           noteG
             .append('circle')
@@ -5384,23 +5388,52 @@ export function renderSequenceDiagram(
               'r',
               box.collapsed ? NOTE_CHIP_LEADER_DOT_R : NOTE_LEADER_DOT_R
             )
-            .attr('fill', outline);
+            .attr('fill', leaderColor);
         }
 
         if (box.collapsed) {
+          // A mini sticky: soft corners, the note's folded corner scaled down.
+          const k = NOTE_CHIP_FOLD;
+          const r = NOTE_CHIP_RADIUS;
+          const x0 = noteX;
+          const y0 = noteTopY;
+          const x1 = noteX + noteW;
+          const y1 = noteTopY + noteH;
           noteG
-            .append('rect')
+            .append('path')
             .attr('class', 'note-chip')
-            .attr('x', noteX)
-            .attr('y', noteTopY)
-            .attr('width', noteW)
-            .attr('height', noteH)
-            .attr('rx', NOTE_CHIP_H / 2)
-            .attr('fill', noteGround ? noteGround.groundFill : chipFill)
+            .attr(
+              'd',
+              [
+                `M ${x0 + r} ${y0}`,
+                `L ${x1 - k} ${y0}`,
+                `L ${x1} ${y0 + k}`,
+                `L ${x1} ${y1 - r}`,
+                `Q ${x1} ${y1} ${x1 - r} ${y1}`,
+                `L ${x0 + r} ${y1}`,
+                `Q ${x0} ${y1} ${x0} ${y1 - r}`,
+                `L ${x0} ${y0 + r}`,
+                `Q ${x0} ${y0} ${x0 + r} ${y0}`,
+                'Z',
+              ].join(' ')
+            )
+            .attr('fill', noteGround ? noteGround.groundFill : noteFill)
             .attr('stroke', outline)
             .attr('stroke-width', NOTE_LEADER_W);
+          noteG
+            .append('path')
+            .attr('class', 'note-chip-fold')
+            .attr(
+              'd',
+              `M ${x1 - k} ${y0} L ${x1 - k} ${y0 + k} L ${x1} ${y0 + k} Z`
+            )
+            .attr('fill', noteGround ? 'none' : noteFoldFill)
+            .attr('stroke', outline)
+            .attr('stroke-width', NOTE_LEADER_W)
+            .attr('stroke-linejoin', 'round');
           const cy = noteTopY + noteH / 2;
-          const firstDotX = noteX + (noteW - NOTE_CHIP_DOT_SPACING * 2) / 2;
+          // The dots sit a unit left of centre, clear of the fold.
+          const firstDotX = noteX + (noteW - NOTE_CHIP_DOT_SPACING * 2) / 2 - 1;
           for (let d = 0; d < 3; d++) {
             noteG
               .append('circle')
@@ -5408,10 +5441,7 @@ export function renderSequenceDiagram(
               .attr('cx', firstDotX + d * NOTE_CHIP_DOT_SPACING)
               .attr('cy', cy)
               .attr('r', NOTE_CHIP_DOT_R)
-              .attr(
-                'fill',
-                noteGround ? noteGround.groundText : palette.textMuted
-              );
+              .attr('fill', noteGround ? noteGround.groundText : chipDot);
           }
           continue;
         }
