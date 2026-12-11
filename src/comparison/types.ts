@@ -50,6 +50,8 @@ export interface ComparisonGroup {
   readonly name: string;
   /** An authored colour NAME, resolved when drawn. */
   readonly color?: string;
+  /** `[Group] … collapsed`: the group starts folded to its band (#2875). */
+  readonly collapsed?: boolean;
   readonly lineNumber: number;
 }
 

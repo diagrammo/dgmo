@@ -8,9 +8,10 @@ import { ctxTagOverride, type ExportContext } from '../utils/export-context';
 import { resolveActiveTagGroup } from '../utils/tag-groups';
 
 export async function exportComparison(ctx: ExportContext): Promise<string> {
-  const { content, theme, palette, exportMode } = ctx;
+  const { content, theme, palette, exportMode, viewState } = ctx;
   const { parseComparison } = await import('./parser');
   const { renderComparison } = await import('./renderer');
+  const { collapsedComparisonGroupsFromSource } = await import('./collapse');
 
   const effectivePalette = await resolveExportPalette(theme, palette);
   const parsed = parseComparison(content, effectivePalette);
@@ -29,6 +30,9 @@ export async function exportComparison(ctx: ExportContext): Promise<string> {
       ctxTagOverride(ctx)
     ),
     exportMode,
+    // Fold from the source `collapsed` markers ∪ any runtime group header
+    // lines (share link `viewState.cs`) (#2875).
+    collapsedGroups: collapsedComparisonGroupsFromSource(parsed, viewState?.cs),
   });
   return finalizeSvgExport(container, theme, effectivePalette);
 }

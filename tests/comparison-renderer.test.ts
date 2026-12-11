@@ -7,6 +7,7 @@ import { parseComparison } from '../src/comparison/parser';
 import { renderComparison } from '../src/comparison/renderer';
 import { getPalette } from '../src/palettes';
 import { render } from '../src/render';
+import { foldAtLine } from '../src/utils/fold-at-line';
 import { hoverCssFor } from '../src/utils/hover-styles';
 import { resolveActiveTagGroup } from '../src/utils/tag-groups';
 
@@ -518,6 +519,169 @@ Snowflake  highlight
         5
       );
       expect(num(rail, 'width')).toBeCloseTo(num(b, 'width'), 5);
+    });
+
+    describe('folding a group (#2875)', () => {
+      const drawWith = (src: string, collapsedGroups?: ReadonlySet<string>) => {
+        const parsed = parseComparison(src, palette);
+        const container = document.createElement('div');
+        vi.spyOn(container, 'getBoundingClientRect').mockReturnValue({
+          width: 0,
+        } as DOMRect);
+        renderComparison(container, parsed, palette, false, {
+          exportMode: true,
+          ...(collapsedGroups && { collapsedGroups }),
+        });
+        return container;
+      };
+      const folded = grouped.replace(
+        '[People] purple',
+        '[People] purple collapsed'
+      );
+      const groupNamed = (svg: Element, name: string) =>
+        [...svg.querySelectorAll('.comparison-group')].find(
+          (g) => g.querySelector('.comparison-group-name')!.textContent === name
+        )!;
+      const rowNames = (svg: Element) =>
+        [...svg.querySelectorAll('.comparison-row-name')].map(
+          (t) => t.textContent
+        );
+
+      it('reads `collapsed` after the colour and keeps the colour', () => {
+        const parsed = parseComparison(folded, palette);
+        expect(
+          parsed.groups.map((g) => [g.name, g.color, !!g.collapsed])
+        ).toEqual([
+          ['Fit', 'teal', false],
+          ['People', 'purple', true],
+        ]);
+        expect(parsed.diagnostics).toEqual([]);
+        const bare = parseComparison(
+          grouped.replace('[People] purple', '[People] collapsed'),
+          palette
+        );
+        expect(bare.groups[1]!.collapsed).toBe(true);
+        expect(bare.groups[1]!.color).toBeUndefined();
+      });
+
+      it('folds a source-collapsed group to its band, with the hidden count', () => {
+        const svg = drawWith(folded);
+        expect(rowNames(svg)).toEqual([
+          'Handles 2 TB a night',
+          'Our SQL dialect',
+          'Compute per month',
+        ]);
+        const people = groupNamed(svg, 'People');
+        expect(people.getAttribute('data-group-toggle')).toBe('People');
+        expect(people.getAttribute('aria-expanded')).toBe('false');
+        expect(people.getAttribute('data-collapsed')).toBe('1');
+        expect(
+          people.querySelector('.comparison-group-count')!.textContent
+        ).toBe('2 criteria');
+        expect(people.querySelectorAll('.dgmo-collapse-bar')).toHaveLength(1);
+        expect(people.querySelector('.comparison-group-rail')).toBeNull();
+        const purple = (resolveColor('purple', palette) ?? '').toLowerCase();
+        expect(
+          people
+            .querySelector('.dgmo-collapse-bar')!
+            .getAttribute('fill')!
+            .toLowerCase()
+        ).toBe(purple);
+        // The ungrouped row starts right under the folded band.
+        const band = people.querySelector('.comparison-group-band')!;
+        const compute = rowOf(svg, 'Compute');
+        expect(num(compute, 'y')).toBeGreaterThanOrEqual(
+          num(band, 'y') + num(band, 'height')
+        );
+        expect(num(compute, 'y')).toBeLessThan(
+          num(band, 'y') + num(band, 'height') + 10
+        );
+        // The open group is untouched: a toggle that says so, its rail, no bar.
+        const fit = groupNamed(svg, 'Fit');
+        expect(fit.getAttribute('aria-expanded')).toBe('true');
+        expect(fit.querySelectorAll('.dgmo-collapse-bar')).toHaveLength(0);
+        expect(fit.querySelector('.comparison-group-rail')).not.toBeNull();
+        expect(fit.querySelector('.comparison-group-count')).toBeNull();
+      });
+
+      it('draws the folded table shorter, its cells gone', () => {
+        const open = drawWith(grouped);
+        const shut = drawWith(folded);
+        const h = (svg: Element) =>
+          Number(svg.querySelector('svg')!.getAttribute('height'));
+        expect(h(shut)).toBeLessThan(h(open));
+        expect(shut.querySelectorAll('.comparison-row')).toHaveLength(3);
+        expect(shut.textContent).not.toMatch(/On-call|Upgrades/);
+      });
+
+      it('takes a runtime set over the source markers', () => {
+        const fitShut = drawWith(grouped, new Set(['Fit']));
+        expect(rowNames(fitShut)).toEqual([
+          'On-call burden',
+          'Upgrades',
+          'Compute per month',
+        ]);
+        expect(groupNamed(fitShut, 'Fit').getAttribute('aria-expanded')).toBe(
+          'false'
+        );
+        // An empty set opens a group the source folded: a click can expand.
+        const reopened = drawWith(folded, new Set());
+        expect(rowNames(reopened)).toHaveLength(5);
+        expect(
+          groupNamed(reopened, 'People').getAttribute('aria-expanded')
+        ).toBe('true');
+      });
+
+      it('under direction-tb, keeps one empty column under the folded band', () => {
+        const svg = drawWith(
+          folded.replace('criteria\n', 'direction-tb\ncriteria\n')
+        );
+        expect(
+          [...svg.querySelectorAll('.comparison-col-name')].map(
+            (t) => t.textContent
+          )
+        ).toEqual([
+          'Handles 2 TB a night',
+          'Our SQL dialect',
+          'Compute per month',
+        ]);
+        const people = groupNamed(svg, 'People');
+        expect(people.getAttribute('aria-expanded')).toBe('false');
+        expect(
+          people.querySelector('.comparison-group-count')!.textContent
+        ).toBe('2 criteria');
+        expect(svg.textContent).not.toMatch(/On-call|Upgrades/);
+        expect(svg.innerHTML).not.toContain('NaN');
+      });
+
+      it('folds from share-link lines in the static render', async () => {
+        const line =
+          grouped.split('\n').findIndex((l) => l.includes('[Fit]')) + 1;
+        const { svg } = await render(grouped, {
+          theme: 'light',
+          viewState: { cs: [line] },
+        });
+        const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
+        expect(
+          [...doc.querySelectorAll('.comparison-row-name')].map(
+            (t) => t.textContent
+          )
+        ).toEqual(['On-call burden', 'Upgrades', 'Compute per month']);
+      });
+
+      it('writes the fold back to the group header line', () => {
+        const line =
+          grouped.split('\n').findIndex((l) => l.includes('[People]')) + 1;
+        const shut = foldAtLine(grouped, line, true)!;
+        expect(shut.split('\n')[line - 1]).toBe(
+          '  [People] purple collapsed: true'
+        );
+        // The written form parses as folded, colour kept.
+        const g = parseComparison(shut, palette).groups[1]!;
+        expect([g.color, g.collapsed]).toEqual(['purple', true]);
+        expect(parseComparison(shut, palette).diagnostics).toEqual([]);
+        expect(foldAtLine(shut, line, false)).toBe(grouped);
+      });
     });
   });
 

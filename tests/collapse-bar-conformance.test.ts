@@ -170,6 +170,12 @@ const STATIC: Record<string, StaticCase> = {
     expanded:
       'raci Project\n\nroles\n  Dev\n  PM\n\n[Plan]\n  Scope\n    Dev: R\n    PM: A\n[Build]\n  Code\n    Dev: R',
   },
+  comparison: {
+    folded:
+      'comparison Stack\ncriteria\n  [Fit] teal collapsed\n    Speed\n    Cost\n  Risk\nA\n  Speed: 1\n  Cost: 2\n  Risk: 3',
+    expanded:
+      'comparison Stack\ncriteria\n  [Fit] teal\n    Speed\n    Cost\n  Risk\nA\n  Speed: 1\n  Cost: 2\n  Risk: 3',
+  },
   pert: {
     folded: PERT.replace('[outfit ship]', '[outfit ship] collapsed'),
     expanded: PERT,

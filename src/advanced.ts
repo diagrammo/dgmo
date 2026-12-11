@@ -853,6 +853,7 @@ export type { ParsedWaterfall } from './waterfall/types';
 
 export { parseComparison } from './comparison/parser';
 export { renderComparison } from './comparison/renderer';
+export { collapsedComparisonGroupsFromSource } from './comparison/collapse';
 export type { ComparisonRenderOptions } from './comparison/renderer';
 export type { ParsedComparison } from './comparison/types';
 

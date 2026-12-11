@@ -40,9 +40,14 @@ import {
   TITLE_Y,
 } from '../utils/title-constants';
 import { reflowDescriptionLines } from '../utils/wrapped-desc';
+import { renderCollapseBar } from '../utils/card';
+import { ScaleContext } from '../utils/scaling';
+import { collapsedComparisonGroupsFromSource } from './collapse';
 import type {
   ComparisonCell,
+  ComparisonCriterion,
   ComparisonMarkSet,
+  ComparisonOption,
   ComparisonScale,
   ComparisonScaleValue,
   ParsedComparison,
@@ -51,6 +56,62 @@ import type {
 export interface ComparisonRenderOptions {
   activeTagGroup?: string | null;
   exportMode?: boolean;
+  /**
+   * Names of the criteria groups drawn folded to their band (#2875). Absent,
+   * the source's `collapsed` markers decide; given, it is the whole set — the
+   * app seeds it from {@link collapsedComparisonGroupsFromSource} and a click
+   * on a band's `data-group-toggle` adds or removes the name.
+   */
+  collapsedGroups?: ReadonlySet<string>;
+}
+
+/**
+ * The criteria the table draws once folded groups are taken out: a folded
+ * group's run becomes ONE placeholder entry (no name, no cells) that holds its
+ * band, and every cell's criterion index is remapped to the shorter list.
+ * `hidden` maps each placeholder's index to the number of criteria it hides.
+ */
+function foldCriteria(
+  parsed: ParsedComparison,
+  folded: ReadonlySet<string>
+): {
+  criteria: readonly ComparisonCriterion[];
+  options: readonly ComparisonOption[];
+  hidden: Map<number, number>;
+} {
+  const hidden = new Map<number, number>();
+  const isFolded = (g: number | undefined) =>
+    g !== undefined && folded.has(parsed.groups[g]!.name);
+  if (!parsed.criteria.some((c) => isFolded(c.group)))
+    return { criteria: parsed.criteria, options: parsed.options, hidden };
+  const criteria: ComparisonCriterion[] = [];
+  const remap = new Map<number, number>();
+  parsed.criteria.forEach((c, k) => {
+    if (!isFolded(c.group)) {
+      remap.set(k, criteria.length);
+      criteria.push(c);
+      return;
+    }
+    const last = criteria.length - 1;
+    if (hidden.has(last) && criteria[last]!.group === c.group) {
+      hidden.set(last, hidden.get(last)! + 1);
+      return;
+    }
+    hidden.set(criteria.length, 1);
+    criteria.push({
+      name: '',
+      scale: c.scale,
+      group: c.group!,
+      lineNumber: parsed.groups[c.group!]!.lineNumber,
+    });
+  });
+  const options = parsed.options.map((o) => ({
+    ...o,
+    cells: o.cells
+      .filter((x) => remap.has(x.criterion))
+      .map((x) => ({ ...x, criterion: remap.get(x.criterion)! })),
+  }));
+  return { criteria, options, hidden };
 }
 
 type G = d3Selection.Selection<SVGGElement, unknown, null, undefined>;
@@ -312,9 +373,24 @@ export function renderComparison(
   isDark: boolean,
   options?: ComparisonRenderOptions
 ): void {
-  const { criteria, groups, scales } = parsed;
-  const opts = parsed.options;
-  if (criteria.length === 0 || opts.length === 0) return;
+  if (parsed.criteria.length === 0 || parsed.options.length === 0) return;
+  const { groups, scales } = parsed;
+  const {
+    criteria,
+    options: opts,
+    hidden,
+  } = foldCriteria(
+    parsed,
+    options?.collapsedGroups ?? collapsedComparisonGroupsFromSource(parsed)
+  );
+  /** A folded band's count: what it hides, in the band's lighter type. */
+  const hiddenCount = (k: number) => {
+    const n = hidden.get(k) ?? 0;
+    return `${n} ${n === 1 ? 'criterion' : 'criteria'}`;
+  };
+  /** A folded band's whole text, name then count, for sizing its column. */
+  const foldedBandText = (k: number) =>
+    `${groups[criteria[k]!.group!]!.name}   ${hiddenCount(k)}`;
   const tb = parsed.direction === 'tb';
   const bg = themeBaseBg(palette, isDark);
   const activeTag = options?.activeTagGroup ?? null;
@@ -405,6 +481,10 @@ export function renderComparison(
   for (let j = 0; j < colCount; j++) {
     let w = measureText(colName(j), HEADER_FONT, { bold: true });
     for (let i = 0; i < rowCount; i++) w = Math.max(w, naturalW(at(i, j)));
+    // Under direction-tb a folded group keeps one empty column, as wide as
+    // its band's name and hidden count.
+    if (tb && hidden.has(j))
+      w = measureText(foldedBandText(j), BAND_FONT, { bold: true });
     colInner.push(clampInner(w));
   }
   const colW = colInner.map((w) => w + 2 * CELL_PAD_X);
@@ -494,11 +574,13 @@ export function renderComparison(
       ...row.map((l) => (l ? l.contentH : 0))
     )
   );
-  const rowH = layouts.map(
-    (row, i) =>
-      rowBand[i]! +
-      Math.max(0, ...row.map((l) => (l ? noteH(l) : 0))) +
-      2 * CELL_PAD_Y
+  // In lr a folded group's placeholder row has no height: only its band shows.
+  const rowH = layouts.map((row, i) =>
+    !tb && hidden.has(i)
+      ? 0
+      : rowBand[i]! +
+        Math.max(0, ...row.map((l) => (l ? noteH(l) : 0))) +
+        2 * CELL_PAD_Y
   );
 
   // ── Vertical plan ─────────────────────────────────────────
@@ -509,14 +591,15 @@ export function renderComparison(
   /** Each row's top; in lr a group's header row comes before its first criterion. */
   const rowTop: number[] = [];
   /** In lr, each run of criteria in one group: its band's top and its last row's foot. */
-  const groupRowTop: { group: number; y: number; end: number }[] = [];
+  const groupRowTop: { group: number; k: number; y: number; end: number }[] =
+    [];
   let y = bodyTop;
   for (let i = 0; i < rowCount; i++) {
     if (!tb) {
       const g = criteria[i]!.group;
       const prev = i > 0 ? criteria[i - 1]!.group : undefined;
       if (g !== undefined && g !== prev) {
-        groupRowTop.push({ group: g, y, end: y });
+        groupRowTop.push({ group: g, k: i, y, end: y });
         y += GROUP_ROW_H;
       }
     }
@@ -661,7 +744,8 @@ export function renderComparison(
   const faint = mix(palette.textMuted, bg, 22);
   rule(top, strong, 1);
   rule(bodyTop, strong, 1);
-  for (let i = 1; i < rowCount; i++) rule(rowTop[i]!, faint, 1);
+  for (let i = 1; i < rowCount; i++)
+    if (tb || !hidden.has(i)) rule(rowTop[i]!, faint, 1);
   for (const gr of groupRowTop) if (gr.y > bodyTop) rule(gr.y, faint, 1);
   rule(tableBottom, strong, 1);
 
@@ -677,20 +761,31 @@ export function renderComparison(
       ? (resolveColor(grp.color, palette) ?? palette.textMuted)
       : palette.textMuted;
   };
+  // Fold (#2875, RACI's contract #1741): the band is the toggle, its value the
+  // group's name — the name `collapsedGroups` holds. A folded band carries the
+  // collapse bar along its foot and the hidden count; an expanded one the
+  // bar's hover preview and its rail.
   const band = (
-    gi: number,
+    k: number,
     bx: number,
     by: number,
     bw: number,
     bh: number,
     rail: { x: number; y: number; width: number; height: number }
   ) => {
+    const gi = criteria[k]!.group!;
+    const folded = hidden.has(k);
     const grp = groups[gi]!;
     const color = groupColor(gi);
     const gg = table
       .append('g')
       .attr('class', 'comparison-group')
-      .attr('data-line-number', grp.lineNumber);
+      .attr('data-line-number', grp.lineNumber)
+      .attr('data-collapsed', folded ? '1' : '0')
+      .attr('data-group-toggle', grp.name)
+      .attr('aria-expanded', String(!folded))
+      .attr('role', 'button')
+      .attr('aria-label', grp.name);
     gg.append('rect')
       .attr('class', 'comparison-group-band')
       .attr('x', bx)
@@ -699,19 +794,34 @@ export function renderComparison(
       .attr('height', bh)
       .attr('rx', 4)
       .attr('fill', mix(color, bg, TINT_PCT));
-    gg.append('rect')
-      .attr('class', 'comparison-group-rail')
-      .attr('x', rail.x)
-      .attr('y', rail.y)
-      .attr('width', rail.width)
-      .attr('height', rail.height)
-      .attr('rx', Math.min(rail.width, rail.height) / 2)
-      .attr('fill', color);
+    renderCollapseBar(gg, {
+      expanded: !folded,
+      x: bx,
+      y: by,
+      width: bw,
+      height: bh,
+      rx: 4,
+      fill: color,
+      clipId: `comparison-group-clip-${grp.lineNumber}`,
+      prefix: 'comparison',
+      scale: ScaleContext.identity(),
+    });
+    if (!folded)
+      gg.append('rect')
+        .attr('class', 'comparison-group-rail')
+        .attr('x', rail.x)
+        .attr('y', rail.y)
+        .attr('width', rail.width)
+        .attr('height', rail.height)
+        .attr('rx', Math.min(rail.width, rail.height) / 2)
+        .attr('fill', color);
     const textX = bx + CELL_PAD_X;
+    const count = folded ? hiddenCount(k) : '';
+    const countW = folded ? measureText(count, BAND_FONT - 1) + 10 : 0;
     const fit = fitLabel(
       grp.name,
       BAND_FONT,
-      Math.max(0, bx + bw - textX - CELL_PAD_X / 2),
+      Math.max(0, bx + bw - textX - CELL_PAD_X / 2 - countW),
       1,
       { bold: true }
     );
@@ -726,11 +836,25 @@ export function renderComparison(
       .attr('fill', palette.text)
       .text(fit.lines[0] ?? '');
     if (fit.truncated) t.attr(FULL_TEXT_ATTR, grp.name);
+    if (folded)
+      gg.append('text')
+        .attr('class', 'comparison-group-count')
+        .attr(
+          'x',
+          textX +
+            measureText(fit.lines[0] ?? '', BAND_FONT, { bold: true }) +
+            10
+        )
+        .attr('y', by + bh / 2)
+        .attr('dy', '0.35em')
+        .attr('font-size', BAND_FONT - 1)
+        .attr('fill', palette.textMuted)
+        .text(count);
   };
   if (!tb)
     for (const gr of groupRowTop) {
       const by = gr.y + BAND_INSET;
-      band(gr.group, left, by, tableW, GROUP_ROW_H - 2 * BAND_INSET, {
+      band(gr.k, left, by, tableW, GROUP_ROW_H - 2 * BAND_INSET, {
         x: left,
         y: by,
         width: RAIL_W,
@@ -750,7 +874,7 @@ export function renderComparison(
         const bw = colX[end]! + colW[end]! - 2 - bx;
         const by = top + BAND_INSET;
         const bh = GROUP_ROW_H - 2 * BAND_INSET;
-        band(g, bx, by, bw, bh, {
+        band(j, bx, by, bw, bh, {
           x: bx,
           y: by + bh - RAIL_W / 2,
           width: bw,
@@ -764,6 +888,8 @@ export function renderComparison(
   // ── Header: one name per column, bottom-aligned ──────────
   const header = table.append('g').attr('class', 'comparison-header');
   headers.forEach((h, j) => {
+    // A folded group's placeholder column has no header: its band names it.
+    if (tb && hidden.has(j)) return;
     const cx = colX[j]! + colW[j]! / 2;
     const base = bodyTop - CELL_PAD_Y - 4;
     // A column's header is its hover target: hovering it dims the other
@@ -802,6 +928,8 @@ export function renderComparison(
   // ── Body rows ─────────────────────────────────────────────
   const body = table.append('g').attr('class', 'comparison-body');
   for (let i = 0; i < rowCount; i++) {
+    // A folded group's placeholder row: its band, drawn above, is all of it.
+    if (!tb && hidden.has(i)) continue;
     const ry = rowTop[i]!;
     const rh = rowH[i]!;
     const row = body

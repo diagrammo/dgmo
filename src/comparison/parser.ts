@@ -52,6 +52,7 @@ import {
   extractColor,
   measureIndent,
   parseFirstLine,
+  peelTrailingCollapsedFlag,
   stripQuotes,
   tryParseSharedOption,
 } from '../utils/parsing';
@@ -295,7 +296,16 @@ function parseComparisonRaw(
         if (groupAt && indent <= groupAt.indent) groupAt = null;
         const g = GROUP_RE.exec(trimmed);
         if (g) {
-          const tail = g[2]!.trim();
+          // `[People] purple collapsed`: the group starts folded (#2875).
+          // `foldAtLine` writes the property form, `collapsed: true`.
+          const peel = peelTrailingCollapsedFlag(g[2]!.trim());
+          let tail = peel.rest.trim();
+          let collapsed = peel.collapsed;
+          const prop = /(?:^|[\s,])collapsed\s*:\s*(\S+)$/i.exec(tail);
+          if (prop) {
+            collapsed = prop[1]!.toLowerCase() === 'true';
+            tail = tail.slice(0, prop.index).trim().replace(/,$/, '').trim();
+          }
           const color = COLOR_WORDS.has(tail) ? tail : undefined;
           // A hex code or CSS name gets the shared invalid-colour diagnostic.
           if (tail && !color)
@@ -303,6 +313,7 @@ function parseComparisonRaw(
           groups.push({
             name: g[1]!.trim(),
             ...(color !== undefined && { color }),
+            ...(collapsed && { collapsed: true }),
             lineNumber,
           });
           groupAt = { index: groups.length - 1, indent };

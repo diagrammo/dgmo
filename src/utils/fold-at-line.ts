@@ -38,6 +38,7 @@ const NODE_TREES: Readonly<
 const GROUP_HEADER_TYPES: ReadonlySet<string> = new Set([
   'block',
   'boxes-and-lines',
+  'comparison',
   'event-line',
   'gantt',
   'infra',
