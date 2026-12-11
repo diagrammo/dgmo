@@ -487,12 +487,40 @@ describe('collapsed group member dots', () => {
       id === 'P0' ? undefined : Number(id.slice(1)) % 2 ? 'Identity' : 'Web';
     const dots = collapsedMemberDots(ids, tag);
     expect(dots).toEqual([
-      { value: 'Identity', count: 5 },
-      { value: 'Web', count: 4 },
-      { value: undefined, count: 1 },
+      { value: 'Identity', count: 5, ids: ['P1', 'P3', 'P5', 'P7', 'P9'] },
+      { value: 'Web', count: 4, ids: ['P2', 'P4', 'P6', 'P8'] },
+      { value: undefined, count: 1, ids: ['P0'] },
     ]);
     expect(
       collapsedMemberDots(ids.slice(0, COLLAPSED_DOT_CAP), tag)
     ).toHaveLength(COLLAPSED_DOT_CAP);
+  });
+
+  // A selection lights a folded dot when any member it stands for is a
+  // partner, so the dot names its members (#2985).
+  it('names the members a folded dot stands for', () => {
+    const members = Array.from(
+      { length: COLLAPSED_DOT_CAP + 1 },
+      (_, i) => `  M${i} is a service | team: ${i % 2 ? 'Identity' : 'Web'}`
+    );
+    const src = [
+      'sequence',
+      '',
+      'tag Team',
+      '  Identity orange',
+      '  Web green',
+      '',
+      'User is a actor',
+      '[Big] collapsed: true',
+      ...members,
+      'User -go-> M1',
+    ].join('\n');
+    const svg = renderToSvg(src, { activeTagGroup: 'team' });
+    const identity = svg!.querySelector(
+      '.collapsed-member-dot[data-tag-team="identity"]'
+    );
+    const ids = JSON.parse(identity!.getAttribute('data-member-ids')!);
+    expect(ids).toContain('M1');
+    expect(ids).not.toContain('M0');
   });
 });

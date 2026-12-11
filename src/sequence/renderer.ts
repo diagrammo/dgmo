@@ -1187,6 +1187,11 @@ interface CollapsedMemberDot {
   id?: string;
   /** How many members share the value, when the row folds to one per tag. */
   count?: number;
+  /**
+   * The members a folded dot stands for, so a selection can light the dot
+   * when any of them talks to the selected participant (#2985).
+   */
+  ids?: string[];
 }
 
 /**
@@ -1201,21 +1206,28 @@ export function collapsedMemberDots(
   if (memberIds.length <= COLLAPSED_DOT_CAP) {
     return memberIds.map((id) => ({ value: tagOf(id), id }));
   }
-  const counts = new Map<string, { value: string; count: number }>();
-  let untagged = 0;
+  const counts = new Map<
+    string,
+    { value: string; count: number; ids: string[] }
+  >();
+  const untagged: string[] = [];
   for (const id of memberIds) {
     const value = tagOf(id);
     if (!value) {
-      untagged++;
+      untagged.push(id);
       continue;
     }
     const key = value.toLowerCase();
     const hit = counts.get(key);
-    if (hit) hit.count++;
-    else counts.set(key, { value, count: 1 });
+    if (hit) {
+      hit.count++;
+      hit.ids.push(id);
+    } else counts.set(key, { value, count: 1, ids: [id] });
   }
   const dots: CollapsedMemberDot[] = [...counts.values()];
-  if (untagged > 0) dots.push({ value: undefined, count: untagged });
+  if (untagged.length > 0) {
+    dots.push({ value: undefined, count: untagged.length, ids: untagged });
+  }
   return dots;
 }
 
@@ -4512,6 +4524,8 @@ export function renderSequenceDiagram(
             dot.attr(`data-tag-${tagKey}`, d.value.toLowerCase());
           }
           if (d.id) dot.attr('data-member-id', d.id);
+          // A JSON array: participant ids may hold spaces or commas.
+          if (d.ids) dot.attr('data-member-ids', JSON.stringify(d.ids));
           if (d.count !== undefined) {
             dotsG
               .append('text')
