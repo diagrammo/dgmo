@@ -7367,6 +7367,8 @@ interface ComparisonScale {
     readonly set: ComparisonMarkSet;
     readonly values: readonly ComparisonScaleValue[];
     readonly preset: boolean;
+    /** The built-in scale a declared one of the same name extends (#2917). */
+    readonly extends?: string;
     /** 0 for a preset. */
     readonly lineNumber: number;
 }
