@@ -141,7 +141,8 @@ Commands:
   dgmo map-search <query>  Find the map place token (city or IATA code)
   dgmo put <file> --space <id> [--folder <path>] [--title <title>]
                            Write a diagram to a Cloud space (updates the
-                           folder's diagram of that title, else creates it)
+                           folder's diagram of that title, else creates it;
+                           folders missing from --folder are created)
   dgmo get --space <id> [--folder <path>] --title <title> | --id <id>
                            Print a diagram's source from a Cloud space
   dgmo ls --space <id>     List the diagrams in a Cloud space
