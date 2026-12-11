@@ -433,8 +433,13 @@ describe('Rendered in-arrow label plain-text (TD-1)', () => {
     expect(svg).not.toBeNull();
     const label = svg!.querySelector('.message-label');
     expect(label!.querySelector('a')).toBeNull();
-    expect(label!.textContent).toBe(
-      '[my custom label](https://api.example.com/v2/users/authentication/oauth2/callback)'
+    // The label is long enough to wrap (#2977): its lines, read in order,
+    // are the literal characters, with only the line breaks' spaces gone.
+    expect(label!.textContent!.replace(/\s/g, '')).toBe(
+      '[my custom label](https://api.example.com/v2/users/authentication/oauth2/callback)'.replace(
+        /\s/g,
+        ''
+      )
     );
   });
 

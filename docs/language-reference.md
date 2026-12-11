@@ -988,6 +988,8 @@ tag Security as sec
 - Labels can contain spaces, hyphens, special chars
 - Labels cannot contain arrow chars (`->`, `~>`)
 - Same-line metadata: `A -msg-> B c: Caching`
+- A long label wraps onto more lines, as wide as its arrow (at least about 45 characters), and the row grows to hold them. Past three lines it ends in `…`; the full text shows on hover and in an exported SVG's `<title>`.
+- `\n` in a label breaks the line where you type it: `A -retry 3 times\nthen give up-> B`
 
 ### 2.4 Section Dividers
 

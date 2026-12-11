@@ -95,6 +95,35 @@ function renderAtWidth(input: string, width: number): SVGSVGElement {
   return svg as unknown as SVGSVGElement;
 }
 
+/**
+ * Every line a message label draws: its `<tspan>`s once it wraps (#2977),
+ * else the `<text>` itself. Each line is measured on its own, since a wrapped
+ * label is only as wide as its widest line.
+ */
+function drawnLabelLines(
+  svg: SVGSVGElement
+): { el: Element; x: number; text: string }[] {
+  const out: { el: Element; x: number; text: string }[] = [];
+  for (const el of svg.querySelectorAll('text.message-label')) {
+    const spans = [...el.querySelectorAll('tspan')];
+    if (spans.length === 0) {
+      out.push({
+        el,
+        x: parseFloat(el.getAttribute('x')!),
+        text: el.textContent ?? '',
+      });
+    }
+    for (const span of spans) {
+      out.push({
+        el,
+        x: parseFloat(span.getAttribute('x')!),
+        text: span.textContent ?? '',
+      });
+    }
+  }
+  return out;
+}
+
 describe('sequence message-label overflow bounds', () => {
   // Sweep container widths: below-, at-, and above-fit all exercise the
   // scale-clamp + pad-convergence paths.
@@ -104,21 +133,16 @@ describe('sequence message-label overflow bounds', () => {
       const [, , vbW] = svg.getAttribute('viewBox')!.split(' ').map(Number);
       expect(vbW).toBeGreaterThan(0);
 
-      for (const el of svg.querySelectorAll('text.message-label')) {
-        const x = parseFloat(el.getAttribute('x')!);
+      for (const { el, x, text } of drawnLabelLines(svg)) {
         const fontSize = parseFloat(el.getAttribute('font-size')!);
         const anchor = el.getAttribute('text-anchor');
-        const w = measureText(el.textContent ?? '', fontSize);
+        const w = measureText(text, fontSize);
         const left =
           anchor === 'middle' ? x - w / 2 : anchor === 'end' ? x - w : x;
         const right =
           anchor === 'middle' ? x + w / 2 : anchor === 'end' ? x : x + w;
-        expect(left, `left edge of "${el.textContent}"`).toBeGreaterThanOrEqual(
-          0
-        );
-        expect(right, `right edge of "${el.textContent}"`).toBeLessThanOrEqual(
-          vbW!
-        );
+        expect(left, `left edge of "${text}"`).toBeGreaterThanOrEqual(0);
+        expect(right, `right edge of "${text}"`).toBeLessThanOrEqual(vbW!);
       }
     });
   }
@@ -220,17 +244,16 @@ describe('sequence canvas fit with sentence-length labels', () => {
       // Either fixed and no wider than the container, or fluid at the floor.
       const attrW = svg.getAttribute('width');
       if (attrW !== '100%') expect(Number(attrW)).toBeLessThanOrEqual(width);
-      for (const el of svg.querySelectorAll('text.message-label')) {
-        const x = parseFloat(el.getAttribute('x')!);
+      for (const { el, x, text } of drawnLabelLines(svg)) {
         const fontSize = parseFloat(el.getAttribute('font-size')!);
-        const w = measureText(el.textContent ?? '', fontSize);
+        const w = measureText(text, fontSize);
         const anchor = el.getAttribute('text-anchor');
         const left =
           anchor === 'middle' ? x - w / 2 : anchor === 'end' ? x - w : x;
         const right =
           anchor === 'middle' ? x + w / 2 : anchor === 'end' ? x : x + w;
-        expect(left, `left of "${el.textContent}"`).toBeGreaterThanOrEqual(0);
-        expect(right, `right of "${el.textContent}"`).toBeLessThanOrEqual(vbW!);
+        expect(left, `left of "${text}"`).toBeGreaterThanOrEqual(0);
+        expect(right, `right of "${text}"`).toBeLessThanOrEqual(vbW!);
       }
     });
   }

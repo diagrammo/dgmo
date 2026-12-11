@@ -54,7 +54,11 @@ import {
   wrapDescriptionLines,
   type WrappedDescLine,
 } from '../utils/wrapped-desc';
-import { measureText, truncateText } from '../utils/text-measure';
+import {
+  measureText,
+  truncateText,
+  wrapTextToWidth,
+} from '../utils/text-measure';
 import {
   ARROWHEAD_HEIGHT,
   ARROWHEAD_WIDTH,
@@ -154,6 +158,109 @@ const MSG_LABEL_OFFSET = 8;
 /** A labeled return's label: font size, and its baseline above the arrow. */
 const RETURN_LABEL_FONT_SIZE = 11;
 const RETURN_LABEL_OFFSET = 6;
+/**
+ * The narrowest a message label wraps to (#2977), about 45 characters at
+ * 12px. A label wraps to the span between its arrow's ends, but never
+ * narrower than this, so a short arrow between neighbours keeps the one-line
+ * labels it has always had and only a sentence-length one wraps.
+ */
+const MSG_LABEL_MIN_WRAP_WIDTH = 300;
+/** Lines a message label wraps to before its last one ends in `…` (#2977). */
+const MSG_LABEL_MAX_LINES = 3;
+/** Baseline to baseline between a wrapped message label's lines. */
+const msgLabelLineHeight = (fontSize: number): number => fontSize + 3;
+
+/** A message label as drawn: its lines, and whether text was cut. */
+interface MessageLabelLines {
+  lines: string[];
+  /** Lines past `MSG_LABEL_MAX_LINES` were dropped and the last ends in `…`. */
+  truncated: boolean;
+}
+
+/**
+ * Break a message label into the lines it is drawn on (#2977): at each `\n`
+ * the author typed, then at words wherever a line is wider than `maxWidth`
+ * (mid-word only when one word alone is wider). Past `MSG_LABEL_MAX_LINES`
+ * the rest is dropped and the last line kept ends in `…`. A line that fits is
+ * kept exactly as written.
+ */
+function messageLabelLines(
+  label: string,
+  maxWidth: number,
+  fontSize: number
+): MessageLabelLines {
+  if (!label) return { lines: [], truncated: false };
+  const lines: string[] = [];
+  const pieces = label.includes('\\n')
+    ? label
+        .split('\\n')
+        .map((p) => p.trim())
+        .filter((p) => p.length > 0)
+    : [label];
+  for (const piece of pieces) {
+    if (measureText(piece, fontSize) <= maxWidth) lines.push(piece);
+    else
+      lines.push(
+        ...wrapTextToWidth(piece, fontSize, maxWidth, { hardBreak: true })
+      );
+  }
+  if (lines.length <= MSG_LABEL_MAX_LINES) return { lines, truncated: false };
+  const kept = lines.slice(0, MSG_LABEL_MAX_LINES);
+  // Cut back until the `…` fits too; truncateText keeps one of its own.
+  const ended = kept[MSG_LABEL_MAX_LINES - 1]! + '…';
+  kept[MSG_LABEL_MAX_LINES - 1] =
+    measureText(ended, fontSize) <= maxWidth
+      ? ended
+      : truncateText(ended, fontSize, maxWidth);
+  return { lines: kept, truncated: true };
+}
+
+/** A message label's full text, as its `<title>` shows it on hover. */
+const messageLabelFullText = (label: string): string =>
+  label
+    .split('\\n')
+    .map((p) => p.trim())
+    .filter((p) => p.length > 0)
+    .join('\n');
+
+/**
+ * Write a message label's drawn lines into its `<text>` (#2977). One line is
+ * plain text, as it always was. More are `<tspan>`s `msgLabelLineHeight`
+ * apart: stacked upward to end at `y` over an arrow (`'up'`), or downward
+ * from `y` beside a self-call's loop (`'down'`). A cut label carries its full
+ * text in a `<title>`, the hover the owner asked for in the app and in an
+ * exported SVG.
+ */
+function writeMessageLabel(
+  labelEl: d3Selection.Selection<SVGTextElement, unknown, null, undefined>,
+  label: string,
+  drawn: MessageLabelLines,
+  at: { x: number; y: number },
+  fontSize: number,
+  flow: 'up' | 'down'
+): void {
+  const { lines } = drawn;
+  // `truncated` means more than MSG_LABEL_MAX_LINES, so one line never is.
+  if (lines.length <= 1) {
+    labelEl.text(lines[0] ?? label);
+    return;
+  }
+  if (drawn.truncated) {
+    labelEl.append('title').text(messageLabelFullText(label));
+  }
+  const lh = msgLabelLineHeight(fontSize);
+  lines.forEach((line, k) => {
+    labelEl
+      .append('tspan')
+      .attr('x', at.x)
+      .attr(
+        'y',
+        flow === 'up' ? at.y - (lines.length - 1 - k) * lh : at.y + k * lh
+      )
+      .text(line);
+  });
+}
+
 const SELF_CALL_HEIGHT = 25;
 const SELF_CALL_WIDTH = 30;
 // Actors render their label below the stick figure (at boxH + 14). Their
@@ -1310,6 +1417,8 @@ interface SequenceLayout {
   /** The steps drawn, in order; every per-step array below shares its index. */
   renderSteps: RenderStep[];
   stepLabels: string[];
+  /** Each step's label as drawn: wrapped, and cut at MSG_LABEL_MAX_LINES. */
+  stepLabelLines: MessageLabelLines[];
   stepYPositions: number[];
   labelRoomBefore: number[];
   activations: (Activation & {
@@ -2553,9 +2662,9 @@ function layoutSequencePass(
   // keeps ending where it did, and the row moves down far enough for its
   // label to clear it.
   const labelRoomBefore: number[] = new Array(renderSteps.length).fill(0);
+  // Column centres relative to the first lifeline: only differences matter.
+  const relX = new Map<string, number>();
   {
-    // Column centres relative to the first lifeline: only differences matter.
-    const relX = new Map<string, number>();
     let px = 0;
     participants.forEach((p, i) => {
       relX.set(p.id, px);
@@ -2564,6 +2673,44 @@ function layoutSequencePass(
         px += groupBoundaryIds.has(nextId) ? sBetweenGap : sWithinGap;
       }
     });
+  }
+  // Each step's label as drawn (#2977): wrapped to the span between its
+  // arrow's ends, or MSG_LABEL_MIN_WRAP_WIDTH if that is wider, and cut to
+  // MSG_LABEL_MAX_LINES. A self-call's label hangs right of its loop and
+  // takes the minimum.
+  const stepLabelFonts = renderSteps.map((step) =>
+    step.type === 'call' ? MSG_LABEL_FONT_SIZE : RETURN_LABEL_FONT_SIZE
+  );
+  const stepLabelLines: MessageLabelLines[] = renderSteps.map((step, i) => {
+    const fromX = relX.get(step.from);
+    const toX = relX.get(step.to);
+    const span =
+      fromX === undefined || toX === undefined || step.from === step.to
+        ? 0
+        : Math.abs(toX - fromX) - sActivationWidth - 8;
+    return messageLabelLines(
+      displayMessageLabel(step),
+      Math.max(MSG_LABEL_MIN_WRAP_WIDTH, span),
+      stepLabelFonts[i]!
+    );
+  });
+  /** The widest line of step `i`'s label, as drawn, measured at `fontSize`. */
+  const stepLabelWidth = (
+    i: number,
+    fontSize: number = stepLabelFonts[i]!
+  ): number =>
+    Math.max(
+      0,
+      ...stepLabelLines[i]!.lines.map((l) => measureText(l, fontSize))
+    );
+  /**
+   * How far a wrapped label's extra lines reach above (or, on a self-call,
+   * around) its one-line position; the row makes room for it (#2977).
+   */
+  const stepLabelExtraHeight = (i: number): number =>
+    Math.max(0, stepLabelLines[i]!.lines.length - 1) *
+    msgLabelLineHeight(stepLabelFonts[i]!);
+  {
     for (const act of activations) {
       if (!act.implicitEnd || act.endsAfterLast) continue;
       if (act.endStep <= act.startStep) continue;
@@ -2573,11 +2720,11 @@ function layoutSequencePass(
       if (step.from === act.participantId || step.to === act.participantId) {
         continue;
       }
-      const label = displayMessageLabel(step);
+      const hasLabel = stepLabelLines[act.endStep]!.lines.length > 0;
       const fromX = relX.get(step.from);
       const toX = relX.get(step.to);
       const barX = relX.get(act.participantId);
-      if (!label || fromX === undefined || toX === undefined) continue;
+      if (!hasLabel || fromX === undefined || toX === undefined) continue;
       if (barX === undefined) continue;
       const isCall = step.type === 'call';
       const fontSize = isCall ? MSG_LABEL_FONT_SIZE : RETURN_LABEL_FONT_SIZE;
@@ -2585,19 +2732,20 @@ function layoutSequencePass(
       // The label is drawn between the arrow's activation edges, which sit up
       // to half a bar width off the lifeline centres used here; the halo is
       // half the label's 4px stroke.
-      const halfW = measureText(label, fontSize) / 2 + sActivationWidth / 2 + 2;
+      const halfW = stepLabelWidth(act.endStep) / 2 + sActivationWidth / 2 + 2;
       const midX = (fromX + toX) / 2;
       const left =
         barX - sActivationWidth / 2 + act.depth * ACTIVATION_NEST_OFFSET;
       if (midX + halfW <= left || midX - halfW >= left + sActivationWidth) {
         continue;
       }
-      // Label top (baseline, glyph height, halo) clears the bar's end by
-      // ACTIVATION_LABEL_GAP.
+      // Label top (baseline, glyph height, halo, wrapped lines) clears the
+      // bar's end by ACTIVATION_LABEL_GAP.
       const room =
         baseline +
         fontSize +
         2 +
+        stepLabelExtraHeight(act.endStep) +
         ACTIVATION_LABEL_GAP -
         ACTIVATION_IMPLICIT_END_CLEARANCE;
       labelRoomBefore[act.endStep] = Math.max(
@@ -2605,6 +2753,17 @@ function layoutSequencePass(
         room
       );
     }
+    // A wrapped label's extra lines stack upward from its arrow, so the row
+    // moves down by their height and the label's top stays where a one-line
+    // label's was (#2977). A self-call's lines run down beside its loop
+    // instead, and the row after it moves (see the layout loop).
+    renderSteps.forEach((step, i) => {
+      if (step.from === step.to) return;
+      labelRoomBefore[i] = Math.max(
+        labelRoomBefore[i]!,
+        stepLabelExtraHeight(i)
+      );
+    });
   }
 
   const stepYPositions: number[] = [];
@@ -2662,7 +2821,9 @@ function layoutSequencePass(
       }
       stepYPositions.push(curY);
       const isSelfCall = step.type === 'call' && step.from === step.to;
-      curY += isSelfCall ? sSelfCallHeight + 25 : stepSpacing;
+      curY += isSelfCall
+        ? sSelfCallHeight + 25 + stepLabelExtraHeight(i)
+        : stepSpacing;
     }
     stepsEndY = curY;
     // Handle trailing sections (after all steps)
@@ -2736,7 +2897,9 @@ function layoutSequencePass(
   const lastStep = renderSteps[renderSteps.length - 1];
   const lastIsSelfCall =
     lastStep?.type === 'call' && lastStep.from === lastStep.to;
-  const lastStepTrailing = lastIsSelfCall ? sSelfCallHeight + 25 : stepSpacing;
+  const lastStepTrailing = lastIsSelfCall
+    ? sSelfCallHeight + 25 + stepLabelExtraHeight(renderSteps.length - 1)
+    : stepSpacing;
   let contentBottomY =
     renderSteps.length > 0
       ? Math.max(
@@ -2792,9 +2955,10 @@ function layoutSequencePass(
       if (step.from === step.to && step.from === rightmostId) {
         const selfProj = sActivationWidth + sSelfCallWidth;
         let labelProj = 0;
-        // Self-call labels render at the fixed 12px message-label size.
-        const label = displayMessageLabel(step);
-        if (label) labelProj = measureText(label, 12) + 15;
+        // Self-call labels render at the fixed 12px message-label size, and
+        // reach as far as their widest wrapped line (#2977).
+        const w = stepLabelWidth(renderSteps.indexOf(step));
+        if (w > 0) labelProj = w + 15;
         rightProjection = Math.max(rightProjection, selfProj + labelProj);
       }
     }
@@ -2936,10 +3100,10 @@ function layoutSequencePass(
     const extentRight = extentLeft + totalWidth;
     let contentLeft = extentLeft;
     let contentRight = extentRight;
-    for (const step of renderSteps) {
-      const displayLabel = displayMessageLabel(step);
-      if (!displayLabel) continue;
-      const labelW = measureText(displayLabel, 12);
+    for (const [si, step] of renderSteps.entries()) {
+      // The widest line as drawn: a wrapped label is no wider (#2977).
+      const labelW = stepLabelWidth(si, 12);
+      if (labelW === 0) continue;
       if (step.from === step.to) {
         const px = participantX.get(step.from);
         if (px !== undefined) {
@@ -3872,6 +4036,7 @@ function layoutSequencePass(
     activeTagGroup,
     renderSteps,
     stepLabels,
+    stepLabelLines,
     activations,
     activationBars,
     messageArrows,
@@ -3958,6 +4123,7 @@ export function renderSequenceDiagram(
     activeTagGroup,
     renderSteps,
     stepLabels,
+    stepLabelLines,
     activations,
     activationBars,
     messageArrows,
@@ -4972,7 +5138,14 @@ export function renderSequenceDiagram(
           }
           // TD-1: in-arrow labels render as plain text (no markdown interpretation).
           // Fixes the `location[]`-style silent character drop.
-          labelEl.text(displayLabel);
+          writeMessageLabel(
+            labelEl,
+            displayLabel,
+            stepLabelLines[i]!,
+            label,
+            MSG_LABEL_FONT_SIZE,
+            'down'
+          );
         }
       } else {
         // Normal call arrow, its ends on the activation bars' edges
@@ -5041,7 +5214,14 @@ export function renderSequenceDiagram(
           }
           // TD-1: in-arrow labels render as plain text (no markdown interpretation).
           // Fixes the `location[]`-style silent character drop.
-          labelEl.text(displayLabel);
+          writeMessageLabel(
+            labelEl,
+            displayLabel,
+            stepLabelLines[i]!,
+            label,
+            MSG_LABEL_FONT_SIZE,
+            'up'
+          );
         }
       }
     } else if (arrow.kind === 'return') {
@@ -5116,7 +5296,14 @@ export function renderSequenceDiagram(
         // (buildRenderSequence sets them to '') but this path is kept in
         // sync with the call/self-call sites above to prevent a future
         // change resurrecting the location[] silent-drop bug.
-        labelEl.text(displayLabel);
+        writeMessageLabel(
+          labelEl,
+          displayLabel,
+          stepLabelLines[i]!,
+          label,
+          RETURN_LABEL_FONT_SIZE,
+          'up'
+        );
       }
     }
   });
