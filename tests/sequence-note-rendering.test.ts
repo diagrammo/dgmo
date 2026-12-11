@@ -487,3 +487,156 @@ describe('Rendered in-arrow label plain-text (TD-1)', () => {
     });
   });
 });
+
+// ── #2957: a branch whose first drawn element is a note ──────────
+/** The box's top and bottom, from its folded-corner path. */
+function noteBoxSpan(box: Element): { top: number; bottom: number } {
+  const ys = [
+    ...(box.getAttribute('d') ?? '').matchAll(/[ML]\s+[\d.-]+\s+([\d.-]+)/g),
+  ].map((m) => Number(m[1]));
+  return { top: Math.min(...ys), bottom: Math.max(...ys) };
+}
+
+/** Every frame, divider, block label and note box, top to bottom. */
+function blockGeometry(svg: SVGSVGElement) {
+  const num = (el: Element, a: string) => Number(el.getAttribute(a));
+  return {
+    frames: [...svg.querySelectorAll('.block-frame')].map((f) => ({
+      x: num(f, 'x'),
+      y: num(f, 'y'),
+      width: num(f, 'width'),
+      height: num(f, 'height'),
+    })),
+    dividers: [...svg.querySelectorAll('.block-divider')].map((d) =>
+      num(d, 'y1')
+    ),
+    labels: [...svg.querySelectorAll('.block-label')]
+      .map((l) => ({ text: l.textContent ?? '', y: num(l, 'y') }))
+      .sort((a, b) => a.y - b.y),
+    notes: [...svg.querySelectorAll('.note-box')].map(noteBoxSpan),
+  };
+}
+
+describe('#2957 a branch holding only a note gets its own height', () => {
+  const cases: Record<string, { source: string; labels: string[] }> = {
+    'the if branch': {
+      source:
+        'A -call-> B\nif 5xx or timeout\n  note right of B retry later\nelse if card declined\n  B -declined-> A\n',
+      labels: ['if 5xx or timeout', 'else if card declined'],
+    },
+    'a middle else if': {
+      source:
+        'A -call-> B\nif ok\n  B -ok-> A\nelse if slow\n  note right of B wait\nelse if card declined\n  B -declined-> A\n',
+      labels: ['if ok', 'else if slow', 'else if card declined'],
+    },
+    'the else': {
+      source:
+        'A -call-> B\nif ok\n  B -ok-> A\nelse\n  note right of B nothing\nA -next-> B\n',
+      labels: ['if ok', 'else'],
+    },
+    'every branch': {
+      source:
+        'A -call-> B\nif ok\n  note right of B one\nelse\n  note right of B two\nA -next-> B\n',
+      labels: ['if ok', 'else'],
+    },
+    'a one-branch block': {
+      source: 'A -call-> B\nif ok\n  note right of B one\nA -next-> B\n',
+      labels: ['if ok'],
+    },
+    'a loop': {
+      source:
+        'A -call-> B\nloop forever\n  note right of B spin\nA -next-> B\n',
+      labels: ['loop forever'],
+    },
+    'a parallel': {
+      source:
+        'A -call-> B\nparallel both\n  note right of B fan out\nA -next-> B\n',
+      labels: ['parallel both'],
+    },
+  };
+
+  for (const [name, { source, labels }] of Object.entries(cases)) {
+    it(`${name}: each label drawn once, each note between its divider and the next`, () => {
+      const svg = renderToSvg(source)!;
+      const g = blockGeometry(svg);
+      // One frame; every branch label once, in source order.
+      expect(g.frames).toHaveLength(1);
+      expect(g.labels.map((l) => l.text)).toEqual(labels);
+      const frame = g.frames[0]!;
+      const frameBottom = frame.y + frame.height;
+      // Branch tops: the frame's top, then each divider, then its bottom.
+      const edges = [
+        frame.y,
+        ...[...g.dividers].sort((a, b) => a - b),
+        frameBottom,
+      ];
+      expect(edges).toHaveLength(labels.length + 1);
+      // No two labels within a line of each other.
+      for (let i = 1; i < g.labels.length; i++) {
+        expect(g.labels[i]!.y - g.labels[i - 1]!.y).toBeGreaterThanOrEqual(30);
+      }
+      // Each note sits below its own label and above the next edge.
+      const noteLines = source
+        .split('\n')
+        .map((line, i) => ({ line, i }))
+        .filter(({ line }) => /^\s*note /.test(line));
+      expect(g.notes).toHaveLength(noteLines.length);
+      for (const note of g.notes) {
+        const branch = g.labels.findLastIndex((l) => l.y < note.top);
+        expect(branch).toBeGreaterThanOrEqual(0);
+        expect(note.bottom).toBeLessThan(edges[branch + 1]!);
+      }
+      // Each branch holds at most one of these notes: no two share a branch.
+      const branchOf = g.notes.map((n) =>
+        g.labels.findLastIndex((l) => l.y < n.top)
+      );
+      expect(new Set(branchOf).size).toBe(branchOf.length);
+      // No two note boxes overlap.
+      const byTop = [...g.notes].sort((a, b) => a.top - b.top);
+      for (let i = 1; i < byTop.length; i++) {
+        expect(byTop[i]!.top).toBeGreaterThan(byTop[i - 1]!.bottom);
+      }
+    });
+  }
+
+  it('a call after a note-only block is drawn below the frame', () => {
+    const svg = renderToSvg(
+      'A -call-> B\nif ok\n  note right of B one\nelse\n  note right of B two\nA -next-> B\n'
+    )!;
+    const frame = blockGeometry(svg).frames[0]!;
+    const arrowYs = [
+      ...svg.querySelectorAll('line.message-arrow[data-line-number="6"]'),
+    ].map((l) => Number(l.getAttribute('y1')));
+    expect(arrowYs.length).toBeGreaterThan(0);
+    expect(Math.min(...arrowYs)).toBeGreaterThan(frame.y + frame.height);
+  });
+
+  it('a note-only block spans its notes', () => {
+    const svg = renderToSvg(
+      'A -call-> B\nloop forever\n  note left of B spin\nA -next-> B\n'
+    )!;
+    const frame = blockGeometry(svg).frames[0]!;
+    const d = svg.querySelector('.note-box')!.getAttribute('d') ?? '';
+    const xs = [...d.matchAll(/[ML]\s+([\d.-]+)/g)].map((m) => Number(m[1]));
+    expect(frame.x).toBeLessThan(Math.min(...xs));
+    expect(frame.x + frame.width).toBeGreaterThan(Math.max(...xs));
+  });
+
+  it('a nested note-only block sits inside a note-led branch', () => {
+    const svg = renderToSvg(
+      'A -call-> B\nif outer\n  loop inner\n    note right of B spin\nelse\n  B -back-> A\n'
+    )!;
+    const g = blockGeometry(svg);
+    expect(g.labels.map((l) => l.text)).toEqual([
+      'if outer',
+      'loop inner',
+      'else',
+    ]);
+    const [outer, inner] = g.frames;
+    expect(inner!.y).toBeGreaterThan(outer!.y);
+    const note = g.notes[0]!;
+    expect(note.top).toBeGreaterThan(g.labels[1]!.y);
+    expect(note.bottom).toBeLessThan(inner!.y + inner!.height);
+    expect(inner!.y + inner!.height).toBeLessThan(g.dividers[0]!);
+  });
+});

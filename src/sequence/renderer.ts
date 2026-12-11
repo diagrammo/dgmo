@@ -1999,6 +1999,173 @@ function layoutSequencePass(
     trailingNoteSpace = noteRoomAmount(markNoteSpacing(elements));
   }
 
+  // How many blocks open on the first call of `els`, outermost first. Each
+  // already has a BLOCK_HEADER_SPACE line reserved above that call
+  // (markBlockSpacing), so a parent's label sits one line above each block
+  // nested at its very top rather than on the same line (#2826).
+  const leadingBlockDepth = (els: readonly SequenceElement[]): number => {
+    for (const el of els) {
+      if (findFirstMsgIndex([el]) < 0) continue;
+      if (!isSequenceBlock(el)) return 0;
+      return findFirstMsgIndex(el.children) >= 0
+        ? 1 + leadingBlockDepth(el.children)
+        : 0;
+    }
+    return 0;
+  };
+
+  // ── Note-led branches (#2957) ────────────────────────────
+  // A branch whose first drawn element is a note has no call of its own to
+  // hang its divider (or, for a block's first branch, its frame) on, so the
+  // dividers above were taken from calls alone: a branch holding only a note
+  // got no height and its label landed on the next branch's. This walk lays
+  // such a branch out below the call before it — its header, then its notes —
+  // and records how far below that call the next call must sit to clear them.
+  // Every offset is from the Y of the closest call above (the note's anchor).
+  /** The header of a note-led branch, keyed by the branch's element list. */
+  const noteLedHeaderRel = new Map<
+    readonly SequenceElement[],
+    { anchorMsgIdx: number; rel: number }
+  >();
+  /** A note's top, placed by this walk because note-led layout came first. */
+  const noteLedTopRel = new Map<SequenceNote, number>();
+  /** The least distance from the anchor call's Y to this call's Y. */
+  const minGapAfterAnchor = new Map<
+    number,
+    { anchorMsgIdx: number; gap: number }
+  >();
+  {
+    const isDrawnNote = (note: SequenceNote): boolean =>
+      !isNoteHiddenByCollapse(note) && findAssociatedLastStep(note) >= 0;
+    /** Whether a note comes before any visible call in `els`. */
+    const isNoteLed = (els: readonly SequenceElement[]): boolean => {
+      for (const el of els) {
+        if (isSequenceSection(el)) continue;
+        if (isSequenceNote(el)) {
+          if (isDrawnNote(el)) return true;
+          continue;
+        }
+        if (isSequenceBlock(el)) {
+          const branches = [
+            el.children,
+            ...(el.elseIfBranches ?? []).map((b) => b.children),
+            el.elseChildren,
+          ];
+          for (const branch of branches) {
+            if (isNoteLed(branch)) return true;
+            if (findFirstMsgIndex(branch) >= 0) return false;
+          }
+          continue;
+        }
+        if (findFirstMsgIndex([el]) >= 0) return false;
+      }
+      return false;
+    };
+    const drawnNoteHeight = (note: SequenceNote): number =>
+      computeNoteHeight(
+        shownNoteText(note),
+        noteTextWidth(
+          noteEffectiveMaxW(
+            note.participantId,
+            effectiveNotePosition(note),
+            isNoteAfterSelfCall(note)
+          )
+        )
+      );
+    // What the cursor last passed: a call's arrow, a note's bottom, a
+    // branch header's label line, or a frame's bottom edge.
+    type CursorKind = 'call' | 'note' | 'header' | 'frame';
+    let anchor = -1;
+    let cursor = 0;
+    let kind: CursorKind = 'call';
+    // Set once note-led layout has moved the cursor since the anchor call;
+    // until then the notes keep their usual places.
+    let ledSinceAnchor = false;
+    let pendingGap = 0;
+    const owe = (gap: number): void => {
+      pendingGap = Math.max(pendingGap, gap);
+    };
+    /** The gap above a branch header: a frame's top or a divider. */
+    const headerGap = (firstBranch: boolean): number => {
+      if (kind === 'header') return 0;
+      if (kind !== 'call') return BLOCK_AFTER_SPACE;
+      // Where a call-led frame's top or divider sits below the call above.
+      return firstBranch
+        ? stepSpacing + BLOCK_HEADER_SPACE - FRAME_PADDING_TOP
+        : stepSpacing;
+    };
+    const visit = (els: readonly SequenceElement[]): void => {
+      for (const el of els) {
+        if (isSequenceSection(el)) continue;
+        if (isSequenceNote(el)) {
+          if (!isDrawnNote(el) || anchor < 0) continue;
+          const top =
+            cursor +
+            (kind === 'call'
+              ? noteOffsetBelow(el)
+              : kind === 'header'
+                ? 0
+                : NOTE_OFFSET_BELOW);
+          if (ledSinceAnchor) {
+            noteLedTopRel.set(el, top);
+            owe(top + drawnNoteHeight(el) + NOTE_TRAILING_GAP);
+          }
+          cursor = top + drawnNoteHeight(el);
+          kind = 'note';
+          continue;
+        }
+        if (isSequenceBlock(el)) {
+          visitBlock(el);
+          continue;
+        }
+        const idx = msgLineToIdx.get(el.lineNumber);
+        if (idx === undefined) continue;
+        if (pendingGap > 0 && anchor >= 0 && !hiddenMsgIndices.has(idx)) {
+          minGapAfterAnchor.set(idx, { anchorMsgIdx: anchor, gap: pendingGap });
+        }
+        anchor = hiddenMsgIndices.has(idx) ? -1 : idx;
+        cursor = 0;
+        kind = 'call';
+        ledSinceAnchor = false;
+        pendingGap = 0;
+      }
+    };
+    const visitBlock = (block: SequenceBlock): void => {
+      const branches = [
+        block.children,
+        ...(block.elseIfBranches ?? []).map((b) => b.children),
+        block.elseChildren,
+      ];
+      branches.forEach((branch, b) => {
+        if (anchor >= 0 && isNoteLed(branch)) {
+          const header = cursor + headerGap(b === 0);
+          noteLedHeaderRel.set(branch, { anchorMsgIdx: anchor, rel: header });
+          cursor = header + BLOCK_HEADER_SPACE;
+          kind = 'header';
+          ledSinceAnchor = true;
+        } else if (ledSinceAnchor && findFirstMsgIndex(branch) >= 0) {
+          // A call-led branch below note-led layout: its call sits low enough
+          // for its own frame top or divider to clear what is above.
+          owe(
+            cursor +
+              headerGap(b === 0) +
+              (b === 0
+                ? FRAME_PADDING_TOP +
+                  leadingBlockDepth(branch) * BLOCK_HEADER_SPACE
+                : (1 + leadingBlockDepth(branch)) * BLOCK_HEADER_SPACE)
+          );
+        }
+        visit(branch);
+      });
+      if (ledSinceAnchor && kind !== 'call') {
+        cursor += kind === 'frame' ? BLOCK_NEST_INSET : FRAME_PADDING_BOTTOM;
+        kind = 'frame';
+        owe(cursor + stepSpacing);
+      }
+    };
+    if (elements && elements.length > 0) visit(elements);
+  }
+
   // --- Section-aware Y layout ---
   // Sections get their own Y positions computed from content above them (not anchored
   // to messages below). This ensures toggling collapse/expand doesn't move the divider.
@@ -2365,6 +2532,17 @@ function layoutSequencePass(
         curY += extra;
       }
       curY += labelRoomBefore[i]!;
+      // Clear the note-led branches between this call and its anchor (#2957).
+      const minGap =
+        msgToFirstStep.get(step.messageIndex) === i
+          ? minGapAfterAnchor.get(step.messageIndex)
+          : undefined;
+      if (minGap) {
+        const anchorStep = msgToLastStep.get(minGap.anchorMsgIdx);
+        if (anchorStep !== undefined && anchorStep < i) {
+          curY = Math.max(curY, stepYPositions[anchorStep]! + minGap.gap);
+        }
+      }
       stepYPositions.push(curY);
       const isSelfCall = step.type === 'call' && step.from === step.to;
       curY += isSelfCall ? sSelfCallHeight + 25 : stepSpacing;
@@ -2406,7 +2584,11 @@ function layoutSequencePass(
               : null;
           const prevNoteY = prevNote ? noteYMap.get(prevNote) : undefined;
           let noteTopY: number;
-          if (prevNoteY !== undefined && prevNote) {
+          const ledTopRel = noteLedTopRel.get(el);
+          if (ledTopRel !== undefined) {
+            // Below a note-led branch's header (#2957)
+            noteTopY = stepY(si) + ledTopRel;
+          } else if (prevNoteY !== undefined && prevNote) {
             // Stack below previous note
             const prevMaxW = noteEffectiveMaxW(
               prevNote.participantId,
@@ -2879,26 +3061,70 @@ function layoutSequencePass(
   // sits comfortably inside.
   const SELF_ARROW_PROJECTION = sActivationWidth / 2 + sSelfCallWidth;
 
+  // ── Note boxes ───────────────────────────────────────────
+  const noteBoxes = new Map<SequenceNote, NoteBox>();
+  // A bullet's body sits this far right of its glyph, continuation lines too.
+  const BULLET_BODY_INDENT = 10;
+  for (const [note, noteLayout] of noteLayouts) {
+    const px = participantX.get(note.participantId);
+    if (px === undefined) continue;
+    const { topY, position, afterSelfCall, maxW, textWidth } = noteLayout;
+    const isRight = position === 'right';
+    const wrappedLines = wrapTextLines(
+      shownNoteText(note),
+      textWidth,
+      sNoteFontSize
+    );
+    const noteH = wrappedLines.length * sNoteLineH + sNotePadV * 2;
+    const maxLineW = Math.max(
+      ...wrappedLines.map((l) => measureText(l.text, sNoteFontSize))
+    );
+    const noteW = Math.min(
+      maxW,
+      Math.max(80, maxLineW + sNotePadH * 2 + sNoteFold)
+    );
+    // Shift notes past self-call loopback when applicable
+    const rightOffset =
+      afterSelfCall && isRight
+        ? sActivationWidth / 2 + sSelfCallWidth + sNoteGap
+        : sActivationWidth + sNoteGap;
+    const noteX = isRight
+      ? px + rightOffset
+      : px - sActivationWidth - sNoteGap - noteW;
+    noteBoxes.set(note, {
+      foldable: isFoldableSequenceNote(note),
+      folded: isNoteFolded(note),
+      x: noteX,
+      y: topY,
+      width: noteW,
+      height: noteH,
+      lines: wrappedLines.map((line, li) => ({
+        kind: line.kind,
+        text: line.text,
+        x: noteX + sNotePadH + (line.kind === 'plain' ? 0 : BULLET_BODY_INDENT),
+        y: topY + sNotePadV + (li + 1) * sNoteLineH - 3,
+        ...(line.kind === 'bullet-first' && { bulletX: noteX + sNotePadH }),
+      })),
+    });
+  }
+
+  /** Where the walk put a note-led branch's header, or undefined (#2957). */
+  const headerYOf = (
+    children: readonly SequenceElement[]
+  ): number | undefined => {
+    const header = noteLedHeaderRel.get(children);
+    if (!header) return undefined;
+    const anchorStep = msgToLastStep.get(header.anchorMsgIdx);
+    return anchorStep === undefined
+      ? undefined
+      : stepY(anchorStep) + header.rel;
+  };
   // Block frames, parent before child — the order they are drawn.
   const blockFrames: BlockFrame[] = [];
   // Each branch of each block — its messages and the Y its region ends at
   // (the next divider, or the frame's bottom). A bar with no return of its
   // own stops inside the branch it started in (#2666).
   const branchSpans: { indices: ReadonlySet<number>; bottom: number }[] = [];
-  // How many blocks open on the first call of `els`, outermost first. Each
-  // already has a BLOCK_HEADER_SPACE line reserved above that call
-  // (markBlockSpacing), so a parent's label sits one line above each block
-  // nested at its very top rather than on the same line (#2826).
-  const leadingBlockDepth = (els: readonly SequenceElement[]): number => {
-    for (const el of els) {
-      if (findFirstMsgIndex([el]) < 0) continue;
-      if (!isSequenceBlock(el)) return 0;
-      return findFirstMsgIndex(el.children) >= 0
-        ? 1 + leadingBlockDepth(el.children)
-        : 0;
-    }
-    return 0;
-  };
   /**
    * The lowest a block's frame must reach to hold the notes inside it, at any
    * depth: FRAME_PADDING_BOTTOM below its own last note, BLOCK_NEST_INSET
@@ -2948,7 +3174,24 @@ function layoutSequencePass(
         ...elseIfBranchData.flatMap((b) => b.indices),
         ...elseIndices,
       ];
-      if (allIndices.length === 0) continue;
+      // The notes drawn anywhere in the block: a block holding only notes
+      // takes its frame from them (#2957).
+      const blockNotes: SequenceNote[] = [];
+      const collectNotes = (inner: readonly SequenceElement[]): void => {
+        for (const c of inner) {
+          if (isSequenceNote(c)) {
+            if (noteBoxes.has(c)) blockNotes.push(c);
+          } else if (isSequenceBlock(c)) {
+            collectNotes(c.children);
+            for (const branch of c.elseIfBranches ?? []) {
+              collectNotes(branch.children);
+            }
+            collectNotes(c.elseChildren);
+          }
+        }
+      };
+      collectNotes([el]);
+      const firstHeaderY = headerYOf(el.children);
 
       // Find render step range
       let minStep = Infinity;
@@ -2959,7 +3202,7 @@ function layoutSequencePass(
         if (first !== undefined) minStep = Math.min(minStep, first);
         if (last !== undefined) maxStep = Math.max(maxStep, last);
       }
-      if (minStep === Infinity) continue;
+      if (minStep === Infinity && firstHeaderY === undefined) continue;
 
       // Find participant X range
       const involved = new Set<string>();
@@ -2978,6 +3221,21 @@ function layoutSequencePass(
           minPX = Math.min(minPX, px);
           maxPX = Math.max(maxPX, px);
         }
+      }
+      // With no call to span, the frame spans its notes' lifelines and boxes.
+      let noteLeft = Infinity;
+      let noteRight = -Infinity;
+      if (involved.size === 0) {
+        for (const note of blockNotes) {
+          const px = participantX.get(note.participantId);
+          const box = noteBoxes.get(note);
+          if (px === undefined || box === undefined) continue;
+          minPX = Math.min(minPX, px);
+          maxPX = Math.max(maxPX, px);
+          noteLeft = Math.min(noteLeft, box.x);
+          noteRight = Math.max(noteRight, box.x + box.width);
+        }
+        if (minPX === Infinity) continue;
       }
 
       // Self-arrow geometry: extend frame on the loop's side so loops sit
@@ -3002,16 +3260,23 @@ function layoutSequencePass(
         }
       }
 
-      let frameX = minPX - FRAME_PADDING_X;
+      let frameX = Math.min(minPX - FRAME_PADDING_X, noteLeft - sNoteGap);
+      // A note-led first branch puts the frame's top above its notes (#2957).
       const frameY =
+        firstHeaderY ??
         stepY(minStep) -
-        FRAME_PADDING_TOP -
-        leadingBlockDepth(el.children) * BLOCK_HEADER_SPACE;
-      let frameRight = maxPX + FRAME_PADDING_X + extraRight;
+          FRAME_PADDING_TOP -
+          leadingBlockDepth(el.children) * BLOCK_HEADER_SPACE;
+      let frameRight = Math.max(
+        maxPX + FRAME_PADDING_X + extraRight,
+        noteRight + sNoteGap
+      );
       let frameBottom =
-        stepY(maxStep) +
-        FRAME_PADDING_BOTTOM +
-        (maxStepIsSelfCall ? sSelfCallHeight : 0);
+        maxStep === -Infinity
+          ? -Infinity
+          : stepY(maxStep) +
+            FRAME_PADDING_BOTTOM +
+            (maxStepIsSelfCall ? sSelfCallHeight : 0);
       frameBottom = Math.max(frameBottom, blockNotesBottom(el));
       // A nested block sits inside its parent with a gap at the sides and
       // bottom, so two blocks over the same calls stay two boxes (#2826).
@@ -3040,11 +3305,34 @@ function layoutSequencePass(
           ...(lineNumber !== undefined && { lineNumber }),
         };
       };
+      /** A note-led branch's divider, at the header the walk gave it. */
+      const noteLedDivider = (
+        children: readonly SequenceElement[],
+        text: string,
+        lineNumber: number | undefined
+      ): BlockDivider | undefined => {
+        const dividerY = headerYOf(children);
+        if (dividerY === undefined) return undefined;
+        return {
+          x1: frameX,
+          x2: frameX + frameW,
+          y: dividerY,
+          label: { x: frameX + 6, y: dividerY + 14, text },
+          ...(lineNumber !== undefined && { lineNumber }),
+        };
+      };
       const dividers: BlockDivider[] = [];
       // Else-if dividers
       for (const branchData of elseIfBranchData) {
         const firstBranchStep = firstStepOf(branchData.indices);
-        if (firstBranchStep < Infinity) {
+        const led = noteLedDivider(
+          branchData.children,
+          `else if ${branchData.label}`,
+          branchData.lineNumber
+        );
+        if (led) {
+          dividers.push(led);
+        } else if (firstBranchStep < Infinity) {
           dividers.push(
             divider(
               firstBranchStep,
@@ -3057,7 +3345,14 @@ function layoutSequencePass(
       }
       // Else divider
       const firstElseStep = firstStepOf(elseIndices);
-      if (firstElseStep < Infinity) {
+      const elseLed = noteLedDivider(
+        el.elseChildren,
+        'else',
+        el.elseLineNumber
+      );
+      if (elseLed) {
+        dividers.push(elseLed);
+      } else if (firstElseStep < Infinity) {
         dividers.push(
           divider(firstElseStep, 'else', el.elseLineNumber, el.elseChildren)
         );
@@ -3426,53 +3721,6 @@ function layoutSequencePass(
       },
     };
   });
-
-  // ── Note boxes ───────────────────────────────────────────
-  const noteBoxes = new Map<SequenceNote, NoteBox>();
-  // A bullet's body sits this far right of its glyph, continuation lines too.
-  const BULLET_BODY_INDENT = 10;
-  for (const [note, noteLayout] of noteLayouts) {
-    const px = participantX.get(note.participantId);
-    if (px === undefined) continue;
-    const { topY, position, afterSelfCall, maxW, textWidth } = noteLayout;
-    const isRight = position === 'right';
-    const wrappedLines = wrapTextLines(
-      shownNoteText(note),
-      textWidth,
-      sNoteFontSize
-    );
-    const noteH = wrappedLines.length * sNoteLineH + sNotePadV * 2;
-    const maxLineW = Math.max(
-      ...wrappedLines.map((l) => measureText(l.text, sNoteFontSize))
-    );
-    const noteW = Math.min(
-      maxW,
-      Math.max(80, maxLineW + sNotePadH * 2 + sNoteFold)
-    );
-    // Shift notes past self-call loopback when applicable
-    const rightOffset =
-      afterSelfCall && isRight
-        ? sActivationWidth / 2 + sSelfCallWidth + sNoteGap
-        : sActivationWidth + sNoteGap;
-    const noteX = isRight
-      ? px + rightOffset
-      : px - sActivationWidth - sNoteGap - noteW;
-    noteBoxes.set(note, {
-      foldable: isFoldableSequenceNote(note),
-      folded: isNoteFolded(note),
-      x: noteX,
-      y: topY,
-      width: noteW,
-      height: noteH,
-      lines: wrappedLines.map((line, li) => ({
-        kind: line.kind,
-        text: line.text,
-        x: noteX + sNotePadH + (line.kind === 'plain' ? 0 : BULLET_BODY_INDENT),
-        y: topY + sNotePadV + (li + 1) * sNoteLineH - 3,
-        ...(line.kind === 'bullet-first' && { bulletX: noteX + sNotePadH }),
-      })),
-    });
-  }
 
   return {
     ctx,
