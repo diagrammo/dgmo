@@ -38,7 +38,11 @@ import {
   SEQUENCE_REGISTRY,
   withTagAliases,
 } from '../utils/reserved-key-registry';
-import { SEQUENCE_DIAGNOSTIC_CODES } from './diagnostics';
+import {
+  SEQUENCE_DIAGNOSTIC_CODES,
+  elseWithoutIfMessage,
+  positionOutOfRangeMessage,
+} from './diagnostics';
 import {
   parseEmphasisDirective,
   parseHighlightChain,
@@ -693,6 +697,33 @@ export function parseSequenceDgmo(
   result.diagnostics.push(...directive.diagnostics);
 
   const lines = directive.content.split('\n');
+  // Tabs count as 4 spaces (measureIndent); a file that mixes the two nests
+  // its blocks by that rule, not by how the editor draws them (#2956).
+  {
+    let first: { line: number; style: 'tabs' | 'spaces' } | null = null;
+    for (let n = 0; n < lines.length; n++) {
+      const lead = /^[ \t]*/.exec(lines[n]!)![0];
+      if (!lead || lead.length === lines[n]!.length) continue;
+      const style: 'tabs' | 'spaces' | 'mixed' =
+        lead.includes('\t') && lead.includes(' ')
+          ? 'mixed'
+          : lead.includes('\t')
+            ? 'tabs'
+            : 'spaces';
+      if (style !== 'mixed' && (!first || first.style === style)) {
+        first ??= { line: n + 1, style };
+        continue;
+      }
+      pushWarning(
+        n + 1,
+        first && style !== 'mixed'
+          ? `This line indents with ${style}, but line ${String(first.line)} indents with ${first.style} — a tab counts as 4 spaces, so blocks may nest differently than they look`
+          : 'This line indents with tabs and spaces together — a tab counts as 4 spaces, so blocks may nest differently than they look',
+        SEQUENCE_DIAGNOSTIC_CODES.MIXED_INDENT
+      );
+      break;
+    }
+  }
   // Lazily: most diagrams never declare a multi-word name on its own line.
   let nameUses: string[] | null = null;
   const isUsedName = (name: string): boolean =>
@@ -1456,6 +1487,9 @@ export function parseSequenceDgmo(
     const indent = measureIndent(raw);
 
     // Close blocks whose scope has ended (indent decreased)
+    // The block this line closes at its own indent: an `else` aligned with a
+    // `loop` names the loop in its error, not a missing `if` (#2956).
+    let closedAtIndent: SequenceBlock['type'] | null = null;
     while (blockStack.length > 0) {
       // In-bounds by the length check above.
       const top = blockStack[blockStack.length - 1]!;
@@ -1467,8 +1501,17 @@ export function parseSequenceDgmo(
       ) {
         if (/^else(\s+\S.*)?$/i.test(trimmed)) break;
       }
+      if (indent === top.indent) closedAtIndent = top.block.type;
       blockStack.pop();
     }
+    // The loop or parallel block a stray `else` sits in or beside, if any.
+    const elseOwner = (): 'loop' | 'parallel' | undefined => {
+      if (closedAtIndent === 'loop') return 'loop';
+      const enclosing = blockStack[blockStack.length - 1]?.block.type;
+      return enclosing === 'loop' || enclosing === 'parallel'
+        ? enclosing
+        : undefined;
+    };
 
     // Split pipe metadata before arrow parsing (arrows use $ anchor)
     const { core: arrowCore, meta: arrowMeta } = splitPipe(trimmed, lineNumber);
@@ -1655,6 +1698,13 @@ export function parseSequenceDgmo(
         elseChildren: [],
         lineNumber,
       };
+      if (!block.label) {
+        pushWarning(
+          lineNumber,
+          "'parallel' needs a label, like 'parallel fan-out' — the frame is drawn with none",
+          SEQUENCE_DIAGNOSTIC_CODES.PARALLEL_NO_LABEL
+        );
+      }
       currentContainer().push(block);
       blockStack.push({ block, indent, inElse: false });
       continue;
@@ -1680,11 +1730,19 @@ export function parseSequenceDgmo(
         if (top.block.type === 'parallel') {
           pushError(
             lineNumber,
-            "parallel blocks don't support else if — list all concurrent messages directly inside the block"
+            elseWithoutIfMessage({ keyword: 'else if', block: 'parallel' }),
+            SEQUENCE_DIAGNOSTIC_CODES.ELSE_WITHOUT_IF
           );
           continue;
         }
         if (top.block.type === 'if') {
+          if (top.inElse) {
+            pushError(
+              lineNumber,
+              `'${trimmed}' comes after 'else' — 'else' must be the last branch`,
+              SEQUENCE_DIAGNOSTIC_CODES.ELSE_IF_AFTER_ELSE
+            );
+          }
           const branch: Writable<ElseIfBranch> = {
             // Capture group 2 guaranteed present after successful match.
             label: elseIfMatch[2]!.trim(),
@@ -1700,10 +1758,15 @@ export function parseSequenceDgmo(
           top.activeElseIfBranch = branch;
           top.inElse = false;
         }
-      } else if (!elseIfMatch[1]) {
+      } else {
         pushError(
           lineNumber,
-          `'${trimmed}' has no matching 'if' at this indent.`
+          elseWithoutIfMessage({
+            text: trimmed,
+            keyword: elseIfMatch[1] ? 'else if' : 'else',
+            block: elseOwner(),
+          }),
+          SEQUENCE_DIAGNOSTIC_CODES.ELSE_WITHOUT_IF
         );
       }
       continue;
@@ -1721,7 +1784,8 @@ export function parseSequenceDgmo(
         if (top.block.type === 'parallel') {
           pushError(
             lineNumber,
-            "parallel blocks don't support else — list all concurrent messages directly inside the block"
+            elseWithoutIfMessage({ keyword: 'else', block: 'parallel' }),
+            SEQUENCE_DIAGNOSTIC_CODES.ELSE_WITHOUT_IF
           );
           continue;
         }
@@ -1730,6 +1794,15 @@ export function parseSequenceDgmo(
           delete top.activeElseIfBranch;
           top.block.elseLineNumber = lineNumber;
         }
+      } else {
+        pushError(
+          lineNumber,
+          elseWithoutIfMessage({
+            text: trimmed,
+            block: elseOwner(),
+          }),
+          SEQUENCE_DIAGNOSTIC_CODES.ELSE_WITHOUT_IF
+        );
       }
       continue;
     }
@@ -1858,6 +1931,48 @@ export function parseSequenceDgmo(
     pushWarning(
       1,
       "No participants or messages found. Add a message like 'Alice -> Bob'."
+    );
+  }
+
+  // A block with no line inside it draws an empty frame, or nothing (#2956).
+  const warnEmptyBlocks = (elements: readonly SequenceElement[]): void => {
+    for (const el of elements) {
+      if (!isSequenceBlock(el)) continue;
+      const branches = el.elseIfBranches ?? [];
+      if (
+        el.children.length === 0 &&
+        el.elseChildren.length === 0 &&
+        branches.every((b) => b.children.length === 0)
+      ) {
+        const text = el.label ? `${el.type} ${el.label}` : el.type;
+        pushWarning(
+          el.lineNumber,
+          `'${text}' has nothing inside — indent the messages it holds under it`,
+          SEQUENCE_DIAGNOSTIC_CODES.EMPTY_BLOCK
+        );
+      }
+      warnEmptyBlocks(el.children);
+      warnEmptyBlocks(el.elseChildren);
+      for (const b of branches) warnEmptyBlocks(b.children);
+    }
+  };
+  warnEmptyBlocks(result.elements);
+
+  // `position:` past either end is clamped by the renderer; say where (#2956).
+  const participantCount = result.participants.length;
+  for (const p of result.participants) {
+    if (p.position === undefined) continue;
+    const idx = p.position < 0 ? participantCount + p.position : p.position;
+    if (idx >= 0 && idx < participantCount) continue;
+    pushWarning(
+      p.lineNumber,
+      positionOutOfRangeMessage({
+        name: p.label,
+        position: p.position,
+        count: participantCount,
+        placed: idx < 0 ? 'first' : 'last',
+      }),
+      SEQUENCE_DIAGNOSTIC_CODES.POSITION_OUT_OF_RANGE
     );
   }
 

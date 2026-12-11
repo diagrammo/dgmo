@@ -830,10 +830,12 @@ describe('Story 47.4 — else if support', () => {
   });
 
   describe('else if without parent block', () => {
-    it('else if at top level is ignored (no crash)', () => {
+    it('else if at top level is an error, not a silent drop (#2956)', () => {
       const content = ['A -msg-> B', 'else if stray'].join('\n');
       const result = parseSequenceDgmo(content);
-      expect(result.error).toBeNull();
+      expect(result.diagnostics.map((d) => d.code)).toEqual([
+        'E_SEQ_ELSE_WITHOUT_IF',
+      ]);
       expect(result.messages).toHaveLength(1);
     });
   });
@@ -937,7 +939,6 @@ describe('elif / else <text> diagnostics', () => {
   it('AC 5c: `else <label>` with no open `if` is still an error, not a lost line', () => {
     for (const lines of [
       ['A -one-> B', 'else orphan', '  A -two-> B'],
-      ['loop forever', '  A -one-> B', 'else orphan', '  A -two-> B'],
       ['if a', '  A -one-> B', '  else orphan', '  A -two-> B'],
     ]) {
       const { diagnostics } = parseSequenceDgmo(lines.join('\n'));
@@ -945,6 +946,13 @@ describe('elif / else <text> diagnostics', () => {
         "'else orphan' has no matching 'if' at this indent.",
       ]);
     }
+    // Aligned with a loop, the error names the loop (#2956).
+    const { diagnostics } = parseSequenceDgmo(
+      ['loop forever', '  A -one-> B', 'else orphan', '  A -two-> B'].join('\n')
+    );
+    expect(diagnostics.map((d) => d.message)).toEqual([
+      "loop blocks don't support else — put the choice in an 'if' block inside the loop",
+    ]);
   });
 
   it('AC 5d: `else <label>` on a parallel block is refused like `else if`', () => {
