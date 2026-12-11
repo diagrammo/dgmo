@@ -178,5 +178,13 @@ export function applyNoteCollapsedMarkerAtLine(
     .replace(BARE_FLAG, '');
   if (!/^note(\s|$)/i.test(head)) return text;
   lines[idx] = applyCollapsedMarker(target, head, collapse);
+  // Under `collapse-notes` an unmarked note is folded, so opening one writes
+  // `collapsed: false` rather than just dropping the marker (#2981).
+  if (!collapse && COLLAPSE_NOTES_ON.test(text)) {
+    lines[idx] = `${lines[idx].trimEnd()} collapsed: false`;
+  }
   return lines.join('\n');
 }
+
+/** A `collapse-notes` directive line that is on (bare or `on`). */
+const COLLAPSE_NOTES_ON = /^\s*collapse-notes(?:\s+on)?\s*$/im;

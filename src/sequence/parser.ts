@@ -190,7 +190,8 @@ export interface SequenceNote {
   readonly endLineNumber: number;
   /**
    * Authored collapse marker (#1741, #2981) on a note's opening line: the
-   * bare trailing `collapsed` flag or `collapsed: true`. A one-line note
+   * bare trailing `collapsed` flag or `collapsed: true`; `collapsed: false`
+   * keeps one note open under `collapse-notes`. A one-line note
    * takes it only when the text left after peeling is not empty (see
    * {@link peelNoteHeadMarker}).
    */
@@ -1850,7 +1851,7 @@ export function parseSequenceDgmo(
     {
       // A multi-line note's opening line may carry the collapse marker.
       let noteLine = trimmed;
-      let noteCollapsed = false;
+      let noteCollapsed: boolean | undefined;
       const bodyRaw = lines[i + 1];
       if (
         /^note(\s|$)/i.test(trimmed) &&
@@ -1911,7 +1912,7 @@ export function parseSequenceDgmo(
             participantId: noteParsed.participantId,
             lineNumber,
             endLineNumber: lineNumber,
-            ...(noteCollapsed && { collapsed: true }),
+            ...(noteCollapsed !== undefined && { collapsed: noteCollapsed }),
           };
           bodyStarted = true;
           currentContainer().push(note);
@@ -1938,7 +1939,7 @@ export function parseSequenceDgmo(
             participantId: noteParsed.participantId,
             lineNumber,
             endLineNumber: i + 1, // i has advanced past the body lines (1-based)
-            ...(noteCollapsed && { collapsed: true }),
+            ...(noteCollapsed !== undefined && { collapsed: noteCollapsed }),
           };
           bodyStarted = true;
           currentContainer().push(note);
@@ -1968,7 +1969,8 @@ export function parseSequenceDgmo(
             participantId: '' as ParticipantId,
             lineNumber,
             endLineNumber: hasBody ? i + 1 : lineNumber,
-            ...(hasBody && noteCollapsed && { collapsed: true }),
+            ...(hasBody &&
+              noteCollapsed !== undefined && { collapsed: noteCollapsed }),
           };
           const container = currentContainer();
           pendingNotes.push({

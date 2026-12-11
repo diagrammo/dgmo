@@ -1523,7 +1523,8 @@ interface SequenceNote {
     readonly endLineNumber: number;
     /**
      * Authored collapse marker (#1741, #2981) on a note's opening line: the
-     * bare trailing `collapsed` flag or `collapsed: true`. A one-line note
+     * bare trailing `collapsed` flag or `collapsed: true`; `collapsed: false`
+     * keeps one note open under `collapse-notes`. A one-line note
      * takes it only when the text left after peeling is not empty (see
      * {@link peelNoteHeadMarker}).
      */

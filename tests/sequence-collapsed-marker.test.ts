@@ -15,6 +15,7 @@ import {
   unionCollapsedSequenceNotes,
 } from '../src/sequence/collapse';
 import { applyNoteCollapsedMarkerAtLine } from '../src/utils/collapse-marker';
+import { foldAtLine } from '../src/utils/fold-at-line';
 
 let win: JSDOM['window'];
 beforeAll(() => {
@@ -128,6 +129,29 @@ describe('sequence note collapsed marker — parser', () => {
     );
     expect(parsed.options['collapse-notes']).toBe('on');
     expect([...collapsedSequenceNoteLinesFromSource(parsed)]).toEqual([4, 6]);
+  });
+
+  it('`collapsed: false` keeps one note open under `collapse-notes`', () => {
+    const parsed = parseSequenceDgmo(
+      'sequence Flow\ncollapse-notes\nAPI -> DB\nnote right of DB one collapsed: false\nDB -> API\nnote left of API\n  a\n  b'
+    );
+    expect([...collapsedSequenceNoteLinesFromSource(parsed)]).toEqual([6]);
+  });
+
+  it('opening a note under `collapse-notes` writes `collapsed: false`', () => {
+    const src =
+      'sequence Flow\ncollapse-notes\nAPI -> DB\nnote right of DB\n  a\n  b';
+    const opened = foldAtLine(src, 4, false);
+    expect(opened).toBe(
+      'sequence Flow\ncollapse-notes\nAPI -> DB\nnote right of DB collapsed: false\n  a\n  b'
+    );
+    expect([
+      ...collapsedSequenceNoteLinesFromSource(parseSequenceDgmo(opened!)),
+    ]).toEqual([]);
+    const closed = foldAtLine(opened!, 4, true);
+    expect([
+      ...collapsedSequenceNoteLinesFromSource(parseSequenceDgmo(closed!)),
+    ]).toEqual([4]);
   });
 
   it('a note inside a block is found', () => {

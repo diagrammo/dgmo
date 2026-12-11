@@ -275,7 +275,7 @@ export function collapsedSequenceNoteLinesFromSource(
   const all = parsed.options['collapse-notes'] === 'on';
   return new Set(
     collectNotes(parsed.elements, [])
-      .filter((n) => all || n.collapsed === true)
+      .filter((n) => (all ? n.collapsed !== false : n.collapsed === true))
       .map((n) => n.lineNumber)
   );
 }
