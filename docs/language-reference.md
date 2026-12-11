@@ -6723,7 +6723,7 @@ Airflow
 
 - **`lower-better` / `higher-better`** on a criterion tints each number in the row from green (best) to red (worst), when the row has two or more numbers in one unit. In the highlighted column the tint is a chip behind the number. Mixed units warn, and the row stays plain. `lower-better` also turns the row's mark colours end for end: on `Support tickets  lower-better`, `up` is red and `down` green. A colour written on a value never turns.
 - **`no-auto-color`**, a bare line, draws every mark in the text colour: no verdict-preset colours and no `colored` ramp. A colour written on a value, and a `status` colour word, still draw. The `dots` set keeps its ramp, since colour is all that tells its values apart.
-- **Cell colours**: a tag group **without** `marks` tints cells. Add its values after the cell's value: `Handles: Meets, r: Low`. The first such group is active; `active-tag <Group>` picks another and `active-tag none` turns the tint off. A mark with no colour of its own, a verdict preset's included, draws in the tag's colour; a mark with a written or status colour, a number or text gets a dot in the tag's colour beside it.
+- **Cell colours**: a tag group **without** `marks` tints cells. Add its values after the cell's value: `Handles: Meets, r: Low`. The first such group is active; `active-tag <Group>` picks another and `active-tag none` turns the tint off. A mark with no colour of its own, a verdict preset's glyph included, draws in the tag's colour; a mark with a written or status colour, a mark on the author's own ramp (a `dots` or `colored` scale, where colour may tell its values apart), a number or text gets a dot in the tag's colour beside it.
 
 ### 25G.5 Options
 
