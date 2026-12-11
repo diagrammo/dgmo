@@ -1339,9 +1339,12 @@ export function parseSequenceDgmo(
       meta: isAMeta,
       alias: isAAlias,
     } = splitPipe(trimmed, lineNumber);
-    const isAMatch = !/^note(\s|$)/i.test(trimmed)
-      ? isACore.match(IS_A_PATTERN)
-      : null;
+    // A line carrying a sequence arrow is a message, even when its label
+    // reads "it is a big deal" (#2955) — never a declaration.
+    const isAMatch =
+      !/^note(\s|$)/i.test(trimmed) && !ARROW_PATTERN.test(isACore)
+        ? isACore.match(IS_A_PATTERN)
+        : null;
     if (isAMatch) {
       contentStarted = true;
       // Capture groups 1 and 2 guaranteed present after successful match.
