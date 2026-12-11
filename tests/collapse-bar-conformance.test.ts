@@ -180,12 +180,8 @@ const STATIC: Record<string, StaticCase> = {
     folded: PERT.replace('[outfit ship]', '[outfit ship] collapsed'),
     expanded: PERT,
   },
-  'sequence note': {
-    folded:
-      'sequence Flow\nAPI -> DB\nnote right of DB collapsed\n  First line\n  Second line\nDB -> API',
-    expanded:
-      'sequence Flow\nAPI -> DB\nnote right of DB\n  First line\n  Second line\nDB -> API',
-  },
+  // Sequence notes are not here: a collapsed note draws as a `...` chip, not
+  // a collapse bar (#2981) — tests/sequence-collapsed-marker.test.ts.
 };
 
 describe('one collapse bar per folded thing, in the static render (#1741)', () => {

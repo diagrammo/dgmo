@@ -1030,7 +1030,8 @@ Content formatting:
 - A note may name a participant that a later line brings in. A note naming a participant that no other line uses gives it a column of its own and warns, so check the name.
 - Every note takes its own space. Notes under one message stack in source order, even across the edge of a block.
 - Body lines join into one paragraph — a blank line or a trailing `\` keeps a break (§1.11).
-- **Fold a multi-line note** with a bare `collapsed` flag (or `collapsed: true`) at the end of its opening line: `note right of API collapsed`. It draws only the first body line, with the collapse bar. The flag counts only on a line followed by an indented body, so `note right of DB collapsed` with no body is a note that reads "collapsed".
+- A note draws as a yellow sticky note in the lane beside its participant, tied to the lifeline by a hairline leader. Every note in a lane shares one column; lanes never widen for a note, so its text wraps.
+- **Collapse any note** with a bare `collapsed` flag (or `collapsed: true`) at the end of its opening line: `note right of API collapsed`, or `note right of DB Retries on timeout collapsed` for a one-line note. It draws as a small grey `...` chip; clicking it opens the note. On a one-line note the flag counts only when text is left after it, so `note right of DB collapsed` is a note that reads "collapsed".
 
 ### 2.6 Structural Blocks
 
@@ -1059,7 +1060,9 @@ parallel label
 
 - `autonumber` — prefix every authored message with its stable source-order number. Bare messages show only the number; inferred returns stay unnumbered. Numbers can skip when folding hides a message, so references made in discussion do not change.
 - `activations` / `no-activations`
-- `collapse-notes` / `no-collapse-notes`
+- `collapse-notes` / `no-collapse-notes` — start every note collapsed, as a `...` chip
+- `no-notes` — hide every note, with its leader and the space it takes
+- `no-note-tint` — draw notes as neutral cards instead of yellow sticky notes
 - `active-tag GroupName`
 
 Options go in the header. Put every option line — `active-tag` included — after the `tag` groups and before the first participant declaration, `[Group]`, divider or message. An option after any of those is an error (`Options like 'active-tag Zone' must appear before the first message or declaration`).
@@ -6869,7 +6872,7 @@ Some constructs _look_ universal but are scoped to specific chart types. Don't t
 
 | Construct                                     | Scope                                                                                                                                                                                                                                                                                       |
 | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Bare `collapsed` trailing flag (§1.8)         | sequence (groups, sections, multi-line notes), infra, gantt, kanban, mindmap, pert, state, event-line (eras), block, wireframe, sitemap, boxes-and-lines, timeline (lanes), journey-map, raci. c4 parses it but draws nothing (c4 folds by drill level). Legacy: `collapsed: true` metadata |
+| Bare `collapsed` trailing flag (§1.8)         | sequence (groups, sections, notes), infra, gantt, kanban, mindmap, pert, state, event-line (eras), block, wireframe, sitemap, boxes-and-lines, timeline (lanes), journey-map, raci. c4 parses it but draws nothing (c4 folds by drill level). Legacy: `collapsed: true` metadata |
 | Bare `steps` trailing flag (§12)              | sitemap `[Group]` lines only — the group's pages are ordered and numbered                                                                                                                                                                                                                   |
 | Bare `global` trailing flag (§12)             | sitemap page and `[Group]` lines — every page links here; drawn in the "On every page" box, apart from the tree                                                                                                                                                                             |
 | Same-line / indented metadata on declarations | all chart types except flowchart, state, data charts (§1.4)                                                                                                                                                                                                                                 |

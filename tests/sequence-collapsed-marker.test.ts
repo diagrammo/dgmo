@@ -1,6 +1,7 @@
-// sequence note source `collapsed` marker (#1741): parser forms, static render
-// fold, toggle markup, and the source-edit helper round trip. The marker rides
-// on a MULTI-LINE note's opening line only — a single-line note's text is prose.
+// sequence note source `collapsed` marker (#1741, #2981): parser forms, the
+// static render's `...` chip, toggle markup, and the source-edit helper round
+// trip. Any note collapses; on a one-line note the marker comes off only when
+// text is left after it.
 import { describe, it, expect, beforeAll } from 'vitest';
 import { JSDOM } from 'jsdom';
 import { render } from '../src/render';
@@ -56,8 +57,8 @@ async function staticSvg(src: string, cg?: string[]): Promise<Document> {
   return new win.DOMParser().parseFromString(svg, 'image/svg+xml');
 }
 
-const bars = (d: Document): number =>
-  d.querySelectorAll('.dgmo-collapse-bar').length;
+/** Collapsed notes draw as a `...` chip, not a collapse bar (#2981). */
+const chips = (d: Document): number => d.querySelectorAll('.note-chip').length;
 
 describe('sequence note collapsed marker — parser', () => {
   it.each([
@@ -78,13 +79,21 @@ describe('sequence note collapsed marker — parser', () => {
     expect(n.participantId).toBe(/DB/.test(head) ? 'DB' : 'API');
   });
 
-  it('a single-line note keeps a trailing `collapsed` as its text', () => {
+  it('a one-line note collapses when text is left after the marker', () => {
     const n = note('sequence Flow\nAPI -> DB\nnote right of DB collapsed');
     expect(n.text).toBe('collapsed');
     expect(n.collapsed).toBeUndefined();
     const n2 = note('sequence Flow\nAPI -> DB\nnote this is collapsed');
-    expect(n2.text).toBe('this is collapsed');
-    expect(n2.collapsed).toBeUndefined();
+    expect(n2.text).toBe('this is');
+    expect(n2.collapsed).toBe(true);
+    const n3 = note(
+      'sequence Flow\nAPI -> DB\nnote right of DB a remark, collapsed: true'
+    );
+    expect(n3.text).toBe('a remark');
+    expect(n3.collapsed).toBe(true);
+    const n4 = note('sequence Flow\nAPI -> DB\nnote right of DB Collapsed');
+    expect(n4.text).toBe('Collapsed');
+    expect(n4.collapsed).toBeUndefined();
   });
 
   it('capitalised `Collapsed` is not the marker', () => {
@@ -93,7 +102,7 @@ describe('sequence note collapsed marker — parser', () => {
     expect(notes.every((n) => n.collapsed !== true)).toBe(true);
   });
 
-  it('source lines feed the seed helper; a one-line body is not foldable', () => {
+  it('source lines feed the seed helper; one-line notes collapse too', () => {
     expect([
       ...collapsedSequenceNoteLinesFromSource(
         parseSequenceDgmo(doc('note right of DB collapsed'))
@@ -102,7 +111,23 @@ describe('sequence note collapsed marker — parser', () => {
     const oneLine = parseSequenceDgmo(
       'sequence Flow\nAPI -> DB\nnote right of DB collapsed\n  Only line\nDB -> API'
     );
-    expect(collapsedSequenceNoteLinesFromSource(oneLine).size).toBe(0);
+    expect([...collapsedSequenceNoteLinesFromSource(oneLine)]).toEqual([
+      NOTE_LINE,
+    ]);
+    const single = parseSequenceDgmo(
+      'sequence Flow\nAPI -> DB\nnote right of DB a remark collapsed\nDB -> API'
+    );
+    expect([...collapsedSequenceNoteLinesFromSource(single)]).toEqual([
+      NOTE_LINE,
+    ]);
+  });
+
+  it('`collapse-notes` collapses every note', () => {
+    const parsed = parseSequenceDgmo(
+      'sequence Flow\ncollapse-notes\nAPI -> DB\nnote right of DB one\nDB -> API\nnote left of API\n  a\n  b'
+    );
+    expect(parsed.options['collapse-notes']).toBe('on');
+    expect([...collapsedSequenceNoteLinesFromSource(parsed)]).toEqual([4, 6]);
   });
 
   it('a note inside a block is found', () => {
@@ -115,24 +140,26 @@ describe('sequence note collapsed marker — parser', () => {
 });
 
 describe('sequence note collapsed marker — static render', () => {
-  it('folds by marker: one bar, first line only, toggle attributes', async () => {
+  it('collapses by marker: one chip, no text, toggle attributes', async () => {
     const d = await staticSvg(doc('note right of DB collapsed'));
-    expect(bars(d)).toBe(1);
+    expect(chips(d)).toBe(1);
     const g = d.querySelector('[data-note-toggle]')!;
     expect(g.getAttribute('data-note-toggle')).toBe(String(NOTE_LINE));
     expect(g.getAttribute('data-line-number')).toBe(String(NOTE_LINE));
+    expect(g.getAttribute('data-note-state')).toBe('collapsed');
+    expect(g.getAttribute('data-note-participant')).toBe('DB');
     expect(g.getAttribute('aria-expanded')).toBe('false');
     expect(g.getAttribute('role')).toBe('button');
     expect(g.getAttribute('aria-label')).toBe('First line');
     expect(g.hasAttribute('tabindex')).toBe(false);
-    expect(g.querySelector('.dgmo-collapse-bar')).not.toBeNull();
-    expect(g.textContent).toContain('First line');
-    expect(g.textContent).not.toContain('Second line');
+    expect(g.querySelector('.dgmo-collapse-bar')).toBeNull();
+    expect(g.querySelectorAll('.note-chip-dot')).toHaveLength(3);
+    expect(g.querySelector('.note-text')).toBeNull();
   });
 
   it('expanded: no bar, every line, aria-expanded true', async () => {
     const d = await staticSvg(doc('note right of DB'));
-    expect(bars(d)).toBe(0);
+    expect(chips(d)).toBe(0);
     const g = d.querySelector('[data-note-toggle]')!;
     expect(g.getAttribute('data-note-toggle')).toBe(String(NOTE_LINE));
     expect(g.getAttribute('data-line-number')).toBe(String(NOTE_LINE));
@@ -143,25 +170,32 @@ describe('sequence note collapsed marker — static render', () => {
 
   it('`collapsed: false` does not fold', async () => {
     expect(
-      bars(await staticSvg(doc('note right of DB collapsed: false')))
+      chips(await staticSvg(doc('note right of DB collapsed: false')))
     ).toBe(0);
   });
 
   it('export unions the marker with runtime lines from `cg`', async () => {
-    expect(bars(await staticSvg(doc('note right of DB'), ['3']))).toBe(1);
+    expect(chips(await staticSvg(doc('note right of DB'), ['3']))).toBe(1);
     expect(
-      bars(await staticSvg(doc('note right of DB collapsed'), ['3']))
+      chips(await staticSvg(doc('note right of DB collapsed'), ['3']))
     ).toBe(1);
     const parsed = parseSequenceDgmo(doc('note right of DB'));
     expect([...unionCollapsedSequenceNotes(parsed, [3, 99])]).toEqual([3]);
   });
 
-  it('a single-line note carries no toggle', async () => {
+  it('a single-line note is a toggle too', async () => {
     const d = await staticSvg(
       'sequence Flow\nAPI -> DB\nnote right of DB just a remark\nDB -> API'
     );
-    expect(d.querySelector('.note')).not.toBeNull();
-    expect(d.querySelector('[data-note-toggle]')).toBeNull();
+    const g = d.querySelector('[data-note-toggle]')!;
+    expect(g.getAttribute('data-note-toggle')).toBe(String(NOTE_LINE));
+    expect(g.getAttribute('data-note-state')).toBe('open');
+    expect(g.getAttribute('aria-expanded')).toBe('true');
+    const collapsed = await staticSvg(
+      'sequence Flow\nAPI -> DB\nnote right of DB just a remark\nDB -> API',
+      ['3']
+    );
+    expect(chips(collapsed)).toBe(1);
   });
 });
 
@@ -180,7 +214,7 @@ describe('sequence note collapsed marker — helper round trip', () => {
     expect(collapsedSequenceNoteLinesFromSource(parsed).has(NOTE_LINE)).toBe(
       true
     );
-    expect(bars(await staticSvg(folded))).toBe(1);
+    expect(chips(await staticSvg(folded))).toBe(1);
     const back = applyNoteCollapsedMarkerAtLine(folded, NOTE_LINE, false);
     expect(back).toBe(src);
     expect(

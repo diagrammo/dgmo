@@ -74,6 +74,9 @@ const KNOWN_SEQ_BOOLEANS = new Set([
   'no-legend',
   'legend-inline',
   'autonumber',
+  'no-notes',
+  'no-note-tint',
+  'collapse-notes',
 ]);
 
 /** Boolean options that only support the `no-` prefix form (no bare or key-value). */
@@ -186,9 +189,10 @@ export interface SequenceNote {
   readonly lineNumber: number;
   readonly endLineNumber: number;
   /**
-   * Authored collapse marker (#1741) on a multi-line note's opening line:
-   * the bare trailing `collapsed` flag or `collapsed: true`. Never set on a
-   * single-line note — its text is prose (see {@link peelNoteHeadMarker}).
+   * Authored collapse marker (#1741, #2981) on a note's opening line: the
+   * bare trailing `collapsed` flag or `collapsed: true`. A one-line note
+   * takes it only when the text left after peeling is not empty (see
+   * {@link peelNoteHeadMarker}).
    */
   readonly collapsed?: boolean;
 }
@@ -387,10 +391,10 @@ function namesUse(uses: readonly string[], name: string): boolean {
 /**
  * Peel the collapse marker off a note's opening line (#1741): the bare
  * trailing `collapsed` flag, or a `collapsed: <v>` metadata tail. Returns null
- * when the line carries neither. The caller only asks for a line with an
- * indented body, and only keeps the result when the peeled line is a
- * multi-line note head — a single-line note's text is prose, so
- * `note right of A collapsed` with no body stays a note reading "collapsed".
+ * when the line carries neither. The caller keeps the result when the peeled
+ * line is a multi-line note head with a body, or a one-line note that still
+ * has text (#2981) — so `note right of A collapsed` with no body stays a note
+ * reading "collapsed".
  */
 function peelNoteHeadMarker(
   trimmed: string
@@ -1872,6 +1876,24 @@ export function parseSequenceDgmo(
           noteLine = peeled.head;
           noteCollapsed = peeled.collapsed;
         }
+      } else if (/^note(\s|$)/i.test(trimmed)) {
+        // A one-line note collapses too (#2981) — when the marker comes off
+        // and leaves a note with text. `note right of A collapsed` peels to a
+        // bare head, so it stays a note reading "collapsed".
+        const peeled = peelNoteHeadMarker(trimmed);
+        if (peeled) {
+          const single = parseNoteLine(
+            peeled.head,
+            result.participants,
+            participantIds,
+            getSortedParticipants(),
+            lastMsgFrom
+          );
+          if (single?.kind === 'single' && single.text.trim() !== '') {
+            noteLine = peeled.head;
+            noteCollapsed = peeled.collapsed;
+          }
+        }
       }
       const noteParsed = parseNoteLine(
         noteLine,
@@ -1889,6 +1911,7 @@ export function parseSequenceDgmo(
             participantId: noteParsed.participantId,
             lineNumber,
             endLineNumber: lineNumber,
+            ...(noteCollapsed && { collapsed: true }),
           };
           bodyStarted = true;
           currentContainer().push(note);

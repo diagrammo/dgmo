@@ -48,7 +48,6 @@ import {
   collapsedGroupId,
   collapsedSequenceNoteLinesFromSource,
   isCollapsibleGroup,
-  isFoldableSequenceNote,
 } from './collapse';
 import type { CollapsedView } from './collapse';
 import {
@@ -100,14 +99,28 @@ const PARTICIPANT_Y_OFFSET = 10;
 const MESSAGE_START_OFFSET = 50;
 const LIFELINE_TAIL = 30;
 
-// Note rendering constants
-const NOTE_MAX_W = 200;
+// Note rendering constants (#2978). A note sits in one column per lane: the
+// lane between its lifeline and the neighbour on its side, NOTE_GAP clear of
+// each edge (a lifeline, or an activation bar's edge where the participant has
+// one). Lanes never widen for notes; text wraps.
+const NOTE_MAX_W = 200; // a lone participant's note, with no lane to fill
+const NOTE_MIN_W = 80; // a narrow lane's note never shrinks below this
 const NOTE_FOLD = 10;
 const NOTE_PAD_H = 8;
 const NOTE_PAD_V = 6;
 const NOTE_FONT_SIZE = 10;
 const NOTE_LINE_H = 14;
-const NOTE_GAP = 15;
+const NOTE_GAP = 14;
+/** The leader's hairline and its dot on the lifeline or bar end. */
+const NOTE_LEADER_W = 0.75;
+const NOTE_LEADER_DOT_R = 2;
+// A collapsed note (#2981) is a `...` chip in one short row.
+const NOTE_CHIP_W = 20;
+const NOTE_CHIP_H = 12;
+const NOTE_CHIP_ROW = 26;
+const NOTE_CHIP_DOT_R = 1;
+const NOTE_CHIP_DOT_SPACING = 4;
+const NOTE_CHIP_LEADER_DOT_R = 1.5;
 const ACTIVATION_WIDTH = 10;
 /**
  * Gap between the bottom of an activation bar with no explicit return and the
@@ -302,9 +315,11 @@ export interface SequenceRenderOptions {
   collapsedSections?: Set<number>; // keyed by section lineNumber
   collapsedGroups?: Set<number>; // keyed by group lineNumber
   /**
-   * Folded notes, keyed by the note's opening line. AUTHORITATIVE when
+   * Collapsed notes, keyed by the note's opening line. AUTHORITATIVE when
    * supplied (the app's runtime set, seeded from
-   * `collapsedSequenceNoteLinesFromSource`); absent, the source markers fold.
+   * `collapsedSequenceNoteLinesFromSource`): a line in it draws as a `...`
+   * chip, a line missing from it draws open, whatever the source says.
+   * Absent, the source markers and `collapse-notes` decide.
    */
   collapsedNotes?: Set<number>;
   exportWidth?: number; // Explicit width for CLI/export rendering (bypasses getBoundingClientRect)
@@ -1034,25 +1049,60 @@ function isSectionCollapsed(
   return collapsedSections?.has(sec.lineNumber) ?? false;
 }
 
-/** Where one note is drawn and how wide it may grow. */
+/** The element tree with every note removed, when `drop` is set. */
+function withoutNotes(
+  els: readonly SequenceElement[],
+  drop: boolean
+): readonly SequenceElement[] {
+  if (!drop) return els;
+  return els
+    .filter((el) => !isSequenceNote(el))
+    .map((el) =>
+      isSequenceBlock(el)
+        ? {
+            ...el,
+            children: withoutNotes(el.children, true),
+            elseChildren: withoutNotes(el.elseChildren, true),
+            ...(el.elseIfBranches && {
+              elseIfBranches: el.elseIfBranches.map((b) => ({
+                ...b,
+                children: withoutNotes(b.children, true),
+              })),
+            }),
+          }
+        : el
+    );
+}
+
+/** Where one note is drawn: its lane column and its row. */
 interface NoteLayout {
   topY: number;
   /** The side it hangs on, after flipping an edge note inward. */
   position: 'left' | 'right';
-  /** It follows a self-call, so it starts below that call's loop. */
-  afterSelfCall: boolean;
-  /** The widest the box may draw without entering the next lane. */
-  maxW: number;
-  /** Width available to the wrapped text inside a box of `maxW`. */
+  /** The column's left edge, relative to the note's own lifeline. */
+  dx: number;
+  /** The column's width: every note in a lane shares it (#2978). */
+  width: number;
+  /** Width available to the wrapped text inside the card. */
   textWidth: number;
+  /** Drawn as the `...` chip rather than the card (#2981). */
+  collapsed: boolean;
 }
 
-/** A note's folded-corner box and the lines of text set in it. */
+/**
+ * A note's folded-corner card and the lines of text set in it, or — when
+ * collapsed — its `...` chip, in which case `x`/`y`/`width`/`height` are the
+ * chip's and `lines` is empty.
+ */
 interface NoteBox {
-  /** It has more than one line, so it carries the fold toggle. */
-  foldable: boolean;
-  /** Folded: only its first line is drawn, over the collapse bar. */
-  folded: boolean;
+  collapsed: boolean;
+  /** The side it hangs on, after flipping an edge note inward. */
+  position: 'left' | 'right';
+  /**
+   * The tether to the owning participant: from a dot at `dotX` (its lifeline,
+   * or the edge of an activation bar active at `y`) to the card's near edge.
+   */
+  leader: { dotX: number; endX: number; y: number };
   x: number;
   y: number;
   width: number;
@@ -1406,17 +1456,19 @@ function layoutSequencePass(
       : null;
 
   const messages = collapsed ? collapsed.messages : parsed.messages;
-  const elements = collapsed ? collapsed.elements : parsed.elements;
+  // `no-notes` (#2981): no note, no leader, no reserved room.
+  const elements = withoutNotes(
+    collapsed ? collapsed.elements : parsed.elements,
+    parsedOptions['no-notes'] === 'on'
+  );
   const groups = collapsed ? collapsed.groups : parsed.groups;
   const collapsedSections = options?.collapsedSections;
-  // Folded notes (#1741): the runtime set when supplied, else the source
-  // markers. A folded note draws its first line only.
+  // Collapsed notes (#2981): the runtime set when supplied, else the source
+  // markers and `collapse-notes`. A collapsed note draws as a `...` chip.
   const collapsedNoteLines =
     options?.collapsedNotes ?? collapsedSequenceNoteLinesFromSource(parsed);
   const isNoteFolded = (note: SequenceNote): boolean =>
-    isFoldableSequenceNote(note) && collapsedNoteLines.has(note.lineNumber);
-  const shownNoteText = (note: SequenceNote): string =>
-    isNoteFolded(note) ? note.text.split('\n')[0]! : note.text;
+    collapsedNoteLines.has(note.lineNumber);
   const autonumber = parsedOptions['autonumber']?.toLowerCase() === 'on';
   const sourceMessageNumberByLine = new Map(
     parsed.messages.map((message, index) => [message.lineNumber, index + 1])
@@ -1523,10 +1575,6 @@ function layoutSequencePass(
   const sActivationWidth = ctx.structural(ACTIVATION_WIDTH);
   const sSelfCallHeight = SELF_CALL_HEIGHT;
   const sSelfCallWidth = ctx.structural(SELF_CALL_WIDTH);
-  // Pixel width available for note text inside the widest allowed note box
-  // (box width minus the horizontal padding on both sides and the fold cut).
-  const sNoteTextWidthMax = sNoteMaxW - sNotePadH * 2 - sNoteFold;
-  const sNoteLaneMax = sGap - sActivationWidth - sNoteGap;
   const sLabelFontSize = ctx.text(LABEL_FONT_SIZE);
   // Pixel width available for a participant label inside the scaled box.
   const sLabelTextWidth = labelTextWidth(sBoxW);
@@ -1564,35 +1612,6 @@ function layoutSequencePass(
       return 'right';
     return note.position;
   };
-
-  // Extra X shift for notes after self-calls
-  const SELF_CALL_NOTE_X_SHIFT =
-    sActivationWidth / 2 +
-    sSelfCallWidth +
-    sNoteGap -
-    (sActivationWidth + sNoteGap);
-
-  const noteEffectiveMaxW = (
-    participantId: string,
-    position: 'right' | 'left',
-    afterSelfCall = false
-  ): number => {
-    const idx = participantIndexMap.get(participantId);
-    if (idx === undefined) return sNoteMaxW;
-    const hasNeighbor =
-      position === 'right' ? idx < participants.length - 1 : idx > 0;
-    if (!hasNeighbor) return sNoteMaxW;
-    const laneMax =
-      afterSelfCall && position === 'right'
-        ? sNoteLaneMax - SELF_CALL_NOTE_X_SHIFT
-        : sNoteLaneMax;
-    return Math.min(sNoteMaxW, laneMax);
-  };
-
-  // Pixel width available for note text inside a note box of the given outer
-  // width — outer width minus horizontal padding (both sides) and the fold cut.
-  const noteTextWidth = (maxW: number): number =>
-    maxW - sNotePadH * 2 - sNoteFold;
 
   const activationsOff = parsedOptions['activations']?.toLowerCase() === 'off';
 
@@ -1686,6 +1705,70 @@ function layoutSequencePass(
               (allToFiltered[a.endStep] ?? 0) >= renderSteps.length,
           };
         });
+  // Redistribute gap: tighter within groups, wider between groups.
+  // Total width stays exactly participants.length * sGap — no viewBox change.
+  // Computed before the vertical layout, which needs the columns' spacing to
+  // tell whether a label crosses a bar (see `labelRoomBefore`) and how wide
+  // each note's lane is (see `noteColumn`).
+  const totalGaps = participants.length > 1 ? participants.length - 1 : 0;
+  const numWithinGaps = totalGaps - numGroupGaps;
+  let sWithinGap = sGap;
+  let sBetweenGap = sGap;
+  if (numGroupGaps > 0 && totalGaps > 0) {
+    sWithinGap = sGap * 0.88;
+    sBetweenGap =
+      (totalGaps * sGap - numWithinGaps * sWithinGap) / numGroupGaps;
+  }
+
+  // ── Note columns (#2978) ──────────────────────────────────
+  // A lane's edges are its two lifelines, or the edge of an activation bar
+  // for a participant that has one, so every note in a lane shares one left
+  // edge and one width whatever the bars are doing at its row.
+  const barredParticipants = new Set(activations.map((a) => a.participantId));
+  const laneEdgeInset = (id: string): number =>
+    barredParticipants.has(id) ? sActivationWidth / 2 : 0;
+  /** Gap from participant `i`'s lifeline to participant `i + 1`'s. */
+  const gapAfter = (i: number): number =>
+    groupBoundaryIds.has(participants[i + 1]!.id) ? sBetweenGap : sWithinGap;
+  /** The note's column: left edge relative to its own lifeline, and width. */
+  const noteColumn = (
+    note: SequenceNote
+  ): { position: 'left' | 'right'; dx: number; width: number } => {
+    const position = effectiveNotePosition(note);
+    const idx = participantIndexMap.get(note.participantId);
+    const leftIdx =
+      idx === undefined ? -1 : position === 'right' ? idx : idx - 1;
+    if (
+      idx === undefined ||
+      leftIdx < 0 ||
+      leftIdx >= participants.length - 1
+    ) {
+      // A lone participant: no lane to fill, so a fixed-width card.
+      const near = laneEdgeInset(note.participantId) + sNoteGap;
+      return {
+        position,
+        dx: position === 'right' ? near : -near - sNoteMaxW,
+        width: sNoteMaxW,
+      };
+    }
+    const gap = gapAfter(leftIdx);
+    const laneLeft = laneEdgeInset(participants[leftIdx]!.id);
+    const laneRight = gap - laneEdgeInset(participants[leftIdx + 1]!.id);
+    const laneW = laneRight - laneLeft;
+    // A narrow lane shrinks the note to NOTE_MIN_W and no further; past that
+    // it stays centred in the lane rather than growing over one neighbour.
+    const width = Math.max(NOTE_MIN_W, laneW - sNoteGap * 2);
+    const colLeft = laneLeft + (laneW - width) / 2;
+    return {
+      position,
+      dx: position === 'right' ? colLeft : colLeft - gap,
+      width,
+    };
+  };
+  /** Width left for the wrapped text inside a card of `width`. */
+  const noteTextWidth = (width: number): number =>
+    width - sNotePadH * 2 - sNoteFold;
+
   // Vertical spacing is NOT compressed by ScaleContext — the container scrolls
   // vertically, so keeping full spacing preserves message readability at all scales.
   const stepSpacing = 35;
@@ -1843,26 +1926,20 @@ function layoutSequencePass(
   // When notes share horizontal space with subsequent arrows, generous vertical clearance
   // is needed so note boxes don't visually cover message labels.
   const NOTE_TRAILING_GAP = ctx.aesthetic(35);
-  const computeNoteHeight = (
-    text: string,
-    textWidth: number = sNoteTextWidthMax
-  ): number => {
-    const lines = wrapTextLines(text, textWidth, sNoteFontSize);
+  // Below a run of nothing but chips: their row already carries its own
+  // margin, so the next label needs only to clear the chip (#2981).
+  const NOTE_CHIP_TRAILING_GAP = ctx.aesthetic(24);
+  /** The height a note takes: its wrapped card, or one chip row. */
+  const noteHeight = (note: SequenceNote): number => {
+    if (isNoteFolded(note)) return NOTE_CHIP_ROW;
+    const lines = wrapTextLines(
+      note.text,
+      noteTextWidth(noteColumn(note).width),
+      sNoteFontSize
+    );
     return lines.length * sNoteLineH + sNotePadV * 2;
   };
   let trailingNoteSpace = 0; // extra space for notes at the end with no following message
-  /** A note's height as drawn: a folded note shows its first line only. */
-  const shownNoteHeight = (note: SequenceNote): number =>
-    computeNoteHeight(
-      shownNoteText(note),
-      noteTextWidth(
-        noteEffectiveMaxW(
-          note.participantId,
-          effectiveNotePosition(note),
-          isNoteAfterSelfCall(note)
-        )
-      )
-    );
   // A note with no call above it — one at the top of the file, or before the
   // first participant was named (#2976) — has no step to hang below. These
   // stack under the participant row, in source order, and the first call
@@ -1880,7 +1957,7 @@ function layoutSequencePass(
         if (isSequenceNote(el)) {
           if (!isLeadingNote(el) || isNoteHiddenByCollapse(el)) continue;
           leadingNoteRel.set(el, y);
-          leadingNotesHeight = y + shownNoteHeight(el);
+          leadingNotesHeight = y + noteHeight(el);
           y = leadingNotesHeight + NOTE_OFFSET_BELOW;
         } else if (isSequenceBlock(el)) {
           walkLeading(el.children);
@@ -1976,22 +2053,20 @@ function layoutSequencePass(
         const firstOffset = noteOffsetBelow(el);
         let totalExtent = firstOffset;
         let j = i;
+        let allChips = true;
         // In-bounds: j < els.length guard inside the while.
         while (j < els.length && isSequenceNote(els[j]!)) {
           // In-bounds: same guard as while.
           const note = els[j]! as SequenceNote;
-          const sc = isNoteAfterSelfCall(note);
-          const maxW = noteEffectiveMaxW(note.participantId, note.position, sc);
-          const noteH = computeNoteHeight(
-            shownNoteText(note),
-            noteTextWidth(maxW)
-          );
-          totalExtent += noteH + NOTE_OFFSET_BELOW;
+          totalExtent += noteHeight(note) + NOTE_OFFSET_BELOW;
+          if (!isNoteFolded(note)) allChips = false;
           j++;
         }
         // Replace the final inter-note gap with a proportional trailing gap
         // so tall/stacked notes get extra clearance while short notes keep baseline
-        const trailingGap = Math.max(NOTE_TRAILING_GAP, totalExtent * 0.3);
+        const trailingGap = allChips
+          ? NOTE_CHIP_TRAILING_GAP
+          : Math.max(NOTE_TRAILING_GAP, totalExtent * 0.3);
         totalExtent += trailingGap - NOTE_OFFSET_BELOW;
         // Only reserve space beyond the existing stepSpacing gap
         const extraNeeded = Math.max(0, totalExtent - stepSpacing);
@@ -2103,17 +2178,6 @@ function layoutSequencePass(
       }
       return false;
     };
-    const drawnNoteHeight = (note: SequenceNote): number =>
-      computeNoteHeight(
-        shownNoteText(note),
-        noteTextWidth(
-          noteEffectiveMaxW(
-            note.participantId,
-            effectiveNotePosition(note),
-            isNoteAfterSelfCall(note)
-          )
-        )
-      );
     // What the cursor last passed: a call's arrow, a note's bottom, a
     // branch header's label line, or a frame's bottom edge.
     type CursorKind = 'call' | 'note' | 'header' | 'frame';
@@ -2150,9 +2214,9 @@ function layoutSequencePass(
                 : NOTE_OFFSET_BELOW);
           if (ledSinceAnchor) {
             noteLedTopRel.set(el, top);
-            owe(top + drawnNoteHeight(el) + NOTE_TRAILING_GAP);
+            owe(top + noteHeight(el) + NOTE_TRAILING_GAP);
           }
-          cursor = top + drawnNoteHeight(el);
+          cursor = top + noteHeight(el);
           kind = 'note';
           continue;
         }
@@ -2467,19 +2531,6 @@ function layoutSequencePass(
     sMsgStartOffset +
     (hasActors ? 20 : 0) +
     (parsed.groups.length > 0 ? groupBottomPad(0, maxGroupDepth) : 0);
-  // Redistribute gap: tighter within groups, wider between groups.
-  // Total width stays exactly participants.length * sGap — no viewBox change.
-  // Computed before the vertical layout, which needs the columns' spacing to
-  // tell whether a label crosses a bar (see `labelRoomBefore`).
-  const totalGaps = participants.length > 1 ? participants.length - 1 : 0;
-  const numWithinGaps = totalGaps - numGroupGaps;
-  let sWithinGap = sGap;
-  let sBetweenGap = sGap;
-  if (numGroupGaps > 0 && totalGaps > 0) {
-    sWithinGap = sGap * 0.88;
-    sBetweenGap =
-      (totalGaps * sGap - numWithinGaps * sWithinGap) / numGroupGaps;
-  }
   const ACTIVATION_NEST_OFFSET = ctx.structural(6);
 
   // Room inserted before a step whose label would sit on the end of a bar it
@@ -2651,7 +2702,7 @@ function layoutSequencePass(
           if (below !== undefined) {
             noteTopY = Math.max(noteTopY, below + NOTE_OFFSET_BELOW);
           }
-          stackBottom.set(si, noteTopY + shownNoteHeight(el));
+          stackBottom.set(si, noteTopY + noteHeight(el));
           noteYMap.set(el, noteTopY);
         } else if (isSequenceBlock(el)) {
           computeNotePositions(el.children);
@@ -2683,17 +2734,9 @@ function layoutSequencePass(
           layoutEndY
         )
       : layoutEndY;
-  /** The bottom edge of a drawn note's box. */
-  const noteBottomY = (note: SequenceNote, noteTopY: number): number => {
-    const maxW = noteEffectiveMaxW(
-      note.participantId,
-      effectiveNotePosition(note),
-      isNoteAfterSelfCall(note)
-    );
-    return (
-      noteTopY + computeNoteHeight(shownNoteText(note), noteTextWidth(maxW))
-    );
-  };
+  /** The bottom edge of a drawn note's box (or its chip row). */
+  const noteBottomY = (note: SequenceNote, noteTopY: number): number =>
+    noteTopY + noteHeight(note);
   for (const [note, noteTopY] of noteYMap) {
     contentBottomY = Math.max(
       contentBottomY,
@@ -2702,15 +2745,14 @@ function layoutSequencePass(
   }
   const noteLayouts = new Map<SequenceNote, NoteLayout>();
   for (const [note, topY] of noteYMap) {
-    const position = effectiveNotePosition(note);
-    const afterSelfCall = isNoteAfterSelfCall(note);
-    const maxW = noteEffectiveMaxW(note.participantId, position, afterSelfCall);
+    const { position, dx, width } = noteColumn(note);
     noteLayouts.set(note, {
       topY,
       position,
-      afterSelfCall,
-      maxW,
-      textWidth: noteTextWidth(maxW),
+      dx,
+      width,
+      textWidth: noteTextWidth(width),
+      collapsed: isNoteFolded(note),
     });
   }
   const stepLabels = renderSteps.map((step) => displayMessageLabel(step));
@@ -2858,22 +2900,15 @@ function layoutSequencePass(
   const labelSafety = sActivationWidth / 2 + 2;
   const scanNotes = (
     els: readonly SequenceElement[],
-    acc: { right: number }
+    acc: { left: number; right: number }
   ): void => {
     for (const el of els) {
       if (isSequenceNote(el)) {
-        const note = el;
-        const pos = effectiveNotePosition(note);
-        if (pos === 'right') {
-          const px = participantX.get(note.participantId);
-          if (px !== undefined) {
-            const sc = isNoteAfterSelfCall(note);
-            const rOff = sc
-              ? sActivationWidth / 2 + sSelfCallWidth + sNoteGap
-              : sActivationWidth + sNoteGap;
-            const maxW = noteEffectiveMaxW(note.participantId, pos, sc);
-            acc.right = Math.max(acc.right, px + rOff + maxW);
-          }
+        const px = participantX.get(el.participantId);
+        if (px !== undefined) {
+          const { dx, width } = noteColumn(el);
+          acc.left = Math.min(acc.left, px + dx);
+          acc.right = Math.max(acc.right, px + dx + width);
         }
       } else if (isSequenceBlock(el)) {
         scanNotes(el.children, acc);
@@ -2918,10 +2953,12 @@ function layoutSequencePass(
         }
       }
     }
-    // Scan right-positioned notes for overflow past the right edge
+    // Scan notes for overflow past either edge (a lone participant's note,
+    // or a minimum-width note in a narrow outer lane)
     if (elements) {
-      const acc = { right: contentRight };
+      const acc = { left: contentLeft, right: contentRight };
       scanNotes(elements, acc);
+      contentLeft = acc.left;
       contentRight = acc.right;
     }
     const neededLeftPad = Math.max(0, extentLeft - contentLeft);
@@ -3116,42 +3153,52 @@ function layoutSequencePass(
   for (const [note, noteLayout] of noteLayouts) {
     const px = participantX.get(note.participantId);
     if (px === undefined) continue;
-    const { topY, position, afterSelfCall, maxW, textWidth } = noteLayout;
+    const { topY, position, dx, width, textWidth, collapsed } = noteLayout;
     const isRight = position === 'right';
-    const wrappedLines = wrapTextLines(
-      shownNoteText(note),
-      textWidth,
-      sNoteFontSize
-    );
+    const colX = px + dx;
+    if (collapsed) {
+      // The chip sits at the column's near edge, centred in its row.
+      const chipX = isRight ? colX : colX + width - NOTE_CHIP_W;
+      const chipY = topY + (NOTE_CHIP_ROW - NOTE_CHIP_H) / 2;
+      const leaderY = chipY + NOTE_CHIP_H / 2;
+      noteBoxes.set(note, {
+        collapsed: true,
+        position,
+        leader: {
+          dotX: px, // moved to a live bar's edge once bars exist
+          endX: isRight ? chipX : chipX + NOTE_CHIP_W,
+          y: leaderY,
+        },
+        x: chipX,
+        y: chipY,
+        width: NOTE_CHIP_W,
+        height: NOTE_CHIP_H,
+        lines: [],
+      });
+      continue;
+    }
+    const wrappedLines = wrapTextLines(note.text, textWidth, sNoteFontSize);
     const noteH = wrappedLines.length * sNoteLineH + sNotePadV * 2;
-    const maxLineW = Math.max(
-      ...wrappedLines.map((l) => measureText(l.text, sNoteFontSize))
-    );
-    const noteW = Math.min(
-      maxW,
-      Math.max(80, maxLineW + sNotePadH * 2 + sNoteFold)
-    );
-    // Shift notes past self-call loopback when applicable
-    const rightOffset =
-      afterSelfCall && isRight
-        ? sActivationWidth / 2 + sSelfCallWidth + sNoteGap
-        : sActivationWidth + sNoteGap;
-    const noteX = isRight
-      ? px + rightOffset
-      : px - sActivationWidth - sNoteGap - noteW;
+    // Level with the first line of text: the middle of its line box.
+    const leaderY = topY + sNotePadV + sNoteLineH / 2;
     noteBoxes.set(note, {
-      foldable: isFoldableSequenceNote(note),
-      folded: isNoteFolded(note),
-      x: noteX,
+      collapsed: false,
+      position,
+      leader: {
+        dotX: px, // moved to a live bar's edge once bars exist
+        endX: isRight ? colX : colX + width,
+        y: leaderY,
+      },
+      x: colX,
       y: topY,
-      width: noteW,
+      width,
       height: noteH,
       lines: wrappedLines.map((line, li) => ({
         kind: line.kind,
         text: line.text,
-        x: noteX + sNotePadH + (line.kind === 'plain' ? 0 : BULLET_BODY_INDENT),
+        x: colX + sNotePadH + (line.kind === 'plain' ? 0 : BULLET_BODY_INDENT),
         y: topY + sNotePadV + (li + 1) * sNoteLineH - 3,
-        ...(line.kind === 'bullet-first' && { bulletX: noteX + sNotePadH }),
+        ...(line.kind === 'bullet-first' && { bulletX: colX + sNotePadH }),
       })),
     });
   }
@@ -3769,6 +3816,39 @@ function layoutSequencePass(
       },
     };
   });
+
+  /**
+   * Where a leader leaves the participant at height `y`: the outer edge of
+   * the widest of its activation bars live there, else the lifeline itself.
+   */
+  const leaderDotX = (
+    participantId: string,
+    px: number,
+    isRight: boolean,
+    y: number
+  ): number => {
+    let edge = px;
+    activationBars.forEach((bar, i) => {
+      if (!bar || activations[i]!.participantId !== participantId) return;
+      if (y < bar.y || y > bar.y + bar.height) return;
+      edge = isRight
+        ? Math.max(edge, bar.x + bar.width)
+        : Math.min(edge, bar.x);
+    });
+    return edge;
+  };
+  // A leader leaves from the edge of a bar live at its height (#2978); the
+  // boxes were placed before the bars existed, for the frames that read them.
+  for (const [note, box] of noteBoxes) {
+    const px = participantX.get(note.participantId);
+    if (px === undefined) continue;
+    box.leader.dotX = leaderDotX(
+      note.participantId,
+      px,
+      box.position === 'right',
+      box.leader.y
+    );
+  }
 
   return {
     ctx,
@@ -5027,10 +5107,27 @@ export function renderSequenceDiagram(
     }
   });
 
-  // Render notes — folded-corner boxes attached to participant lifelines
-  const noteFill = isDark
-    ? mix(palette.surface, palette.bg, 50)
-    : mix(palette.bg, palette.surface, 15);
+  // Render notes — folded-corner cards tethered to their lifeline (#2978),
+  // or a `...` chip when collapsed (#2981).
+  // A note is a yellow sticky by default, every colour mixed from the palette's
+  // own yellow into the ground; `no-note-tint` restores the neutral card.
+  const noteTint = parsedOptions['no-note-tint'] !== 'on';
+  const noteBase = themeBaseBg(palette, isDark);
+  const noteYellow = palette.colors.yellow;
+  const noteFill = noteTint
+    ? mix(noteYellow, noteBase, isDark ? 18 : 25)
+    : isDark
+      ? mix(palette.surface, palette.bg, 50)
+      : mix(palette.bg, palette.surface, 15);
+  const noteFoldFill = noteTint
+    ? mix(noteYellow, noteBase, isDark ? 28 : 38)
+    : 'none';
+  const noteStroke = noteTint
+    ? mix(noteYellow, noteBase, isDark ? 60 : 65)
+    : palette.textMuted;
+  // The chip is grey whatever the tint: it lifts just off the ground, its
+  // outline and leader in the lifeline's colour.
+  const chipFill = mix(palette.textMuted, noteBase, 8);
 
   const renderNoteElements = (els: readonly SequenceElement[]): void => {
     for (const el of els) {
@@ -5041,21 +5138,81 @@ export function renderSequenceDiagram(
         const noteGround =
           ground && !isLitParticipant(el.participantId) ? ground : undefined;
 
+        // Every note is a toggle (#2981). The whole card or chip is the hit
+        // area; the toggle value is the runtime set's key, the note's opening
+        // line, which is where the `collapsed` marker goes.
         const noteG = svg
           .append('g')
-          .attr('class', box.folded ? 'note note-collapsed' : 'note')
+          .attr('class', box.collapsed ? 'note note-collapsed' : 'note')
           .attr('data-line-number', String(el.lineNumber))
-          .attr('data-line-end', String(el.endLineNumber));
-        // Only a note with more than one line folds (#1741). The whole box is
-        // the hit area; the toggle value is the runtime set's key, the note's
-        // opening line, which is where the `collapsed` marker goes.
-        if (box.foldable) {
+          .attr('data-line-end', String(el.endLineNumber))
+          .attr('data-note-toggle', String(el.lineNumber))
+          .attr('data-note-participant', el.participantId)
+          .attr('data-note-state', box.collapsed ? 'collapsed' : 'open')
+          .attr('role', 'button')
+          .attr('aria-expanded', box.collapsed ? 'false' : 'true')
+          .attr('aria-label', el.text.split('\n')[0]!)
+          .style('cursor', 'pointer');
+
+        const outline = box.collapsed
+          ? noteGround
+            ? noteGround.groundStroke
+            : palette.textMuted
+          : noteGround
+            ? noteGround.groundStroke
+            : noteStroke;
+
+        // Leader: a hairline from the lifeline (or bar edge) to the near edge.
+        const { leader } = box;
+        if (Math.abs(leader.endX - leader.dotX) > 0) {
           noteG
-            .attr('data-note-toggle', String(el.lineNumber))
-            .attr('role', 'button')
-            .attr('aria-expanded', box.folded ? 'false' : 'true')
-            .attr('aria-label', el.text.split('\n')[0]!)
-            .style('cursor', 'pointer');
+            .append('line')
+            .attr('class', 'note-leader')
+            .attr('x1', leader.dotX)
+            .attr('y1', leader.y)
+            .attr('x2', leader.endX)
+            .attr('y2', leader.y)
+            .attr('stroke', outline)
+            .attr('stroke-width', NOTE_LEADER_W);
+          noteG
+            .append('circle')
+            .attr('class', 'note-leader-dot')
+            .attr('cx', leader.dotX)
+            .attr('cy', leader.y)
+            .attr(
+              'r',
+              box.collapsed ? NOTE_CHIP_LEADER_DOT_R : NOTE_LEADER_DOT_R
+            )
+            .attr('fill', outline);
+        }
+
+        if (box.collapsed) {
+          noteG
+            .append('rect')
+            .attr('class', 'note-chip')
+            .attr('x', noteX)
+            .attr('y', noteTopY)
+            .attr('width', noteW)
+            .attr('height', noteH)
+            .attr('rx', NOTE_CHIP_H / 2)
+            .attr('fill', noteGround ? noteGround.groundFill : chipFill)
+            .attr('stroke', outline)
+            .attr('stroke-width', NOTE_LEADER_W);
+          const cy = noteTopY + noteH / 2;
+          const firstDotX = noteX + (noteW - NOTE_CHIP_DOT_SPACING * 2) / 2;
+          for (let d = 0; d < 3; d++) {
+            noteG
+              .append('circle')
+              .attr('class', 'note-chip-dot')
+              .attr('cx', firstDotX + d * NOTE_CHIP_DOT_SPACING)
+              .attr('cy', cy)
+              .attr('r', NOTE_CHIP_DOT_R)
+              .attr(
+                'fill',
+                noteGround ? noteGround.groundText : palette.textMuted
+              );
+          }
+          continue;
         }
 
         // Folded-corner path
@@ -5073,14 +5230,11 @@ export function renderSequenceDiagram(
             ].join(' ')
           )
           .attr('fill', noteGround ? noteGround.groundFill : noteFill)
-          .attr(
-            'stroke',
-            noteGround ? noteGround.groundStroke : palette.textMuted
-          )
+          .attr('stroke', outline)
           .attr('stroke-width', 0.75)
           .attr('class', 'note-box');
 
-        // Fold triangle
+        // Fold triangle — filled one step deeper than the card when tinted
         noteG
           .append('path')
           .attr(
@@ -5089,13 +5243,11 @@ export function renderSequenceDiagram(
               `M ${noteX + noteW - sNoteFold} ${noteTopY}`,
               `L ${noteX + noteW - sNoteFold} ${noteTopY + sNoteFold}`,
               `L ${noteX + noteW} ${noteTopY + sNoteFold}`,
+              noteTint && !noteGround ? 'Z' : '',
             ].join(' ')
           )
-          .attr('fill', 'none')
-          .attr(
-            'stroke',
-            noteGround ? noteGround.groundStroke : palette.textMuted
-          )
+          .attr('fill', noteGround ? 'none' : noteFoldFill)
+          .attr('stroke', outline)
           .attr('stroke-width', 0.75)
           .attr('class', 'note-fold');
 
@@ -5125,22 +5277,6 @@ export function renderSequenceDiagram(
           if (noteGround) {
             textEl.selectAll('tspan').attr('fill', noteGround.groundText);
           }
-        }
-
-        // Expanded: the bar's hover preview instead (#1741).
-        if (box.foldable) {
-          renderCollapseBar(noteG, {
-            expanded: !box.folded,
-            x: noteX,
-            y: noteTopY,
-            width: noteW,
-            height: noteH,
-            rx: 0,
-            fill: noteGround ? noteGround.groundStroke : palette.textMuted,
-            clipId: `clip-note-${String(el.lineNumber)}`,
-            prefix: 'sequence-note',
-            scale: ctx,
-          });
         }
       } else if (isSequenceBlock(el)) {
         renderNoteElements(el.children);

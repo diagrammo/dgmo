@@ -1175,7 +1175,6 @@ export {
   applyCollapseProjection,
   collapsedSequenceNoteLinesFromSource,
   collapsedSequenceSectionLinesFromSource,
-  isFoldableSequenceNote,
   unionCollapsedSequenceNotes,
 } from './sequence/collapse';
 export type { CollapsedView } from './sequence/collapse';

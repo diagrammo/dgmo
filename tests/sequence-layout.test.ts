@@ -508,12 +508,15 @@ describe('layoutSequence', () => {
       if (ret >= 0) expect(laid.messageArrows[ret]).toBeNull();
     });
 
-    it('hangs a note beside its lifeline, past a self-call loop when it follows one', () => {
+    it("hangs notes in one lane column, below a self-call's loop when one follows it", () => {
       const [first, second] = [...laid.noteBoxes.values()];
-      expect(first!.x).toBe(x('B') + laid.sActivationWidth + laid.sNoteGap);
+      // B carries bars, so the lane starts at its bar edge (#2978).
+      expect(first!.x).toBe(x('B') + laid.sActivationWidth / 2 + laid.sNoteGap);
+      expect(second!.x).toBe(first!.x);
+      expect(second!.width).toBe(first!.width);
       const loop = laid.messageArrows[stepOf(9)]!;
       if (loop.kind !== 'self') throw new Error('not a self-call');
-      expect(second!.x).toBeGreaterThan(loop.loopX);
+      expect(second!.y).toBeGreaterThan(loop.returnY);
       for (const box of [first!, second!]) {
         expect(box.height).toBe(
           box.lines.length * laid.sNoteLineH + laid.sNotePadV * 2

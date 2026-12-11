@@ -490,6 +490,9 @@ sequence	no-legend	{"description":"Hide the legend"}
 sequence	activations	{"description":"Show activation bars","values":["on","off"]}
 sequence	autonumber	{"description":"Number messages in source order"}
 sequence	active-tag	{"description":"Active tag group name"}
+sequence	no-notes	{"description":"Hide every note"}
+sequence	no-note-tint	{"description":"Draw notes neutral instead of yellow"}
+sequence	collapse-notes	{"description":"Start every note collapsed"}
 sequence	fill-solid	{"description":"Render shapes with full intent color instead of the default 25% tint"}
 sequence	fill-outline	{"description":"No fill — theme-background shapes with the color carried by the outline"}
 sequence	fill-tint	{"description":"The default 25% tint fill, spelled explicitly (overrides an earlier fill-solid/fill-outline)"}

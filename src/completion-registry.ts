@@ -720,6 +720,11 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
       },
       autonumber: { description: 'Number messages in source order' },
       'active-tag': SHARED_DIRECTIVES.activeTag,
+      'no-notes': SHARED_DIRECTIVES.noNotes,
+      'no-note-tint': {
+        description: 'Draw notes neutral instead of yellow',
+      },
+      'collapse-notes': { description: 'Start every note collapsed' },
     }),
   ],
   [

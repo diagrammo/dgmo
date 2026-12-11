@@ -863,6 +863,10 @@ export const DIRECTIVES_REGISTRY: readonly RegistryEntry[] = [
   // ── Sequence ─────────────────────────────────────────────
   { token: 'activations', category: 'directive', chartTypes: ['sequence'] },
   { token: 'no-activations', category: 'directive', chartTypes: ['sequence'] },
+  // Notes are yellow stickies by default; `no-note-tint` restores the neutral
+  // card (#2978). `collapse-notes` starts every note as a chip (#2981).
+  { token: 'no-note-tint', category: 'directive', chartTypes: ['sequence'] },
+  { token: 'collapse-notes', category: 'directive', chartTypes: ['sequence'] },
   {
     token: 'autonumber',
     category: 'directive',
@@ -1105,6 +1109,7 @@ export const DIRECTIVES_REGISTRY: readonly RegistryEntry[] = [
       'line',
       'map',
       'scatter',
+      'sequence',
       'slope',
       'state',
       'whiteboard',

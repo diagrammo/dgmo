@@ -8,6 +8,7 @@ import {
   truncateBareUrl,
 } from '../src/sequence/renderer';
 import { getPalette } from '../src/palettes';
+import { mix, themeBaseBg } from '../src/palettes/color-utils';
 import type { SequenceRenderOptions } from '../src/sequence/renderer';
 import type { SequenceNote } from '../src/sequence/parser';
 
@@ -486,6 +487,168 @@ describe('Rendered in-arrow label plain-text (TD-1)', () => {
       expect(noteRight).toBeLessThanOrEqual(svgWidth);
     });
   });
+
+  describe('sticky-note column, leader and chip (#2978, #2981)', () => {
+    const lifelineX = (svg: SVGSVGElement, id: string): number =>
+      Number(
+        svg
+          .querySelector(`.lifeline[data-participant-id="${id}"]`)!
+          .getAttribute('x1')
+      );
+    const boxXs = (box: Element): number[] =>
+      [...(box.getAttribute('d') ?? '').matchAll(/[ML]\s+([\d.-]+)/g)].map(
+        (m) => Number(m[1])
+      );
+    const THREE = 'no-activations\nA -go-> B\nB -on-> C\n';
+
+    it('a note fills its lane, 14px clear of each lifeline', () => {
+      const svg = renderToSvg(
+        `${THREE}note right of A short\nnote left of B also in the A–B lane`
+      )!;
+      const [first, second] = [...svg.querySelectorAll('.note-box')];
+      const a = lifelineX(svg, 'A');
+      const b = lifelineX(svg, 'B');
+      expect(Math.min(...boxXs(first!))).toBeCloseTo(a + 14, 6);
+      expect(Math.max(...boxXs(first!))).toBeCloseTo(b - 14, 6);
+      // Both notes in the lane share one column, whatever their text.
+      expect(Math.min(...boxXs(second!))).toBe(Math.min(...boxXs(first!)));
+      expect(Math.max(...boxXs(second!))).toBeCloseTo(b - 14, 6);
+    });
+
+    it('a lane never widens for a note; its text wraps', () => {
+      const plain = renderToSvg(THREE)!;
+      const long = renderToSvg(
+        `${THREE}note right of A ${'a long note that has to wrap '.repeat(6)}`
+      )!;
+      for (const id of ['A', 'B', 'C'])
+        expect(lifelineX(long, id)).toBe(lifelineX(plain, id));
+      expect(long.querySelectorAll('.note-text').length).toBeGreaterThan(1);
+    });
+
+    it('a leader runs from the lifeline to the near edge, level with line one', () => {
+      const svg = renderToSvg(`${THREE}note right of A hello`)!;
+      const g = svg.querySelector('.note')!;
+      const leader = g.querySelector('.note-leader')!;
+      const dot = g.querySelector('.note-leader-dot')!;
+      const box = g.querySelector('.note-box')!;
+      expect(Number(leader.getAttribute('x1'))).toBe(lifelineX(svg, 'A'));
+      expect(Number(leader.getAttribute('x2'))).toBeCloseTo(
+        Math.min(...boxXs(box)),
+        6
+      );
+      expect(leader.getAttribute('y1')).toBe(leader.getAttribute('y2'));
+      expect(leader.getAttribute('stroke-width')).toBe('0.75');
+      expect(leader.getAttribute('stroke')).toBe(box.getAttribute('stroke'));
+      expect(dot.getAttribute('r')).toBe('2');
+      expect(dot.getAttribute('cx')).toBe(leader.getAttribute('x1'));
+      // Level with the first text line: inside its line box.
+      const textY = Number(g.querySelector('.note-text')!.getAttribute('y'));
+      const y = Number(leader.getAttribute('y1'));
+      expect(y).toBeLessThan(textY);
+      expect(y).toBeGreaterThan(textY - 14);
+    });
+
+    it('a leader leaves from the edge of a live activation bar', () => {
+      const svg = renderToSvg(
+        'A -go-> B\nnote right of B inside\nB -done-> C'
+      )!;
+      const leader = svg.querySelector('.note-leader')!;
+      expect(Number(leader.getAttribute('x1'))).toBeGreaterThan(
+        lifelineX(svg, 'B')
+      );
+    });
+
+    it('is a yellow sticky by default, mixed from the palette', () => {
+      const svg = renderToSvg(`${THREE}note right of A hello`)!;
+      const base = themeBaseBg(palette, false);
+      const yellow = palette.colors.yellow;
+      expect(svg.querySelector('.note-box')!.getAttribute('fill')).toBe(
+        mix(yellow, base, 25)
+      );
+      expect(svg.querySelector('.note-box')!.getAttribute('stroke')).toBe(
+        mix(yellow, base, 65)
+      );
+      expect(svg.querySelector('.note-fold')!.getAttribute('fill')).toBe(
+        mix(yellow, base, 38)
+      );
+      expect(svg.querySelector('.note-text')!.getAttribute('fill')).toBe(
+        palette.text
+      );
+    });
+
+    it('`no-note-tint` restores the neutral card', () => {
+      const svg = renderToSvg(`no-note-tint\n${THREE}note right of A hello`)!;
+      const box = svg.querySelector('.note-box')!;
+      expect(box.getAttribute('fill')).toBe(
+        mix(palette.bg, palette.surface, 15)
+      );
+      expect(box.getAttribute('stroke')).toBe(palette.textMuted);
+      expect(svg.querySelector('.note-fold')!.getAttribute('fill')).toBe(
+        'none'
+      );
+    });
+
+    it('a collapsed note is a grey `...` chip at the near edge, in one short row', () => {
+      // Line 4 is the note: the directive and two messages come first.
+      const src = `${THREE}note right of A one\n  two\n  three\nA -back-> C`;
+      const open = renderToSvg(src)!;
+      const shut = renderToSvg(src, { collapsedNotes: new Set([4]) })!;
+      const g = shut.querySelector('.note')!;
+      expect(g.getAttribute('class')).toBe('note note-collapsed');
+      expect(g.getAttribute('data-note-toggle')).toBe('4');
+      expect(g.getAttribute('data-note-state')).toBe('collapsed');
+      expect(g.getAttribute('data-note-participant')).toBe('A');
+      expect(g.getAttribute('aria-expanded')).toBe('false');
+      expect(g.querySelector('.note-box')).toBeNull();
+      expect(g.querySelector('.note-text')).toBeNull();
+      const chip = g.querySelector('.note-chip')!;
+      expect(chip.getAttribute('width')).toBe('20');
+      expect(chip.getAttribute('height')).toBe('12');
+      expect(chip.getAttribute('rx')).toBe('6');
+      expect(chip.getAttribute('stroke')).toBe(palette.textMuted);
+      expect(Number(chip.getAttribute('x'))).toBeCloseTo(
+        lifelineX(shut, 'A') + 14,
+        6
+      );
+      const dots = [...g.querySelectorAll('.note-chip-dot')];
+      expect(dots).toHaveLength(3);
+      expect(dots.map((d) => d.getAttribute('r'))).toEqual(['1', '1', '1']);
+      expect(
+        Number(dots[1]!.getAttribute('cx')) -
+          Number(dots[0]!.getAttribute('cx'))
+      ).toBe(4);
+      expect(g.querySelector('.note-leader-dot')!.getAttribute('r')).toBe(
+        '1.5'
+      );
+      // The chip's row is shorter than the open card's room.
+      const h = (svg: SVGSVGElement): number =>
+        Number(svg.getAttribute('viewBox')!.split(' ')[3]);
+      expect(h(shut)).toBeLessThan(h(open));
+      // Open, the same note carries the same toggle.
+      const og = open.querySelector('.note')!;
+      expect(og.getAttribute('data-note-toggle')).toBe('4');
+      expect(og.getAttribute('data-note-state')).toBe('open');
+    });
+
+    it('`collapse-notes` starts every note as a chip', () => {
+      const svg = renderToSvg(
+        `collapse-notes\n${THREE}note right of A one\nnote left of C two`
+      )!;
+      expect(svg.querySelectorAll('.note-chip')).toHaveLength(2);
+      expect(svg.querySelectorAll('.note-box')).toHaveLength(0);
+    });
+
+    it('`no-notes` removes notes, leaders and their room', () => {
+      const plain = renderToSvg(`${THREE}A -back-> C`)!;
+      const hidden = renderToSvg(
+        `no-notes\n${THREE}note right of A one\n  two\n  three\nA -back-> C`
+      )!;
+      expect(hidden.querySelectorAll('.note, .note-leader')).toHaveLength(0);
+      expect(hidden.getAttribute('viewBox')).toBe(
+        plain.getAttribute('viewBox')
+      );
+    });
+  });
 });
 
 // ── #2957: a branch whose first drawn element is a note ──────────
@@ -645,6 +808,20 @@ describe('#2957 a branch holding only a note gets its own height', () => {
 /** Every drawn note: its source line and its box. */
 function noteRects(svg: SVGSVGElement) {
   return [...svg.querySelectorAll('g.note')].map((g) => {
+    // A collapsed note is a `...` chip (#2981).
+    const chip = g.querySelector('.note-chip');
+    if (chip) {
+      const [x, y, w, h] = ['x', 'y', 'width', 'height'].map((a) =>
+        Number(chip.getAttribute(a))
+      );
+      return {
+        line: Number(g.getAttribute('data-line-number')),
+        x: x!,
+        y: y!,
+        right: x! + w!,
+        bottom: y! + h!,
+      };
+    }
     const n = (g.querySelector('.note-box')!.getAttribute('d') ?? '')
       .match(/-?[\d.]+/g)!
       .map(Number);
@@ -790,7 +967,7 @@ describe('#2976 every note reserves its own space', () => {
     expect(notesOnMessages(svg)).toEqual([]);
   });
 
-  it('a note after a folded note stacks below the fold, not below the full body', () => {
+  it('a note after a collapsed note stacks below its chip, not below the full body', () => {
     const svg = renderToSvg(
       [
         'A -go-> B',
@@ -805,7 +982,8 @@ describe('#2976 every note reserves its own space', () => {
     )!;
     const [folded, after] = noteRects(svg);
     expect(after!.y).toBeGreaterThan(folded!.bottom);
-    expect(after!.y - folded!.bottom).toBeLessThan(20);
+    // The chip's row margin plus the usual gap between stacked notes.
+    expect(after!.y - folded!.bottom).toBeLessThan(25);
     expect(notesOnMessages(svg)).toEqual([]);
   });
 });
