@@ -70,6 +70,7 @@ import { COMPARISON_DX } from './diagnostics';
 import {
   COMPARISON_MARK_SETS,
   COMPARISON_MARK_SET_NAMES,
+  COMPARISON_PRESETS,
   COMPARISON_PRESET_IDS,
   DEFAULT_COMPARISON_SCALE,
   isMarkSet,
@@ -435,8 +436,19 @@ function parseComparisonRaw(
   // a `colored` ramp. A colour written on a value still draws.
   const autoColor = settings['no-auto-color'] !== 'on';
   const scales: Record<string, ComparisonScale> = {};
+  /** A declared scale's name → the built-in one it extends. */
+  const extended = new Map<string, string>();
   for (const d of declared) {
-    const spread = spreadScale(d.set, d.raw, d.colored && autoColor);
+    // A declared scale named like a built-in one, on its set, extends it
+    // (#2917): the built-in values keep their marks and colours, a listed
+    // one overrides its own, and a new one is added after them.
+    const id = d.name.toLowerCase();
+    const base = COMPARISON_PRESETS[id];
+    const extending = !!base && base.set === d.set;
+    if (extending) extended.set(d.name, id);
+    const raw = extending ? extendPresetRaw(id, d.raw) : d.raw;
+    const colored = (d.colored || (extending && !!base.verdict)) && autoColor;
+    const spread = spreadScale(d.set, raw, colored);
     if (spread.overfull)
       report(COMPARISON_DX.MORE_VALUES_THAN_MARKS, d.lineNumber, {
         scale: d.name,
@@ -451,7 +463,7 @@ function parseComparisonRaw(
         set: d.set,
         marks: COMPARISON_MARK_SETS[d.set].length,
         spread: spread.values
-          .filter((_, k) => d.raw[k]!.mark === undefined)
+          .filter((_, k) => raw[k]!.mark === undefined)
           .map((v) => v.mark)
           .join(', '),
       });
@@ -459,7 +471,14 @@ function parseComparisonRaw(
       name: d.name,
       ...(d.alias !== undefined && { alias: d.alias }),
       set: d.set,
-      values: spread.values,
+      values: spread.values.map((v) =>
+        extending &&
+        colored &&
+        v.color === undefined &&
+        v.value.toLowerCase() === base.neutral
+          ? { ...v, neutral: true }
+          : v
+      ),
       preset: false,
       lineNumber: d.lineNumber,
     };
@@ -576,7 +595,10 @@ function parseComparisonRaw(
     if (number) return number;
     // A status cell names a colour; any other word is a slip, or a state
     // that wants its own scale.
-    if (rowScale.preset && rowScale.name === 'status')
+    const builtIn = rowScale.preset
+      ? rowScale.name
+      : extended.get(rowScale.name);
+    if (builtIn === 'status')
       report(COMPARISON_DX.NOT_A_STATUS, lineNumber, {
         value: raw,
         colors: rowScale.values.map((v) => v.value).join(', '),
@@ -727,8 +749,11 @@ function parseComparisonRaw(
     if (!match) return null;
     if (marks) {
       const setWord = (marks[1] ?? '').toLowerCase();
+      // A built-in scale's name with a bare `marks` extends it on its own set.
+      const builtIn = COMPARISON_PRESETS[match.name.toLowerCase()];
       let set: ComparisonMarkSet = 'circles';
       if (isMarkSet(setWord)) set = setWord;
+      else if (!setWord && builtIn) set = builtIn.set;
       else
         report(COMPARISON_DX.UNKNOWN_MARK_SET, lineNumber, {
           name: marks[1] ?? '',
@@ -870,6 +895,40 @@ function parseComparisonRaw(
     });
     return { ref, rawValue, tagPairs, note: [], lineNumber };
   }
+}
+
+/** The built-in scale's values with their marks and colours, then the
+ *  declared ones: a value the built-in has overrides its mark or colour in
+ *  place, a new one goes after. Built-in values keep line 0. */
+function extendPresetRaw(
+  id: string,
+  own: readonly RawScaleValue[]
+): RawScaleValue[] {
+  const merged: RawScaleValue[] = presetScale(id)!.values.map((v) => ({
+    value: v.value,
+    mark: v.mark,
+    ...(v.color !== undefined && { color: v.color }),
+    lineNumber: 0,
+  }));
+  for (const r of own) {
+    const at = merged.findIndex(
+      (m) => m.value.toLowerCase() === r.value.toLowerCase()
+    );
+    if (at < 0) {
+      merged.push(r);
+      continue;
+    }
+    const was = merged[at]!;
+    const mark = r.mark ?? was.mark;
+    const color = r.color ?? was.color;
+    merged[at] = {
+      value: r.value,
+      ...(mark !== undefined && { mark }),
+      ...(color !== undefined && { color }),
+      lineNumber: r.lineNumber,
+    };
+  }
+  return merged;
 }
 
 /** Drop the blank lines a note picked up after its last line. */

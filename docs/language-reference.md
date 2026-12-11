@@ -6717,13 +6717,13 @@ Airflow
 - **Value lines**: `Value [colour] [mark-word]`. The values spread over the set's marks in order; a value with a mark word takes that mark instead. Four values on `circles` draw empty, quarter, three-quarter, full, with a warning that the spread is uneven.
 - **Colour**: a value's own colour wins. With `colored`, or on the `dots` set, the values ramp red → yellow → green. Otherwise marks draw in the text colour. A value's colour is any palette colour (red, orange, yellow, green, blue, purple, teal, cyan, gray, black, white). Every value with a colour shows in the scale's legend line, so `tag Work marks dots` with `Blocked red`, `In progress orange`, `Done green` is a status scale of your own.
 - A scale's first value is **not** a default: a cell with no line stays blank.
-- A declared scale named like a built-in one replaces it.
+- **Extending a built-in scale**: a declared scale named like a built-in one, on its set, extends it. `tag Status marks` (a bare `marks` takes the built-in's set) with `Blocked purple` and `amber orange` keeps every status colour, adds `Blocked`, and draws `amber` orange. A listed value overrides its own mark or colour; a new value is added after the built-in ones and spreads like any declared value, so give it a mark word to place it (`sideways flat`). A verdict preset keeps its ramp. The legend line lists the new and changed values, and the ramp, never the status colour words. Named on another set (`tag Score marks circles`), it replaces the built-in.
 
 ### 25G.4 Numbers and cell colours
 
 - **`lower-better` / `higher-better`** on a criterion tints each number in the row from green (best) to red (worst), when the row has two or more numbers in one unit. In the highlighted column the tint is a chip behind the number. Mixed units warn, and the row stays plain. `lower-better` also turns the row's mark colours end for end: on `Support tickets  lower-better`, `up` is red and `down` green. A colour written on a value never turns.
 - **`no-auto-color`**, a bare line, draws every mark in the text colour: no verdict-preset colours and no `colored` ramp. A colour written on a value, and a `status` colour word, still draw. The `dots` set keeps its ramp, since colour is all that tells its values apart.
-- **Cell colours**: a tag group **without** `marks` tints cells. Add its values after the cell's value: `Handles: Meets, r: Low`. The first such group is active; `active-tag <Group>` picks another and `active-tag none` turns the tint off.
+- **Cell colours**: a tag group **without** `marks` tints cells. Add its values after the cell's value: `Handles: Meets, r: Low`. The first such group is active; `active-tag <Group>` picks another and `active-tag none` turns the tint off. A mark with no colour of its own, a verdict preset's included, draws in the tag's colour; a mark with a written or status colour, a number or text gets a dot in the tag's colour beside it.
 
 ### 25G.5 Options
 

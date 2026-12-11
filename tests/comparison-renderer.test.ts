@@ -183,6 +183,51 @@ A
     expect(mark.innerHTML.toLowerCase()).toContain(green);
   });
 
+  it('recolours a verdict glyph by its tag, and keeps a dot beside a status dot (#2917)', () => {
+    const c = draw(`comparison Risk
+scale check
+tag Risk as r
+  Low   blue
+  High  purple
+criteria
+  Retries
+  Health  scale: status
+A
+  Retries: yes, r: Low
+  Health: red, r: High
+`);
+    const glyph = c.querySelector('.comparison-cell[data-tag-risk="low"]')!;
+    expect(glyph.querySelector('.comparison-tag-dot')).toBeNull();
+    expect(glyph.innerHTML.toLowerCase()).toContain(
+      palette.colors.blue.toLowerCase()
+    );
+    expect(glyph.innerHTML.toLowerCase()).not.toContain(
+      palette.colors.green.toLowerCase()
+    );
+    // A status dot's colour is its meaning: the tag goes beside it.
+    const dot = c.querySelector('.comparison-cell[data-tag-risk="high"]')!;
+    expect(dot.querySelector('.comparison-tag-dot')).not.toBeNull();
+  });
+
+  it("lists an extended status scale's own values in its legend, not the colour words (#2917)", () => {
+    const c = draw(`comparison Health
+tag Status marks
+  Blocked purple
+criteria
+  Errors  scale: status
+A
+  Errors: blocked
+B
+  Errors: green
+`);
+    const legend = c.querySelector('.comparison-scale-legend')!;
+    expect(legend).not.toBeNull();
+    const values = [...legend.querySelectorAll('.comparison-legend-value')].map(
+      (v) => v.textContent
+    );
+    expect(values).toEqual(['Blocked']);
+  });
+
   it('puts every glyph in a row on one line, notes or not', () => {
     const c = draw(`comparison Contract renewals
 scale halves

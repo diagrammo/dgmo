@@ -437,8 +437,9 @@ export function renderComparison(
     const v = activeKey ? c.tags[activeKey] : undefined;
     return v ? activeGroup!.entries.find((e) => e.value === v) : undefined;
   };
-  /** A mark whose scale gives it no colour takes the tag's colour; anything
-   *  else (a coloured mark, a number, text) carries a dot beside it. */
+  /** A mark with no colour of its own takes the tag's colour, over a verdict
+   *  ramp too (#2917); anything else (a mark with a written or status colour,
+   *  a number, text) carries a dot beside it. */
   const scaleValueOf = (c: ComparisonCell) =>
     c.value.kind === 'mark'
       ? scales[criteria[c.criterion]!.scale]!.values.find(
@@ -449,7 +450,7 @@ export function renderComparison(
     if (!tagEntry(c)) return false;
     if (c.value.kind !== 'mark') return true;
     const sv = scaleValueOf(c);
-    return !!sv && (sv.color !== undefined || sv.ramp !== undefined);
+    return !!sv && sv.color !== undefined;
   };
   const naturalW = (c: ComparisonCell | undefined): number => {
     if (!c) return 0;
@@ -636,8 +637,7 @@ export function renderComparison(
     // scale's words are the author's own and keep theirs
     // (diagrammo/diagrammo#2862, #2866). A verdict preset's ramp colours are
     // not in its words, so they earn a line (#2873); status words ARE colours.
-    const explains =
-      !s.preset || s.values.some((v) => v.ramp !== undefined || v.neutral);
+    const explains = legendValues(s).length > 0;
     if (used && k >= 0 && explains) usedScales.push(s);
   }
   const legendLines = showLegend
@@ -1211,6 +1211,17 @@ function scaleValueKey(
 }
 
 /** One scale's legend line, wrapped to `maxW`. */
+/** The values a scale's legend line lists. A built-in value (line 0) whose
+ *  colour is fixed says what it means already (`red` draws red), so it is
+ *  left out; one on a ramp, or gray in the middle, is not; every value the
+ *  author wrote is listed. A scale extending a built-in one lists its new
+ *  and overridden values and the ramp, never the status words (#2917). */
+function legendValues(scale: ComparisonScale): ComparisonScaleValue[] {
+  return scale.values.filter(
+    (v) => v.lineNumber > 0 || v.ramp !== undefined || v.neutral
+  );
+}
+
 function layoutScaleLegend(
   scale: ComparisonScale,
   maxW: number
@@ -1231,7 +1242,7 @@ function layoutScaleLegend(
       text: scaleLabel(scale),
       w: measureText(scaleLabel(scale), LEGEND_FONT, { bold: true }),
     },
-    ...scale.values.map((v) => ({
+    ...legendValues(scale).map((v) => ({
       kind: 'value' as const,
       text: v.value,
       value: v,

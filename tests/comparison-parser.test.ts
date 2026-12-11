@@ -450,3 +450,135 @@ A
     ]);
   });
 });
+
+describe('a tag group named like a built-in scale extends it (#2917)', () => {
+  const scaleOf = (src: string, name: string) =>
+    parseComparison(src).scales[name]!;
+
+  it('adds new values, overrides a listed one and keeps the rest', () => {
+    const p = parseComparison(`comparison Service health
+tag Status marks
+  Blocked purple
+  amber orange
+criteria
+  Error rate  scale: status
+
+A
+  Error rate: blocked
+B
+  Error rate: amber
+C
+  Error rate: green
+`);
+    expect(p.diagnostics).toEqual([]);
+    const s = p.scales['Status']!;
+    expect(s.set).toBe('dots');
+    const byValue = Object.fromEntries(s.values.map((v) => [v.value, v]));
+    // Added after the built-in values, in its own colour.
+    expect(s.values.at(-1)).toMatchObject({
+      value: 'Blocked',
+      color: 'purple',
+    });
+    // Overridden in place: same position, the author's colour.
+    expect(s.values.findIndex((v) => v.value === 'amber')).toBe(1);
+    expect(byValue['amber']).toMatchObject({ mark: 'dot', color: 'orange' });
+    // Kept: the rest of the built-in values, colours and all.
+    expect(byValue['green']).toMatchObject({ mark: 'dot', color: 'green' });
+    expect(byValue['red']).toMatchObject({ color: 'red' });
+    expect(s.values.length).toBe(
+      parseComparison(
+        `comparison V\nscale status\ncriteria\n  One\n\nA\n  One: red`
+      ).scales['status']!.values.length + 1
+    );
+    expect(p.options.map((o) => o.cells[0]!.value)).toEqual([
+      { kind: 'mark', value: 'Blocked' },
+      { kind: 'mark', value: 'amber' },
+      { kind: 'mark', value: 'green' },
+    ]);
+  });
+
+  it('keeps a verdict preset ramped, its middle gray, a new value placed by its mark', () => {
+    const s = scaleOf(
+      `comparison Q4
+tag Trend marks arrows
+  up blue
+  sideways flat
+criteria
+  Weekly  scale: trend
+
+A
+  Weekly: sideways
+`,
+      'Trend'
+    );
+    expect(s.values.map((v) => [v.value, v.mark])).toEqual([
+      ['down', 'down'],
+      ['flat', 'flat'],
+      ['up', 'up'],
+      ['sideways', 'flat'],
+    ]);
+    expect(s.values[0]).toMatchObject({ ramp: 0 });
+    expect(s.values[1]).toMatchObject({ ramp: 0.5, neutral: true });
+    expect(s.values[2]).toMatchObject({ color: 'blue' });
+    expect(s.values[2]!.ramp).toBeUndefined();
+    expect(s.values[3]).toMatchObject({ ramp: 0.5 });
+    expect(s.values[3]!.neutral).toBeUndefined();
+  });
+
+  it('a bare `marks` takes the built-in set without a warning; another set replaces it', () => {
+    expect(
+      codes(
+        `comparison V\ntag Score marks\n  6\ncriteria\n  One  scale: score\n\nA\n  One: 6`
+      )
+    ).toEqual([]);
+    const replaced = scaleOf(
+      `comparison V
+tag Score marks circles
+  Low
+  High
+criteria
+  One  scale: score
+
+A
+  One: High
+`,
+      'Score'
+    );
+    expect(replaced.set).toBe('circles');
+    expect(replaced.values.map((v) => v.value)).toEqual(['Low', 'High']);
+  });
+
+  it('no-auto-color drops the ramp from an extended verdict preset, keeps written colours', () => {
+    const s = scaleOf(
+      `comparison V
+no-auto-color
+tag check marks
+  partly orange
+criteria
+  One  scale: check
+
+A
+  One: yes
+`,
+      'check'
+    );
+    expect(s.values.every((v) => v.ramp === undefined && !v.neutral)).toBe(
+      true
+    );
+    expect(s.values[1]).toMatchObject({ value: 'partly', color: 'orange' });
+  });
+
+  it('an extended status still warns on a word that is neither colour nor value', () => {
+    expect(
+      codes(`comparison V
+tag status marks
+  Blocked purple
+criteria
+  Health  scale: status
+
+A
+  Health: wibble
+`)
+    ).toEqual(['W_COMPARISON_NOT_A_STATUS']);
+  });
+});
