@@ -70,8 +70,8 @@ import { COMPARISON_DX } from './diagnostics';
 import {
   COMPARISON_MARK_SETS,
   COMPARISON_MARK_SET_NAMES,
-  COMPARISON_PRESETS,
   COMPARISON_PRESET_IDS,
+  builtInPreset,
   DEFAULT_COMPARISON_SCALE,
   isMarkSet,
   presetScale,
@@ -443,7 +443,7 @@ function parseComparisonRaw(
     // (#2917): the built-in values keep their marks and colours, a listed
     // one overrides its own, and a new one is added after them.
     const id = d.name.toLowerCase();
-    const base = COMPARISON_PRESETS[id];
+    const base = builtInPreset(id);
     const extending = !!base && base.set === d.set;
     if (extending) extended.set(d.name, id);
     const raw = extending ? extendPresetRaw(id, d.raw) : d.raw;
@@ -480,6 +480,7 @@ function parseComparisonRaw(
           : v
       ),
       preset: false,
+      ...(extending && { extends: id }),
       lineNumber: d.lineNumber,
     };
   }
@@ -750,7 +751,7 @@ function parseComparisonRaw(
     if (marks) {
       const setWord = (marks[1] ?? '').toLowerCase();
       // A built-in scale's name with a bare `marks` extends it on its own set.
-      const builtIn = COMPARISON_PRESETS[match.name.toLowerCase()];
+      const builtIn = builtInPreset(match.name);
       let set: ComparisonMarkSet = 'circles';
       if (isMarkSet(setWord)) set = setWord;
       else if (!setWord && builtIn) set = builtIn.set;

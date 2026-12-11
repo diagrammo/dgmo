@@ -43,6 +43,7 @@ import { reflowDescriptionLines } from '../utils/wrapped-desc';
 import { renderCollapseBar } from '../utils/card';
 import { ScaleContext } from '../utils/scaling';
 import { collapsedComparisonGroupsFromSource } from './collapse';
+import { drawsVerdictGlyphs } from './scales';
 import type {
   ComparisonCell,
   ComparisonCriterion,
@@ -437,9 +438,10 @@ export function renderComparison(
     const v = activeKey ? c.tags[activeKey] : undefined;
     return v ? activeGroup!.entries.find((e) => e.value === v) : undefined;
   };
-  /** A mark with no colour of its own takes the tag's colour, over a verdict
-   *  ramp too (#2917); anything else (a mark with a written or status colour,
-   *  a number, text) carries a dot beside it. */
+  /** A mark with no colour of its own takes the tag's colour, and so does a
+   *  verdict preset's glyph over its ramp (#2917); anything else (a mark with
+   *  a written or status colour, a mark on an author's own ramp, where colour
+   *  may be what tells its values apart, a number, text) carries a dot. */
   const scaleValueOf = (c: ComparisonCell) =>
     c.value.kind === 'mark'
       ? scales[criteria[c.criterion]!.scale]!.values.find(
@@ -450,7 +452,12 @@ export function renderComparison(
     if (!tagEntry(c)) return false;
     if (c.value.kind !== 'mark') return true;
     const sv = scaleValueOf(c);
-    return !!sv && sv.color !== undefined;
+    if (!sv) return false;
+    if (sv.color !== undefined) return true;
+    return (
+      sv.ramp !== undefined &&
+      !drawsVerdictGlyphs(scales[criteria[c.criterion]!.scale]!)
+    );
   };
   const naturalW = (c: ComparisonCell | undefined): number => {
     if (!c) return 0;

@@ -228,6 +228,49 @@ B
     expect(values).toEqual(['Blocked']);
   });
 
+  it("keeps a tag dot beside a mark on the author's own ramp, dots or colored (#2917)", () => {
+    const c = draw(`comparison Risk
+tag Risk as r
+  Low   blue
+tag Phase marks dots
+  Not started
+  Done
+tag Effort marks stars colored
+  Painful
+  Easy
+criteria
+  Writes  scale: Phase
+  Cost    scale: Effort
+A
+  Writes: Done, r: Low
+  Cost: Painful, r: Low
+`);
+    const cells = [
+      ...c.querySelectorAll('.comparison-cell[data-tag-risk="low"]'),
+    ];
+    expect(cells.length).toBe(2);
+    for (const cell of cells)
+      expect(cell.querySelector('.comparison-tag-dot')).not.toBeNull();
+  });
+
+  it('recolours a glyph of a verdict preset the author extended (#2917)', () => {
+    const c = draw(`comparison Q4
+tag Risk as r
+  Low   blue
+tag Trend marks arrows
+  sideways flat
+criteria
+  Weekly  scale: trend
+A
+  Weekly: up, r: Low
+`);
+    const glyph = c.querySelector('.comparison-cell[data-tag-risk="low"]')!;
+    expect(glyph.querySelector('.comparison-tag-dot')).toBeNull();
+    expect(glyph.innerHTML.toLowerCase()).toContain(
+      palette.colors.blue.toLowerCase()
+    );
+  });
+
   it('puts every glyph in a row on one line, notes or not', () => {
     const c = draw(`comparison Contract renewals
 scale halves

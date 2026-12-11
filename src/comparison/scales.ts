@@ -92,6 +92,26 @@ export const COMPARISON_PRESETS: Readonly<Record<string, ComparisonPreset>> = {
 
 export const COMPARISON_PRESET_IDS = Object.keys(COMPARISON_PRESETS);
 
+/** The built-in scale a name (any case) refers to, never an inherited key
+ *  such as `constructor`. */
+export function builtInPreset(name: string): ComparisonPreset | undefined {
+  const id = name.toLowerCase();
+  return Object.hasOwn(COMPARISON_PRESETS, id)
+    ? COMPARISON_PRESETS[id]
+    : undefined;
+}
+
+/** True when a scale draws a verdict preset's glyphs, built in or extended:
+ *  their ramp is the preset's, and a cell-colour tag may recolour them. */
+export function drawsVerdictGlyphs(scale: {
+  readonly name: string;
+  readonly preset: boolean;
+  readonly extends?: string;
+}): boolean {
+  const id = scale.preset ? scale.name : scale.extends;
+  return id !== undefined && !!builtInPreset(id)?.verdict;
+}
+
 /** The scale used when neither `scale` nor a declared scale names one. */
 export const DEFAULT_COMPARISON_SCALE = 'harvey';
 

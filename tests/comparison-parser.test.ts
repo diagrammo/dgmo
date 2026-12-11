@@ -568,6 +568,16 @@ A
     expect(s.values[1]).toMatchObject({ value: 'partly', color: 'orange' });
   });
 
+  it('a tag group named like an inherited object key is an ordinary scale', () => {
+    const s = scaleOf(
+      `comparison V\ntag constructor marks\n  Low\n  High\ncriteria\n  One  scale: constructor\n\nA\n  One: High`,
+      'constructor'
+    );
+    expect(s.set).toBe('circles');
+    expect(s.values.map((v) => v.value)).toEqual(['Low', 'High']);
+    expect(s.extends).toBeUndefined();
+  });
+
   it('an extended status still warns on a word that is neither colour nor value', () => {
     expect(
       codes(`comparison V
