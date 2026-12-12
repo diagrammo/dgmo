@@ -963,6 +963,43 @@ describe('#2976 every note reserves its own space', () => {
     expect(notesOnMessages(svg)).toEqual([]);
   });
 
+  // #2997: the note after the loop sat on the loop frame's bottom edge.
+  it.each([
+    ['ends in a note', '  note right of B inside the loop\n'],
+    ['ends in a call', ''],
+    ['ends in a nested block', '  opt maybe\n    note right of B nested\n'],
+  ])('a note after a block that %s clears the frame', (_, tail) => {
+    const svg = renderToSvg(
+      'A -go-> B\nloop retry\n  A -try-> B\n' +
+        tail +
+        'note right of B after the loop\nB -done-> A\n'
+    )!;
+    const after = noteRects(svg).at(-1)!;
+    const outer = blockGeometry(svg).frames[0]!;
+    expect(after.y).toBeGreaterThanOrEqual(outer.y + outer.height + 10);
+    expect(overlappingNotes(svg)).toEqual([]);
+    expect(notesOnMessages(svg)).toEqual([]);
+  });
+
+  it("the owner's sample: the note after the loop clears its frame", () => {
+    const svg = renderToSvg(
+      [
+        'note Opening remark, before any message',
+        'Client -order-> Server',
+        'note right of Store waits for the write',
+        'loop retry',
+        '  Server -save-> Store',
+        '  note right of Store inside the loop',
+        'note right of Store after the loop',
+        'Store -saved-> Server',
+      ].join('\n')
+    )!;
+    const after = noteRects(svg).at(-1)!;
+    const outer = blockGeometry(svg).frames[0]!;
+    expect(after.y).toBeGreaterThanOrEqual(outer.y + outer.height + 10);
+    expect(notesOnMessages(svg)).toEqual([]);
+  });
+
   it('a note before the first message is drawn above it, on the first participant', () => {
     const svg = renderToSvg(
       ['sequence t', 'note opening remark', 'A -hello-> B'].join('\n')

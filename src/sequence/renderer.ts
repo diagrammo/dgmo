@@ -2335,6 +2335,9 @@ function layoutSequencePass(
               : kind === 'header'
                 ? 0
                 : NOTE_OFFSET_BELOW);
+          // 🔴 A note after a block is laid out from the frame's bottom, not
+          // from the call inside it, or it lands on the frame's edge (#2997).
+          if (kind === 'frame') ledSinceAnchor = true;
           if (ledSinceAnchor) {
             noteLedTopRel.set(el, top);
             owe(top + noteHeight(el) + NOTE_TRAILING_GAP);
@@ -2386,11 +2389,16 @@ function layoutSequencePass(
         }
         visit(branch);
       });
-      if (ledSinceAnchor && kind !== 'call') {
-        cursor += kind === 'frame' ? BLOCK_NEST_INSET : FRAME_PADDING_BOTTOM;
-        kind = 'frame';
-        owe(cursor + stepSpacing);
+      if (anchor < 0) return;
+      // The cursor passes the frame's bottom edge, wherever the block ended.
+      if (kind === 'call') {
+        // In-bounds: anchor is a valid message index once >= 0.
+        const last = messages[anchor]!;
+        if (last.from === last.to) cursor += sSelfCallHeight;
       }
+      cursor += kind === 'frame' ? BLOCK_NEST_INSET : FRAME_PADDING_BOTTOM;
+      kind = 'frame';
+      if (ledSinceAnchor) owe(cursor + stepSpacing);
     };
     if (elements && elements.length > 0) visit(elements);
   }
