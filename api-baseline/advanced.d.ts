@@ -1500,7 +1500,7 @@ interface SequenceBlock {
     /**
      * Folded by source — the bare trailing `collapsed` flag on the block's own
      * line (`if score below 0.8 collapsed`, #2959). Absent = no marker. A label
-     * that really ends in the word capitalises it or quotes the label.
+     * that really ends in the word capitalizes it or quotes the label.
      */
     readonly collapsed?: boolean;
 }

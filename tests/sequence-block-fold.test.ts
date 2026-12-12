@@ -114,7 +114,7 @@ describe('#2959 parser: `collapsed` on a block line', () => {
     ]);
   });
 
-  it('a label that really ends in the word is capitalised or quoted', () => {
+  it('a label that really ends in the word is capitalized or quoted', () => {
     const got = blocks(
       [
         'sequence X',
