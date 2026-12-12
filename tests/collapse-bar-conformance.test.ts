@@ -212,9 +212,6 @@ describe('the marker line carries the toggle, folded and expanded (#1741)', () =
     if (c.viewState) continue; // sequence sections: no source marker
     // Wireframe groups carry no toggle markup yet (not in slice 3a).
     if (name === 'wireframe') continue;
-    // A folded sequence block's toggle and preview come with its click
-    // (#2959, slice 2); the static bar is checked above.
-    if (name === 'sequence block') continue;
     const line =
       c.folded.split('\n').findIndex((l) => /\bcollapsed\b/.test(l)) + 1;
     for (const [state, source, expanded] of [
@@ -250,9 +247,6 @@ describe('every expanded foldable carries one bar preview (#1741)', () => {
   for (const [name, c] of Object.entries(STATIC)) {
     // Wireframe groups carry no toggle markup, so nothing previews.
     if (name === 'wireframe') continue;
-    // A folded sequence block's toggle and preview come with its click
-    // (#2959, slice 2); the static bar is checked above.
-    if (name === 'sequence block') continue;
     for (const [state, source] of [
       ['folded', c.folded],
       ['expanded', c.expanded],
@@ -349,9 +343,6 @@ describe('interactiveFolds: false — the bar without the button (#1741)', () =>
 
   for (const [name, c] of Object.entries(STATIC)) {
     if (name === 'wireframe') continue;
-    // A folded sequence block's toggle and preview come with its click
-    // (#2959, slice 2); the static bar is checked above.
-    if (name === 'sequence block') continue;
     for (const [state, source] of [
       ['folded', c.folded],
       ['expanded', c.expanded],

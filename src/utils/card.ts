@@ -17,6 +17,11 @@
 import { COLLAPSE_BAR_HEIGHT, EDGE_DASH } from './visual-conventions';
 import type { D3Sel } from './legend-types';
 import { measureText } from './text-measure';
+import {
+  HOVER_ITEM_ATTR,
+  HOVER_ONLY_CLASSES,
+  hoverControlCss,
+} from './hover-control';
 
 /** Opacity of a metadata key: keys recede so values carry the row (#2576). */
 export const META_KEY_OPACITY = 0.7;
@@ -403,6 +408,7 @@ export const TOGGLE_ATTRS = [
   'data-group-toggle',
   'data-section-toggle',
   'data-note-toggle',
+  'data-block-toggle',
 ] as const;
 
 /**
@@ -443,6 +449,9 @@ export function toggleCueCss(theme: string = 'light'): string {
     `${scope}.dgmo-collapse-bar-preview{transition:opacity 120ms ease-out}` +
     `${on(':hover>.dgmo-collapse-bar-preview')}{opacity:${COLLAPSE_PREVIEW_HOVER_OPACITY}}` +
     `${on(':focus-visible')}{outline:2px solid currentColor;outline-offset:2px}` +
+    // Per-item hover controls (#2959): the chevron and outline a toggle draws
+    // hidden, shown while it is hovered, focused or armed by a first tap.
+    hoverControlCss(scope) +
     `@media (prefers-reduced-motion:reduce){${scope}.dgmo-collapse-bar-preview{transition:none}}`
   );
 }
@@ -474,7 +483,11 @@ export function injectToggleCue(svg: string, theme?: string): string {
 }
 
 const TOGGLE_OPEN_TAG =
-  /<[a-zA-Z][\w:-]*\b(?=[^>]*\sdata-(?:node|group|section|note)-toggle=)[^>]*>/g;
+  /<[a-zA-Z][\w:-]*\b(?=[^>]*\sdata-(?:node|group|section|note|block)-toggle=)[^>]*>/g;
+const HOVER_ONLY = new RegExp(
+  `<(path|rect)\\b[^>]*\\bclass="(?:${HOVER_ONLY_CLASSES.join('|')})"[^>]*?(?:/>|></\\1>)`,
+  'g'
+);
 const PREVIEW_BAR =
   /<rect\b[^>]*\bdgmo-collapse-bar-preview\b[^>]*>(?:<\/rect>)?/g;
 
@@ -492,7 +505,8 @@ const PREVIEW_BAR =
 export function stripFoldAffordance(svg: string): string {
   if (!TOGGLE_ATTRS.some((a) => svg.includes(`${a}=`))) return svg;
   const clipIds = new Set<string>();
-  let out = svg.replace(PREVIEW_BAR, (rect) => {
+  // A hover control promises a click (#2959): it goes with the button.
+  let out = svg.replace(HOVER_ONLY, '').replace(PREVIEW_BAR, (rect) => {
     const id = /clip-path="url\(#([^)"]+)\)"/.exec(rect)?.[1];
     if (id) clipIds.add(id);
     return '';
@@ -508,7 +522,10 @@ export function stripFoldAffordance(svg: string): string {
   return out.replace(TOGGLE_OPEN_TAG, (tag) =>
     tag
       .replace(
-        /\s(?:role="button"|aria-expanded="[^"]*"|tabindex="[^"]*"|cursor="[^"]*")/g,
+        new RegExp(
+          `\\s(?:role="button"|aria-expanded="[^"]*"|tabindex="[^"]*"|cursor="[^"]*"|${HOVER_ITEM_ATTR}="[^"]*")`,
+          'g'
+        ),
         ''
       )
       // "Collapse group Fulfillment" names an action the page cannot take;

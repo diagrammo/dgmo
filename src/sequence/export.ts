@@ -46,9 +46,17 @@ export async function exportVisualization(ctx: ExportContext): Promise<string> {
     unionCollapsedSequenceNotes,
     collapsedSequenceSectionLinesFromSource,
   } = await import('./collapse');
-  // Folded sections = source markers ∪ a share link's `cs` (#1741).
-  const collapsedSections = collapsedSequenceSectionLinesFromSource(seqParsed);
-  for (const line of viewState?.cs ?? []) collapsedSections.add(line);
+  // Folded sections and blocks: a share link's `cs` / `cb` is the whole set
+  // when present, so it can open a fold the source sets; absent, the source's
+  // markers decide (#2959; `cs` was a union with the source before, #1741).
+  const lineSet = (v: unknown): Set<number> | undefined =>
+    Array.isArray(v)
+      ? new Set(v.map(Number).filter((n) => Number.isFinite(n)))
+      : undefined;
+  const collapsedSections =
+    lineSet(viewState?.cs) ??
+    collapsedSequenceSectionLinesFromSource(seqParsed);
+  const collapsedBlocks = lineSet(viewState?.cb);
   const collapsedGroups = viewState?.cg
     ? new Set(viewState.cg.map(Number).filter((n) => Number.isFinite(n)))
     : undefined;
@@ -73,6 +81,7 @@ export async function exportVisualization(ctx: ExportContext): Promise<string> {
       }),
       ...(collapsedSections.size > 0 && { collapsedSections }),
       ...(collapsedGroups !== undefined && { collapsedGroups }),
+      ...(collapsedBlocks !== undefined && { collapsedBlocks }),
       collapsedNotes,
     }
   );

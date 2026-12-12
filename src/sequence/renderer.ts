@@ -68,6 +68,13 @@ import {
   NODE_STROKE_WIDTH,
 } from '../utils/visual-conventions';
 import { collapseBarHeight, renderCollapseBar } from '../utils/card';
+import {
+  appendHoverChevron,
+  appendHoverOutline,
+  HOVER_ITEM_ATTR,
+  HOVER_SHIFT_CLASS,
+  HOVER_UNDERLINE_CLASS,
+} from '../utils/hover-control';
 import { resolveSequenceTags } from './tag-resolution';
 import type { ResolvedTagMap } from './tag-resolution';
 import { resolveActiveTagGroup } from '../utils/tag-groups';
@@ -82,7 +89,11 @@ import {
 } from '../utils/inline-header';
 import { renderIntegratedLegend } from '../utils/legend-integration';
 import { legendChromeColors, legendInkBottom } from '../utils/legend-constants';
-import type { LegendCallbacks, LegendConfig } from '../utils/legend-types';
+import type {
+  D3Sel,
+  LegendCallbacks,
+  LegendConfig,
+} from '../utils/legend-types';
 import {
   LEGEND_BODY_GAP,
   TITLE_FONT_SIZE,
@@ -1327,8 +1338,17 @@ function stripBlockFolds(
  * more than one; notes only when there are some; nested blocks never.
  */
 function blockFoldLabel(fold: BlockFold): string {
+  return `${blockHead(fold.block)} (${blockFoldCounts(fold)})`;
+}
+
+/** A block's own line as drawn: `if score below 0.8`. */
+function blockHead(block: SequenceBlock): string {
+  return block.label ? `${block.type} ${block.label}` : block.type;
+}
+
+/** What a fold hides — `2 branches, 5 messages` (see {@link blockFoldLabel}). */
+function blockFoldCounts(fold: BlockFold): string {
   const { block } = fold;
-  const head = block.label ? `${block.type} ${block.label}` : block.type;
   const plural = (n: number, one: string): string =>
     `${n} ${one}${n === 1 ? '' : 's'}`;
   const branches =
@@ -1343,7 +1363,34 @@ function blockFoldLabel(fold: BlockFold): string {
   if (branches > 1) parts.push(`${branches} branches`);
   parts.push(plural(fold.msgIndices.length, 'message'));
   if (fold.notes > 0) parts.push(plural(fold.notes, 'note'));
-  return `${head} (${parts.join(', ')})`;
+  return parts.join(', ');
+}
+
+/**
+ * What folding each block would hide, by the block's line (#2959) — the
+ * count its fold toggle names. A block holding no message is missing: it has
+ * nothing to fold, so it gets no toggle.
+ */
+function blockFoldCountsByLine(
+  elements: readonly SequenceElement[],
+  messages: readonly SequenceMessage[]
+): Map<number, string> {
+  const out = new Map<number, string>();
+  const walk = (els: readonly SequenceElement[]): void => {
+    for (const el of els) {
+      if (!isSequenceBlock(el)) continue;
+      const [fold] = findBlockFolds(
+        [el],
+        messages,
+        new Set([el.lineNumber]),
+        undefined
+      );
+      if (fold) out.set(el.lineNumber, blockFoldCounts(fold));
+      for (const branch of blockBranches(el)) walk(branch);
+    }
+  };
+  walk(elements);
+  return out;
 }
 
 /** The element tree with every note removed, when `drop` is set. */
@@ -1571,6 +1618,8 @@ interface BlockFrame {
   height: number;
   label: FrameLabel;
   dividers: BlockDivider[];
+  /** What folding it would hide; absent when it holds no message (#2959). */
+  foldCounts?: string;
 }
 
 /** A section's band across the diagram and the label set on it. */
@@ -1602,6 +1651,10 @@ interface FoldBand {
   width: number;
   height: number;
   label: FrameLabel;
+  /** What the fold hides — the label's bracketed part. */
+  foldCounts: string;
+  /** The block's own line, for the toggle's accessible name. */
+  head: string;
   /** One mark per lifeline the band spans, in column order. */
   marks: SectionMark[];
   markY: number;
@@ -1985,6 +2038,7 @@ function layoutSequencePass(
     }
   }
   const elements = stripBlockFolds(treeElements, foldByLine);
+  const foldCountsByLine = blockFoldCountsByLine(treeElements, messages);
 
   // Build render sequence with stack-based return placement
   // Run on ALL messages first (preserves call stack correctness), then filter
@@ -3873,6 +3927,8 @@ function layoutSequencePass(
             y: top + FOLD_BAND_LABEL_BASELINE,
             text: blockFoldLabel(fold),
           },
+          foldCounts: blockFoldCounts(fold),
+          head: blockHead(fold.block),
           marks,
           markY: top + FOLD_BAND_MARK_OFFSET,
           reach:
@@ -3977,6 +4033,7 @@ function layoutSequencePass(
         branchSpans.push({ indices: new Set(idx), bottom });
       }
 
+      const foldCounts = foldCountsByLine.get(el.lineNumber);
       blockFrames.push({
         lineNumber: el.lineNumber,
         x: frameX,
@@ -3989,6 +4046,7 @@ function layoutSequencePass(
           text: `${el.type} ${el.label}`,
         },
         dividers,
+        ...(foldCounts !== undefined && { foldCounts }),
       });
 
       // Recurse into nested blocks
@@ -5301,36 +5359,6 @@ export function renderSequenceDiagram(
       line.attr('data-block-line', String(divider.lineNumber));
   }
 
-  // Render block labels (on top of activations): each frame's own, then its
-  // dividers', parent before child.
-  const blockLabels = blockFrames.flatMap((frame) => [
-    { ...frame.label, lineNumber: frame.lineNumber },
-    ...frame.dividers.map((d) => ({ ...d.label, lineNumber: d.lineNumber })),
-  ]);
-  for (const band of foldBands) {
-    svg
-      .append('text')
-      .attr('x', band.label.x)
-      .attr('y', band.label.y)
-      .attr('fill', ground ? ground.groundText : palette.text)
-      .attr('font-size', 11)
-      .attr('class', 'block-label block-fold-label')
-      .attr('data-block-line', String(band.lineNumber))
-      .text(band.label.text);
-  }
-  for (const lbl of blockLabels) {
-    const t = svg
-      .append('text')
-      .attr('x', lbl.x)
-      .attr('y', lbl.y)
-      .attr('fill', ground ? ground.groundText : palette.text)
-      .attr('font-size', 11)
-      .attr('class', 'block-label')
-      .text(lbl.text);
-    if (lbl.lineNumber !== undefined)
-      t.attr('data-block-line', String(lbl.lineNumber));
-  }
-
   // Render section dividers — geometry hoisted above the lifelines, which are
   // drawn first and cut around each label.
   for (const band of sectionBands) {
@@ -5510,6 +5538,160 @@ export function renderSequenceDiagram(
       sectionG.attr('aria-label', `${labelText}, ${involvedLabels.join(', ')}`);
     }
   }
+
+  // Render block labels (on top of activations): each frame's own, then its
+  // dividers', parent before child. Drawn after the section bands so a host
+  // that makes toggles focusable reaches a block after the sections (#2959).
+  //
+  // A block that holds a message is a fold toggle (#2959): its top label —
+  // or a folded band's label — is the hit target, and the frame line and the
+  // dividers still jump to the source. At rest it draws as before; hovered,
+  // focused or armed by a first tap, a chevron shows before the label (which
+  // steps right to make room), the frame turns solid in the accent colour and
+  // the label underlines.
+  const accent = palette.colors.blue;
+  const labelFill = ground ? ground.groundText : palette.text;
+  const blockLineColor = ground ? ground.groundStroke : palette.textMuted;
+  const appendBlockToggle = (
+    lineNumber: number,
+    folded: boolean,
+    head: string,
+    counts: string,
+    box: { x: number; y: number; width: number; height: number }
+  ): D3Sel => {
+    const g = svg
+      .append('g')
+      .attr('data-block-toggle', '')
+      .attr('data-line-number', String(lineNumber))
+      .attr('role', 'button')
+      .attr('aria-expanded', String(!folded))
+      .attr(
+        'aria-label',
+        `${folded ? 'Expand' : 'Collapse'} block ${head}, ${counts}`
+      )
+      .attr(
+        HOVER_ITEM_ATTR,
+        `${folded ? 'Unfold' : 'Fold'} this block \u2014 ${counts}`
+      );
+    appendHoverOutline(g, { ...box, rx: 3, color: accent });
+    return g;
+  };
+  const appendBlockLabel = (
+    parent: D3Sel,
+    x: number,
+    y: number,
+    text: string,
+    lineNumber: number | undefined,
+    cls: string
+  ): D3Sel => {
+    const t = parent
+      .append('text')
+      .attr('x', x)
+      .attr('y', y)
+      .attr('fill', labelFill)
+      .attr('font-size', 11)
+      .attr('class', cls)
+      .text(text);
+    if (lineNumber !== undefined) t.attr('data-block-line', String(lineNumber));
+    return t;
+  };
+  const hoverLabel = `${HOVER_UNDERLINE_CLASS} ${HOVER_SHIFT_CLASS}`;
+  const drawFoldBandLabel = (band: FoldBand): void => {
+    const g = appendBlockToggle(
+      band.lineNumber,
+      true,
+      band.head,
+      band.foldCounts,
+      band
+    );
+    appendBlockLabel(
+      g,
+      band.label.x,
+      band.label.y,
+      band.label.text,
+      band.lineNumber,
+      `block-label block-fold-label ${hoverLabel}`
+    );
+    appendHoverChevron(g, {
+      x: band.label.x,
+      cy: band.label.y - 3.5,
+      size: 7,
+      direction: 'right',
+      color: labelFill,
+    });
+  };
+  const drawFrameLabels = (frame: BlockFrame): void => {
+    if (frame.foldCounts === undefined) {
+      appendBlockLabel(
+        svg,
+        frame.label.x,
+        frame.label.y,
+        frame.label.text,
+        frame.lineNumber,
+        'block-label'
+      );
+    } else {
+      const g = appendBlockToggle(
+        frame.lineNumber,
+        false,
+        frame.label.text.trim(),
+        frame.foldCounts,
+        frame
+      );
+      appendBlockLabel(
+        g,
+        frame.label.x,
+        frame.label.y,
+        frame.label.text,
+        frame.lineNumber,
+        `block-label ${hoverLabel}`
+      );
+      appendHoverChevron(g, {
+        x: frame.label.x,
+        cy: frame.label.y - 3.5,
+        size: 7,
+        direction: 'down',
+        color: labelFill,
+      });
+      // The fold contract's preview: the collapse bar a click would draw,
+      // faded in along the frame's bottom while the label is hovered (#1741).
+      renderCollapseBar(g, {
+        expanded: true,
+        x: frame.x,
+        y: frame.y,
+        width: frame.width,
+        height: frame.height,
+        rx: 3,
+        fill: blockLineColor,
+        clipId: `clip-block-preview-${frame.lineNumber}`,
+        prefix: 'sequence',
+        scale: ctx,
+      });
+    }
+    for (const d of frame.dividers) {
+      appendBlockLabel(
+        svg,
+        d.label.x,
+        d.label.y,
+        d.label.text,
+        d.lineNumber,
+        'block-label'
+      );
+    }
+  };
+  // In source order, so a host's Tab order follows the text.
+  const labelled: [number, () => void][] = [
+    ...foldBands.map((b): [number, () => void] => [
+      b.lineNumber,
+      () => drawFoldBandLabel(b),
+    ]),
+    ...blockFrames.map((f): [number, () => void] => [
+      f.lineNumber,
+      () => drawFrameLabels(f),
+    ]),
+  ];
+  labelled.sort((a, b) => a[0] - b[0]);
+  for (const [, draw] of labelled) draw();
 
   // Render steps (calls and returns in stack-inferred order)
   // Self-call rendering uses scaled constants

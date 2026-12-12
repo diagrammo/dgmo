@@ -13,7 +13,20 @@ const COMPRESSED_SIZE_LIMIT = 8192; // 8 KB
  */
 export interface CompactViewState {
   tag?: string | null; // active tag override (null = "none")
-  cs?: number[]; // collapsed sections (sequence line numbers)
+  /**
+   * Collapsed sections, by line number. For a sequence (divider lines) it is
+   * the WHOLE set when present and replaces the source's `collapsed` markers,
+   * so a link can carry a section the reader opened (`[]` = every section
+   * open) (#2959); absent, the source decides. RACI phases and comparison
+   * groups ride the same key with their own rule.
+   */
+  cs?: number[];
+  /**
+   * Folded sequence blocks (`if` / `loop` / `parallel` …), by the block's
+   * line. Like `cs`, the whole set when present: it carries a block the
+   * reader opened that the source folds (#2959).
+   */
+  cb?: number[];
   cg?: string[]; // collapsed groups/nodes (IDs or names)
   swim?: string | null; // swimlane tag group
   cl?: string[]; // collapsed lanes
