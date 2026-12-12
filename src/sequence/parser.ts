@@ -162,6 +162,12 @@ export interface SequenceBlock {
   readonly elseIfBranches?: readonly ElseIfBranch[];
   readonly elseLineNumber?: number;
   readonly lineNumber: number;
+  /**
+   * Folded by source — the bare trailing `collapsed` flag on the block's own
+   * line (`if score below 0.8 collapsed`, #2959). Absent = no marker. A label
+   * that really ends in the word capitalises it or quotes the label.
+   */
+  readonly collapsed?: boolean;
 }
 
 /**
@@ -412,6 +418,21 @@ function peelNoteHeadMarker(
   const head = trimmed.slice(0, at).trimEnd().replace(/,\s*$/, '');
   if (head === '') return null;
   return { head, collapsed: meta['collapsed']?.toLowerCase() === 'true' };
+}
+
+/**
+ * The label of an `if`, `loop` or `parallel` line and its fold marker
+ * (#2959): a bare trailing lowercase `collapsed` is the marker, as on groups
+ * and sections. A lone `collapsed` stays the label — nothing would be left to
+ * name the block. Quoting is the escape (`if "label printed collapsed"`), so
+ * the quotes are syntax and never label text.
+ */
+function peeledBlock(raw: string): { label: string; collapsed?: true } {
+  const peel = peelTrailingCollapsedFlag(raw.trim());
+  if (peel.collapsed && peel.rest !== '') {
+    return { label: peelQuotedName(peel.rest), collapsed: true };
+  }
+  return { label: peelQuotedName(raw.trim()) };
 }
 
 /**
@@ -1679,7 +1700,7 @@ export function parseSequenceDgmo(
         kind: 'block',
         type: 'if',
         // Capture group 1 guaranteed present after successful match.
-        label: ifMatch[1]!.trim(),
+        ...peeledBlock(ifMatch[1]!),
         children: [],
         elseChildren: [],
         lineNumber,
@@ -1698,7 +1719,7 @@ export function parseSequenceDgmo(
         kind: 'block',
         type: 'loop',
         // Capture group 1 guaranteed present after successful match.
-        label: loopMatch[1]!.trim(),
+        ...peeledBlock(loopMatch[1]!),
         children: [],
         elseChildren: [],
         lineNumber,
@@ -1716,7 +1737,7 @@ export function parseSequenceDgmo(
       const block: Writable<SequenceBlock> = {
         kind: 'block',
         type: 'parallel',
-        label: parallelMatch[1]?.trim() ?? '',
+        ...peeledBlock(parallelMatch[1] ?? ''),
         children: [],
         elseChildren: [],
         lineNumber,

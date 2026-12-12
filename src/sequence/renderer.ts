@@ -46,6 +46,7 @@ import {
 import {
   applyCollapseProjection,
   collapsedGroupId,
+  collapsedSequenceBlockLinesFromSource,
   collapsedSequenceNoteLinesFromSource,
   isCollapsibleGroup,
 } from './collapse';
@@ -431,6 +432,12 @@ export interface SequenceRenderOptions {
    * Absent, the source markers and `collapse-notes` decide.
    */
   collapsedNotes?: Set<number>;
+  /**
+   * Folded `if` / `loop` / `parallel` blocks, keyed by the block's line
+   * (#2959). AUTHORITATIVE when supplied: a line missing from it draws open,
+   * whatever the source says. Absent, the source's `collapsed` markers decide.
+   */
+  collapsedBlocks?: Set<number>;
   exportWidth?: number; // Explicit width for CLI/export rendering (bypasses getBoundingClientRect)
   activeTagGroup?: string | null; // Active tag group name for tag-driven recoloring; null = explicitly none
 }
@@ -1158,6 +1165,187 @@ function isSectionCollapsed(
   return collapsedSections?.has(sec.lineNumber) ?? false;
 }
 
+// ── Folded blocks (#2959) ─────────────────────────────────
+
+/** A folded `if` / `loop` / `parallel` block, drawn as one band. */
+interface BlockFold {
+  readonly block: SequenceBlock;
+  /** Every message inside it, nested blocks and sections included, ascending. */
+  readonly msgIndices: readonly number[];
+  /** Those messages' elements, in source order — the folded block's children. */
+  readonly msgElements: readonly SequenceElement[];
+  /** Notes inside it that would be drawn. */
+  readonly notes: number;
+}
+
+/** A band's height: label row, marks row and the collapse bar. */
+const FOLD_BAND_HEIGHT = 40;
+/** From the band's top down to its label's baseline. */
+const FOLD_BAND_LABEL_BASELINE = 14;
+/** From the band's top down to its row of participant marks. */
+const FOLD_BAND_MARK_OFFSET = 28;
+/** Proxy steps stand for a folded block in the layout and draw nothing. */
+const FOLD_STEP_FROM = '\u0000fold';
+
+/** The branches of a block, the `if` branch first. */
+function blockBranches(block: SequenceBlock): (readonly SequenceElement[])[] {
+  return [
+    block.children,
+    ...(block.elseIfBranches ?? []).map((b) => b.children),
+    block.elseChildren,
+  ];
+}
+
+/**
+ * The blocks drawn folded: those in `folded` that hold at least one message,
+ * outermost only — a fold inside a folded block is hidden with it and keeps
+ * its own state for when the parent opens. A block under a collapsed section
+ * is hidden with the section, so it is not a band of its own.
+ */
+function findBlockFolds(
+  elements: readonly SequenceElement[],
+  messages: readonly SequenceMessage[],
+  folded: ReadonlySet<number>,
+  collapsedSections: ReadonlySet<number> | undefined
+): BlockFold[] {
+  if (folded.size === 0) return [];
+  // By line number: the collapse projection copies messages[] and elements[].
+  const msgLineToIdx = new Map<number, number>();
+  messages.forEach((m, i) => msgLineToIdx.set(m.lineNumber, i));
+  const folds: BlockFold[] = [];
+  const contents = (
+    block: SequenceBlock
+  ): { elements: SequenceElement[]; notes: number; lastLine: number } => {
+    const out: SequenceElement[] = [];
+    let notes = 0;
+    let lastLine = block.lineNumber;
+    const walk = (els: readonly SequenceElement[]): void => {
+      for (const el of els) {
+        lastLine = Math.max(
+          lastLine,
+          isSequenceNote(el) ? el.endLineNumber : el.lineNumber
+        );
+        if (isSequenceBlock(el)) {
+          for (const branch of blockBranches(el)) walk(branch);
+        } else if (isSequenceNote(el)) {
+          notes += 1;
+        } else if (!isSequenceSection(el)) {
+          out.push(el);
+        }
+      }
+    };
+    for (const branch of blockBranches(block)) walk(branch);
+    return { elements: out, notes, lastLine };
+  };
+  const visit = (els: readonly SequenceElement[]): void => {
+    for (const el of els) {
+      if (!isSequenceBlock(el)) continue;
+      if (folded.has(el.lineNumber)) {
+        const inner = contents(el);
+        const claimed = new Set<number>();
+        for (const m of inner.elements) {
+          const idx = msgLineToIdx.get(m.lineNumber);
+          if (idx !== undefined) claimed.add(idx);
+        }
+        // A message the group-collapse projection dropped from `elements`
+        // (an unlabeled one between members of one collapsed group) is
+        // still drawn from `messages`: claim it by line, or it leaks out.
+        messages.forEach((m, i) => {
+          if (m.lineNumber > el.lineNumber && m.lineNumber <= inner.lastLine)
+            claimed.add(i);
+        });
+        if (claimed.size > 0) {
+          folds.push({
+            block: el,
+            msgIndices: [...claimed].sort((a, b) => a - b),
+            msgElements: inner.elements,
+            notes: inner.notes,
+          });
+          continue;
+        }
+      }
+      for (const branch of blockBranches(el)) visit(branch);
+    }
+  };
+  let sectionFolded = false;
+  for (const el of elements) {
+    if (isSequenceSection(el)) {
+      sectionFolded = collapsedSections?.has(el.lineNumber) ?? false;
+    } else if (!sectionFolded) {
+      visit([el]);
+    }
+  }
+  return folds;
+}
+
+/**
+ * The element tree as laid out: each folded block keeps only its messages,
+ * flat, which a single proxy step stands for. Its notes, sections and nested
+ * blocks are hidden with it.
+ */
+function stripBlockFolds(
+  els: readonly SequenceElement[],
+  foldByLine: ReadonlyMap<number, BlockFold>
+): readonly SequenceElement[] {
+  if (foldByLine.size === 0) return els;
+  return els.map((el): SequenceElement => {
+    if (!isSequenceBlock(el)) return el;
+    const fold = foldByLine.get(el.lineNumber);
+    if (fold) {
+      // Its branches go with it: only the flat messages stay.
+      const stripped: SequenceBlock = {
+        kind: 'block',
+        type: el.type,
+        label: el.label,
+        lineNumber: el.lineNumber,
+        children: fold.msgElements,
+        elseChildren: [],
+        ...(el.elseLineNumber !== undefined && {
+          elseLineNumber: el.elseLineNumber,
+        }),
+        ...(el.collapsed && { collapsed: true }),
+      };
+      return stripped;
+    }
+    return {
+      ...el,
+      children: stripBlockFolds(el.children, foldByLine),
+      elseChildren: stripBlockFolds(el.elseChildren, foldByLine),
+      ...(el.elseIfBranches && {
+        elseIfBranches: el.elseIfBranches.map((b) => ({
+          ...b,
+          children: stripBlockFolds(b.children, foldByLine),
+        })),
+      }),
+    };
+  });
+}
+
+/**
+ * A folded band's label: the block's own line, then what it hides —
+ * `if score below 0.8 (2 branches, 5 messages)`. Branches only when there is
+ * more than one; notes only when there are some; nested blocks never.
+ */
+function blockFoldLabel(fold: BlockFold): string {
+  const { block } = fold;
+  const head = block.label ? `${block.type} ${block.label}` : block.type;
+  const plural = (n: number, one: string): string =>
+    `${n} ${one}${n === 1 ? '' : 's'}`;
+  const branches =
+    block.type === 'if'
+      ? 1 +
+        (block.elseIfBranches?.length ?? 0) +
+        (block.elseLineNumber !== undefined || block.elseChildren.length > 0
+          ? 1
+          : 0)
+      : 1;
+  const parts: string[] = [];
+  if (branches > 1) parts.push(`${branches} branches`);
+  parts.push(plural(fold.msgIndices.length, 'message'));
+  if (fold.notes > 0) parts.push(plural(fold.notes, 'note'));
+  return `${head} (${parts.join(', ')})`;
+}
+
 /** The element tree with every note removed, when `drop` is set. */
 function withoutNotes(
   els: readonly SequenceElement[],
@@ -1406,6 +1594,20 @@ interface SectionBand {
   reach: { x1: number; x2: number } | null;
 }
 
+/** A folded block's band, drawn where its frame would be (#2959). */
+interface FoldBand {
+  lineNumber: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  label: FrameLabel;
+  /** One mark per lifeline the band spans, in column order. */
+  marks: SectionMark[];
+  markY: number;
+  reach: { x1: number; x2: number } | null;
+}
+
 /** Everything `renderSequenceDiagram` draws from — see {@link layoutSequence}. */
 interface SequenceLayout {
   ctx: ScaleContext;
@@ -1456,6 +1658,7 @@ interface SequenceLayout {
   /** Collapsed groups, keyed by the participant id that stands for each. */
   collapsedGroupBoxes: Map<string, CollapsedGroupBox>;
   blockFrames: BlockFrame[];
+  foldBands: FoldBand[];
   sectionBands: SectionBand[];
   maxGroupDepth: number;
   svgWidth: number;
@@ -1580,7 +1783,8 @@ function layoutSequencePass(
 
   const messages = collapsed ? collapsed.messages : parsed.messages;
   // `no-notes` (#2981): no note, no leader, no reserved room.
-  const elements = withoutNotes(
+  // The full tree; `elements` below is it with folded blocks stripped (#2959).
+  const treeElements = withoutNotes(
     collapsed ? collapsed.elements : parsed.elements,
     parsedOptions['no-notes'] === 'on'
   );
@@ -1593,10 +1797,13 @@ function layoutSequencePass(
   const isNoteFolded = (note: SequenceNote): boolean =>
     collapsedNoteLines.has(note.lineNumber);
   const autonumber = parsedOptions['autonumber']?.toLowerCase() === 'on';
+  /** The steps standing for folded blocks (#2959): no arrow, no label. */
+  const foldProxies = new Set<RenderStep>();
   const sourceMessageNumberByLine = new Map(
     parsed.messages.map((message, index) => [message.lineNumber, index + 1])
   );
   const displayMessageLabel = (step: RenderStep): string => {
+    if (foldProxies.has(step)) return '';
     if (!autonumber) return step.label;
     const message = messages[step.messageIndex];
     if (!message) return step.label;
@@ -1750,7 +1957,7 @@ function layoutSequencePass(
   // Build hidden message set for collapse support
   const hiddenMsgIndices = new Set<number>();
   if (collapsedSections && collapsedSections.size > 0) {
-    const sectionGroups = groupMessagesBySection(elements, messages);
+    const sectionGroups = groupMessagesBySection(treeElements, messages);
     for (const grp of sectionGroups) {
       if (collapsedSections.has(grp.section.lineNumber)) {
         for (const idx of grp.messageIndices) {
@@ -1760,11 +1967,30 @@ function layoutSequencePass(
     }
   }
 
+  // Folded blocks (#2959): their messages are hidden like a collapsed
+  // section's, and one proxy step stands where the block would be drawn, so
+  // frames, notes and spacing around it lay out as for a one-message block.
+  const blockFolds = findBlockFolds(
+    treeElements,
+    messages,
+    options?.collapsedBlocks ?? collapsedSequenceBlockLinesFromSource(parsed),
+    collapsedSections
+  );
+  const foldByLine = new Map(blockFolds.map((f) => [f.block.lineNumber, f]));
+  const foldOfMsg = new Map<number, BlockFold>();
+  for (const fold of blockFolds) {
+    for (const mi of fold.msgIndices) {
+      foldOfMsg.set(mi, fold);
+      hiddenMsgIndices.add(mi);
+    }
+  }
+  const elements = stripBlockFolds(treeElements, foldByLine);
+
   // Build render sequence with stack-based return placement
   // Run on ALL messages first (preserves call stack correctness), then filter
   const allRenderSteps = buildRenderSequence(
     messages,
-    collectBranchPoints(elements, messages)
+    collectBranchPoints(treeElements, messages)
   );
   // A step survives into the laid-out sequence when it is not hidden by a
   // collapsed section AND it is either a call, a written return, or a
@@ -1782,8 +2008,29 @@ function layoutSequencePass(
   // the next surviving step, so an activation whose closing return was dropped
   // still extends to the following event rather than collapsing to zero height.
   const allToFiltered: number[] = new Array(allRenderSteps.length);
+  // A folded block's steps all map to its proxy, laid out at its first.
+  const foldStepOf = new Map<BlockFold, number>();
   for (let j = 0; j < allRenderSteps.length; j++) {
     const s = allRenderSteps[j]!;
+    const fold = foldOfMsg.get(s.messageIndex);
+    if (fold) {
+      let at = foldStepOf.get(fold);
+      if (at === undefined) {
+        at = renderSteps.length;
+        foldStepOf.set(fold, at);
+        const proxy: RenderStep = {
+          type: 'call',
+          from: FOLD_STEP_FROM,
+          to: `${FOLD_STEP_FROM}:${fold.block.lineNumber}`,
+          label: '',
+          messageIndex: fold.msgIndices[0]!,
+        };
+        foldProxies.add(proxy);
+        renderSteps.push(proxy);
+      }
+      allToFiltered[j] = at;
+      continue;
+    }
     allToFiltered[j] = renderSteps.length;
     if (stepSurvives(s)) renderSteps.push(s);
   }
@@ -1807,8 +2054,14 @@ function layoutSequencePass(
         .map((a) => {
           const closingStep = allRenderSteps[a.endStep];
           const openingStep = allRenderSteps[a.startStep];
+          const inFold = (s: RenderStep | undefined): boolean =>
+            s !== undefined && foldOfMsg.has(s.messageIndex);
           return {
             ...a,
+            // A bar opened or closed inside a folded block stops at (or
+            // starts from) the band's bottom edge (#2959).
+            startsInFold: inFold(openingStep),
+            endsInFold: inFold(closingStep),
             startStep: clampStep(allToFiltered[a.startStep] ?? 0),
             endStep: clampStep(allToFiltered[a.endStep] ?? 0),
             // True when the return that closes this bar was dropped from the
@@ -1905,6 +2158,16 @@ function layoutSequencePass(
     }
     msgToLastStep.set(step.messageIndex, si);
   });
+  // Every message in a folded block is laid out at its proxy (#2959).
+  for (const [fold, at] of foldStepOf) {
+    for (const mi of fold.msgIndices) {
+      msgToFirstStep.set(mi, at);
+      msgToLastStep.set(mi, at);
+    }
+  }
+  /** The fold a step stands for, if it is a proxy. */
+  const foldAtStep = new Map<number, BlockFold>();
+  for (const [fold, at] of foldStepOf) foldAtStep.set(at, fold);
 
   // Map a note to the last render-step index of its preceding message
   // (the return arrow if present, otherwise the call arrow).
@@ -1928,7 +2191,13 @@ function layoutSequencePass(
   /** A note folded away with its collapsed section — see `findAssociatedLastStep`. */
   const isNoteHiddenByCollapse = (note: SequenceNote): boolean => {
     const closestMsgIndex = closestPrecedingMsgIndex(note);
-    return closestMsgIndex >= 0 && hiddenMsgIndices.has(closestMsgIndex);
+    // A note after a folded block hangs below its band (#2959); the notes
+    // inside one are stripped from the tree with it.
+    return (
+      closestMsgIndex >= 0 &&
+      hiddenMsgIndices.has(closestMsgIndex) &&
+      !foldOfMsg.has(closestMsgIndex)
+    );
   };
   const findAssociatedLastStep = (note: SequenceNote): number => {
     // If the closest preceding message is hidden, hide the note too
@@ -1986,7 +2255,9 @@ function layoutSequencePass(
         if (elseIdx >= 0) return elseIdx;
       } else if (!isSequenceSection(el) && !isSequenceNote(el)) {
         const idx = msgLineToIdx.get(el.lineNumber) ?? -1;
-        if (idx >= 0 && !hiddenMsgIndices.has(idx)) return idx;
+        // A folded block's message stands for its proxy step (#2959).
+        if (idx >= 0 && (!hiddenMsgIndices.has(idx) || foldOfMsg.has(idx)))
+          return idx;
       }
     }
     return -1;
@@ -2478,13 +2749,12 @@ function layoutSequencePass(
 
   const originalToFiltered = new Map<number, number>();
   {
-    let fi = 0;
     for (let oi = 0; oi < allRenderSteps.length; oi++) {
       // In-bounds by loop guard.
       const step = allRenderSteps[oi]!;
-      if (stepSurvives(step)) {
-        originalToFiltered.set(oi, fi);
-        fi++;
+      // allToFiltered counts the folded blocks' proxies (#2959).
+      if (stepSurvives(step) || foldOfMsg.has(step.messageIndex)) {
+        originalToFiltered.set(oi, allToFiltered[oi]!);
       }
     }
   }
@@ -3402,6 +3672,7 @@ function layoutSequencePass(
   };
   // Block frames, parent before child — the order they are drawn.
   const blockFrames: BlockFrame[] = [];
+  const foldBands: FoldBand[] = [];
   // Each branch of each block — its messages and the Y its region ends at
   // (the next divider, or the frame's bottom). A bar with no return of its
   // own stops inside the branch it started in (#2666).
@@ -3535,7 +3806,8 @@ function layoutSequencePass(
               loopMax - (maxPX + FRAME_PADDING_X) + SELF_ARROW_FRAME_PAD;
             if (need > 0) extraRight = Math.max(extraRight, need);
           }
-          if (msgToLastStep.get(mi) === maxStep) {
+          // A folded block's self-call draws no loop below its band.
+          if (msgToLastStep.get(mi) === maxStep && !foldOfMsg.has(mi)) {
             maxStepIsSelfCall = true;
           }
         }
@@ -3565,6 +3837,50 @@ function layoutSequencePass(
         frameX = Math.max(frameX, parent.x + BLOCK_NEST_INSET);
         frameRight = Math.min(frameRight, parent.right - BLOCK_NEST_INSET);
         frameBottom = Math.min(frameBottom, parent.bottom - BLOCK_NEST_INSET);
+      }
+      // A folded block is a band where its frame's head would be, over the
+      // columns the frame would span (#2959). Nothing inside it is laid out.
+      const fold = foldByLine.get(el.lineNumber);
+      const foldAt = fold ? foldStepOf.get(fold) : undefined;
+      if (fold && foldAt !== undefined) {
+        const top = stepY(foldAt) - FRAME_PADDING_TOP;
+        const participation = summarizeSectionParticipation(
+          messages,
+          fold.msgIndices
+        );
+        const marks: SectionMark[] = [];
+        for (const participant of participants) {
+          const markX = participantX.get(participant.id);
+          if (markX === undefined || markX < frameX || markX > frameRight)
+            continue;
+          const part = participation.get(participant.id);
+          marks.push({
+            participantId: participant.id,
+            x: markX,
+            ...(part !== undefined && { part }),
+            radius: part ? sectionMarkRadius(part.sends + part.receives) : 2.5,
+          });
+        }
+        const involvedXs = marks.filter((m) => m.part).map((m) => m.x);
+        foldBands.push({
+          lineNumber: el.lineNumber,
+          x: frameX,
+          y: top,
+          width: frameRight - frameX,
+          height: FOLD_BAND_HEIGHT,
+          label: {
+            x: frameX + 6,
+            y: top + FOLD_BAND_LABEL_BASELINE,
+            text: blockFoldLabel(fold),
+          },
+          marks,
+          markY: top + FOLD_BAND_MARK_OFFSET,
+          reach:
+            involvedXs.length > 1
+              ? { x1: Math.min(...involvedXs), x2: Math.max(...involvedXs) }
+              : null,
+        });
+        continue;
       }
       const frameW = frameRight - frameX;
       const frameH = frameBottom - frameY;
@@ -3929,7 +4245,25 @@ function layoutSequencePass(
       branchY2 < unclamped
         ? Math.max(branchY2, y1 + ACTIVATION_FRAME_END_CLEARANCE)
         : unclamped;
-    return { x, y: y1, width: sActivationWidth, height: y2 - y1 };
+    // A bar that opens or closes inside a folded block meets the band's
+    // bottom edge (#2959): it runs into the band from above, or out of it.
+    const foldBottom = (step: number): number =>
+      stepY(step) - FRAME_PADDING_TOP + FOLD_BAND_HEIGHT;
+    const barTop =
+      act.startsInFold && foldAtStep.has(act.startStep)
+        ? foldBottom(act.startStep)
+        : y1;
+    const barBottom =
+      act.endsInFold && foldAtStep.has(act.endStep)
+        ? foldBottom(act.endStep)
+        : y2;
+    if (barBottom <= barTop) return null;
+    return {
+      x,
+      y: barTop,
+      width: sActivationWidth,
+      height: barBottom - barTop,
+    };
   });
 
   // ── Message arrows ───────────────────────────────────────
@@ -4067,6 +4401,7 @@ function layoutSequencePass(
     groupFrames,
     collapsedGroupBoxes,
     blockFrames,
+    foldBands,
     sectionBands,
     maxGroupDepth,
     svgWidth,
@@ -4144,6 +4479,7 @@ export function renderSequenceDiagram(
     groupFrames,
     collapsedGroupBoxes,
     blockFrames,
+    foldBands,
     sectionBands,
     svgWidth,
     totalHeight,
@@ -4782,6 +5118,110 @@ export function renderSequenceDiagram(
       .attr('data-block-line', String(frame.lineNumber));
   }
 
+  // Folded blocks (#2959): a band where the frame's head would be, one mark
+  // per lifeline it spans — the folded section's grammar — and the
+  // cross-chart collapse bar along its bottom, since a block is a card.
+  // Drawn under the activations: a bar passing through the fold stays on top.
+  // The label is drawn with the block labels, after the activations.
+  for (const band of foldBands) {
+    const lineColor = ground ? ground.groundStroke : palette.textMuted;
+    // Spotlit: the band stays lit when the spotlit participant sent or
+    // received inside it; with only a tick it recedes with the rest.
+    const receded =
+      !!ground &&
+      !band.marks.some((m) => m.part && isLitParticipant(m.participantId));
+    const bandFill = legendChromeColors(palette, isDark).groupBg;
+    const bandG = svg
+      .append('g')
+      .attr('class', 'block-fold')
+      .attr('data-block-line', String(band.lineNumber))
+      .attr('data-block-fold', '');
+    if (receded) bandG.attr('opacity', 0.45);
+    bandG
+      .append('rect')
+      .attr('x', band.x)
+      .attr('y', band.y)
+      .attr('width', band.width)
+      .attr('height', band.height)
+      .attr('fill', bandFill)
+      .attr('stroke', lineColor)
+      .attr('stroke-width', 1)
+      .attr('stroke-dasharray', HAIRLINE_DASH)
+      .attr('rx', 3)
+      .attr('ry', 3)
+      .attr('class', 'block-fold-band');
+    if (band.reach) {
+      bandG
+        .append('line')
+        .attr('x1', band.reach.x1)
+        .attr('x2', band.reach.x2)
+        .attr('y1', band.markY)
+        .attr('y2', band.markY)
+        .attr('stroke', lineColor)
+        .attr('stroke-width', 1)
+        .attr('stroke-dasharray', HAIRLINE_DASH)
+        .attr('opacity', 0.5)
+        .attr('pointer-events', 'none')
+        .attr('class', 'block-fold-reach');
+    }
+    for (const { participantId, x: markX, part, radius } of band.marks) {
+      const mark = bandG
+        .append('circle')
+        .attr('cx', markX)
+        .attr('cy', band.markY)
+        .attr('r', radius)
+        .attr('pointer-events', 'none')
+        .attr('data-participant-id', participantId);
+      if (!part) {
+        mark
+          .attr('fill', 'none')
+          .attr('stroke', lineColor)
+          .attr('stroke-width', 1)
+          .attr('opacity', 0.5)
+          .attr('class', 'block-fold-mark block-fold-mark-absent');
+        continue;
+      }
+      const markColor = ground
+        ? ground.groundStroke
+        : (participantTagColor(participantId) ?? palette.text);
+      if (part.sends === 0) {
+        mark
+          .attr('fill', bandFill)
+          .attr('stroke', markColor)
+          .attr('stroke-width', 1.6)
+          .attr('class', 'block-fold-mark block-fold-mark-receives');
+      } else {
+        mark
+          .attr('fill', markColor)
+          .attr('class', 'block-fold-mark block-fold-mark-sends');
+      }
+    }
+    renderCollapseBar(bandG, {
+      expanded: false,
+      x: band.x,
+      y: band.y,
+      width: band.width,
+      height: band.height,
+      rx: 3,
+      fill: lineColor,
+      clipId: `clip-block-fold-${band.lineNumber}`,
+      prefix: 'sequence',
+      scale: ctx,
+    });
+    const involved = new Set(
+      band.marks.filter((m) => m.part).map((m) => m.participantId)
+    );
+    const names = participants
+      .filter((p) => involved.has(p.id))
+      .map((p) => p.label);
+    bandG.attr(
+      'aria-label',
+      names.length > 0
+        ? `${band.label.text}, ${names.join(', ')}`
+        : band.label.text
+    );
+  }
+
   // Render activation rectangles (behind arrows)
   activations.forEach((act, ai) => {
     const bar = activationBars[ai];
@@ -4867,6 +5307,17 @@ export function renderSequenceDiagram(
     { ...frame.label, lineNumber: frame.lineNumber },
     ...frame.dividers.map((d) => ({ ...d.label, lineNumber: d.lineNumber })),
   ]);
+  for (const band of foldBands) {
+    svg
+      .append('text')
+      .attr('x', band.label.x)
+      .attr('y', band.label.y)
+      .attr('fill', ground ? ground.groundText : palette.text)
+      .attr('font-size', 11)
+      .attr('class', 'block-label block-fold-label')
+      .attr('data-block-line', String(band.lineNumber))
+      .text(band.label.text);
+  }
   for (const lbl of blockLabels) {
     const t = svg
       .append('text')

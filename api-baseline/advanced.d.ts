@@ -1497,6 +1497,12 @@ interface SequenceBlock {
     readonly elseIfBranches?: readonly ElseIfBranch[];
     readonly elseLineNumber?: number;
     readonly lineNumber: number;
+    /**
+     * Folded by source — the bare trailing `collapsed` flag on the block's own
+     * line (`if score below 0.8 collapsed`, #2959). Absent = no marker. A label
+     * that really ends in the word capitalises it or quotes the label.
+     */
+    readonly collapsed?: boolean;
 }
 /**
  * A labeled horizontal divider between message phases.
@@ -8937,6 +8943,12 @@ interface SequenceRenderOptions {
      * Absent, the source markers and `collapse-notes` decide.
      */
     collapsedNotes?: Set<number>;
+    /**
+     * Folded `if` / `loop` / `parallel` blocks, keyed by the block's line
+     * (#2959). AUTHORITATIVE when supplied: a line missing from it draws open,
+     * whatever the source says. Absent, the source's `collapsed` markers decide.
+     */
+    collapsedBlocks?: Set<number>;
     exportWidth?: number;
     activeTagGroup?: string | null;
 }

@@ -309,3 +309,25 @@ export function collapsedSequenceSectionLinesFromSource(
     parsed.sections.filter((s) => s.collapsed === true).map((s) => s.lineNumber)
   );
 }
+
+/**
+ * The `if`, `loop` and `parallel` lines whose source carries the `collapsed`
+ * marker (#2959). The static render folds these; the app seeds its runtime
+ * block set from them.
+ */
+export function collapsedSequenceBlockLinesFromSource(
+  parsed: ParsedSequenceDgmo
+): Set<number> {
+  const out = new Set<number>();
+  const walk = (els: readonly SequenceElement[]): void => {
+    for (const el of els) {
+      if (!isSequenceBlock(el)) continue;
+      if (el.collapsed === true) out.add(el.lineNumber);
+      walk(el.children);
+      for (const branch of el.elseIfBranches ?? []) walk(branch.children);
+      walk(el.elseChildren);
+    }
+  };
+  walk(parsed.elements);
+  return out;
+}

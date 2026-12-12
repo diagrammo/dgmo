@@ -1,0 +1,23 @@
+sequence Checkout with folded blocks
+// Each folded block is one band: its line, a count, one mark per lifeline and the collapse bar.
+autonumber on
+
+Orders -place order-> Payments
+if score below 0.8 collapsed
+  Payments -PaymentIntent.create-> Stripe
+  Stripe -succeeded-> Payments
+  Payments -paid-> Orders
+else
+  Payments -declined (fraud)-> Orders
+  Orders -release hold-> Inventory
+loop retry up to 3x with backoff
+  Payments -create intent-> Stripe
+  if label printed collapsed
+    Stripe -print label-> Inventory
+    Inventory -printed-> Stripe
+  Stripe -receipt-> Payments
+parallel compensate collapsed
+  Orders -release items-> Inventory
+  note right of Inventory: idempotent
+  Orders -refund-> Payments
+Orders -confirm-> Inventory
