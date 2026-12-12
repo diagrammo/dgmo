@@ -132,6 +132,78 @@ function expandEstimate(
 // analyzePert
 // ============================================================
 
+// ============================================================
+// Simulation memo (#3013)
+// ============================================================
+//
+// The editor re-analyses on every keystroke, and the canonical run is
+// 10,000 trials (~47 ms on a 2015 CPU). The simulation is a pure
+// function of the schedule it reads — activity ids in order, which
+// durations are TBD, the edges' endpoints/type/lag, the O/M/P
+// estimates, trials and seed — so a keystroke that leaves all of those
+// alone (a comment, a label, a colour, a tag) reuses the last result
+// instead of re-simulating. Line numbers are deliberately not part of
+// the key: typing above an activity shifts them without changing the
+// schedule. Output is identical to an uncached run by construction.
+
+const SIM_MEMO_MAX = 8;
+const simMemo = new Map<string, MonteCarloResult>();
+
+function simulationKey(
+  prelim: ResolvedPert,
+  expanded: ExpandedActivity[],
+  opts: { trials: number; seed: number }
+): string {
+  return JSON.stringify([
+    opts.trials,
+    opts.seed,
+    prelim.activities.map((r) => [
+      r.activity.id,
+      r.activity.duration === null ? 0 : 1,
+    ]),
+    prelim.edges.map((e) => [
+      e.source,
+      e.target,
+      e.type,
+      e.lag === null ? null : [e.lag.amount, e.lag.unit],
+    ]),
+    expanded.map((e) => [e.id, e.o, e.m, e.p]),
+  ]);
+}
+
+/** Copy every mutable part so a caller's edits never reach the memo. */
+function copyResult(r: MonteCarloResult): MonteCarloResult {
+  return {
+    ...r,
+    criticalityByActivity: { ...r.criticalityByActivity },
+    modalCriticalPath: r.modalCriticalPath.slice(),
+    tornadoSwings: r.tornadoSwings.slice(),
+  };
+}
+
+function simulateMemoized(
+  prelim: ResolvedPert,
+  expanded: ExpandedActivity[],
+  opts: { trials: number; seed: number }
+): MonteCarloResult {
+  const key = simulationKey(prelim, expanded, opts);
+  const hit = simMemo.get(key);
+  if (hit) {
+    // Refresh recency: Map iteration order is insertion order.
+    simMemo.delete(key);
+    simMemo.set(key, hit);
+    return copyResult(hit);
+  }
+  const result = simulateCanonical(prelim, expanded, opts);
+  simMemo.set(key, copyResult(result));
+  while (simMemo.size > SIM_MEMO_MAX) {
+    const oldest = simMemo.keys().next().value;
+    if (oldest === undefined) break;
+    simMemo.delete(oldest);
+  }
+  return result;
+}
+
 export function analyzePert(parsed: ParsedPert): ResolvedPert {
   const diagnostics: DgmoError[] = [...parsed.diagnostics];
   const error = (line: number, msg: string): void => {
@@ -512,7 +584,7 @@ export function analyzePert(parsed: ParsedPert): ResolvedPert {
         diagnostics: [],
         error: null,
       };
-      monteCarloResult = simulateCanonical(prelim, expandedArr, {
+      monteCarloResult = simulateMemoized(prelim, expandedArr, {
         trials: parsed.options.trials,
         seed: parsed.options.seed,
       });
