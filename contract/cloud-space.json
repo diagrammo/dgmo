@@ -1,0 +1,237 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "What src/cloud-space.ts uses of the Cloud API",
+    "version": "1",
+    "description": "The calls the dgmo CLI and @diagrammo/dgmo-mcp make, and only the fields they send and read (diagrammo/diagrammo#2932). The workspace's scripts/api-compat.py reads this file at each release tag and diffs it against a new Cloud spec, so a Cloud change that would break a released dgmo fails the deploy. tests/cloud-space-contract.test.ts fails when cloud-space.ts and this file disagree. Paths and parameter names match diagrammo-cloud's openapi.gen.json."
+  },
+  "paths": {
+    "/spaces/{spaceId}/diagrams": {
+      "put": {
+        "parameters": [
+          {
+            "name": "spaceId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/UpsertDiagram" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PutResult" }
+              }
+            }
+          },
+          "201": {
+            "description": "Created.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PutResult" }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/spaces/{spaceId}/contents": {
+      "get": {
+        "parameters": [
+          {
+            "name": "spaceId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Diagrams and folders.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SpaceContents" }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/spaces/{spaceId}/folders": {
+      "get": {
+        "parameters": [
+          {
+            "name": "spaceId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Folders.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/FolderList" }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/spaces/{spaceId}/diagrams/{diagramId}": {
+      "get": {
+        "parameters": [
+          {
+            "name": "spaceId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "diagramId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Diagram and source.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/DiagramDetail" }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    }
+  },
+  "components": {
+    "responses": {
+      "Problem": {
+        "description": "Any refusal; its detail, else its title, is shown to the user.",
+        "content": {
+          "application/problem+json": {
+            "schema": { "$ref": "#/components/schemas/Problem" }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "UpsertDiagram": {
+        "type": "object",
+        "properties": {
+          "title": { "type": "string" },
+          "source": { "type": "string" },
+          "chartType": { "type": "string", "nullable": true },
+          "folder": { "type": "string" }
+        },
+        "required": ["title", "source", "chartType", "folder"]
+      },
+      "PutResult": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "title": { "type": "string" },
+          "version": { "type": "string", "nullable": true }
+        },
+        "required": ["id", "title", "version"]
+      },
+      "DiagramSummary": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "title": { "type": "string" },
+          "folderId": { "type": "string", "nullable": true },
+          "chartType": { "type": "string", "nullable": true },
+          "version": { "type": "string", "nullable": true },
+          "updatedAt": { "type": "integer" }
+        },
+        "required": [
+          "id",
+          "title",
+          "folderId",
+          "chartType",
+          "version",
+          "updatedAt"
+        ]
+      },
+      "DiagramDetail": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "title": { "type": "string" },
+          "folderId": { "type": "string", "nullable": true },
+          "chartType": { "type": "string", "nullable": true },
+          "version": { "type": "string", "nullable": true },
+          "updatedAt": { "type": "integer" },
+          "source": { "type": "string" }
+        },
+        "required": [
+          "id",
+          "title",
+          "folderId",
+          "chartType",
+          "version",
+          "updatedAt",
+          "source"
+        ]
+      },
+      "Folder": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "parentId": { "type": "string", "nullable": true }
+        },
+        "required": ["id", "name", "parentId"]
+      },
+      "SpaceContents": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/DiagramSummary" }
+          },
+          "folders": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Folder" }
+          }
+        },
+        "required": ["items", "folders"]
+      },
+      "FolderList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Folder" }
+          }
+        },
+        "required": ["items"]
+      },
+      "Problem": {
+        "type": "object",
+        "properties": {
+          "title": { "type": "string" },
+          "detail": { "type": "string" }
+        }
+      }
+    }
+  }
+}
