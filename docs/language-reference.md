@@ -229,6 +229,7 @@ tag GroupName as <alias>
 - Inline values also supported: `tag Priority as p Low green, High red`
 - Color follows the value as a bare trailing token (see §1.5). Capitalize the color word (`Red`, `Yellow`) to keep it as a literal value with no color.
 - **Color is optional** — a bare value (`High`, not `High red`) auto-assigns a deterministic palette color, skipping any color used by an explicit entry in the same group. An explicit `Value color` always wins. So `tag Priority as p High, Med, Low` is valid and renders three distinct colors.
+- **Treatments** — a value may also carry `bold`, `faded` or `struck` just before its colour (`Removed struck faded red`), so a difference reads without colour. See §1.5.1; only sequence draws them today (§2.8).
 - First entry is the default value — reorder to change
 - The first declared group is active by default (colors nodes immediately); `active-tag <GroupName>` only matters with ≥2 groups to pick a non-first group, and `active-tag none` suppresses all coloring
 - Must appear before diagram content
@@ -284,6 +285,36 @@ Two narrow exceptions accept same-line-metadata-only color: **cycle edges** (no 
 - **Case-sensitivity is the escape hatch**: `Red`, `Yellow`, `Green` stay as labels.
 - **No edge color** on flowchart, state, sitemap. Sankey links DO accept a trailing color word after the numeric value.
 - **11-name palette is a frozen public contract**: adding a 12th color is itself a breaking change.
+
+#### 1.5.1 Treatments on tag values — `bold`, `faded`, `struck`, `dashed`
+
+A tag value can carry a **treatment**: a lowercase word that changes how the value draws, so a difference still reads without colour (print, greyscale, another group active). Write treatments just **before** the colour; the colour stays the last token. More than one is allowed.
+
+```
+tag Change as ch
+  Same gray
+  Added bold green           // value=Added, treatments=[bold], color=green
+  Removed struck faded red   // value=Removed, treatments=[struck, faded], color=red
+  Pending faded              // value=Pending, treatments=[faded], color auto-assigned (§1.3)
+  Bold                       // value=Bold — a one-word line is always the label
+```
+
+| Word     | Channel         | Draws                                             |
+| -------- | --------------- | ------------------------------------------------- |
+| `bold`   | weight          | the element and its label heavier                 |
+| `faded`  | opacity         | the element and its label at reduced opacity      |
+| `struck` | text decoration | a line through the label                          |
+| `dashed` | line pattern    | the element's line dashed (no chart draws it yet) |
+
+- **Cut order**: the trailing colour is peeled first (§1.5), then treatment words off the end of what is left, right to left. Words keep source order; a repeated word counts once.
+- **Colour is optional**: `Added bold` keeps `bold` and gets an auto-assigned colour.
+- **Capitalise to escape**: only the lowercase words are treatments. `Bold green` is the value `Bold`; `Not bold` is the value `Not` with `bold`.
+- **Treatment after the colour hides the colour**: `Late red struck` is the value `Late red` with `struck` and an auto colour. Write `Late struck red`.
+- **Each chart declares the words it draws.** A word the chart does not draw is still peeled off the name, with a warning (never an error); the value keeps its other treatments and its colour.
+- **Only the active group draws.** Under another group, or `active-tag none`, the elements draw plain. To open with the treatments showing, make their group active (`active-tag <Group>`).
+- **The legend entry wears the treatments**: a `bold` value's label is bold, `struck` struck, `faded` faded.
+
+**Which charts draw treatments**: **sequence** only (§2.8: `bold`, `faded`, `struck`). On every other chart a treatment word stays part of the value's name.
 
 ### 1.6 Indentation
 
@@ -1056,7 +1087,7 @@ parallel label
 - `else` is bare. A second condition is `else if <condition>`; `else <label>` means the same and draws as `else if <label>`
 - Blocks nest via indentation
 - **No `end`/terminator keyword** — a block closes by dedenting (like multi-line notes). `end` and `activate`/`deactivate` are not dgmo syntax (a bare `end` line is rejected); activation is controlled by the `activations` option (§2.7), not per-message keywords.
-- **Tag participants, not messages** — color a participant by category with `<Participant> <tagAlias>: <Value>` after declaring a `tag <Name> as <alias>` group (§1.3). Its activation bars take the same colour. A tag at the end of a message (`A -call-> B o: Web`) is accepted but rarely needed: it colours that arrow and the activation bar it starts, overriding the participant's colour. There is no `tag:` or `color:` key on a message.
+- **Tag participants, not messages** — color a participant by category with `<Participant> <tagAlias>: <Value>` after declaring a `tag <Name> as <alias>` group (§1.3). Its activation bars take the same colour. A tag at the end of a message (`A -call-> B o: Web`) is accepted but rarely needed: it colours that arrow and the activation bar it starts, overriding the participant's colour. Tagging messages is how a diff is drawn (§2.8). There is no `tag:` or `color:` key on a message.
 
 ### 2.7 Sequence Options
 
@@ -1086,6 +1117,30 @@ Shop -charge-> Bank
     Bank -decline code-> Shop
   else
     Bank -timeout-> Shop
+```
+
+### 2.8 Tag Treatments
+
+A sequence tag value may carry `bold`, `faded` and `struck` (§1.5.1). They draw on every message whose tag value carries them, and only while that tag group is active:
+
+- `bold` — a thicker arrow and a bold label. A reply keeps its dashes; `bold` only thickens them.
+- `faded` — the arrow, its label and the activation bar it starts draw at reduced opacity. A legend hover lights a faded message at its faded look, never full strength.
+- `struck` — a line through the message label.
+- `dashed` — **not drawn in sequence** (dashes already mean a reply or async). The parser warns, drops the word from the value's name, and keeps the other treatments.
+
+Colour is the hue; treatments are everything else: `Removed struck faded red` is a red, struck, faded message. To show a proposed change as a diff, declare the change as a group, make it active, and tag the messages:
+
+```dgmo
+sequence Proposed change
+tag Change as ch
+  Same gray
+  Added bold green
+  Removed struck faded red
+active-tag Change
+
+User -checkout-> Shop ch: Same
+Shop -score-> Risk ch: Added
+Shop -check-> Fraud ch: Removed
 ```
 
 ---
