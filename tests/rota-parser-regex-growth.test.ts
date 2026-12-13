@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { looksLikeSequence } from '../src/sequence/parser';
+import { looksLikeSequence } from '../src/sequence/detect';
 import { parseSwimlane } from '../src/swimlane/parser';
 import { parseSankey } from '../src/data-chart-parser';
 import { parseBody } from '../src/body/parser';
