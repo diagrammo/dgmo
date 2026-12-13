@@ -8955,6 +8955,13 @@ interface SequenceRenderOptions {
      * whatever the source says. Absent, the source's `collapsed` markers decide.
      */
     collapsedBlocks?: Set<number>;
+    /**
+     * Tag values the reader hid (#2962), keyed by tag group name, values by
+     * tag value, both case-insensitive — the share link's `htv`. Every message
+     * carrying a hidden value leaves the diagram; each run of them draws as
+     * one thin strip, and autonumber numbers do not change.
+     */
+    hiddenTagValues?: ReadonlyMap<string, ReadonlySet<string>>;
     exportWidth?: number;
     activeTagGroup?: string | null;
 }
