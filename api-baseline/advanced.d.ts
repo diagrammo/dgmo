@@ -8962,6 +8962,14 @@ interface SequenceRenderOptions {
      * one thin strip, and autonumber numbers do not change.
      */
     hiddenTagValues?: ReadonlyMap<string, ReadonlySet<string>>;
+    /**
+     * Called with the whole hidden set, in the `htv` shape (lower-case group
+     * name → lower-case values), when the reader hides or shows a tag value:
+     * an eye in the legend, `Show all`, or a strip (#2962). Given, and not an
+     * export, the legend draws its eyes, hint line and `Show all`, and a strip
+     * takes a click. The caller re-renders with the new `hiddenTagValues`.
+     */
+    onVisibilityToggle?: (hidden: Map<string, Set<string>>) => void;
     exportWidth?: number;
     activeTagGroup?: string | null;
 }
