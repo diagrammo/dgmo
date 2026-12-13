@@ -8970,6 +8970,18 @@ interface SequenceRenderOptions {
      * takes a click. The caller re-renders with the new `hiddenTagValues`.
      */
     onVisibilityToggle?: (hidden: Map<string, Set<string>>) => void;
+    /**
+     * Fit to width (#2969): when the diagram cannot fit the container at a
+     * readable text size, fold participant groups, cheapest first (the fewest
+     * messages hidden per column saved), on top of `collapsedGroups`, until it
+     * does or no group is left. Never sections, blocks or tags. Off unless
+     * given, and never in an export. `keepOpen` holds groups the reader opened:
+     * fit never folds them. The SVG's `data-fit-folded` lists the folded groups'
+     * lines, in the order they folded.
+     */
+    fitToWidth?: boolean | {
+        keepOpen?: ReadonlySet<number>;
+    };
     exportWidth?: number;
     activeTagGroup?: string | null;
 }
