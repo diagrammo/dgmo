@@ -491,7 +491,7 @@ export interface SequenceRenderOptions {
    * Tag values the reader hid (#2962), keyed by tag group name, values by
    * tag value, both case-insensitive — the share link's `htv`. Every message
    * carrying a hidden value leaves the diagram; each run of them draws as
-   * one thin strip, and autonumbers do not change.
+   * one thin strip, and autonumber numbers do not change.
    */
   hiddenTagValues?: ReadonlyMap<string, ReadonlySet<string>>;
   exportWidth?: number; // Explicit width for CLI/export rendering (bypasses getBoundingClientRect)
