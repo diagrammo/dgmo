@@ -76,6 +76,12 @@ import {
   HOVER_UNDERLINE_CLASS,
 } from '../utils/hover-control';
 import { resolveSequenceTags } from './tag-resolution';
+import {
+  canonicalHidden,
+  decorateLegendForHiding,
+  restoreHideFocus,
+  wireHiddenStrips,
+} from './legend-hide';
 import type { ResolvedTagMap } from './tag-resolution';
 import type { TagGroup, TagTreatment } from '../utils/tag-groups';
 import { resolveActiveTagGroup } from '../utils/tag-groups';
@@ -494,6 +500,14 @@ export interface SequenceRenderOptions {
    * one thin strip, and autonumber numbers do not change.
    */
   hiddenTagValues?: ReadonlyMap<string, ReadonlySet<string>>;
+  /**
+   * Called with the whole hidden set, in the `htv` shape (lower-case group
+   * name → lower-case values), when the reader hides or shows a tag value:
+   * an eye in the legend, `Show all`, or a strip (#2962). Given, and not an
+   * export, the legend draws its eyes, hint line and `Show all`, and a strip
+   * takes a click. The caller re-renders with the new `hiddenTagValues`.
+   */
+  onVisibilityToggle?: (hidden: Map<string, Set<string>>) => void;
   exportWidth?: number; // Explicit width for CLI/export rendering (bypasses getBoundingClientRect)
   activeTagGroup?: string | null; // Active tag group name for tag-driven recoloring; null = explicitly none
 }
@@ -1457,6 +1471,83 @@ interface HiddenRun {
   readonly msgIndices: readonly number[];
 }
 
+/** Whether a message carries a tag of its own, in any group. */
+function hasOwnTag(m: SequenceMessage): boolean {
+  return Object.values(m.metadata ?? {}).some((v) => !!v);
+}
+
+/**
+ * The call each reply the author wrote answers, by message index, replaying
+ * the activation stack (#2962). A reopened bar stands for the call it reopens.
+ */
+function writtenReplyCalls(steps: readonly RenderStep[]): Map<number, number> {
+  const answers = new Map<number, number>();
+  const stack: number[] = [];
+  steps.forEach((s, j) => {
+    if (s.type === 'call') {
+      if (s.async || s.from === s.to) return;
+      if (!s.resume) {
+        stack.push(s.messageIndex);
+        return;
+      }
+      // A reopened bar stands for the call it reopens: the last one between
+      // the same two participants before it.
+      let call = s.messageIndex;
+      for (let k = j - 1; k >= 0; k--) {
+        const p = steps[k]!;
+        if (
+          p.type === 'call' &&
+          !p.resume &&
+          p.from === s.from &&
+          p.to === s.to
+        ) {
+          call = p.messageIndex;
+          break;
+        }
+      }
+      stack.push(call);
+      return;
+    }
+    // A self-call's return was never pushed.
+    if (s.from === s.to) return;
+    const call = stack.pop();
+    if (s.written && call !== undefined) answers.set(s.messageIndex, call);
+  });
+  return answers;
+}
+
+/**
+ * The value of one tag group each message is drawn with (#2962): its own
+ * tag; for a reply the author wrote with no tag of its own, its call's; else
+ * the group's default (spec §1.3), so the legend tells the truth about the
+ * untagged messages hiding the default takes away. The same rule
+ * `messagesHiddenByTag` hides by.
+ */
+function drawnTagValues(
+  messages: readonly SequenceMessage[],
+  replyCalls: ReadonlyMap<number, number>,
+  groupKey: string,
+  fallback: string | undefined
+): (string | undefined)[] {
+  const out: (string | undefined)[] = [];
+  const valueOf = (i: number, depth: number): string | undefined => {
+    if (i in out) return out[i];
+    const m = messages[i]!;
+    const call = replyCalls.get(i);
+    // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- an empty tag value means no tag
+    const own = m.metadata?.[groupKey] || undefined;
+    const v =
+      own ??
+      (call !== undefined && !hasOwnTag(m) && depth < messages.length
+        ? valueOf(call, depth + 1)
+        : fallback);
+    out[i] = v;
+    return v;
+  };
+  messages.forEach((_, i) => valueOf(i, 0));
+  return out;
+}
+
 /**
  * The messages a reader hid by tag value (#2962). `hidden` is keyed by tag
  * group name (or alias), its values by tag value, both case-insensitive — the
@@ -1501,8 +1592,7 @@ function messagesHiddenByTag(
     });
   }
   if (rules.length === 0) return out;
-  const ownTag = (m: SequenceMessage): boolean =>
-    Object.values(m.metadata ?? {}).some((v) => !!v);
+  const ownTag = hasOwnTag;
   const hiddenByOwnTags = (m: SequenceMessage): HiddenValue[] => {
     const found: HiddenValue[] = [];
     for (const r of rules) {
@@ -1513,39 +1603,7 @@ function messagesHiddenByTag(
     }
     return found;
   };
-  // The call each written reply answers, replaying the activation stack.
-  const answers = new Map<number, number>();
-  const stack: number[] = [];
-  steps.forEach((s, j) => {
-    if (s.type === 'call') {
-      if (s.async || s.from === s.to) return;
-      if (!s.resume) {
-        stack.push(s.messageIndex);
-        return;
-      }
-      // A reopened bar stands for the call it reopens: the last one between
-      // the same two participants before it.
-      let call = s.messageIndex;
-      for (let k = j - 1; k >= 0; k--) {
-        const p = steps[k]!;
-        if (
-          p.type === 'call' &&
-          !p.resume &&
-          p.from === s.from &&
-          p.to === s.to
-        ) {
-          call = p.messageIndex;
-          break;
-        }
-      }
-      stack.push(call);
-      return;
-    }
-    // A self-call's return was never pushed.
-    if (s.from === s.to) return;
-    const call = stack.pop();
-    if (s.written && call !== undefined) answers.set(s.messageIndex, call);
-  });
+  const answers = writtenReplyCalls(steps);
   messages.forEach((m, i) => {
     const call = answers.get(i);
     if (call !== undefined && !ownTag(m)) return;
@@ -1964,6 +2022,8 @@ interface SequenceLayout {
   blockFrames: BlockFrame[];
   foldBands: FoldBand[];
   hiddenStrips: HiddenStrip[];
+  /** The call each written reply answers, by message index (#2962). */
+  replyCalls: Map<number, number>;
   sectionBands: SectionBand[];
   maxGroupDepth: number;
   svgWidth: number;
@@ -4828,6 +4888,7 @@ function layoutSequencePass(
     blockFrames,
     foldBands,
     hiddenStrips,
+    replyCalls: writtenReplyCalls(allRenderSteps),
     sectionBands,
     maxGroupDepth,
     svgWidth,
@@ -4907,6 +4968,7 @@ export function renderSequenceDiagram(
     blockFrames,
     foldBands,
     hiddenStrips,
+    replyCalls,
     sectionBands,
     svgWidth,
     totalHeight,
@@ -4931,7 +4993,14 @@ export function renderSequenceDiagram(
   const { title, options: parsedOptions } = parsed;
   const fillMode = fillModeFromOptions(parsedOptions);
 
+  // The reader's hidden set (#2962), and who to tell when it changes: only a
+  // render a caller can redraw, never an export.
+  const hiddenSet = canonicalHidden(parsed.tagGroups, options?.hiddenTagValues);
+  const onVisibilityToggle = options?.exportWidth
+    ? undefined
+    : options?.onVisibilityToggle;
   let tagMap: ResolvedTagMap | undefined;
+  let drawnValue: (string | undefined)[] = [];
   const tagValueToColor = new Map<string, string>();
   // Only the active group's treatments draw (#2964): one rule for colour and
   // treatment — the open legend group decides how messages look.
@@ -4942,6 +5011,12 @@ export function renderSequenceDiagram(
       (g) => g.name.toLowerCase() === activeTagGroup.toLowerCase()
     );
     if (tg) {
+      drawnValue = drawnTagValues(
+        messages,
+        replyCalls,
+        tagAttrKey(tg.name),
+        tg.defaultValue
+      );
       for (const entry of tg.entries) {
         tagValueToColor.set(entry.value.toLowerCase(), entry.color);
         if (entry.treatments)
@@ -5673,9 +5748,12 @@ export function renderSequenceDiagram(
       .attr('class', 'hidden-strip')
       .attr('data-hidden-strip', String(strip.lineNumber))
       .attr('data-hidden-values', strip.values.join('|'));
+    // What it holds, for the hover chip (legend-hide.ts) — never an SVG
+    // <title>, which is a native tooltip.
     const hover = `${strip.holds.join(' · ')} — ${strip.valueNames.join(', ')}`;
-    stripG.attr('aria-label', `${strip.label}: ${hover}`);
-    stripG.append('title').text(hover);
+    stripG
+      .attr('data-hidden-holds', hover)
+      .attr('aria-label', `${strip.label}: ${hover}`);
     stripG
       .append('rect')
       .attr('x', strip.x1)
@@ -6148,7 +6226,9 @@ export function renderSequenceDiagram(
     // In-bounds: step.messageIndex is built from a valid messages[] index by
     // buildRenderSequence/computeActivations (no synthetic step indices exist).
     const msg = messages[step.messageIndex]!;
-    const msgTagValue = msg ? tagMap?.messages.get(msg.lineNumber) : undefined;
+    // An untagged message wears its group's default (#2962), a reply with no
+    // tag of its own its call's — what hiding the default takes away.
+    const msgTagValue = msg ? drawnValue[step.messageIndex] : undefined;
     const msgTagColor = getTagColor(msgTagValue);
     const treat = getTreatments(msgTagValue);
 
@@ -6631,7 +6711,7 @@ export function renderSequenceDiagram(
           ? `translate(${header.legendX}, ${header.legendY})`
           : `translate(0,${legendY})`
       );
-    renderIntegratedLegend(legendG, {
+    const legendHandle = renderIntegratedLegend(legendG, {
       frame: parsed.frame,
       ...legendConfig,
       // Inline → left-origin so the wrapper's right-flush translate lands the
@@ -6648,10 +6728,34 @@ export function renderSequenceDiagram(
       controlsExpanded: false,
       callbacks: legendCallbacks,
     });
+    // Hidden values (#2962): every render draws them hollow and muted; a
+    // caller that acts on a click also gets the eyes and `Show all`.
+    const counts = new Map<string, number>();
+    for (const v of drawnValue) {
+      if (v)
+        counts.set(v.toLowerCase(), (counts.get(v.toLowerCase()) ?? 0) + 1);
+    }
+    decorateLegendForHiding({
+      svg,
+      legendG,
+      layout: legendHandle.getLayout(),
+      groups: parsed.tagGroups,
+      activeGroup: activeTagGroup ?? null,
+      hidden: hiddenSet,
+      counts,
+      hiddenMessages: hiddenStrips.reduce((n, s) => n + s.holds.length, 0),
+      palette,
+      ...(onVisibilityToggle !== undefined && { onToggle: onVisibilityToggle }),
+    });
+  }
+  if (!options?.exportWidth) {
+    wireHiddenStrips(svg, hiddenSet, palette, onVisibilityToggle);
   }
 
   // Chart frame (#1827): subtitle under the title, footer under the chart.
   growChartFrame(svg.node(), parsed.frame, palette, { size: 'grow' });
+  // Last: the frame re-parents the legend, which drops focus (#2962).
+  if (onVisibilityToggle) restoreHideFocus(svg.node()!);
 }
 
 /**

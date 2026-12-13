@@ -79,7 +79,7 @@ const ORDER = [
   '',
   'tag Concern',
   '  Public green',
-  '  Internal grey',
+  '  Internal gray',
   '  PII red',
   '',
   'A -order-> B concern: Public',
@@ -139,7 +139,9 @@ describe('#2962 strips', () => {
     expect(num(row, 'x') + num(row, 'width')).toBeGreaterThan(dX);
     expect(svg.querySelector('[text-decoration*="line-through"]')).toBeNull();
     // Hover text names what it holds and the value; undo key on the group.
-    expect(strip!.querySelector('title')?.textContent).toBe('4 charge — PII');
+    expect(strip!.getAttribute('data-hidden-holds')).toBe('4 charge — PII');
+    // Never an SVG <title>: that is a native tooltip.
+    expect(strip!.querySelector('title')).toBeNull();
     expect(strip!.getAttribute('data-hidden-values')).toBe('concern:pii');
   });
 
@@ -212,7 +214,7 @@ describe('#2962 calls, replies and activation bars', () => {
     // `check` is hidden; C's bar starts at the bottom edge of the strip that
     // holds it and runs to the visible reply.
     const strip = strips(svg).find((s) =>
-      s.querySelector('title')?.textContent?.includes('check')
+      s.getAttribute('data-hidden-holds')?.includes('check')
     )!;
     const row = strip.querySelector('.hidden-strip-row')!;
     const [c] = bar(svg, 'C');
@@ -268,7 +270,7 @@ describe('#2962 default value and two groups', () => {
       '',
       'tag Concern',
       '  Public green',
-      '  Internal grey',
+      '  Internal gray',
       'tag Speed',
       '  Fast blue',
       '  Slow orange',

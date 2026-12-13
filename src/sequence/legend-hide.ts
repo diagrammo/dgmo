@@ -1,0 +1,581 @@
+// ============================================================
+// Sequence — hiding messages by tag value from the legend (#2962)
+// ============================================================
+//
+// The renderer hides what `hiddenTagValues` names (slice 1). This module draws
+// what a reader uses to change that set, and what shows that it is changed:
+//
+// - a hidden value's entry: a hollow swatch and a muted label, in every render
+//   (an export draws what the reader sees);
+// - and, only when the caller can act on a click (`onVisibilityToggle`, never
+//   an export), the controls: an eye on the hovered or focused value, the hint
+//   line under the legend, the closed eye a hidden value keeps at rest,
+//   `Show all · N hidden`, and the strips' hover list and click.
+//
+// Every control carries `data-export-ignore`. None is drawn at rest except the
+// closed eyes and `Show all`, which are state.
+
+import type { PaletteColors } from '../palettes';
+import { FONT_FAMILY } from '../fonts';
+import type { TagGroup } from '../utils/tag-groups';
+import { tagAttrKey } from '../utils/tag-groups';
+import type { D3Sel, LegendLayout } from '../utils/legend-types';
+import {
+  EYE_CLOSED_PATH,
+  EYE_OPEN_PATH,
+  LEGEND_ENTRY_FONT_SIZE,
+  LEGEND_HEIGHT,
+  measureLegendText,
+} from '../utils/legend-constants';
+
+/** The hidden set as the share link's `htv` carries it: lower-case group
+ *  name → lower-case values. */
+export type HiddenSet = Map<string, Set<string>>;
+
+/** The eye glyph's drawn size; the path is authored in a 14 px box. */
+const EYE_SIZE = 10;
+const EYE_SCALE = EYE_SIZE / 14;
+/** Gap from the end of a value's label to its eye. */
+const EYE_GAP = 3;
+/** The eye's hit square for a pointer, and for a finger (the mockup's 28). */
+const EYE_HIT_MOUSE = 18;
+const EYE_HIT_TOUCH = 28;
+/** A hollow swatch: the dot's radius and ring. */
+const HOLLOW_R = 3.4;
+const HOLLOW_STROKE = 1.4;
+/** A hidden value's label. */
+const HIDDEN_LABEL_OPACITY = 0.55;
+const HINT_FONT_SIZE = 10;
+const CHIP_PAD_X = 6;
+const CHIP_H = 16;
+
+/**
+ * The reader's hidden set keyed by each group's own name, whatever name or
+ * alias the caller used (#2962). Only string values are read, as the renderer
+ * reads them, so a hand-edited link never throws.
+ */
+export function canonicalHidden(
+  groups: readonly TagGroup[],
+  hidden: ReadonlyMap<string, ReadonlySet<string>> | undefined
+): HiddenSet {
+  const out: HiddenSet = new Map();
+  if (!hidden) return out;
+  for (const group of groups) {
+    const names = [group.name, group.alias]
+      .filter((n): n is string => !!n)
+      .map((n) => n.trim().toLowerCase());
+    const values = new Set<string>();
+    for (const [k, vs] of hidden) {
+      if (typeof k !== 'string' || !names.includes(k.trim().toLowerCase()))
+        continue;
+      for (const v of vs as Iterable<unknown>)
+        if (typeof v === 'string') values.add(v.trim().toLowerCase());
+    }
+    if (values.size > 0) out.set(group.name.trim().toLowerCase(), values);
+  }
+  return out;
+}
+
+function copyHidden(hidden: HiddenSet): HiddenSet {
+  return new Map([...hidden].map(([k, vs]) => [k, new Set(vs)]));
+}
+
+/** `hidden` with one value hidden, or shown again if it was hidden. */
+export function toggleHidden(
+  hidden: HiddenSet,
+  group: string,
+  value: string
+): HiddenSet {
+  const next = copyHidden(hidden);
+  const g = group.trim().toLowerCase();
+  const v = value.trim().toLowerCase();
+  const values = next.get(g) ?? new Set<string>();
+  if (values.has(v)) values.delete(v);
+  else values.add(v);
+  if (values.size > 0) next.set(g, values);
+  else next.delete(g);
+  return next;
+}
+
+/** `hidden` without the `group:value` keys a strip holds. */
+export function showHiddenKeys(
+  hidden: HiddenSet,
+  keys: readonly string[]
+): HiddenSet {
+  const next = copyHidden(hidden);
+  for (const key of keys) {
+    const at = key.indexOf(':');
+    if (at < 0) continue;
+    const g = key.slice(0, at);
+    const values = next.get(g);
+    if (!values) continue;
+    values.delete(key.slice(at + 1));
+    if (values.size === 0) next.delete(g);
+  }
+  return next;
+}
+
+/** The hint line's copy for one value (#2962). The pin a plain click will
+ *  give (L2) is not built yet, so the hint does not promise it. */
+export function hideHint(
+  value: string,
+  count: number,
+  isHidden: boolean
+): string {
+  const n = `${count} message${count === 1 ? '' : 's'}`;
+  return isHidden
+    ? `${value} \u00b7 ${n} hidden. Click the eye to show them.`
+    : `${value} \u00b7 ${n}. Click the eye to hide them.`;
+}
+
+// ── Focus across a redraw ────────────────────────────────────
+
+/**
+ * The control a key press acted on, waiting for the redraw that follows: the
+ * caller re-renders on `onVisibilityToggle`, which removes the focused element
+ * and drops focus to the page. The next legend drawn in the same host hands
+ * focus back, as `legend-d3.ts` does for a group pill.
+ */
+let pendingFocus: { host: Element; id: string } | null = null;
+
+/** The element that outlives a redraw: the parent of the outermost `<svg>`. */
+function hostOf(el: Element): Element | null {
+  let svg = el.closest('svg');
+  let outer = svg?.parentElement?.closest('svg');
+  while (outer) {
+    svg = outer;
+    outer = svg.parentElement?.closest('svg');
+  }
+  return svg?.parentElement ?? null;
+}
+
+/**
+ * Hands focus back to the control a key press acted on, once the redraw that
+ * followed has drawn it again. Called LAST in a render: the chart frame
+ * re-parents the legend, which would drop focus again.
+ */
+export function restoreHideFocus(svgEl: Element): void {
+  const pending = pendingFocus;
+  if (!pending?.host.contains(svgEl)) return;
+  const doc = svgEl.ownerDocument;
+  const active = doc.activeElement;
+  // Focus is lost when it is on the page, or on the element the redraw took.
+  if (active && active !== doc.body && active.isConnected) return;
+  for (const el of svgEl.querySelectorAll<SVGElement>('[data-hide-focus]')) {
+    if (el.getAttribute('data-hide-focus') === pending.id) {
+      pendingFocus = null;
+      el.focus();
+      return;
+    }
+  }
+}
+
+/** A control: focusable, named, pressed or not, Enter and Space as a click. */
+function asButton(
+  el: D3Sel,
+  label: string,
+  focusId: string,
+  act: () => void,
+  pressed?: boolean
+): void {
+  el.attr('role', 'button')
+    .attr('tabindex', '0')
+    .attr('aria-label', label)
+    .attr('data-hide-focus', focusId)
+    .style('cursor', 'pointer')
+    .on('click', (event: Event) => {
+      event.stopPropagation();
+      act();
+    })
+    .on('keydown.hide', (event: KeyboardEvent) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      event.stopPropagation();
+      const node = event.currentTarget as Element;
+      const host = hostOf(node);
+      pendingFocus = host ? { host, id: focusId } : null;
+      act();
+    });
+  if (pressed !== undefined)
+    el.attr('aria-pressed', pressed ? 'true' : 'false');
+}
+
+/** A muted line of text on a chip of the ground, readable over anything. */
+function drawChip(
+  parent: D3Sel,
+  cls: string,
+  palette: PaletteColors
+): { g: D3Sel; set: (text: string, x: number, y: number) => void } {
+  const g = parent
+    .append('g')
+    .attr('class', cls)
+    .attr('data-export-ignore', 'true')
+    .attr('pointer-events', 'none')
+    .style('display', 'none');
+  const rect = g
+    .append('rect')
+    .attr('height', CHIP_H)
+    .attr('rx', 3)
+    .attr('fill', palette.bg)
+    .attr('stroke', palette.border)
+    .attr('stroke-width', 0.5);
+  const text = g
+    .append('text')
+    .attr('font-size', HINT_FONT_SIZE)
+    .attr('font-family', FONT_FAMILY)
+    .attr('fill', palette.textMuted)
+    .attr('dominant-baseline', 'central');
+  return {
+    g,
+    set(content, x, y) {
+      const w = measureLegendText(content, HINT_FONT_SIZE) + CHIP_PAD_X * 2;
+      rect
+        .attr('x', x)
+        .attr('y', y - CHIP_H / 2)
+        .attr('width', w);
+      text
+        .attr('x', x + CHIP_PAD_X)
+        .attr('y', y)
+        .text(content);
+      g.style('display', null);
+    },
+  };
+}
+
+// ── The legend ───────────────────────────────────────────────
+
+export interface LegendHideOptions {
+  /** The SVG's root, for the strips and a tap elsewhere. */
+  svg: D3Sel;
+  /** The `<g>` the legend was drawn into. */
+  legendG: D3Sel;
+  layout: LegendLayout;
+  groups: readonly TagGroup[];
+  activeGroup: string | null;
+  hidden: HiddenSet;
+  /** Messages each value of the active group is drawn with, by lower-case
+   *  value, hidden ones included. */
+  counts: ReadonlyMap<string, number>;
+  /** Messages hidden by tag value. */
+  hiddenMessages: number;
+  palette: PaletteColors;
+  /** The caller acts on a click: draw and wire the controls. */
+  onToggle?: (next: HiddenSet) => void;
+}
+
+/**
+ * Draws a hidden value's entry as hidden, and, when `onToggle` is given, the
+ * legend's eyes, hint line and `Show all` (#2962).
+ */
+export function decorateLegendForHiding(opts: LegendHideOptions): void {
+  const { svg, legendG, layout, groups, activeGroup, hidden, palette } = opts;
+  const group = activeGroup
+    ? groups.find((g) => g.name.toLowerCase() === activeGroup.toLowerCase())
+    : undefined;
+  const hiddenHere = group
+    ? (hidden.get(group.name.trim().toLowerCase()) ?? new Set<string>())
+    : new Set<string>();
+  const capsule = group
+    ? legendG.select<SVGGElement>(
+        `[data-legend-group="${tagAttrKey(group.name)}"]`
+      )
+    : null;
+  const entries: { el: SVGGElement; value: string }[] = [];
+  capsule
+    ?.selectAll<SVGGElement, unknown>('[data-legend-entry]')
+    .each(function () {
+      entries.push({
+        el: this,
+        value: this.getAttribute('data-series-name') ?? '',
+      });
+    });
+
+  // A hidden value's entry, in every render: hollow swatch, muted label.
+  for (const { el, value } of entries) {
+    if (!hiddenHere.has(value.toLowerCase())) continue;
+    el.setAttribute('data-legend-hidden', 'true');
+    const dot = el.querySelector('circle');
+    if (dot) {
+      const color = dot.getAttribute('fill') ?? palette.textMuted;
+      dot.setAttribute('r', String(HOLLOW_R));
+      dot.setAttribute('fill', palette.bg);
+      dot.setAttribute('stroke', color);
+      dot.setAttribute('stroke-width', String(HOLLOW_STROKE));
+    }
+    el.querySelector('text')?.setAttribute(
+      'opacity',
+      String(HIDDEN_LABEL_OPACITY)
+    );
+  }
+
+  const onToggle = opts.onToggle;
+  if (!onToggle) return;
+
+  // Above everything in the legend, so a neighbour's dot never paints over
+  // an eye that reaches into the gap after its label. In the legend's own
+  // root, whose frame the layout's coordinates are in.
+  const root = legendG.select<SVGGElement>('.dgmo-legend');
+  const overlay = (root.empty() ? legendG : root)
+    .append('g')
+    .attr('class', 'sequence-legend-hide')
+    .attr('data-export-ignore', 'true');
+  const hint = drawChip(overlay, 'sequence-legend-hint', palette);
+  const hintY = layout.height + CHIP_H / 2 + 4;
+
+  if (group && capsule && !capsule.empty()) {
+    const offset = translateOf(capsule.node()!);
+    const eyes: {
+      entry: SVGGElement;
+      eye: SVGGElement;
+      hide: () => void;
+    }[] = [];
+    let touchArmed: SVGGElement | null = null;
+
+    entries.forEach(({ el, value }, i) => {
+      const isHidden = hiddenHere.has(value.toLowerCase());
+      const text = el.querySelector('text');
+      const label = text?.textContent ?? value;
+      const textX = Number(text?.getAttribute('x') ?? 0);
+      const eyeX =
+        offset.x +
+        textX +
+        measureLegendText(label, LEGEND_ENTRY_FONT_SIZE) +
+        EYE_GAP;
+      const eyeCy = offset.y + LEGEND_HEIGHT / 2;
+      const count = opts.counts.get(value.toLowerCase()) ?? 0;
+      const hintText = hideHint(value, count, isHidden);
+
+      const eye = overlay
+        .append('g')
+        .attr('class', `sequence-legend-eye${isHidden ? ' is-hidden' : ''}`)
+        .attr('data-legend-eye', value.toLowerCase())
+        .attr('data-export-ignore', 'true');
+      // A hidden value keeps its closed eye at rest: that is state.
+      if (!isHidden) eye.style('display', 'none');
+      const hit = eye
+        .append('rect')
+        .attr('class', 'sequence-legend-eye-hit')
+        .attr('fill', 'transparent')
+        .attr('pointer-events', 'all');
+      const sizeHit = (side: number): void => {
+        hit
+          .attr('x', eyeX + EYE_SIZE / 2 - side / 2)
+          .attr('y', eyeCy - side / 2)
+          .attr('width', side)
+          .attr('height', side)
+          .attr('rx', 4);
+      };
+      sizeHit(EYE_HIT_MOUSE);
+      // The ground under the glyph, so the next value's dot does not show
+      // through an eye that reaches it.
+      eye
+        .append('rect')
+        .attr('x', eyeX - 1)
+        .attr('y', eyeCy - EYE_SIZE / 2 - 1)
+        .attr('width', EYE_SIZE + 2)
+        .attr('height', EYE_SIZE + 2)
+        .attr('rx', 2)
+        .attr('fill', palette.bg)
+        .attr('pointer-events', 'none');
+      eye
+        .append('path')
+        .attr('d', isHidden ? EYE_CLOSED_PATH : EYE_OPEN_PATH)
+        .attr(
+          'transform',
+          `translate(${eyeX}, ${eyeCy - EYE_SIZE / 2}) scale(${EYE_SCALE})`
+        )
+        .attr('fill', 'none')
+        .attr('stroke', isHidden ? palette.textMuted : palette.text)
+        .attr('stroke-width', 1.4)
+        .attr('stroke-linecap', 'round')
+        .attr('stroke-linejoin', 'round')
+        .attr('pointer-events', 'none');
+      asButton(
+        eye,
+        `${isHidden ? 'Show' : 'Hide'} ${value}`,
+        `eye:${group.name.toLowerCase()}:${value.toLowerCase()}`,
+        () => onToggle(toggleHidden(hidden, group.name, value)),
+        isHidden
+      );
+      const eyeNode = eye.node() as SVGGElement;
+
+      const show = (): void => {
+        eye.style('display', null);
+        hint.set(hintText, offset.x, hintY);
+      };
+      const hide = (): void => {
+        if (!isHidden) eye.style('display', 'none');
+        sizeHit(EYE_HIT_MOUSE);
+        hint.g.style('display', 'none');
+      };
+      eyes.push({ entry: el, eye: eyeNode, hide });
+      // By nodeType, not `instanceof Node`: the page may be another realm.
+      const within = (target: EventTarget | null): boolean => {
+        const node = target as Node | null;
+        return (
+          typeof node?.nodeType === 'number' &&
+          (el.contains(node) || eyeNode.contains(node))
+        );
+      };
+
+      // The value: Tab reaches it, focus shows its eye and the hint.
+      capsule
+        .select<SVGGElement>(() => el)
+        .attr('tabindex', '0')
+        .attr('aria-label', hintText)
+        .attr('data-hide-focus', `entry:${value.toLowerCase()}`)
+        .on('mouseenter.hide', show)
+        .on('mouseleave.hide', (event: MouseEvent) => {
+          if (!within(event.relatedTarget) && touchArmed !== el) hide();
+        })
+        .on('focus.hide', show)
+        .on('blur.hide', (event: FocusEvent) => {
+          if (!within(event.relatedTarget)) hide();
+        })
+        .on('pointerdown.hide', (event: PointerEvent) => {
+          if (event.pointerType !== 'touch') return;
+          // First tap: the eye, with a finger-sized target, and the hint.
+          touchArmed = el;
+          sizeHit(EYE_HIT_TOUCH);
+          show();
+        })
+        .on('keydown.hide', (event: KeyboardEvent) => {
+          // Tab goes from a value to its eye, then to the next value.
+          if (event.key !== 'Tab' || event.shiftKey) return;
+          event.preventDefault();
+          show();
+          eyeNode.focus();
+        });
+      eye
+        .on('mouseleave.hide', (event: MouseEvent) => {
+          if (!within(event.relatedTarget) && touchArmed !== el) hide();
+        })
+        .on('focus.hide', show)
+        .on('blur.hide', (event: FocusEvent) => {
+          if (!within(event.relatedTarget)) hide();
+        })
+        .on('keydown.tab', (event: KeyboardEvent) => {
+          if (event.key !== 'Tab') return;
+          if (event.shiftKey) {
+            event.preventDefault();
+            el.focus();
+            return;
+          }
+          const next = entries[i + 1];
+          if (!next) return;
+          event.preventDefault();
+          next.el.focus();
+        });
+    });
+
+    // A tap anywhere else takes the eye away again.
+    svg.on('pointerdown.hide', (event: PointerEvent) => {
+      if (event.pointerType !== 'touch' || !touchArmed) return;
+      const armed = eyes.find((e) => e.entry === touchArmed);
+      const target = event.target as Node | null;
+      if (
+        armed &&
+        target &&
+        (armed.entry.contains(target) || armed.eye.contains(target))
+      )
+        return;
+      touchArmed = null;
+      for (const e of eyes) e.hide();
+    });
+  }
+
+  // `Show all · N hidden`, at the end of the legend, while anything is hidden.
+  if (hidden.size > 0) {
+    const items = layout.rows.flatMap((r) => r.items);
+    const last = layout.rows[layout.rows.length - 1];
+    const right = Math.max(0, ...items.map((it) => it.x + it.width));
+    const cy = (last?.y ?? 0) + LEGEND_HEIGHT / 2;
+    const link = overlay
+      .append('g')
+      .attr('class', 'sequence-legend-show-all')
+      .attr('data-export-ignore', 'true');
+    const linkText = 'Show all';
+    const countText = ` \u00b7 ${opts.hiddenMessages} hidden`;
+    const linkW = measureLegendText(linkText, LEGEND_ENTRY_FONT_SIZE);
+    const countW = measureLegendText(countText, LEGEND_ENTRY_FONT_SIZE);
+    const x = right + 10;
+    link
+      .append('rect')
+      .attr('x', x - 4)
+      .attr('y', cy - LEGEND_HEIGHT / 2 + 4)
+      .attr('width', linkW + countW + 8)
+      .attr('height', LEGEND_HEIGHT - 8)
+      .attr('fill', 'transparent');
+    const t = link
+      .append('text')
+      .attr('x', x)
+      .attr('y', cy)
+      .attr('dominant-baseline', 'central')
+      .attr('font-size', LEGEND_ENTRY_FONT_SIZE)
+      .attr('font-family', FONT_FAMILY)
+      .attr('pointer-events', 'none');
+    t.append('tspan')
+      .attr('class', 'sequence-legend-show-all-link')
+      .attr('fill', palette.primary)
+      .text(linkText);
+    t.append('tspan').attr('fill', palette.textMuted).text(countText);
+    asButton(link, `Show all, ${opts.hiddenMessages} hidden`, 'show-all', () =>
+      onToggle(new Map())
+    );
+  }
+}
+
+// ── The strips ───────────────────────────────────────────────
+
+/**
+ * The strips' hover list and, when `onToggle` is given, their click (#2962).
+ * A strip lists what it holds on a chip above it while hovered or focused;
+ * a click or Enter shows its values again. Preview only.
+ */
+export function wireHiddenStrips(
+  svg: D3Sel,
+  hidden: HiddenSet,
+  palette: PaletteColors,
+  onToggle?: (next: HiddenSet) => void
+): void {
+  const strips = svg.selectAll<SVGGElement, unknown>('.hidden-strip');
+  if (strips.empty()) return;
+  const tip = drawChip(svg, 'hidden-strip-tip', palette);
+  for (const strip of strips.nodes()) {
+    const holds = strip.getAttribute('data-hidden-holds') ?? '';
+    const row = strip.querySelector('.hidden-strip-row');
+    const x = Number(row?.getAttribute('x') ?? 0);
+    const y = Number(row?.getAttribute('y') ?? 0);
+    const show = (): void => tip.set(holds, x, y - CHIP_H);
+    const hide = (): void => {
+      tip.g.style('display', 'none');
+    };
+    const sel = svg.select<SVGGElement>(() => strip);
+    sel
+      .on('mouseenter.hide', show)
+      .on('mouseleave.hide', hide)
+      .on('focus.hide', show)
+      .on('blur.hide', hide);
+    if (!onToggle) continue;
+    const keys = (strip.getAttribute('data-hidden-values') ?? '')
+      .split('|')
+      .filter(Boolean);
+    asButton(
+      sel,
+      `Show again: ${holds}`,
+      `strip:${strip.getAttribute('data-hidden-strip') ?? ''}`,
+      () => onToggle(showHiddenKeys(hidden, keys))
+    );
+  }
+  // The tip is drawn last, over everything.
+  tip.g.raise();
+}
+
+// ── Helpers ──────────────────────────────────────────────────
+
+function translateOf(el: Element): { x: number; y: number } {
+  const m = /translate\(\s*([-\d.e]+)[ ,]+([-\d.e]+)\s*\)/.exec(
+    el.getAttribute('transform') ?? ''
+  );
+  return m ? { x: Number(m[1]), y: Number(m[2]) } : { x: 0, y: 0 };
+}
