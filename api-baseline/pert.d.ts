@@ -103,8 +103,21 @@ interface TagEntry {
      * so a GUI editor can round-trip an explicit color through a reparse.
      */
     readonly authoredColor?: string;
+    /**
+     * Drawing treatments the author gave the value (`Removed struck faded red`),
+     * in source order, without repeats. Absent when none. Only a chart that
+     * accepts treatments parses them (see {@link peelTagTreatments}); sequence
+     * is the first (#2964).
+     */
+    readonly treatments?: readonly TagTreatment[];
     readonly lineNumber: number;
 }
+/**
+ * A drawing treatment on a tag value (spec §1.5, #2964). Each owns one visual
+ * channel, so it never competes with the colour or another treatment: `bold`
+ * weight, `faded` opacity, `struck` text decoration, `dashed` line pattern.
+ */
+type TagTreatment = 'bold' | 'faded' | 'struck' | 'dashed';
 /**
  * A tag group block: heading + entries.
  *
