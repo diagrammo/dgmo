@@ -1,0 +1,3 @@
+### Added
+
+- Sequence: `SequenceRenderOptions.fitToWidth` (diagrammo/diagrammo#2969). When a sequence cannot fit its container at a readable text size, participant groups fold, cheapest first — the group that hides the fewest messages per column it saves; equal cost folds the bigger saving first, then the group written first — until it fits or no group is left. Sections, blocks and tags never fold to fit, a group of one never folds, and an export never fits. `{ keepOpen }` names groups the reader opened, which fit never folds. The SVG's `data-fit-folded` lists the folded groups' lines in fold order.

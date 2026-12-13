@@ -51,6 +51,7 @@ import {
   isCollapsibleGroup,
 } from './collapse';
 import type { CollapsedView } from './collapse';
+import { planSequenceFit } from './fit-width';
 import {
   wrapDescriptionLines,
   type WrappedDescLine,
@@ -508,6 +509,16 @@ export interface SequenceRenderOptions {
    * takes a click. The caller re-renders with the new `hiddenTagValues`.
    */
   onVisibilityToggle?: (hidden: Map<string, Set<string>>) => void;
+  /**
+   * Fit to width (#2969): when the diagram cannot fit the container at a
+   * readable text size, fold participant groups, cheapest first (the fewest
+   * messages hidden per column saved), on top of `collapsedGroups`, until it
+   * does or no group is left. Never sections, blocks or tags. Off unless
+   * given, and never in an export. `keepOpen` holds groups the reader opened:
+   * fit never folds them. The SVG's `data-fit-folded` lists the folded groups'
+   * lines, in the order they folded.
+   */
+  fitToWidth?: boolean | { keepOpen?: ReadonlySet<number> };
   exportWidth?: number; // Explicit width for CLI/export rendering (bypasses getBoundingClientRect)
   activeTagGroup?: string | null; // Active tag group name for tag-driven recoloring; null = explicitly none
 }
@@ -1979,6 +1990,8 @@ interface SequenceLayout {
   elements: readonly SequenceElement[];
   groups: readonly SequenceGroup[];
   effectiveCollapsedGroups: Set<number>;
+  /** Groups fit to width folded (#2969), in the order it folded them. */
+  fitFolded: number[];
   activeTagGroup: string | undefined;
   /** The steps drawn, in order; every per-step array below shares its index. */
   renderSteps: RenderStep[];
@@ -2061,6 +2074,51 @@ interface SequenceLayout {
  * Returns `null` when there is no participant to lay out.
  */
 export function layoutSequence(
+  parsed: ParsedSequenceDgmo,
+  containerWidth: number,
+  options?: SequenceRenderOptions
+): SequenceLayout | null {
+  const fit = options?.fitToWidth;
+  if (!fit || options?.exportWidth || !(containerWidth > 0))
+    return layoutScaled(parsed, containerWidth, options);
+  // Fit to width (#2969): fold groups, cheapest first, until the diagram
+  // fits the container above the text floor. Nothing left to fold → the last
+  // layout, which shrinks to the floor and goes fluid as ever.
+  const start =
+    options.collapsedGroups ??
+    new Set(parsed.groups.filter((g) => g.collapsed).map((g) => g.lineNumber));
+  const keepOpen = typeof fit === 'object' ? fit.keepOpen : undefined;
+  const layouts = new Map<string, SequenceLayout | null>();
+  const layoutFor = (collapsedGroups: ReadonlySet<number>) => {
+    const key = [...collapsedGroups].sort((a, b) => a - b).join(',');
+    if (!layouts.has(key))
+      layouts.set(
+        key,
+        layoutScaled(parsed, containerWidth, {
+          ...options,
+          collapsedGroups: new Set(collapsedGroups),
+        })
+      );
+    return layouts.get(key)!;
+  };
+  const plan = planSequenceFit(
+    parsed,
+    (collapsedGroups) => {
+      const layout = layoutFor(collapsedGroups);
+      return (
+        !layout ||
+        (!layout.ctx.isBelowFloor && layout.svgWidth <= containerWidth)
+      );
+    },
+    start,
+    keepOpen
+  );
+  const layout = layoutFor(plan.collapsedGroups);
+  return layout && { ...layout, fitFolded: plan.folded };
+}
+
+/** {@link layoutSequence} with no fit: shrink the text to the container. */
+function layoutScaled(
   parsed: ParsedSequenceDgmo,
   containerWidth: number,
   options?: SequenceRenderOptions
@@ -4862,6 +4920,7 @@ function layoutSequencePass(
     elements,
     groups,
     effectiveCollapsedGroups,
+    fitFolded: [],
     activeTagGroup,
     renderSteps,
     stepLabels,
@@ -5052,6 +5111,11 @@ export function renderSequenceDiagram(
   // intrinsic size when opened on its own or rasterised.
   if (ctx.isBelowFloor) {
     svg.attr('width', '100%');
+  }
+  // What fit to width folded (#2969), for the host: its count is the chip's
+  // "N folded to fit", and a group the reader opens is one of these lines.
+  if (layout.fitFolded.length > 0) {
+    svg.attr('data-fit-folded', layout.fitFolded.join(','));
   }
 
   // `highlight` story view (#2041): what is not lit is painted with the grey
