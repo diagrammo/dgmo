@@ -165,6 +165,16 @@ interface DgmoBlockOptions {
      * collapse bar stays. Forwarded to `render()`.
      */
     interactiveFolds?: boolean;
+    /**
+     * Prose deep links (#2968), such as a fence's `id=checkout`: a sequence
+     * diagram with `autonumber` gets one HTML anchor per drawn message,
+     * `<anchorId>-<n>` from the number `autonumber` draws, so a page link
+     * `#checkout-9` scrolls to message 9 with no script. The anchors sit outside
+     * the SVG, so an exported picture is unchanged. Ignored for other charts and
+     * for a diagram without `autonumber`; an id that is not a letter followed by
+     * letters, digits, `-` or `_` warns and is ignored.
+     */
+    anchorId?: string;
     /** Receives palette-fallback warnings. Default: console.warn. */
     onWarn?: (message: string) => void;
 }
