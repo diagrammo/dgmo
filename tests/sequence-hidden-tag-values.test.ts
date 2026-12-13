@@ -398,4 +398,23 @@ describe('#2962 share state', () => {
     );
     expect(messageLabels).toEqual(['1. order', '4. charge', '5. done']);
   });
+
+  it('a malformed htv from a hand-edited link hides nothing it cannot read and never throws', async () => {
+    for (const htv of [
+      { concern: 5 },
+      { concern: null },
+      { concern: 'internal' },
+      { concern: ['internal', 3] },
+    ]) {
+      const { svg } = await render(ORDER, {
+        theme: 'light',
+        palette: 'nord',
+        viewState: { htv } as never,
+      });
+      const out = new win.DOMParser().parseFromString(svg, 'image/svg+xml');
+      const strips = out.querySelectorAll('.hidden-strip').length;
+      // Only the string in the mixed list is read.
+      expect(strips).toBe(Array.isArray(htv.concern) ? 1 : 0);
+    }
+  });
 });

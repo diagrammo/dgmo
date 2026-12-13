@@ -1487,7 +1487,8 @@ function messagesHiddenByTag(
     const values = new Set<string>();
     for (const [k, vs] of hidden) {
       if (!names.includes(k.trim().toLowerCase())) continue;
-      for (const v of vs) values.add(v.trim().toLowerCase());
+      for (const v of vs)
+        if (typeof v === 'string') values.add(v.trim().toLowerCase());
     }
     if (values.size === 0) continue;
     rules.push({
