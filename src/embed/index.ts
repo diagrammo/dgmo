@@ -36,6 +36,7 @@ import {
 } from '../utils/svg-embed';
 import { renderErrorCard, docsLink } from '../error-card';
 import { escapeHtml, escapeAttr } from './escape';
+import { isValidAnchorId, messageAnchorLayer } from './message-anchors';
 
 export { BLOCK_CSS } from './css';
 
@@ -169,6 +170,16 @@ export interface DgmoBlockOptions {
    * collapse bar stays. Forwarded to `render()`.
    */
   interactiveFolds?: boolean;
+  /**
+   * Prose deep links (#2968), such as a fence's `id=checkout`: a sequence
+   * diagram with `autonumber` gets one HTML anchor per drawn message,
+   * `<anchorId>-<n>` from the number `autonumber` draws, so a page link
+   * `#checkout-9` scrolls to message 9 with no script. The anchors sit outside
+   * the SVG, so an exported picture is unchanged. Ignored for other charts and
+   * for a diagram without `autonumber`; an id that is not a letter followed by
+   * letters, digits, `-` or `_` warns and is ignored.
+   */
+  anchorId?: string;
   /** Receives palette-fallback warnings. Default: console.warn. */
   onWarn?: (message: string) => void;
 }
@@ -176,10 +187,16 @@ export interface DgmoBlockOptions {
 type ResolvedBlockOptions = Required<
   Omit<
     DgmoBlockOptions,
-    'title' | 'onWarn' | 'mapData' | 'paletteOverride' | 'highlight'
+    | 'title'
+    | 'onWarn'
+    | 'mapData'
+    | 'paletteOverride'
+    | 'highlight'
+    | 'anchorId'
   >
 > & {
   title: string | undefined;
+  anchorId: string | undefined;
   paletteOverride: string | undefined;
   highlight: string | undefined;
   mapData: MapDataSource | undefined;
@@ -215,6 +232,7 @@ function resolveBlockOptions(opts: DgmoBlockOptions): ResolvedBlockOptions {
     title: opts.title,
     mapData: opts.mapData,
     interactiveFolds: opts.interactiveFolds ?? true,
+    anchorId: opts.anchorId,
 
     onWarn: opts.onWarn ?? ((message) => console.warn(message)),
   };
@@ -301,14 +319,33 @@ export async function renderDgmoBlock(
       : r.svg;
   };
 
+  // Message anchors (#2968): one layer before the theme wrappers, placed from
+  // the first drawn SVG (both themes share one layout). Never on an error card.
+  const anchorLayer = (svg: string): string => {
+    const id = opts.anchorId;
+    if (id === undefined || chartType !== 'sequence') return '';
+    if (diagnostics.some((d) => d.severity === 'error')) return '';
+    if (!isValidAnchorId(id)) {
+      opts.onWarn(
+        `anchor id "${id}" is not a usable HTML id (a letter, then letters, digits, - or _); no message anchors`
+      );
+      return '';
+    }
+    return messageAnchorLayer(trimmed, svg, id);
+  };
+
   let svgsHtml: string;
   if (opts.colorMode === 'auto') {
     const [light, dark] = await Promise.all([
       renderTheme('light'),
       renderTheme('dark'),
     ]);
+    const lightSvg = normalizeSvgForEmbed(light, {
+      background: backgroundFor('light'),
+    });
     svgsHtml =
-      `<div class="${escapeAttr(innerClasses(opts, 'dgmo-light'))}" data-dgmo-bg="${escapeAttr(drawnIn('light').bg)}">${normalizeSvgForEmbed(light, { background: backgroundFor('light') })}</div>` +
+      anchorLayer(lightSvg) +
+      `<div class="${escapeAttr(innerClasses(opts, 'dgmo-light'))}" data-dgmo-bg="${escapeAttr(drawnIn('light').bg)}">${lightSvg}</div>` +
       // 🔴 An inline `display: none` is what makes a dual-render embed safe on
       // a host that never loaded our stylesheet. The rule that hides one of
       // the two lives only in BLOCK_CSS / remark-dgmo's client.css, and two of
@@ -339,7 +376,12 @@ export async function renderDgmoBlock(
     // embeds strip the chart bg from the SVG itself). `transparent` colorMode
     // falls back to the light background.
     const paletteBg = drawnIn(opts.colorMode).bg;
-    svgsHtml = `<div class="${escapeAttr(innerClasses(opts, 'dgmo-svg'))}" data-dgmo-bg="${escapeAttr(paletteBg)}">${normalizeSvgForEmbed(svg, { background: backgroundFor(opts.colorMode) })}</div>`;
+    const drawn = normalizeSvgForEmbed(svg, {
+      background: backgroundFor(opts.colorMode),
+    });
+    svgsHtml =
+      anchorLayer(drawn) +
+      `<div class="${escapeAttr(innerClasses(opts, 'dgmo-svg'))}" data-dgmo-bg="${escapeAttr(paletteBg)}">${drawn}</div>`;
   }
 
   return { html: assembleBlock(trimmed, svgsHtml, opts), diagnostics };
