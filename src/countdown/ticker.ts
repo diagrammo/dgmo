@@ -368,7 +368,10 @@ export function startCountdowns(root: ParentNode = document): void {
   tickCountdowns(root);
   if (intervalStarted) return;
   intervalStarted = true;
-  window.setInterval(() => tickCountdowns(document), 1000);
+  // Capture the document once: the interval outlives a torn-down DOM (a test
+  // environment, #3039), and reading the bare global on each tick then throws.
+  const doc = document;
+  window.setInterval(() => tickCountdowns(doc), 1000);
 }
 
 // Re-export DAY_MS for consumers that want the constant without importing resolve.

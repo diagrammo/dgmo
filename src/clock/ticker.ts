@@ -239,5 +239,8 @@ export function startClocks(root: ParentNode = document): void {
   tickClocks(root);
   if (intervalStarted) return;
   intervalStarted = true;
-  window.setInterval(() => tickClocks(document), 1000);
+  // Capture the document once: the interval outlives a torn-down DOM (a test
+  // environment, #3039), and reading the bare global on each tick then throws.
+  const doc = document;
+  window.setInterval(() => tickClocks(doc), 1000);
 }
