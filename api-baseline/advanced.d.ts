@@ -8983,11 +8983,27 @@ interface SequenceRenderOptions {
      * does or no group is left. Never sections, blocks or tags. Off unless
      * given, and never in an export. `keepOpen` holds groups the reader opened:
      * fit never folds them. The SVG's `data-fit-folded` lists the folded groups'
-     * lines, in the order they folded.
+     * lines, in the order they folded. Before any group folds, a message label
+     * wider than its arrow wraps onto two lines. `showAll` is the reader's Show
+     * all: nothing folds and nothing shrinks, so the diagram draws at full
+     * size and the host's frame scrolls sideways.
      */
     fitToWidth?: boolean | {
         keepOpen?: ReadonlySet<number>;
+        showAll?: boolean;
     };
+    /**
+     * Called with the reader's new fit state when they act on it (#2969): the
+     * chip's Show all or Fit again, or a tap on a group fit folded, which opens
+     * it (its line joins `keepOpen`). Given, with `fitToWidth`, and not an
+     * export, the chip above the diagram reads "N folded to fit · Show all"
+     * while fit folds a group, or "Full width · Fit again" under `showAll`.
+     * The caller re-renders with the new `fitToWidth`.
+     */
+    onFitChange?: (fit: {
+        keepOpen: Set<number>;
+        showAll: boolean;
+    }) => void;
     exportWidth?: number;
     activeTagGroup?: string | null;
 }
