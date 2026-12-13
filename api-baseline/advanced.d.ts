@@ -1591,6 +1591,7 @@ interface ParsedSequenceDgmo {
  * Parse a .dgmo file with `chart: sequence` into a structured representation.
  */
 declare function parseSequenceDgmo(content: string, palette?: PaletteColors): ParsedSequenceDgmo;
+
 /**
  * Detect whether raw content looks like a sequence diagram.
  * Used by the chart type inference logic.
