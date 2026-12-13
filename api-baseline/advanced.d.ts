@@ -6473,6 +6473,12 @@ interface ParsedCountdown {
      */
     readonly noVisual: boolean;
     /**
+     * Draw the compact one-row shape (§36.6): title and date, the hero, and a mini
+     * calendar on the right — about 80px against the full chart's ~180px. With
+     * `no-visual` it is the title and hero alone.
+     */
+    readonly compact: boolean;
+    /**
      * Resolved trailing-token / `color:` hex, if any. Sets the gradient's HOT
      * endpoint (the target color); defaults to red when unset.
      */

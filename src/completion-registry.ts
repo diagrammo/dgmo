@@ -1335,6 +1335,10 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
       'no-visual': {
         description: 'Suppress the default-on calendar band (header only)',
       },
+      compact: {
+        description:
+          'One-row shape for notes and embeds: title, count and a mini calendar',
+      },
       tz: {
         description:
           'Pin authored times to an IANA zone (e.g. America/New_York) so the count never drifts with the viewer; default viewer-local',

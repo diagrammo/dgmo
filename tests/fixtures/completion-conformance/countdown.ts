@@ -23,6 +23,7 @@ export const fixture: ConformanceFixture = {
     'fields',
     'lang',
     'no-visual',
+    'compact',
     'fill-tint',
     'fill-solid',
     'fill-outline',

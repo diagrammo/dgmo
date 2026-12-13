@@ -1165,6 +1165,7 @@ countdown	units	{"description":"human (default) | days | full | clock | weeks | 
 countdown	round	{"description":"up (default) | down | nearest"}
 countdown	fields	{"description":"full-mode segments: subset of d,h,m,s"}
 countdown	no-visual	{"description":"Suppress the default-on calendar band (header only)"}
+countdown	compact	{"description":"One-row shape for notes and embeds: title, count and a mini calendar"}
 countdown	tz	{"description":"Pin authored times to an IANA zone (e.g. America/New_York) so the count never drifts with the viewer; default viewer-local"}
 countdown	lang	{"description":"Locale for words/month names (en)"}
 countdown	on-day	{"description":"Text shown on the occurrence day (recurring)"}

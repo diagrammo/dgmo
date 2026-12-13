@@ -21,6 +21,7 @@
 //   Display (both):
 //     units <human|days|full|clock|weeks|words> / round <up|down|nearest>
 //     fields <d,h,m,s> / lang <en> / no-visual   // suppress the calendar band
+//     compact                                    // one-row shape for notes/embeds
 //
 // A block has EITHER `target` OR `every`, never both.
 
@@ -176,6 +177,7 @@ function parseCountdownRaw(
     expired: null,
     note: null,
     noVisual: false,
+    compact: false,
     diagnostics: [],
     error: null,
   };
@@ -419,6 +421,11 @@ function parseCountdownRaw(
       // ── `no-visual` — suppress the default-on calendar band (§36.6). ──
       case 'no-visual':
         result.noVisual = true;
+        break;
+
+      // ── `compact` — the one-row shape for notes and embeds (§36.6). ──
+      case 'compact':
+        result.compact = true;
         break;
 
       // ── §1.9 fill family — mutually exclusive bare flags, last one wins;

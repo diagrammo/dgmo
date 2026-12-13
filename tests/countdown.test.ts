@@ -1406,3 +1406,94 @@ describe('countdown — interval count cap and bounded month resolve', () => {
     expect(resolveNext(rule, now)).toBeGreaterThan(now);
   });
 });
+
+// ============================================================
+// `compact` — the one-row shape for notes and embeds (§36.6, #3044)
+// ============================================================
+
+describe('countdown — compact', () => {
+  const NOW = '2026-12-13T12:00:00Z';
+  function renderW(source: string, width: number): HTMLDivElement {
+    vi.useFakeTimers();
+    vi.setSystemTime(Date.parse(NOW));
+    const container = makeContainer();
+    renderCountdown(container, parseCountdown(source), nordLight, false, {
+      width,
+      height: 600,
+    });
+    return container;
+  }
+  const mini = (c: HTMLElement): Element | null =>
+    c.querySelector('[data-dgmo-cd-mini]');
+
+  it('parses the bare flag, off by default', () => {
+    expect(parseCountdown('countdown A\ntarget 2027-01-01').compact).toBe(
+      false
+    );
+    const r = parseCountdown('countdown A\ntarget 2027-01-01\ncompact');
+    expect(r.compact).toBe(true);
+    expect(errors(r.diagnostics)).toEqual([]);
+  });
+
+  it('is far shorter than the full chart and keeps the ticker hooks', () => {
+    const src = 'countdown Product Launch\ntarget 2027-03-15T09:30';
+    const full = renderW(src, 800);
+    const c = renderW(`${src}\ncompact`, 800);
+    expect(svgHeight(c)).toBeLessThan(svgHeight(full) / 2);
+    expect(valueNode(c).getAttribute('data-dgmo-countdown')).toBe(
+      valueNode(full).getAttribute('data-dgmo-countdown')
+    );
+    expect(
+      c.querySelector('[data-dgmo-countdown-footer]')?.textContent
+    ).toContain('Mar 15 2027');
+    expect(c.querySelector('[data-dgmo-countdown-asof]')).not.toBeNull();
+    expect(
+      c.querySelector('svg')?.getAttribute('data-dgmo-countdown-redraw')
+    ).toBeTruthy();
+  });
+
+  it('a short span pads to three months, the ones after the target faded', () => {
+    const c = renderW('countdown Offsite\ntarget 2026-12-31\ncompact', 800);
+    expect(mini(c)?.getAttribute('data-dgmo-cd-mini')).toBe('months');
+    const labels = Array.from(
+      mini(c)!.querySelectorAll('[data-dgmo-cd-row-label]')
+    ).map((t) => t.textContent);
+    expect(labels).toEqual(["Dec '26", "Jan '27", 'Feb']);
+    expect(mini(c)!.querySelectorAll('g[opacity]').length).toBe(2);
+  });
+
+  it('picks month rows for years, decade rows for decades', () => {
+    expect(
+      mini(
+        renderW('countdown Lease\ntarget 2029-08-31\ncompact', 800)
+      )?.getAttribute('data-dgmo-cd-mini')
+    ).toBe('years');
+    expect(
+      mini(
+        renderW('countdown Retire\ntarget 2048-06-01\ncompact', 800)
+      )?.getAttribute('data-dgmo-cd-mini')
+    ).toBe('decades');
+  });
+
+  it('with no-visual it is the title and count alone', () => {
+    const c = renderW(
+      'countdown Launch\ntarget 2027-03-15\ncompact\nno-visual',
+      800
+    );
+    expect(mini(c)).toBeNull();
+    expect(valueNode(c).textContent).not.toBe('');
+    expect(svgHeight(c)).toBeLessThan(80);
+  });
+
+  it('in a narrow column the calendar moves under the words', () => {
+    const src = 'countdown Product Launch\ntarget 2027-03-15\ncompact';
+    const wide = renderW(src, 800);
+    const narrow = renderW(src, 340);
+    expect(mini(narrow)).not.toBeNull();
+    expect(svgHeight(narrow)).toBeGreaterThan(svgHeight(wide));
+    const firstCell = (c: HTMLElement): number =>
+      Number(mini(c)!.querySelector('rect')!.getAttribute('y'));
+    const heroY = Number(valueNode(narrow).getAttribute('y'));
+    expect(firstCell(narrow)).toBeGreaterThan(heroY);
+  });
+});

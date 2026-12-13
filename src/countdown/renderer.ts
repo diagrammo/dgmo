@@ -1469,6 +1469,48 @@ function drawBand(
   }
 }
 
+/**
+ * Stamp the hero `<text>` with everything the live ticker reads: the units,
+ * the count target, the recurrence, the zone. Shared by the full chart and the
+ * compact row, so both tick the same way.
+ */
+function stampValue(
+  value: d3Selection.Selection<SVGTextElement, unknown, null, undefined>,
+  parsed: ParsedCountdown,
+  resolved: number | null,
+  hero: string,
+  paint: () => void
+): void {
+  value
+    .attr('data-dgmo-countdown-units', parsed.units)
+    .attr('data-dgmo-countdown-round', parsed.round)
+    .attr('data-dgmo-countdown-fields', parsed.fields.join(','))
+    .attr('data-dgmo-countdown-expired', parsed.expired)
+    .attr('aria-label', `${parsed.title ?? 'Countdown'}: ${hero}`);
+  // Tabular digits + subordinate seconds (clock states). Non-clock heroes
+  // ("1 year, 2 months") paint as a single tspan — identical to plain text.
+  paint();
+  // The count target: a one-shot's authored string (ticker re-parses), or the
+  // resolved instant for recurring (ticker ignores it and re-resolves the rule).
+  if (parsed.rule && resolved !== null) {
+    value.attr('data-dgmo-countdown', new Date(resolved).toISOString());
+  } else if (parsed.target) {
+    value.attr('data-dgmo-countdown', parsed.target);
+  }
+  if (parsed.title) value.attr('data-dgmo-countdown-title', parsed.title);
+  if (parsed.onDay) value.attr('data-dgmo-countdown-onday', parsed.onDay);
+  if (parsed.hasTime) value.attr('data-dgmo-countdown-hastime', '1');
+  // Zone for live display (one-shot re-parse + footer/hero formatting).
+  if (parsed.tz) value.attr('data-dgmo-countdown-tz', parsed.tz);
+  // Bake the eyebrow TEMPLATE (Nth/N tokens) so the ticker re-applies it when the
+  // ordinal rolls forward. The anchor itself rides `data-dgmo-recur-anchor`, so
+  // there is no separate `-since` attribute to keep in step.
+  if (parsed.sinceLabel !== null) {
+    value.attr('data-dgmo-countdown-since-label', parsed.sinceLabel);
+  }
+  stampRecur(value, parsed);
+}
+
 export function renderCountdown(
   container: HTMLDivElement,
   parsed: ParsedCountdown,
@@ -1578,6 +1620,26 @@ export function renderCountdown(
     .append('rect')
     .attr('width', width)
     .attr('fill', palette.bg);
+
+  if (parsed.compact) {
+    renderCompactRow({
+      svg,
+      bgRect,
+      parsed,
+      palette,
+      isDark,
+      width,
+      height,
+      now,
+      resolved,
+      hero,
+      bandKind,
+      accent,
+      muted,
+      faint,
+    });
+    return;
+  }
 
   // Width estimate without a DOM layout pass (resvg has none): Inter advances
   // ~0.58em on average; overestimating just picks a safe smaller font.
@@ -1892,34 +1954,10 @@ export function renderCountdown(
     .attr('fill', accent)
     .attr('font-family', FONT_FAMILY)
     .attr('font-size', heroFont)
-    .attr('font-weight', 'bold')
-    .attr('data-dgmo-countdown-units', parsed.units)
-    .attr('data-dgmo-countdown-round', parsed.round)
-    .attr('data-dgmo-countdown-fields', parsed.fields.join(','))
-    .attr('data-dgmo-countdown-expired', parsed.expired)
-    .attr('aria-label', `${parsed.title ?? 'Countdown'}: ${hero}`);
-  // Tabular digits + subordinate seconds (clock states). Non-clock heroes
-  // ("1 year, 2 months") paint as a single tspan — identical to plain text.
-  paintClock(value, hero, Math.round(heroFont * 0.55), bandC.now);
-  // The count target: a one-shot's authored string (ticker re-parses), or the
-  // resolved instant for recurring (ticker ignores it and re-resolves the rule).
-  if (parsed.rule && resolved !== null) {
-    value.attr('data-dgmo-countdown', new Date(resolved).toISOString());
-  } else if (parsed.target) {
-    value.attr('data-dgmo-countdown', parsed.target);
-  }
-  if (parsed.title) value.attr('data-dgmo-countdown-title', parsed.title);
-  if (parsed.onDay) value.attr('data-dgmo-countdown-onday', parsed.onDay);
-  if (parsed.hasTime) value.attr('data-dgmo-countdown-hastime', '1');
-  // Zone for live display (one-shot re-parse + footer/hero formatting).
-  if (parsed.tz) value.attr('data-dgmo-countdown-tz', parsed.tz);
-  // Bake the eyebrow TEMPLATE (Nth/N tokens) so the ticker re-applies it when the
-  // ordinal rolls forward. The anchor itself rides `data-dgmo-recur-anchor`, so
-  // there is no separate `-since` attribute to keep in step.
-  if (parsed.sinceLabel !== null) {
-    value.attr('data-dgmo-countdown-since-label', parsed.sinceLabel);
-  }
-  stampRecur(value, parsed);
+    .attr('font-weight', 'bold');
+  stampValue(value, parsed, resolved, hero, () =>
+    paintClock(value, hero, Math.round(heroFont * 0.55), bandC.now)
+  );
   // The band is drawn once, here, and the ticker only rewrites text. Stamp the
   // day it was drawn and the day it points at, so the ticker can tell when
   // either has moved and hand the SVG to ./redraw — with everything needed to
@@ -1968,4 +2006,485 @@ export function renderCountdownForExport(
   exportDims?: D3ExportDimensions
 ): void {
   renderCountdown(container, parsed, palette, isDark, exportDims);
+}
+
+// ================= COMPACT ROW (`compact`, §36.6) =================
+//
+// One row for notes and embeds: title and date on the left, a hairline, the
+// hero, and a mini calendar on the right. When the calendar does not fit beside
+// the words it moves under them; when it cannot fit at all it is dropped.
+
+const CMP_PAD = 10;
+const CMP_GAP = 16;
+const CMP_TITLE = 16;
+const CMP_DATE = 13;
+const CMP_HERO = 30;
+const CMP_LABEL_H = 11;
+/** Months are padded to this many, the ones after the span drawn faded. */
+const CMP_MIN_MONTHS = 3;
+const CMP_MAX_MONTHS = 6;
+const CMP_MAX_ROWS = 5;
+const CMP_FADE = 0.45;
+
+type MiniKind = 'months' | 'years' | 'decades';
+interface MiniPlan {
+  readonly kind: MiniKind;
+  readonly w: number;
+  readonly h: number;
+}
+
+/** Day grid: 7px cells on a 9px pitch. Month and year cells: 12×9 on 15×12. */
+const MD_C = 7;
+const MD_P = 9;
+const MY_W = 12;
+const MY_H = 9;
+const MY_PX = 15;
+const MY_PY = 12;
+
+const monthKey = (ms: number): number => {
+  const d = new Date(ms);
+  return d.getFullYear() * 12 + d.getMonth();
+};
+
+/** The months the day grids draw: the span, padded after its end to three. */
+function miniMonths(nowMs: number, resolvedMs: number): number[] {
+  const lo = Math.min(monthKey(nowMs), monthKey(resolvedMs));
+  const hi = Math.max(monthKey(nowMs), monthKey(resolvedMs));
+  const out: number[] = [];
+  for (let k = lo; k <= Math.max(hi, lo + CMP_MIN_MONTHS - 1); k++) out.push(k);
+  return out;
+}
+
+/** Calendar rows (weeks) a month needs, Sunday-first. */
+function weeksIn(mk: number): number {
+  const y = Math.floor(mk / 12);
+  const m = mk % 12;
+  const first = new Date(y, m, 1).getDay();
+  const days = new Date(y, m + 1, 0).getDate();
+  return Math.ceil((first + days) / 7);
+}
+
+/** Every mini calendar this span can use, best first, with its size. */
+function miniPlans(nowMs: number, resolvedMs: number): MiniPlan[] {
+  const plans: MiniPlan[] = [];
+  const real = Math.abs(monthKey(resolvedMs) - monthKey(nowMs)) + 1;
+  if (real <= CMP_MAX_MONTHS) {
+    const months = miniMonths(nowMs, resolvedMs);
+    const mw = 7 * MD_P - (MD_P - MD_C);
+    const rows = Math.max(...months.map(weeksIn));
+    plans.push({
+      kind: 'months',
+      w: months.length * mw + (months.length - 1) * 8,
+      h: CMP_LABEL_H + rows * MD_P - (MD_P - MD_C),
+    });
+  }
+  const y0 = new Date(nowMs).getFullYear();
+  const y1 = new Date(resolvedMs).getFullYear();
+  const yRows = Math.abs(y1 - y0) + 1;
+  if (yRows <= CMP_MAX_ROWS)
+    plans.push({
+      kind: 'years',
+      w: 30 + 12 * MY_PX - (MY_PX - MY_W),
+      h: CMP_LABEL_H + yRows * MY_PY - (MY_PY - MY_H),
+    });
+  const dRows = Math.abs(Math.floor(y1 / 10) - Math.floor(y0 / 10)) + 1;
+  if (dRows <= CMP_MAX_ROWS)
+    plans.push({
+      kind: 'decades',
+      w: 38 + 10 * MY_PX - (MY_PX - MY_W),
+      h: CMP_LABEL_H + dRows * MY_PY - (MY_PY - MY_H),
+    });
+  return plans;
+}
+
+/** One mini cell: role colour, a hover group, and a native tooltip. */
+function miniCell(
+  parent: SvgSel,
+  C: BandColors,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  role: 'now' | 'event' | null,
+  st: CellStyle,
+  readout: string
+): void {
+  const cell = cellG(parent, readout);
+  cell.append('title').text(readout);
+  const grow = role === 'now' ? 1 : 0;
+  aRect(
+    cell,
+    x - grow,
+    y - grow,
+    w + 2 * grow,
+    h + 2 * grow,
+    Math.min(2, w * 0.25),
+    st.fill,
+    st.stroke,
+    1
+  ).attr('class', 'dgmo-cd-cell-box');
+  if (role === 'event')
+    cell
+      .append('rect')
+      .attr('class', 'dgmo-countdown-target-ring')
+      .attr('x', x - 2)
+      .attr('y', y - 2)
+      .attr('width', w + 4)
+      .attr('height', h + 4)
+      .attr('rx', 3)
+      .attr('fill', 'none')
+      .attr('stroke', C.event)
+      .attr('stroke-width', 1.5);
+}
+
+/** The style of a cell at position `k` against the now and event keys. */
+function miniStyle(
+  C: BandColors,
+  k: number,
+  nowK: number,
+  evK: number,
+  frac: number
+): { role: 'now' | 'event' | null; st: CellStyle } {
+  if (k === evK) return { role: 'event', st: roleStyle(C, 'event') };
+  if (k === nowK) return { role: 'now', st: roleStyle(C, 'today') };
+  if ((k - nowK) * (k - evK) < 0) return { role: null, st: gradStyle(C, frac) };
+  return { role: null, st: roleStyle(C, k < nowK ? 'past' : 'future') };
+}
+
+function drawMini(
+  svg: SvgSel,
+  plan: MiniPlan,
+  x0: number,
+  y0: number,
+  nowMs: number,
+  resolvedMs: number,
+  C: BandColors
+): void {
+  const g = svg
+    .append('g')
+    .attr('data-dgmo-cd-mini', plan.kind) as unknown as SvgSel;
+  const lab = (
+    parent: SvgSel,
+    x: number,
+    y: number,
+    txt: string,
+    anchor: 'start' | 'middle' | 'end',
+    fill: string
+  ): void =>
+    aText(parent, x, y, 9, fill, 'bold', anchor, txt, {
+      'data-dgmo-cd-row-label': '',
+    });
+  const span = dayDelta(nowMs, resolvedMs) || 1;
+
+  if (plan.kind === 'months') {
+    const months = miniMonths(nowMs, resolvedMs);
+    const hiReal = Math.max(monthKey(nowMs), monthKey(resolvedMs));
+    const mw = 7 * MD_P - (MD_P - MD_C);
+    const nowK = keyOf(nowMs);
+    const evK = keyOf(resolvedMs);
+    months.forEach((mk, i) => {
+      const y = Math.floor(mk / 12);
+      const m = mk % 12;
+      const faded = mk > hiReal;
+      const mg = rowG(
+        (faded ? g.append('g').attr('opacity', CMP_FADE) : g) as SvgSel
+      );
+      const mx = x0 + i * (mw + 8);
+      const name =
+        MON_ABBR[m]! + (i === 0 || m === 0 ? ` '${String(y).slice(2)}` : '');
+      lab(mg, mx + mw / 2, y0 + 8, name, 'middle', faded ? C.muted : C.text);
+      const first = new Date(y, m, 1).getDay();
+      const days = new Date(y, m + 1, 0).getDate();
+      for (let day = 1; day <= days; day++) {
+        const pos = first + day - 1;
+        const ms = new Date(y, m, day).getTime();
+        const { role, st } = miniStyle(
+          C,
+          keyOf(ms),
+          nowK,
+          evK,
+          dayDelta(nowMs, ms) / span
+        );
+        miniCell(
+          mg,
+          C,
+          mx + (pos % 7) * MD_P,
+          y0 + CMP_LABEL_H + Math.floor(pos / 7) * MD_P,
+          MD_C,
+          MD_C,
+          role,
+          st,
+          cellText(C, dayPeriod(new Date(ms)), role, dayDelta(nowMs, ms), 'day')
+        );
+      }
+    });
+    return;
+  }
+
+  const years = plan.kind === 'years';
+  const labW = years ? 30 : 38;
+  const a = new Date(nowMs).getFullYear();
+  const b = new Date(resolvedMs).getFullYear();
+  const lo = years ? Math.min(a, b) : Math.floor(Math.min(a, b) / 10) * 10;
+  const hi = years ? Math.max(a, b) : Math.floor(Math.max(a, b) / 10) * 10;
+  const step = years ? 1 : 10;
+  const cols = years ? 12 : 10;
+  const nowK = years ? monthKey(nowMs) : a;
+  const evK = years ? monthKey(resolvedMs) : b;
+  const total = years ? evK - nowK || 1 : b - a || 1;
+  for (let c = 0; c < cols; c++)
+    aText(
+      g,
+      x0 + labW + c * MY_PX + MY_W / 2,
+      y0 + 8,
+      8,
+      C.muted,
+      'bold',
+      'middle',
+      years ? 'JFMAMJJASOND'[c]! : String(c)
+    );
+  for (let r = lo, row = 0; r <= hi; r += step, row++) {
+    const rg = rowG(g);
+    const ry = y0 + CMP_LABEL_H + row * MY_PY;
+    lab(
+      rg,
+      x0 + labW - 5,
+      ry + MY_H - 1,
+      years ? String(r) : `${r}s`,
+      'end',
+      C.text
+    );
+    for (let c = 0; c < cols; c++) {
+      const k = years ? r * 12 + c : r + c;
+      const { role, st } = miniStyle(C, k, nowK, evK, (k - nowK) / total);
+      const period = years ? `${MON_ABBR[c]} ${r}` : String(k);
+      miniCell(
+        rg,
+        C,
+        x0 + labW + c * MY_PX,
+        ry,
+        MY_W,
+        MY_H,
+        role,
+        st,
+        cellText(C, period, role, k - nowK, years ? 'month' : 'year')
+      );
+    }
+  }
+}
+
+interface CompactCtx {
+  readonly svg: SvgSel;
+  readonly bgRect: d3Selection.Selection<
+    SVGRectElement,
+    unknown,
+    null,
+    undefined
+  >;
+  readonly parsed: ParsedCountdown;
+  readonly palette: PaletteColors;
+  readonly isDark: boolean;
+  readonly width: number;
+  readonly height: number;
+  readonly now: number;
+  readonly resolved: number | null;
+  readonly hero: string;
+  /** Null when the full chart would draw no band (`no-visual`, frozen, no date). */
+  readonly bandKind: BandKind | null;
+  readonly accent: string;
+  readonly muted: string;
+  readonly faint: string;
+}
+
+function renderCompactRow(x: CompactCtx): void {
+  const { svg, parsed, palette, width, now, resolved, hero } = x;
+  const est = (t: string, fs: number): number => t.length * fs * 0.58;
+  const contentW = width - 2 * CMP_PAD;
+  const C = bandColors(
+    palette,
+    x.accent,
+    x.muted,
+    x.faint,
+    x.isDark,
+    parsed.fillMode,
+    parsed.title ?? 'target'
+  );
+
+  // The hero reserves the widest string the ticker can show (see the full chart).
+  const remaining = resolved === null ? 0 : Math.max(0, resolved - now);
+  const days = Math.ceil(remaining / DAY_MS);
+  const tickStr =
+    parsed.units === 'full'
+      ? `${days > 0 ? `${days}d ` : ''}00:00:00`
+      : parsed.units === 'clock'
+        ? formatCount(remaining, {
+            units: 'clock',
+            round: parsed.round,
+            fields: parsed.fields,
+          })
+        : hero;
+  const sizeStr = est(hero, 1) > est(tickStr, 1) ? hero : tickStr;
+
+  const dateText =
+    resolved !== null ? formatFooter(resolved, parsed.hasTime, parsed.tz) : '';
+  const asofText = `as of ${formatDateShort(now)}`;
+  const titleCap = Math.max(120, contentW * 0.42);
+  const titleLines = parsed.title
+    ? wrapDescriptionLines(
+        [parsed.title],
+        Math.max(6, Math.floor(titleCap / (CMP_TITLE * 0.58)))
+      )
+        .slice(0, 2)
+        .map((l) => l.text)
+    : [];
+  const dateW = dateText ? est(dateText, CMP_DATE) + 6 : 0;
+  const textW = Math.max(
+    0,
+    ...titleLines.map((t) => est(t, CMP_TITLE)),
+    dateW + est(asofText, 11)
+  );
+  const textH =
+    titleLines.length * Math.round(CMP_TITLE * 1.25) +
+    (dateText ? Math.round(CMP_DATE * 1.35) : 0);
+
+  // Words and hero on one line when they fit; otherwise the hero goes under.
+  const heroSpace = contentW - textW - 2 * CMP_GAP - 1;
+  let heroFont = CMP_HERO;
+  if (est(sizeStr, heroFont) > heroSpace)
+    heroFont = Math.max(
+      20,
+      Math.floor((CMP_HERO * heroSpace) / est(sizeStr, CMP_HERO))
+    );
+  const heroBeside = textW === 0 || est(sizeStr, heroFont) <= heroSpace;
+  if (!heroBeside)
+    heroFont = Math.min(
+      CMP_HERO,
+      Math.max(16, Math.floor((CMP_HERO * contentW) / est(sizeStr, CMP_HERO)))
+    );
+  const heroW = est(sizeStr, heroFont);
+  const heroLeft =
+    heroBeside && textW > 0 ? CMP_PAD + textW + CMP_GAP + 1 + CMP_GAP : CMP_PAD;
+  const wordsRight = heroBeside
+    ? heroLeft + heroW
+    : CMP_PAD + Math.max(textW, heroW);
+
+  // The calendar: beside the words if it fits, else under them, else none.
+  let plan: MiniPlan | null = null;
+  let beside = false;
+  if (x.bandKind !== null && resolved !== null) {
+    for (const p of miniPlans(now, resolved)) {
+      if (wordsRight + CMP_GAP + p.w <= width - CMP_PAD) {
+        plan = p;
+        beside = true;
+        break;
+      }
+      if (p.w <= contentW) {
+        plan = p;
+        break;
+      }
+    }
+  }
+
+  const heroH = Math.round(heroFont * 1.05);
+  const wordsH = heroBeside ? Math.max(textH, heroH) : textH + 4 + heroH;
+  const row1 = Math.max(wordsH, beside && plan ? plan.h : 0);
+  const top = CMP_PAD;
+  const midY = top + row1 / 2;
+
+  // Words.
+  let ty = heroBeside ? midY - textH / 2 : top + (row1 - wordsH) / 2;
+  titleLines.forEach((t, i) => {
+    const el = svg
+      .append('text')
+      .attr('x', CMP_PAD)
+      .attr('y', ty + CMP_TITLE)
+      .attr('fill', palette.text)
+      .attr('font-family', FONT_FAMILY)
+      .attr('font-size', CMP_TITLE)
+      .attr('font-weight', 'bold')
+      .text(t);
+    if (i === 0) el.attr('data-line-number', parsed.titleLineNumber);
+    ty += Math.round(CMP_TITLE * 1.25);
+  });
+  if (dateText) {
+    const base = ty + CMP_DATE;
+    svg
+      .append('text')
+      .attr('x', CMP_PAD)
+      .attr('y', base)
+      .attr('fill', x.muted)
+      .attr('font-family', FONT_FAMILY)
+      .attr('font-size', CMP_DATE)
+      .attr('data-dgmo-countdown-footer', '')
+      .text(dateText);
+    svg
+      .append('text')
+      .attr('x', CMP_PAD + dateW)
+      .attr('y', base)
+      .attr('fill', x.faint)
+      .attr('font-family', FONT_FAMILY)
+      .attr('font-size', 11)
+      .attr('data-dgmo-countdown-asof', '')
+      .text(asofText);
+  }
+
+  // Hairline between the words and the hero.
+  if (heroBeside && textW > 0)
+    aLine(
+      svg,
+      CMP_PAD + textW + CMP_GAP,
+      midY - wordsH / 2 + 2,
+      CMP_PAD + textW + CMP_GAP,
+      midY + wordsH / 2 - 2,
+      C.rule,
+      1
+    );
+
+  const heroBaseline = heroBeside
+    ? midY + heroFont * 0.36
+    : top + (row1 - wordsH) / 2 + textH + 4 + heroFont * 0.86;
+  const value = svg
+    .append('text')
+    .attr('class', 'countdown-value')
+    .attr('x', heroLeft)
+    .attr('y', heroBaseline)
+    .attr('text-anchor', 'start')
+    .attr('dominant-baseline', 'alphabetic')
+    .attr('fill', x.accent)
+    .attr('font-family', FONT_FAMILY)
+    .attr('font-size', heroFont)
+    .attr('font-weight', 'bold');
+  stampValue(value, parsed, resolved, hero, () =>
+    paintClock(value, hero, Math.round(heroFont * 0.55), C.now)
+  );
+
+  let bottom = top + row1;
+  if (plan && resolved !== null) {
+    const cx = beside ? width - CMP_PAD - plan.w : CMP_PAD;
+    const cy = beside ? midY - plan.h / 2 : bottom + 10;
+    drawMini(svg, plan, cx, cy, now, resolved, C);
+    if (!beside) bottom = cy + plan.h;
+    value
+      .attr('data-dgmo-countdown-band-day', dayKey(now, parsed.tz))
+      .attr('data-dgmo-countdown-band-on', dayKey(resolved, parsed.tz));
+    svg.attr(
+      'data-dgmo-countdown-redraw',
+      JSON.stringify({
+        parsed,
+        palette,
+        isDark: x.isDark,
+        width,
+        height: x.height,
+      })
+    );
+  }
+
+  const h = Math.ceil(bottom + CMP_PAD);
+  svg.attr('height', h).attr('viewBox', `0 0 ${width} ${h}`);
+  x.bgRect.attr('height', h);
+  installCountdownHover(svg.node()!);
+  growChartFrame(svg.node(), parsed.frame, palette, {
+    size: 'grow',
+    keepTitle: true,
+  });
 }
