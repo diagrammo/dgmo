@@ -83,6 +83,7 @@ import {
   restoreHideFocus,
   wireHiddenStrips,
 } from './legend-hide';
+import { decorateFit } from './fit-chip';
 import type { ResolvedTagMap } from './tag-resolution';
 import type { TagGroup, TagTreatment } from '../utils/tag-groups';
 import { resolveActiveTagGroup } from '../utils/tag-groups';
@@ -235,6 +236,33 @@ function messageLabelLines(
       ? ended
       : truncateText(ended, fontSize, maxWidth);
   return { lines: kept, truncated: true };
+}
+
+/**
+ * Fit to width's label wrap (#2969): a one-line label wider than its arrow's
+ * span (a self-call has none) wraps onto two lines, at whole words, so its
+ * overhang past the columns halves before any group folds. A label that
+ * already wraps, fits its span, or will not go onto two lines at whole words
+ * keeps `lines`.
+ */
+function fitWrapLabel(
+  label: string,
+  lines: MessageLabelLines,
+  span: number,
+  fontSize: number
+): MessageLabelLines {
+  if (lines.lines.length !== 1 || label.includes('\\n')) return lines;
+  const width = measureText(label, fontSize);
+  if (width <= span) return lines;
+  const words = label.trim().split(/\s+/);
+  if (words.length < 2) return lines;
+  for (let w = Math.max(span, width / 2); w < width; w *= 1.08) {
+    const wrapped = messageLabelLines(label, w, fontSize);
+    if (wrapped.lines.length > 2 || wrapped.truncated) continue;
+    const drawn = wrapped.lines.flatMap((l) => l.trim().split(/\s+/));
+    if (drawn.join(' ') === words.join(' ')) return wrapped;
+  }
+  return lines;
 }
 
 /** A message label's full text, as its `<title>` shows it on hover. */
@@ -516,9 +544,21 @@ export interface SequenceRenderOptions {
    * does or no group is left. Never sections, blocks or tags. Off unless
    * given, and never in an export. `keepOpen` holds groups the reader opened:
    * fit never folds them. The SVG's `data-fit-folded` lists the folded groups'
-   * lines, in the order they folded.
+   * lines, in the order they folded. Before any group folds, a message label
+   * wider than its arrow wraps onto two lines. `showAll` is the reader's Show
+   * all: nothing folds and nothing shrinks, so the diagram draws at full
+   * size and the host's frame scrolls sideways.
    */
-  fitToWidth?: boolean | { keepOpen?: ReadonlySet<number> };
+  fitToWidth?: boolean | { keepOpen?: ReadonlySet<number>; showAll?: boolean };
+  /**
+   * Called with the reader's new fit state when they act on it (#2969): the
+   * chip's Show all or Fit again, or a tap on a group fit folded, which opens
+   * it (its line joins `keepOpen`). Given, with `fitToWidth`, and not an
+   * export, the chip above the diagram reads "N folded to fit · Show all"
+   * while fit folds a group, or "Full width · Fit again" under `showAll`.
+   * The caller re-renders with the new `fitToWidth`.
+   */
+  onFitChange?: (fit: { keepOpen: Set<number>; showAll: boolean }) => void;
   exportWidth?: number; // Explicit width for CLI/export rendering (bypasses getBoundingClientRect)
   activeTagGroup?: string | null; // Active tag group name for tag-driven recoloring; null = explicitly none
 }
@@ -1992,6 +2032,8 @@ interface SequenceLayout {
   effectiveCollapsedGroups: Set<number>;
   /** Groups fit to width folded (#2969), in the order it folded them. */
   fitFolded: number[];
+  /** Laid out under the reader's Show all: full size, nothing fit folded. */
+  fitShowAll: boolean;
   activeTagGroup: string | undefined;
   /** The steps drawn, in order; every per-step array below shares its index. */
   renderSteps: RenderStep[];
@@ -2081,9 +2123,27 @@ export function layoutSequence(
   const fit = options?.fitToWidth;
   if (!fit || options?.exportWidth || !(containerWidth > 0))
     return layoutScaled(parsed, containerWidth, options);
-  // Fit to width (#2969): fold groups, cheapest first, until the diagram
-  // fits the container above the text floor. Nothing left to fold → the last
-  // layout, which shrinks to the floor and goes fluid as ever.
+  // Show all (#2969): nothing folds to fit and nothing shrinks — full size,
+  // and the host's frame scrolls sideways.
+  if (typeof fit === 'object' && fit.showAll) {
+    const full = layoutSequencePass(
+      parsed,
+      containerWidth,
+      options,
+      ScaleContext.identity()
+    );
+    return full && { ...full, fitShowAll: true };
+  }
+  const fits = (layout: SequenceLayout | null): boolean =>
+    !layout || (!layout.ctx.isBelowFloor && layout.svgWidth <= containerWidth);
+  // A diagram that fits as it is draws as it is: no wrap, no fold, no chip.
+  const asIs = layoutScaled(parsed, containerWidth, options);
+  if (fits(asIs)) return asIs;
+  // Fit to width (#2969): first wrap each label wider than its arrow onto two
+  // lines — cheaper than folding a group — then fold groups, cheapest first,
+  // until the diagram fits the container above the text floor. Nothing left
+  // to fold → the last layout, which shrinks to the floor and goes fluid as
+  // ever.
   const start =
     options.collapsedGroups ??
     new Set(parsed.groups.filter((g) => g.collapsed).map((g) => g.lineNumber));
@@ -2094,22 +2154,18 @@ export function layoutSequence(
     if (!layouts.has(key))
       layouts.set(
         key,
-        layoutScaled(parsed, containerWidth, {
-          ...options,
-          collapsedGroups: new Set(collapsedGroups),
-        })
+        layoutScaled(
+          parsed,
+          containerWidth,
+          { ...options, collapsedGroups: new Set(collapsedGroups) },
+          { wrapLabels: true }
+        )
       );
     return layouts.get(key)!;
   };
   const plan = planSequenceFit(
     parsed,
-    (collapsedGroups) => {
-      const layout = layoutFor(collapsedGroups);
-      return (
-        !layout ||
-        (!layout.ctx.isBelowFloor && layout.svgWidth <= containerWidth)
-      );
-    },
+    (collapsedGroups) => fits(layoutFor(collapsedGroups)),
     start,
     keepOpen
   );
@@ -2117,13 +2173,29 @@ export function layoutSequence(
   return layout && { ...layout, fitFolded: plan.folded };
 }
 
+/**
+ * How a fit-to-width layout differs from a plain one (#2969). Internal: the
+ * public switch is `SequenceRenderOptions.fitToWidth`.
+ */
+interface LayoutTweaks {
+  /** A one-line label wider than its arrow wraps onto two lines. */
+  wrapLabels?: boolean;
+}
+
 /** {@link layoutSequence} with no fit: shrink the text to the container. */
 function layoutScaled(
   parsed: ParsedSequenceDgmo,
   containerWidth: number,
-  options?: SequenceRenderOptions
+  options?: SequenceRenderOptions,
+  tweaks?: LayoutTweaks
 ): SequenceLayout | null {
-  let layout = layoutSequencePass(parsed, containerWidth, options);
+  let layout = layoutSequencePass(
+    parsed,
+    containerWidth,
+    options,
+    undefined,
+    tweaks
+  );
   if (options?.exportWidth) return layout;
   // The first factor fits `participants × gap` only; the margins added after
   // it (group frames, box overhang, edge pad, unscaled 12px message labels)
@@ -2150,7 +2222,8 @@ function layoutScaled(
       parsed,
       containerWidth,
       options,
-      ScaleContext.fromFactor(factor)
+      ScaleContext.fromFactor(factor),
+      tweaks
     );
   }
   // Still wider: take the floor, where the root goes fluid and the viewBox
@@ -2160,7 +2233,8 @@ function layoutScaled(
       parsed,
       containerWidth,
       options,
-      ScaleContext.fromFactor(0)
+      ScaleContext.fromFactor(0),
+      tweaks
     );
   }
   return layout;
@@ -2170,7 +2244,8 @@ function layoutSequencePass(
   parsed: ParsedSequenceDgmo,
   containerWidth: number,
   options: SequenceRenderOptions | undefined,
-  fit?: ScaleContext
+  fit?: ScaleContext,
+  tweaks?: LayoutTweaks
 ): SequenceLayout | null {
   const { title, options: parsedOptions } = parsed;
 
@@ -3449,11 +3524,15 @@ function layoutSequencePass(
       fromX === undefined || toX === undefined || step.from === step.to
         ? 0
         : Math.abs(toX - fromX) - sActivationWidth - 8;
-    return messageLabelLines(
-      displayMessageLabel(step),
+    const label = displayMessageLabel(step);
+    const lines = messageLabelLines(
+      label,
       Math.max(MSG_LABEL_MIN_WRAP_WIDTH, span),
       stepLabelFonts[i]!
     );
+    return tweaks?.wrapLabels
+      ? fitWrapLabel(label, lines, span, stepLabelFonts[i]!)
+      : lines;
   });
   /** The widest line of step `i`'s label, as drawn, measured at `fontSize`. */
   const stepLabelWidth = (
@@ -4921,6 +5000,7 @@ function layoutSequencePass(
     groups,
     effectiveCollapsedGroups,
     fitFolded: [],
+    fitShowAll: false,
     activeTagGroup,
     renderSteps,
     stepLabels,
@@ -6818,8 +6898,23 @@ export function renderSequenceDiagram(
 
   // Chart frame (#1827): subtitle under the title, footer under the chart.
   growChartFrame(svg.node(), parsed.frame, palette, { size: 'grow' });
+  // Fit to width (#2969): the chip above the drawing and the taps that open
+  // a group fit folded — after the frame, so the viewBox it grows is final.
+  const fit = options?.fitToWidth;
+  const onFitChange = options?.exportWidth ? undefined : options?.onFitChange;
+  if (fit && onFitChange) {
+    decorateFit({
+      svg,
+      folded: layout.fitFolded,
+      showAll: layout.fitShowAll,
+      keepOpen:
+        (typeof fit === 'object' ? fit.keepOpen : undefined) ?? new Set(),
+      palette,
+      onFitChange,
+    });
+  }
   // Last: the frame re-parents the legend, which drops focus (#2962).
-  if (onVisibilityToggle) restoreHideFocus(svg.node()!);
+  if (onVisibilityToggle || onFitChange) restoreHideFocus(svg.node()!);
 }
 
 /**

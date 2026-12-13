@@ -40,9 +40,10 @@ export interface GroupFoldCost {
 /**
  * The price of folding each group that could still fold on top of
  * `collapsed`: a group of one never folds (isCollapsibleGroup), nor one
- * already folded or inside a folded group, nor one in `keepOpen`, nor one
- * that would save no column. Messages are counted across the whole source —
- * a collapsed section or a folded block still holds them.
+ * already folded or inside a folded group, nor one in `keepOpen` or holding a
+ * group in it (folding the outer group would hide the one the reader
+ * opened), nor one that would save no column. Messages are counted across
+ * the whole source — a collapsed section or a folded block still holds them.
  */
 export function groupFoldCosts(
   parsed: ParsedSequenceDgmo,
@@ -58,6 +59,7 @@ export function groupFoldCosts(
     if (collapsed.has(group.lineNumber) || keepOpen.has(group.lineNumber))
       continue;
     if (insideFolded(group, parsed.groups, collapsed)) continue;
+    if (holdsKeptOpen(group, parsed.groups, keepOpen)) continue;
     const columns = new Set(group.participantIds.map(column));
     const columnsSaved = columns.size - 1;
     if (columnsSaved < 1) continue;
@@ -92,17 +94,39 @@ function insideFolded(
   groups: readonly SequenceGroup[],
   collapsed: ReadonlySet<number>
 ): boolean {
+  return ancestorsOf(group, groups).some((a) => collapsed.has(a.lineNumber));
+}
+
+/** A group in `keepOpen` sits somewhere inside `group`. */
+function holdsKeptOpen(
+  group: SequenceGroup,
+  groups: readonly SequenceGroup[],
+  keepOpen: ReadonlySet<number>
+): boolean {
+  return groups.some(
+    (inner) =>
+      keepOpen.has(inner.lineNumber) &&
+      ancestorsOf(inner, groups).some((a) => a.lineNumber === group.lineNumber)
+  );
+}
+
+/** The groups `group` sits inside, nearest first. */
+function ancestorsOf(
+  group: SequenceGroup,
+  groups: readonly SequenceGroup[]
+): SequenceGroup[] {
   const byName = new Map(groups.map((g) => [g.name, g]));
   const seen = new Set<string>();
+  const ancestors: SequenceGroup[] = [];
   let parent = group.parent;
   while (parent !== undefined && !seen.has(parent)) {
     seen.add(parent);
     const ancestor = byName.get(parent);
-    if (!ancestor) return false;
-    if (collapsed.has(ancestor.lineNumber)) return true;
+    if (!ancestor) break;
+    ancestors.push(ancestor);
     parent = ancestor.parent;
   }
-  return false;
+  return ancestors;
 }
 
 export interface SequenceFit {

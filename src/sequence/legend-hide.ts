@@ -171,7 +171,7 @@ export function restoreHideFocus(svgEl: Element): void {
 }
 
 /** A control: focusable, named, pressed or not, Enter and Space as a click. */
-function asButton(
+export function asButton(
   el: D3Sel,
   label: string,
   focusId: string,
