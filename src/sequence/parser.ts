@@ -8,6 +8,7 @@ import {
   takeFootnoteBlock,
 } from '../utils/chart-frame-parse';
 import { inferParticipantType } from './participant-inference';
+import { ARROW_PATTERN } from './detect';
 import type { Brand, Writable } from '../utils/brand';
 import type { DgmoError } from '../diagnostics';
 import type { PaletteColors } from '../palettes/types';
@@ -346,12 +347,6 @@ const GROUP_HEADING_FALLBACK = /^\[([^\]]+)\]\s*(.*)$/;
 
 // Section divider pattern — "== Label ==", "== Label(color) ==", or "== Label" (trailing == optional)
 const SECTION_PATTERN = /^==\s+(.+?)(?<!\s)(?:\s*==)?\s*$/;
-
-// Arrow pattern for sequence inference — detects any arrow form
-// Reduced to its boolean core: the labeled forms (`<-x-`, `-x->`) contain a
-// plain `->`/`<-` with a non-space either side, and one flanking character is
-// enough, so `\S+` runs (cubic on a long dash line) become a single `\S`.
-const ARROW_PATTERN = /\S\s*(?:->|~>|<-|<~)\s*\S/;
 
 // Note patterns — colon-free syntax only
 // Single-line: "note text", "note left text", "note right of X text", "note left X text"
@@ -2265,18 +2260,4 @@ export function parseSequenceDgmo(
   }
 
   return result;
-}
-
-/**
- * Detect whether raw content looks like a sequence diagram.
- * Used by the chart type inference logic.
- */
-export function looksLikeSequence(content: string): boolean {
-  if (!content) return false;
-  const lines = content.split('\n');
-  return lines.some((line) => {
-    const trimmed = line.trim();
-    if (trimmed.startsWith('//')) return false;
-    return ARROW_PATTERN.test(trimmed);
-  });
 }

@@ -26,7 +26,7 @@
 // or anything else that builds the parser table. Detection answers a
 // question ABOUT source; parsing consumes it. Keep them apart.
 
-import { looksLikeSequence } from './sequence/parser';
+import { looksLikeSequence } from './sequence/detect';
 import { looksLikeFlowchart } from './graph/flowchart-parser';
 import { looksLikeState } from './graph/state-parser';
 import { looksLikeClassDiagram } from './class/parser';

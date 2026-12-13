@@ -100,10 +100,10 @@ export type {
 export {
   parseSequenceDgmo,
   parseSequenceDgmo as parseSequenceDiagram,
-  looksLikeSequence,
   isSequenceBlock,
   isSequenceNote,
 } from './sequence/parser';
+export { looksLikeSequence } from './sequence/detect';
 export type {
   ParsedSequenceDgmo,
   SequenceParticipant,

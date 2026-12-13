@@ -90,4 +90,16 @@ describe('light subpath entries', () => {
     expect(reached).not.toContain('chart-type-registry.ts');
     expect(reached).not.toContain('dgmo-router.ts');
   });
+
+  it('chart-meta does not reach the sequence parser (#2941)', () => {
+    // `looksLikeSequence` sat in `sequence/parser.ts`, so detection carried the
+    // whole parser into diagrammo-app's launch payload, and #2964's tag
+    // treatments put that payload over its ceiling. The predicate lives in
+    // `sequence/detect.ts` now; the parser must stay out of this closure.
+    const reached = [...closureOf(join(SRC, 'chart-meta.ts'))].map((f) =>
+      f.slice(SRC.length + 1)
+    );
+    expect(reached).toContain('sequence/detect.ts');
+    expect(reached).not.toContain('sequence/parser.ts');
+  });
 });
