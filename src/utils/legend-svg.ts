@@ -28,6 +28,7 @@ import {
   LEGEND_PILL_FONT_SIZE,
   LEGEND_DOT_R,
   LEGEND_ENTRY_FONT_SIZE,
+  LEGEND_FADED_OPACITY,
   legendChromeColors,
 } from './legend-constants';
 import { computeLegendLayoutWith } from './legend-layout';
@@ -120,11 +121,20 @@ function emitEntries(
       entry.width != null
         ? `<rect x="${entry.x}" y="${entry.y}" width="${entry.width}" height="${LEGEND_HEIGHT}" fill="transparent"/>`
         : '';
+    // The value's treatments are drawn on its entry (#2964).
+    const t = entry.treatments;
+    const faded = t?.includes('faded')
+      ? ` opacity="${LEGEND_FADED_OPACITY}"`
+      : '';
+    const weight = t?.includes('bold') ? ' font-weight="bold"' : '';
+    const strike = t?.includes('struck')
+      ? ' text-decoration="line-through"'
+      : '';
     out.push(
-      `<g data-legend-entry="${esc(entry.value.toLowerCase())}" data-series-name="${esc(entry.value)}"${cursor}>` +
+      `<g data-legend-entry="${esc(entry.value.toLowerCase())}" data-series-name="${esc(entry.value)}"${cursor}${faded}>` +
         hit +
         legendSwatch(entry) +
-        `<text x="${entry.textX}" y="${entry.dotCy}" ${CENTER} font-size="${LEGEND_ENTRY_FONT_SIZE}" fill="${esc(palette.textMuted)}" font-family="${esc(FONT_FAMILY)}"${full}>${esc(label)}</text>` +
+        `<text x="${entry.textX}" y="${entry.dotCy}" ${CENTER} font-size="${LEGEND_ENTRY_FONT_SIZE}" fill="${esc(palette.textMuted)}" font-family="${esc(FONT_FAMILY)}"${weight}${strike}${full}>${esc(label)}</text>` +
         `</g>`
     );
   }

@@ -28,6 +28,8 @@ export function legendInkBottom(legendHeight: number = LEGEND_HEIGHT): number {
 export const LEGEND_CAPSULE_PAD = 4;
 export const LEGEND_DOT_R = 4;
 export const LEGEND_ENTRY_FONT_SIZE = 10;
+/** A `faded` tag value's legend entry is drawn at this opacity (#2964). */
+export const LEGEND_FADED_OPACITY = 0.5;
 export const LEGEND_ENTRY_DOT_GAP = 4;
 export const LEGEND_ENTRY_TRAIL = 8;
 export const LEGEND_GROUP_GAP = 12;

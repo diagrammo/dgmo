@@ -9,7 +9,8 @@ import {
   isRecognizedColorName,
   resolveColor,
 } from '../colors';
-import { suggest } from '../diagnostics';
+import { makeDgmoError, suggest } from '../diagnostics';
+import type { DgmoError } from '../diagnostics';
 import type { PaletteColors } from '../palettes/types';
 import type { Writable } from './brand';
 
@@ -25,7 +26,72 @@ export interface TagEntry {
    * so a GUI editor can round-trip an explicit color through a reparse.
    */
   readonly authoredColor?: string;
+  /**
+   * Drawing treatments the author gave the value (`Removed struck faded red`),
+   * in source order, without repeats. Absent when none. Only a chart that
+   * accepts treatments parses them (see {@link peelTagTreatments}); sequence
+   * is the first (#2964).
+   */
+  readonly treatments?: readonly TagTreatment[];
   readonly lineNumber: number;
+}
+
+/**
+ * A drawing treatment on a tag value (spec §1.5, #2964). Each owns one visual
+ * channel, so it never competes with the colour or another treatment: `bold`
+ * weight, `faded` opacity, `struck` text decoration, `dashed` line pattern.
+ */
+export type TagTreatment = 'bold' | 'faded' | 'struck' | 'dashed';
+
+const TAG_TREATMENT_WORDS: ReadonlySet<string> = new Set<TagTreatment>([
+  'bold',
+  'faded',
+  'struck',
+  'dashed',
+]);
+
+/**
+ * Peel the treatment words off the end of a tag value's label region — what
+ * is left once `default` and the trailing colour are gone. A treatment is a
+ * lowercase word just before the colour; several may be given. The first word
+ * is never peeled, so a one-word line is always the label, and a capitalised
+ * word stays part of the label (`Bold`), as with colour.
+ *
+ * Generic on purpose: each chart passes the treatments it draws. A treatment
+ * word the chart does not accept is still peeled, so it never leaks into the
+ * value's name, and warns with `reason` (`dashed` in sequence, whose dashes
+ * already mean a reply or an async message).
+ */
+export function peelTagTreatments(
+  label: string,
+  accepted: ReadonlySet<TagTreatment>,
+  reason: (treatment: TagTreatment) => string,
+  diagnostics?: DgmoError[],
+  line?: number
+): { label: string; treatments: TagTreatment[] } {
+  let rest = label.trimEnd();
+  const peeled: TagTreatment[] = [];
+  for (;;) {
+    const m = /\s(\S+)$/.exec(rest);
+    if (!m || !TAG_TREATMENT_WORDS.has(m[1]!)) break;
+    const before = rest.slice(0, m.index).trimEnd();
+    if (!before) break;
+    peeled.unshift(m[1] as TagTreatment);
+    rest = before;
+  }
+  if (peeled.length === 0) return { label, treatments: [] };
+  const treatments: TagTreatment[] = [];
+  for (const t of peeled) {
+    if (treatments.includes(t)) continue;
+    if (!accepted.has(t)) {
+      if (diagnostics && line !== undefined) {
+        diagnostics.push(makeDgmoError(line, reason(t), 'warning'));
+      }
+      continue;
+    }
+    treatments.push(t);
+  }
+  return { label: rest, treatments };
 }
 
 /**

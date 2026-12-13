@@ -50,9 +50,10 @@ import {
   highlightPathWarnings,
 } from '../utils/emphasis';
 import type { EmphasisDirective, ResolvedPaths } from '../utils/emphasis';
-import type { TagGroup } from '../utils/tag-groups';
+import type { TagGroup, TagTreatment } from '../utils/tag-groups';
 import {
   matchTagBlockHeading,
+  peelTagTreatments,
   validateTagValues,
   validateTagGroupNames,
   stripDefaultModifier,
@@ -61,6 +62,16 @@ import {
   activeTagNoMatchMessage,
   tagAttrKey,
 } from '../utils/tag-groups';
+
+/** The tag treatments sequence draws (#2964). `dashed` is refused: dashes
+ *  already mean a reply or an async message. */
+const SEQUENCE_TREATMENTS: ReadonlySet<TagTreatment> = new Set<TagTreatment>([
+  'bold',
+  'faded',
+  'struck',
+]);
+const sequenceTreatmentRefusal = (t: TagTreatment): string =>
+  `'${t}' is not drawn in a sequence diagram: dashes already mean a reply or an async message`;
 
 /** Known sequence-diagram options that take a value (space-separated). */
 const KNOWN_SEQ_OPTIONS = new Set(['active-tag']);
@@ -1238,9 +1249,16 @@ export function parseSequenceDgmo(
     // First entry is the default unless another is marked `default`
     if (currentTagGroup && !contentStarted && measureIndent(raw) > 0) {
       const { text: cleanEntry, isDefault } = stripDefaultModifier(trimmed);
-      const { label, color } = extractColor(
+      const { label: colorless, color } = extractColor(
         cleanEntry,
         palette,
+        result.diagnostics,
+        lineNumber
+      );
+      const { label, treatments } = peelTagTreatments(
+        colorless,
+        SEQUENCE_TREATMENTS,
+        sequenceTreatmentRefusal,
         result.diagnostics,
         lineNumber
       );
@@ -1253,6 +1271,7 @@ export function parseSequenceDgmo(
       currentTagGroup.entries.push({
         value: label,
         color: color ?? AUTO_TAG_COLOR_SENTINEL,
+        ...(treatments.length > 0 && { treatments }),
         lineNumber,
       });
       continue;

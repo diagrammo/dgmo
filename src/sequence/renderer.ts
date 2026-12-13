@@ -77,6 +77,7 @@ import {
 } from '../utils/hover-control';
 import { resolveSequenceTags } from './tag-resolution';
 import type { ResolvedTagMap } from './tag-resolution';
+import type { TagTreatment } from '../utils/tag-groups';
 import { resolveActiveTagGroup } from '../utils/tag-groups';
 import {
   getMaxLegendReservedHeight,
@@ -236,6 +237,43 @@ const messageLabelFullText = (label: string): string =>
     .map((p) => p.trim())
     .filter((p) => p.length > 0)
     .join('\n');
+
+/**
+ * The tag treatments a message draws with (#2964). Each owns one visual
+ * channel, so they combine freely with each other and with the tag's colour:
+ * `bold` the arrow's weight and the label's, `faded` opacity, `struck` a line
+ * through the label. Empty unless the value's group is the active one.
+ */
+interface Treatments {
+  readonly bold: boolean;
+  readonly faded: boolean;
+  readonly struck: boolean;
+}
+
+/** A `faded` message's arrow, label and activation bar draw at this opacity.
+ *  The `opacity` attribute, not a style: a legend hover dims with a style and
+ *  clears it, so a lit faded message comes back at its faded look. */
+const FADED_TREATMENT_OPACITY = 0.45;
+/** A `bold` call's stroke, against the plain 1.2. */
+const BOLD_CALL_WIDTH = 2.4;
+/** A `bold` reply's stroke, against the plain 1; its dashes stay. */
+const BOLD_RETURN_WIDTH = 2;
+
+function applyArrowTreatment<E extends SVGElement>(
+  el: d3Selection.Selection<E, unknown, null, undefined>,
+  t: Treatments
+): void {
+  if (t.faded) el.attr('opacity', FADED_TREATMENT_OPACITY);
+}
+
+function applyLabelTreatment(
+  el: d3Selection.Selection<SVGTextElement, unknown, null, undefined>,
+  t: Treatments
+): void {
+  if (t.bold) el.attr('font-weight', 'bold');
+  if (t.struck) el.attr('text-decoration', 'line-through');
+  if (t.faded) el.attr('opacity', FADED_TREATMENT_OPACITY);
+}
 
 /**
  * Write a message label's drawn lines into its `<text>` (#2977). One line is
@@ -2895,7 +2933,11 @@ function layoutSequencePass(
       .filter((tg) => tg.entries.length > 0)
       .map((tg) => ({
         name: tg.name,
-        entries: tg.entries.map((e) => ({ value: e.value, color: e.color })),
+        entries: tg.entries.map((e) => ({
+          value: e.value,
+          color: e.color,
+          ...(e.treatments && { treatments: e.treatments }),
+        })),
       })),
     parsed.tagGroups,
     usedTagRecords
@@ -4564,6 +4606,9 @@ export function renderSequenceDiagram(
 
   let tagMap: ResolvedTagMap | undefined;
   const tagValueToColor = new Map<string, string>();
+  // Only the active group's treatments draw (#2964): one rule for colour and
+  // treatment — the open legend group decides how messages look.
+  const tagValueToTreatments = new Map<string, readonly TagTreatment[]>();
   if (activeTagGroup) {
     tagMap = resolveSequenceTags(parsed, activeTagGroup);
     const tg = parsed.tagGroups.find(
@@ -4572,11 +4617,21 @@ export function renderSequenceDiagram(
     if (tg) {
       for (const entry of tg.entries) {
         tagValueToColor.set(entry.value.toLowerCase(), entry.color);
+        if (entry.treatments)
+          tagValueToTreatments.set(entry.value.toLowerCase(), entry.treatments);
       }
     }
   }
   const getTagColor = (value: string | undefined): string | undefined =>
     value ? tagValueToColor.get(value.toLowerCase()) : undefined;
+  const getTreatments = (value: string | undefined): Treatments => {
+    const t = value ? tagValueToTreatments.get(value.toLowerCase()) : undefined;
+    return {
+      bold: !!t?.includes('bold'),
+      faded: !!t?.includes('faded'),
+      struck: !!t?.includes('struck'),
+    };
+  };
   const tagKey = activeTagGroup ? tagAttrKey(activeTagGroup) : undefined;
 
   const svg = d3Selection
@@ -5341,6 +5396,8 @@ export function renderSequenceDiagram(
     if (tagKey && actTagValue) {
       actRect.attr(`data-tag-${tagAttrKey(tagKey)}`, actTagValue.toLowerCase());
     }
+    if (getTreatments(actTagValue).faded)
+      actRect.attr('opacity', FADED_TREATMENT_OPACITY);
   });
 
   // Render block dividers (on top of activations)
@@ -5708,6 +5765,7 @@ export function renderSequenceDiagram(
     const msg = messages[step.messageIndex]!;
     const msgTagValue = msg ? tagMap?.messages.get(msg.lineNumber) : undefined;
     const msgTagColor = getTagColor(msgTagValue);
+    const treat = getTreatments(msgTagValue);
 
     // Receded: a message not on the highlighted path is painted with the ground.
     const receded = !!ground && !litLines.has(msg.lineNumber);
@@ -5741,7 +5799,7 @@ export function renderSequenceDiagram(
           .attr('d', `M ${x} ${y} H ${loopX} V ${returnY} H ${x}`)
           .attr('fill', 'none')
           .attr('stroke', arrowColor)
-          .attr('stroke-width', 1.2)
+          .attr('stroke-width', treat.bold ? BOLD_CALL_WIDTH : 1.2)
           .attr('marker-end', coloredMarker('call', msgTagColor, receded))
           .attr('class', 'message-arrow self-call')
           .attr('data-line-number', String(msg.lineNumber))
@@ -5749,6 +5807,7 @@ export function renderSequenceDiagram(
           .attr('data-step-index', String(i))
           .attr('data-from', step.from)
           .attr('data-to', step.to);
+        applyArrowTreatment(selfCallEl, treat);
         if (tagKey && msgTagValue) {
           selfCallEl.attr(
             `data-tag-${tagAttrKey(tagKey)}`,
@@ -5779,6 +5838,7 @@ export function renderSequenceDiagram(
               msgTagValue.toLowerCase()
             );
           }
+          applyLabelTreatment(labelEl, treat);
           // TD-1: in-arrow labels render as plain text (no markdown interpretation).
           // Fixes the `location[]`-style silent character drop.
           writeMessageLabel(
@@ -5817,7 +5877,7 @@ export function renderSequenceDiagram(
           .attr('x2', x2)
           .attr('y2', y)
           .attr('stroke', arrowColor)
-          .attr('stroke-width', 1.2)
+          .attr('stroke-width', treat.bold ? BOLD_CALL_WIDTH : 1.2)
           .attr('marker-end', markerRef)
           .attr('class', 'message-arrow')
           .attr('data-line-number', String(msg.lineNumber))
@@ -5825,6 +5885,7 @@ export function renderSequenceDiagram(
           .attr('data-step-index', String(i))
           .attr('data-from', step.from)
           .attr('data-to', step.to);
+        applyArrowTreatment(arrowEl, treat);
         if (tagKey && msgTagValue) {
           arrowEl.attr(
             `data-tag-${tagAttrKey(tagKey)}`,
@@ -5855,6 +5916,7 @@ export function renderSequenceDiagram(
               msgTagValue.toLowerCase()
             );
           }
+          applyLabelTreatment(labelEl, treat);
           // TD-1: in-arrow labels render as plain text (no markdown interpretation).
           // Fixes the `location[]`-style silent character drop.
           writeMessageLabel(
@@ -5895,7 +5957,8 @@ export function renderSequenceDiagram(
         .attr('x2', x2)
         .attr('y2', y)
         .attr('stroke', returnColor)
-        .attr('stroke-width', 1)
+        // Bold only thickens a reply: it keeps its dashes (#2964).
+        .attr('stroke-width', treat.bold ? BOLD_RETURN_WIDTH : 1)
         .attr('stroke-dasharray', EDGE_DASH)
         .attr('marker-end', coloredMarker('return', msgTagColor, receded))
         .attr('class', 'return-arrow')
@@ -5904,6 +5967,7 @@ export function renderSequenceDiagram(
         .attr('data-step-index', String(i))
         .attr('data-from', step.from)
         .attr('data-to', step.to);
+      applyArrowTreatment(returnEl, treat);
       if (tagKey && msgTagValue) {
         returnEl.attr(
           `data-tag-${tagAttrKey(tagKey)}`,
@@ -5934,6 +5998,7 @@ export function renderSequenceDiagram(
             msgTagValue.toLowerCase()
           );
         }
+        applyLabelTreatment(labelEl, treat);
         // TD-1: in-arrow labels render as plain text (no markdown
         // interpretation). Return-arrow labels are currently always empty
         // (buildRenderSequence sets them to '') but this path is kept in

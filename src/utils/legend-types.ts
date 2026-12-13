@@ -90,6 +90,9 @@ export interface LegendGroupData {
      *  stays its identity (`data-series-name`). The app's legend name fields
      *  lay the legend out around what is being typed (diagrammo#2629). */
     readonly label?: string;
+    /** The value's drawing treatments (#2964): the entry is drawn with them,
+     *  a bold value's label bold, a struck one struck, a faded one faded. */
+    readonly treatments?: ReadonlyArray<'bold' | 'faded' | 'struck' | 'dashed'>;
   }>;
   /** Continuous (choropleth) groups carry a gradient ramp instead of discrete
    *  entries — its active capsule renders `min ▭gradient▭ max` rather than dots.
@@ -204,6 +207,8 @@ export interface LegendEntryLayout {
   textY: number;
   /** The entry's `label`, when it shows one in place of its value. */
   label?: string;
+  /** The value's drawing treatments (#2964), drawn on the entry. */
+  treatments?: ReadonlyArray<'bold' | 'faded' | 'struck' | 'dashed'>;
   displayValue?: string;
   /** Full entry advance width (dot + gap + text + trail). Consumers draw a
    *  transparent hit-rect of this width so the whole pill is hoverable, not

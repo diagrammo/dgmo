@@ -10,6 +10,7 @@ import {
   LEGEND_PILL_FONT_SIZE,
   LEGEND_DOT_R,
   LEGEND_ENTRY_FONT_SIZE,
+  LEGEND_FADED_OPACITY,
   LEGEND_ENTRY_DOT_GAP,
   LEGEND_TOGGLE_DOT_R,
   LEGEND_TOGGLE_OFF_OPACITY,
@@ -557,7 +558,7 @@ function renderEntries(
         .attr('r', LEGEND_DOT_R)
         .attr('fill', entry.color);
 
-    entryG
+    const entryText = entryG
       .append('text')
       .attr('x', entry.textX)
       .attr('y', entry.textY)
@@ -570,6 +571,12 @@ function renderEntries(
         entry.displayValue !== undefined ? (entry.label ?? entry.value) : null
       )
       .text(entry.displayValue ?? entry.label ?? entry.value);
+    // The value's treatments are drawn on its entry (#2964).
+    const t = entry.treatments;
+    if (t?.includes('bold')) entryText.attr('font-weight', 'bold');
+    if (t?.includes('struck'))
+      entryText.attr('text-decoration', 'line-through');
+    if (t?.includes('faded')) entryG.attr('opacity', LEGEND_FADED_OPACITY);
 
     // Entry hover callback for chart-level highlighting
     if (callbacks?.onEntryHover) {
