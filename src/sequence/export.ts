@@ -67,6 +67,13 @@ export async function exportVisualization(ctx: ExportContext): Promise<string> {
     seqParsed,
     viewState?.cg?.map(Number).filter((n) => Number.isFinite(n))
   );
+  // Hidden tag values (#2962): an export draws what the reader sees, the
+  // strips standing for hidden messages included.
+  const hiddenTagValues = viewState?.htv
+    ? new Map(
+        Object.entries(viewState.htv).map(([k, v]) => [k, new Set(v)] as const)
+      )
+    : undefined;
   const seqActiveTagGroup = ctxTagOverride(ctx);
   renderSequenceDiagram(
     container,
@@ -82,6 +89,7 @@ export async function exportVisualization(ctx: ExportContext): Promise<string> {
       ...(collapsedSections.size > 0 && { collapsedSections }),
       ...(collapsedGroups !== undefined && { collapsedGroups }),
       ...(collapsedBlocks !== undefined && { collapsedBlocks }),
+      ...(hiddenTagValues !== undefined && { hiddenTagValues }),
       collapsedNotes,
     }
   );

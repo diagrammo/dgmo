@@ -77,7 +77,7 @@ import {
 } from '../utils/hover-control';
 import { resolveSequenceTags } from './tag-resolution';
 import type { ResolvedTagMap } from './tag-resolution';
-import type { TagTreatment } from '../utils/tag-groups';
+import type { TagGroup, TagTreatment } from '../utils/tag-groups';
 import { resolveActiveTagGroup } from '../utils/tag-groups';
 import {
   getMaxLegendReservedHeight,
@@ -487,6 +487,13 @@ export interface SequenceRenderOptions {
    * whatever the source says. Absent, the source's `collapsed` markers decide.
    */
   collapsedBlocks?: Set<number>;
+  /**
+   * Tag values the reader hid (#2962), keyed by tag group name, values by
+   * tag value, both case-insensitive — the share link's `htv`. Every message
+   * carrying a hidden value leaves the diagram; each run of them draws as
+   * one thin strip, and autonumbers do not change.
+   */
+  hiddenTagValues?: ReadonlyMap<string, ReadonlySet<string>>;
   exportWidth?: number; // Explicit width for CLI/export rendering (bypasses getBoundingClientRect)
   activeTagGroup?: string | null; // Active tag group name for tag-driven recoloring; null = explicitly none
 }
@@ -1431,6 +1438,190 @@ function blockFoldCountsByLine(
   return out;
 }
 
+// ── Hidden tag values (#2962) ─────────────────────────────
+
+/** Prefix of the proxy steps that stand for a strip of hidden messages. */
+const HIDDEN_STEP_FROM = '\u0000hidden';
+/** A strip's height: a thin rounded row, not a band. */
+const HIDDEN_STRIP_HEIGHT = 8;
+
+/** One hidden tag value a message carries: its group and value as written. */
+interface HiddenValue {
+  readonly group: string;
+  readonly value: string;
+}
+
+/** A run of consecutive messages hidden by tag value, drawn as one strip. */
+interface HiddenRun {
+  /** The run's messages, ascending. */
+  readonly msgIndices: readonly number[];
+}
+
+/**
+ * The messages a reader hid by tag value (#2962). `hidden` is keyed by tag
+ * group name (or alias), its values by tag value, both case-insensitive — the
+ * share link's `htv` shape. A message is hidden when ANY of its values is
+ * hidden; an untagged message carries its group's default value, so hiding
+ * the default hides it. A reply the author wrote with no tag of its own
+ * follows the call it answers; one with a tag decides for itself.
+ */
+function messagesHiddenByTag(
+  tagGroups: readonly TagGroup[],
+  messages: readonly SequenceMessage[],
+  steps: readonly RenderStep[],
+  hidden: ReadonlyMap<string, ReadonlySet<string>> | undefined
+): Map<number, readonly HiddenValue[]> {
+  const out = new Map<number, readonly HiddenValue[]>();
+  if (!hidden || hidden.size === 0) return out;
+  // Each group that has a hidden value: its metadata key, default, values.
+  const rules: {
+    group: string;
+    key: string;
+    fallback?: string;
+    values: Set<string>;
+  }[] = [];
+  for (const group of tagGroups) {
+    const names = [group.name, group.alias]
+      .filter((n): n is string => !!n)
+      .map((n) => n.trim().toLowerCase());
+    const values = new Set<string>();
+    for (const [k, vs] of hidden) {
+      if (!names.includes(k.trim().toLowerCase())) continue;
+      for (const v of vs) values.add(v.trim().toLowerCase());
+    }
+    if (values.size === 0) continue;
+    rules.push({
+      group: group.name,
+      key: tagAttrKey(group.name),
+      ...(group.defaultValue !== undefined && {
+        fallback: group.defaultValue,
+      }),
+      values,
+    });
+  }
+  if (rules.length === 0) return out;
+  const ownTag = (m: SequenceMessage): boolean =>
+    Object.values(m.metadata ?? {}).some((v) => !!v);
+  const hiddenByOwnTags = (m: SequenceMessage): HiddenValue[] => {
+    const found: HiddenValue[] = [];
+    for (const r of rules) {
+      // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- an empty tag value means no tag
+      const value = m.metadata?.[r.key] || r.fallback;
+      if (value !== undefined && r.values.has(value.toLowerCase()))
+        found.push({ group: r.group, value });
+    }
+    return found;
+  };
+  // The call each written reply answers, replaying the activation stack.
+  const answers = new Map<number, number>();
+  const stack: number[] = [];
+  steps.forEach((s, j) => {
+    if (s.type === 'call') {
+      if (s.async || s.from === s.to) return;
+      if (!s.resume) {
+        stack.push(s.messageIndex);
+        return;
+      }
+      // A reopened bar stands for the call it reopens: the last one between
+      // the same two participants before it.
+      let call = s.messageIndex;
+      for (let k = j - 1; k >= 0; k--) {
+        const p = steps[k]!;
+        if (
+          p.type === 'call' &&
+          !p.resume &&
+          p.from === s.from &&
+          p.to === s.to
+        ) {
+          call = p.messageIndex;
+          break;
+        }
+      }
+      stack.push(call);
+      return;
+    }
+    // A self-call's return was never pushed.
+    if (s.from === s.to) return;
+    const call = stack.pop();
+    if (s.written && call !== undefined) answers.set(s.messageIndex, call);
+  });
+  messages.forEach((m, i) => {
+    const call = answers.get(i);
+    if (call !== undefined && !ownTag(m)) return;
+    const own = hiddenByOwnTags(m);
+    if (own.length > 0) out.set(i, own);
+  });
+  // A reply with no tag of its own follows its call, in source order so a
+  // reply to a reply follows too.
+  for (const [reply, call] of [...answers].sort((a, b) => a[0] - b[0])) {
+    const byCall = out.get(call);
+    if (!ownTag(messages[reply]!) && byCall) out.set(reply, byCall);
+  }
+  return out;
+}
+
+/**
+ * Group hidden messages into strips (#2962): each run of consecutive hidden
+ * messages in one branch, section or block body is one strip. A visible
+ * message, a section, or a nested block ends the run; a note does not (notes
+ * stay, and hang below the strip). Messages already folded away are skipped.
+ */
+function findHiddenRuns(
+  elements: readonly SequenceElement[],
+  messages: readonly SequenceMessage[],
+  hidden: ReadonlySet<number>
+): HiddenRun[] {
+  if (hidden.size === 0) return [];
+  const msgLineToIdx = new Map<number, number>();
+  messages.forEach((m, i) => msgLineToIdx.set(m.lineNumber, i));
+  const runs: HiddenRun[] = [];
+  const walk = (els: readonly SequenceElement[]): void => {
+    let run: number[] = [];
+    const close = (): void => {
+      if (run.length > 0) runs.push({ msgIndices: run });
+      run = [];
+    };
+    for (const el of els) {
+      if (isSequenceNote(el)) continue;
+      if (isSequenceSection(el)) {
+        close();
+        continue;
+      }
+      if (isSequenceBlock(el)) {
+        close();
+        for (const branch of blockBranches(el)) walk(branch);
+        continue;
+      }
+      const idx = msgLineToIdx.get(el.lineNumber);
+      if (idx === undefined) continue;
+      if (hidden.has(idx)) run.push(idx);
+      else close();
+    }
+    close();
+  };
+  walk(elements);
+  return runs;
+}
+
+/**
+ * A strip's label: the autonumber range it holds (`3–4 hidden`, `3 hidden`),
+ * or how many messages without autonumber (`2 hidden`). Numbers never change
+ * when messages hide (spec §2.7).
+ */
+function hiddenRunLabel(
+  run: HiddenRun,
+  numberOf: ((mi: number) => number | undefined) | null
+): string {
+  if (numberOf) {
+    const first = numberOf(run.msgIndices[0]!);
+    const last = numberOf(run.msgIndices[run.msgIndices.length - 1]!);
+    if (first !== undefined && last !== undefined) {
+      return first === last ? `${first} hidden` : `${first}–${last} hidden`;
+    }
+  }
+  return `${run.msgIndices.length} hidden`;
+}
+
 /** The element tree with every note removed, when `drop` is set. */
 function withoutNotes(
   els: readonly SequenceElement[],
@@ -1699,6 +1890,27 @@ interface FoldBand {
   reach: { x1: number; x2: number } | null;
 }
 
+/** A strip standing for a run of messages hidden by tag value (#2962). */
+interface HiddenStrip {
+  /** Source line of the run's first message. */
+  lineNumber: number;
+  x1: number;
+  x2: number;
+  /** The strip's centre line — its row's Y. */
+  y: number;
+  height: number;
+  /** `3–4 hidden`, or `2 hidden` without autonumber. */
+  label: string;
+  /** What it holds, one entry per message: `3 score(order) · Internal`. */
+  holds: string[];
+  /** The hidden values it holds, as lower-case `group:value`, for undo. */
+  values: string[];
+  /** The same values as the author wrote them, for the hover text. */
+  valueNames: string[];
+  /** One mark per lifeline the run touches: filled sent, ring received. */
+  marks: SectionMark[];
+}
+
 /** Everything `renderSequenceDiagram` draws from — see {@link layoutSequence}. */
 interface SequenceLayout {
   ctx: ScaleContext;
@@ -1750,6 +1962,7 @@ interface SequenceLayout {
   collapsedGroupBoxes: Map<string, CollapsedGroupBox>;
   blockFrames: BlockFrame[];
   foldBands: FoldBand[];
+  hiddenStrips: HiddenStrip[];
   sectionBands: SectionBand[];
   maxGroupDepth: number;
   svgWidth: number;
@@ -2084,6 +2297,26 @@ function layoutSequencePass(
     messages,
     collectBranchPoints(treeElements, messages)
   );
+
+  // Messages hidden by tag value (#2962): hidden like a collapsed section's,
+  // and each run of them is one proxy step — a real row the strip is drawn
+  // on, so a bar whose call is hidden has somewhere to start. A message
+  // already folded away stays with its fold.
+  const hiddenValuesOf = messagesHiddenByTag(
+    parsed.tagGroups,
+    messages,
+    allRenderSteps,
+    options?.hiddenTagValues
+  );
+  const tagHidden = new Set(
+    [...hiddenValuesOf.keys()].filter((mi) => !hiddenMsgIndices.has(mi))
+  );
+  const hiddenRuns = findHiddenRuns(elements, messages, tagHidden);
+  const runOfMsg = new Map<number, HiddenRun>();
+  for (const run of hiddenRuns) {
+    for (const mi of run.msgIndices) runOfMsg.set(mi, run);
+  }
+  for (const mi of tagHidden) hiddenMsgIndices.add(mi);
   // A step survives into the laid-out sequence when it is not hidden by a
   // collapsed section AND it is either a call, a written return, or a
   // *labeled* return. Unlabeled inferred returns are dropped from the layout — they add vertical noise without
@@ -2102,8 +2335,29 @@ function layoutSequencePass(
   const allToFiltered: number[] = new Array(allRenderSteps.length);
   // A folded block's steps all map to its proxy, laid out at its first.
   const foldStepOf = new Map<BlockFold, number>();
+  // A strip's steps all map to its proxy, laid out at its first.
+  const runStepOf = new Map<HiddenRun, number>();
   for (let j = 0; j < allRenderSteps.length; j++) {
     const s = allRenderSteps[j]!;
+    const run = runOfMsg.get(s.messageIndex);
+    if (run) {
+      let at = runStepOf.get(run);
+      if (at === undefined) {
+        at = renderSteps.length;
+        runStepOf.set(run, at);
+        const proxy: RenderStep = {
+          type: 'call',
+          from: HIDDEN_STEP_FROM,
+          to: `${HIDDEN_STEP_FROM}:${messages[run.msgIndices[0]!]!.lineNumber}`,
+          label: '',
+          messageIndex: run.msgIndices[0]!,
+        };
+        foldProxies.add(proxy);
+        renderSteps.push(proxy);
+      }
+      allToFiltered[j] = at;
+      continue;
+    }
     const fold = foldOfMsg.get(s.messageIndex);
     if (fold) {
       let at = foldStepOf.get(fold);
@@ -2147,7 +2401,8 @@ function layoutSequencePass(
           const closingStep = allRenderSteps[a.endStep];
           const openingStep = allRenderSteps[a.startStep];
           const inFold = (s: RenderStep | undefined): boolean =>
-            s !== undefined && foldOfMsg.has(s.messageIndex);
+            s !== undefined &&
+            (foldOfMsg.has(s.messageIndex) || runOfMsg.has(s.messageIndex));
           return {
             ...a,
             // A bar opened or closed inside a folded block stops at (or
@@ -2257,9 +2512,19 @@ function layoutSequencePass(
       msgToLastStep.set(mi, at);
     }
   }
+  // Every message in a strip is laid out at its proxy (#2962).
+  for (const [run, at] of runStepOf) {
+    for (const mi of run.msgIndices) {
+      msgToFirstStep.set(mi, at);
+      msgToLastStep.set(mi, at);
+    }
+  }
   /** The fold a step stands for, if it is a proxy. */
   const foldAtStep = new Map<number, BlockFold>();
   for (const [fold, at] of foldStepOf) foldAtStep.set(at, fold);
+  /** The strip a step stands for, if it is a proxy. */
+  const runAtStep = new Map<number, HiddenRun>();
+  for (const [run, at] of runStepOf) runAtStep.set(at, run);
 
   // Map a note to the last render-step index of its preceding message
   // (the return arrow if present, otherwise the call arrow).
@@ -2288,7 +2553,8 @@ function layoutSequencePass(
     return (
       closestMsgIndex >= 0 &&
       hiddenMsgIndices.has(closestMsgIndex) &&
-      !foldOfMsg.has(closestMsgIndex)
+      !foldOfMsg.has(closestMsgIndex) &&
+      !runOfMsg.has(closestMsgIndex)
     );
   };
   const findAssociatedLastStep = (note: SequenceNote): number => {
@@ -3769,6 +4035,57 @@ function layoutSequencePass(
   // Block frames, parent before child — the order they are drawn.
   const blockFrames: BlockFrame[] = [];
   const foldBands: FoldBand[] = [];
+  // Strips of hidden messages (#2962): from the leftmost lifeline the run
+  // touches to the rightmost, on the proxy's row, with the folded section's
+  // marks — filled where a participant sent, a ring where it only received.
+  const hiddenStrips: HiddenStrip[] = [];
+  for (const [run, at] of runStepOf) {
+    const participation = summarizeSectionParticipation(
+      messages,
+      run.msgIndices
+    );
+    const marks: SectionMark[] = [];
+    for (const participant of participants) {
+      const markX = participantX.get(participant.id);
+      const part = participation.get(participant.id);
+      if (markX === undefined || !part) continue;
+      marks.push({ participantId: participant.id, x: markX, part, radius: 3 });
+    }
+    if (marks.length === 0) continue;
+    const xs = marks.map((m) => m.x);
+    let x1 = Math.min(...xs);
+    let x2 = Math.max(...xs);
+    // Self-calls only: a stub to the right, where the loop would be.
+    if (x2 - x1 < sSelfCallWidth) x2 = x1 + sSelfCallWidth;
+    x1 -= HIDDEN_STRIP_HEIGHT / 2;
+    x2 += HIDDEN_STRIP_HEIGHT / 2;
+    const numberOf = (mi: number): number | undefined => {
+      const m = messages[mi];
+      return m ? sourceMessageNumberByLine.get(m.lineNumber) : undefined;
+    };
+    const values = new Map<string, HiddenValue>();
+    const holds: string[] = [];
+    for (const mi of run.msgIndices) {
+      const m = messages[mi]!;
+      const n = autonumber ? numberOf(mi) : undefined;
+      const text = m.label || `${m.from} \u2192 ${m.to}`;
+      holds.push(n === undefined ? text : `${n} ${text}`);
+      for (const v of hiddenValuesOf.get(mi) ?? [])
+        values.set(`${v.group}:${v.value}`.toLowerCase(), v);
+    }
+    hiddenStrips.push({
+      lineNumber: messages[run.msgIndices[0]!]!.lineNumber,
+      x1,
+      x2,
+      y: stepY(at),
+      height: HIDDEN_STRIP_HEIGHT,
+      label: hiddenRunLabel(run, autonumber ? numberOf : null),
+      holds,
+      values: [...values.keys()],
+      valueNames: [...values.values()].map((v) => v.value),
+      marks,
+    });
+  }
   // Each branch of each block — its messages and the Y its region ends at
   // (the next divider, or the frame's bottom). A bar with no return of its
   // own stops inside the branch it started in (#2666).
@@ -3940,9 +4257,10 @@ function layoutSequencePass(
       const foldAt = fold ? foldStepOf.get(fold) : undefined;
       if (fold && foldAt !== undefined) {
         const top = stepY(foldAt) - FRAME_PADDING_TOP;
+        // A message hidden by tag value leaves no mark on the band (#2962).
         const participation = summarizeSectionParticipation(
           messages,
-          fold.msgIndices
+          fold.msgIndices.filter((mi) => !hiddenValuesOf.has(mi))
         );
         const marks: SectionMark[] = [];
         for (const participant of participants) {
@@ -4130,9 +4448,10 @@ function layoutSequencePass(
     const marks: SectionMark[] = [];
     let reach: SectionBand['reach'] = null;
     if (isCollapsed) {
+      // A message hidden by tag value leaves no mark on the band (#2962).
       const participation = summarizeSectionParticipation(
         messages,
-        region.msgIndices
+        region.msgIndices.filter((mi) => !hiddenValuesOf.has(mi))
       );
       const involvedXs = participants
         .filter((p) => participation.has(p.id))
@@ -4347,16 +4666,21 @@ function layoutSequencePass(
         : unclamped;
     // A bar that opens or closes inside a folded block meets the band's
     // bottom edge (#2959): it runs into the band from above, or out of it.
-    const foldBottom = (step: number): number =>
-      stepY(step) - FRAME_PADDING_TOP + FOLD_BAND_HEIGHT;
+    // A strip of hidden messages is a row of its own (#2962): a bar whose
+    // call or reply it holds starts or ends at the strip's edge.
+    const foldBottom = (step: number): number | undefined =>
+      foldAtStep.has(step)
+        ? stepY(step) - FRAME_PADDING_TOP + FOLD_BAND_HEIGHT
+        : runAtStep.has(step)
+          ? stepY(step) + HIDDEN_STRIP_HEIGHT / 2
+          : undefined;
     const barTop =
-      act.startsInFold && foldAtStep.has(act.startStep)
-        ? foldBottom(act.startStep)
-        : y1;
-    const barBottom =
-      act.endsInFold && foldAtStep.has(act.endStep)
-        ? foldBottom(act.endStep)
-        : y2;
+      (act.startsInFold ? foldBottom(act.startStep) : undefined) ?? y1;
+    const stripTop = (step: number): number | undefined =>
+      runAtStep.has(step) ? stepY(step) - HIDDEN_STRIP_HEIGHT / 2 : undefined;
+    const barBottom = act.endsInFold
+      ? (stripTop(act.endStep) ?? foldBottom(act.endStep) ?? y2)
+      : y2;
     if (barBottom <= barTop) return null;
     return {
       x,
@@ -4502,6 +4826,7 @@ function layoutSequencePass(
     collapsedGroupBoxes,
     blockFrames,
     foldBands,
+    hiddenStrips,
     sectionBands,
     maxGroupDepth,
     svgWidth,
@@ -4580,6 +4905,7 @@ export function renderSequenceDiagram(
     collapsedGroupBoxes,
     blockFrames,
     foldBands,
+    hiddenStrips,
     sectionBands,
     svgWidth,
     totalHeight,
@@ -5335,6 +5661,61 @@ export function renderSequenceDiagram(
     );
   }
 
+  // Strips of messages hidden by tag value (#2962): one thin rounded row per
+  // run, in the overlay colour, from the first lifeline the run touches to
+  // the last, with the folded section's marks and its range above it. Never
+  // a strike-through — strike belongs to the `struck` treatment.
+  for (const strip of hiddenStrips) {
+    const inkColor = palette.textMuted;
+    const stripG = svg
+      .append('g')
+      .attr('class', 'hidden-strip')
+      .attr('data-hidden-strip', String(strip.lineNumber))
+      .attr('data-hidden-values', strip.values.join('|'));
+    const hover = `${strip.holds.join(' · ')} — ${strip.valueNames.join(', ')}`;
+    stripG.attr('aria-label', `${strip.label}: ${hover}`);
+    stripG.append('title').text(hover);
+    stripG
+      .append('rect')
+      .attr('x', strip.x1)
+      .attr('y', strip.y - strip.height / 2)
+      .attr('width', strip.x2 - strip.x1)
+      .attr('height', strip.height)
+      .attr('rx', strip.height / 2)
+      .attr('ry', strip.height / 2)
+      .attr('fill', palette.overlay)
+      .attr('class', 'hidden-strip-row');
+    for (const { participantId, x: markX, part, radius } of strip.marks) {
+      const mark = stripG
+        .append('circle')
+        .attr('cx', markX)
+        .attr('cy', strip.y)
+        .attr('r', radius)
+        .attr('pointer-events', 'none')
+        .attr('data-participant-id', participantId);
+      if (part?.sends === 0) {
+        mark
+          .attr('fill', palette.overlay)
+          .attr('stroke', inkColor)
+          .attr('stroke-width', 1.4)
+          .attr('class', 'hidden-strip-mark hidden-strip-mark-receives');
+      } else {
+        mark
+          .attr('fill', inkColor)
+          .attr('class', 'hidden-strip-mark hidden-strip-mark-sends');
+      }
+    }
+    stripG
+      .append('text')
+      .attr('x', (strip.x1 + strip.x2) / 2)
+      .attr('y', strip.y - strip.height / 2 - 3)
+      .attr('text-anchor', 'middle')
+      .attr('font-size', ctx.text(10))
+      .attr('fill', inkColor)
+      .attr('class', 'hidden-strip-label')
+      .text(strip.label);
+  }
+
   // Render activation rectangles (behind arrows)
   activations.forEach((act, ai) => {
     const bar = activationBars[ai];
@@ -5399,6 +5780,9 @@ export function renderSequenceDiagram(
     if (getTreatments(actTagValue).faded)
       actRect.attr('opacity', FADED_TREATMENT_OPACITY);
   });
+  // A strip's marks sit on lifelines a bar may cover: lift the strips over
+  // the bars (#2962). A bar meets a strip's edge, never crosses it.
+  svg.selectAll<SVGGElement, unknown>('.hidden-strip').raise();
 
   // Render block dividers (on top of activations)
   for (const divider of blockFrames.flatMap((frame) => frame.dividers)) {
