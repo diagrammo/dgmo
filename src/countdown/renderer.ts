@@ -2241,7 +2241,7 @@ function drawMini(
       C.muted,
       'bold',
       'middle',
-      years ? 'JFMAMJJASOND'[c]! : String(c)
+      years ? MON_ABBR[c]![0]! : String(c)
     );
   for (let r = lo, row = 0; r <= hi; r += step, row++) {
     const rg = rowG(g);
