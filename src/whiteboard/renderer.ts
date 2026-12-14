@@ -108,14 +108,25 @@ export function visibleWhiteboardIndices(
   const out: number[] = [];
   all.forEach((el, i) => {
     if (show) return void out.push(i);
-    if (el.kind === 'note') return;
-    if (el.kind === 'arrow' || el.kind === 'line') {
-      const { from, to } = whiteboardConnectorAttachments(el, all);
-      if (all[from]?.kind === 'note' || all[to]?.kind === 'note') return;
-    }
+    if (el.kind === 'note' || isLeader(el, all)) return;
     out.push(i);
   });
   return out;
+}
+
+/**
+ * A note's leader (#2982): an arrow or line with either end attached to a
+ * sticky note, read on the WHOLE board. It is drawn faint, with no head, and
+ * its written `color:` and `heads:` are ignored — the connector belongs to
+ * the note, not to the board's meanings.
+ */
+function isLeader(
+  el: WhiteboardElement,
+  all: readonly WhiteboardElement[]
+): boolean {
+  if (el.kind !== 'arrow' && el.kind !== 'line') return false;
+  const { from, to } = whiteboardConnectorAttachments(el, all);
+  return all[from]?.kind === 'note' || all[to]?.kind === 'note';
 }
 
 /**
@@ -152,7 +163,8 @@ const LEGEND_DEFAULT_GROUP = 'Meaning';
  * first `tag` group's entry for it. Fewer than two colours draw nothing. With
  * none named it is drawn faintly, as bare dots; once one is named, at full
  * strength. `ink` is no colour, and a note in its default yellow is coloured by
- * its kind, not by a choice, so neither counts.
+ * its kind, not by a choice, so neither counts; nor does a note's leader,
+ * which is never drawn in its written colour.
  */
 function whiteboardLegend(
   parsed: ParsedWhiteboard,
@@ -166,7 +178,7 @@ function whiteboardLegend(
 } | null {
   const used = new Set<WhiteboardColor>();
   for (const el of elements) {
-    const c = legendColor(el);
+    const c = legendColor(el, parsed.elements);
     if (c) used.add(c);
   }
   if (used.size < 2) return null;
@@ -185,15 +197,23 @@ function whiteboardLegend(
 }
 
 /** The colour an element counts toward the legend, if any. */
-function legendColor(el: WhiteboardElement): WhiteboardColor | null {
+function legendColor(
+  el: WhiteboardElement,
+  all: readonly WhiteboardElement[]
+): WhiteboardColor | null {
   if (!('color' in el) || el.color === 'ink') return null;
   if (el.kind === 'note' && el.color === WHITEBOARD_NOTE_COLOR) return null;
+  if (isLeader(el, all)) return null;
   return el.color;
 }
 const SHAPE_STROKE = NODE_STROKE_WIDTH;
 const ARROW_STROKE = 2;
 const ARROW_HEAD_LEN = 12;
 const ARROW_HEAD_HALF = 6;
+/** A note's leader (#2982): thinner than an arrow, and this much of the
+ *  text colour over the canvas, percent — fainter than any palette hue. */
+const LEADER_STROKE = 1.5;
+const LEADER_INK = 35;
 /**
  * `style: dashed` dash and gap, in multiples of the stroke width. The round
  * caps add half a width to each end of a dash, so the drawn dash is one width
@@ -1226,7 +1246,7 @@ export function renderWhiteboard(
       )
       .attr('data-line-number', el.lineNumber);
     // Pairs the element with its colour's legend entry on hover.
-    const lc = legend && legendColor(el);
+    const lc = legend && legendColor(el, parsed.elements);
     if (lc) g.attr('data-wb-meaning', legend.entryOf.get(lc) ?? '');
     switch (el.kind) {
       case 'shape': {
@@ -1397,14 +1417,19 @@ export function renderWhiteboard(
       }
       case 'arrow':
       case 'line': {
-        const color = colorOf(el.color);
+        // A note's leader is faint and headless, whatever it says (#2982).
+        const leader = isLeader(el, parsed.elements);
+        const color = leader
+          ? mix(palette.text, palette.bg, LEADER_INK)
+          : colorOf(el.color);
+        const width = leader ? LEADER_STROKE : ARROW_STROKE;
         // An end inside a shape is attached and drawn to its border.
         const s = clipWhiteboardConnector(el, elements);
         const paint = whiteboardConnectorPaint(
           s,
           {
-            start: el.kind === 'arrow' && el.heads === 'both',
-            end: el.kind === 'arrow',
+            start: !leader && el.kind === 'arrow' && el.heads === 'both',
+            end: !leader && el.kind === 'arrow',
           },
           drawnConnectors
         );
@@ -1427,12 +1452,12 @@ export function renderWhiteboard(
         if (stroke) {
           stroke
             .attr('stroke', color)
-            .attr('stroke-width', ARROW_STROKE)
+            .attr('stroke-width', width)
             .attr('stroke-linecap', 'round');
           if (el.style === 'dashed') {
             stroke.attr(
               'stroke-dasharray',
-              `${DASH_ON * ARROW_STROKE} ${DASH_OFF * ARROW_STROKE}`
+              `${DASH_ON * width} ${DASH_OFF * width}`
             );
           }
         }

@@ -107,6 +107,75 @@ describe('whiteboard renderer', () => {
     expect(heads('arrow from: 0 0, to: 100 0, heads: both, bend: 30')).toBe(2);
   });
 
+  describe("a note's leader (#2982)", () => {
+    const pal = getPalette('nord').light;
+    const board = (...lines: string[]) =>
+      draw(
+        ['whiteboard', 'note Hi at: 0 0, size: 100 60', ...lines].join('\n')
+      );
+
+    it('draws an arrow from a note with no head, whatever heads: says', () => {
+      for (const line of [
+        'arrow from: 50 30, to: 300 30',
+        'arrow from: 300 30, to: 50 30',
+        'arrow from: 50 30, to: 300 30, heads: both, bend: 30',
+      ]) {
+        const svg = board('rectangle R at: 280 0, size: 80 60', line);
+        expect(
+          svg.querySelectorAll('.whiteboard-arrow polygon').length,
+          line
+        ).toBe(0);
+      }
+    });
+
+    it('draws faint and thin, ignoring a written colour', () => {
+      const svg = board('arrow from: 50 30, to: 300 30, color: red');
+      const stroke = svg.querySelector('.whiteboard-arrow line')!;
+      const faint = stroke.getAttribute('stroke');
+      expect(faint).not.toBe(pal.colors.red);
+      expect(faint).not.toBe(pal.text);
+      expect(Number(stroke.getAttribute('stroke-width'))).toBeLessThan(2);
+      // A line from a note is the same leader.
+      const line = board('line from: 50 30, to: 300 30, color: blue');
+      expect(
+        line.querySelector('.whiteboard-line line')!.getAttribute('stroke')
+      ).toBe(faint);
+    });
+
+    it('keeps a dashed leader dashed, at its own width', () => {
+      const svg = board('arrow from: 50 30, to: 300 30, style: dashed');
+      const dash = svg
+        .querySelector('.whiteboard-arrow line')!
+        .getAttribute('stroke-dasharray');
+      expect(dash).toBe('4.5 6');
+    });
+
+    it('leaves an arrow between shapes alone', () => {
+      const svg = draw(
+        [
+          'whiteboard',
+          'note Hi at: 0 200, size: 100 60',
+          'rectangle A at: 0 0, size: 80 60',
+          'rectangle B at: 280 0, size: 80 60',
+          'arrow from: 40 30, to: 320 30, color: red',
+        ].join('\n')
+      );
+      expect(svg.querySelectorAll('.whiteboard-arrow polygon').length).toBe(1);
+      expect(
+        svg.querySelector('.whiteboard-arrow line')!.getAttribute('stroke')
+      ).toBe(pal.colors.red);
+    });
+
+    it('puts no leader colour in the legend', () => {
+      // Two colours on leaders only: no legend.
+      const svg = board(
+        'arrow from: 50 30, to: 300 30, color: red',
+        'line from: 50 30, to: 300 100, color: blue'
+      );
+      expect(svg.querySelector('.whiteboard-legend')).toBeNull();
+    });
+  });
+
   it('draws a bent connector as one quadratic path', () => {
     const svg = draw('whiteboard\nline from: 0 0, to: 100 0, bend: 30');
     const d = svg.querySelector('.whiteboard-line path')!.getAttribute('d')!;
