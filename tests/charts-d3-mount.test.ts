@@ -1,7 +1,7 @@
 // SPIKE: framework-agnostic mount controller for the hand-built D3 data charts.
 // Proves the host-integration glue (render → inject → attach interactions →
 // update → destroy) works headlessly, with no ECharts and no framework.
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mountD3DataChart } from '../src/charts-d3/mount';
 import { renderDataChartD3 } from '../src/charts-d3/index';
 
@@ -117,5 +117,89 @@ describe('mountD3DataChart', () => {
     expect(host.querySelector('svg')).toBeTruthy();
     ctrl.destroy();
     expect(host.innerHTML).toBe('');
+  });
+});
+
+// #3050: a redraw at an unchanged size must not read the container's layout.
+// jsdom has no ResizeObserver and no layout, so the test supplies both: a fake
+// observer it fires by hand, and size getters that count every read (a read of
+// clientWidth/clientHeight is what forces a synchronous layout in a browser).
+describe('mountD3DataChart — size reads (#3050)', () => {
+  let observers: FakeResizeObserver[] = [];
+  class FakeResizeObserver {
+    constructor(private cb: ResizeObserverCallback) {
+      observers.push(this);
+    }
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+    fire() {
+      this.cb([], this as unknown as ResizeObserver);
+    }
+  }
+
+  let w = 640;
+  let h = 360;
+  let reads = 0;
+  beforeEach(() => {
+    observers = [];
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver);
+    w = 640;
+    h = 360;
+    reads = 0;
+    Object.defineProperty(host, 'clientWidth', {
+      configurable: true,
+      get: () => (reads++, w),
+    });
+    Object.defineProperty(host, 'clientHeight', {
+      configurable: true,
+      get: () => (reads++, h),
+    });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const svgSize = () => {
+    const svg = host.querySelector('svg')!;
+    return [svg.getAttribute('width'), svg.getAttribute('height')];
+  };
+
+  it('does not read layout on a redraw at an unchanged size', async () => {
+    const ctrl = mountD3DataChart(host, LINE, {});
+    await ctrl.update(LINE);
+    // The observer's first callback reports the size the first paint measured.
+    observers[0].fire();
+    expect(svgSize()).toEqual(['640', '360']);
+    const before = reads;
+    for (let i = 0; i < 5; i++) await ctrl.update(LINE + `\nApr ${i} ${i}`);
+    expect(reads - before).toBe(0);
+    expect(svgSize()).toEqual(['640', '360']);
+    ctrl.destroy();
+  });
+
+  it('redraws at the new size the observer reports, then stops reading again', async () => {
+    const ctrl = mountD3DataChart(host, LINE, {});
+    await ctrl.update(LINE);
+    w = 900;
+    h = 450;
+    observers[0].fire();
+    await vi.waitFor(() => expect(svgSize()).toEqual(['900', '450']));
+    const before = reads;
+    await ctrl.update(PIE);
+    expect(reads - before).toBe(0);
+    expect(svgSize()).toEqual(['900', '450']);
+    ctrl.destroy();
+  });
+
+  it('measures on every paint when there is no ResizeObserver', async () => {
+    vi.stubGlobal('ResizeObserver', undefined);
+    const ctrl = mountD3DataChart(host, LINE, {});
+    await ctrl.update(LINE);
+    w = 800;
+    h = 400;
+    await ctrl.update(LINE);
+    expect(svgSize()).toEqual(['800', '400']);
+    ctrl.destroy();
   });
 });

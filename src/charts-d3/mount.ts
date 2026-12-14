@@ -64,8 +64,14 @@ export function mountD3DataChart(
   let text = content;
   let token = 0;
   let pinnedLine: number | null = null;
+  // The container's size as last measured. A redraw reuses it rather than
+  // reading layout again (#3050): `paint` has just replaced the SVG, so reading
+  // clientWidth on the next redraw forces a synchronous layout on every
+  // keystroke. The ResizeObserver keeps it current; with no observer (headless,
+  // an old host) nothing reports a resize, so every paint measures.
   let lastW = 0;
   let lastH = 0;
+  let sized = false;
   let resizeTimer: ReturnType<typeof setTimeout> | null = null;
 
   const paint = async (): Promise<void> => {
@@ -74,10 +80,13 @@ export function mountD3DataChart(
     // re-lays-out (not CSS-scales) — matching ECharts' resize behavior. When
     // unmeasured (no layout yet / headless), renderDataChartD3 falls back to
     // its default export dimensions and the ResizeObserver repaints once sized.
-    const width = container.clientWidth;
-    const height = container.clientHeight;
-    lastW = width;
-    lastH = height;
+    if (!sized) {
+      lastW = container.clientWidth;
+      lastH = container.clientHeight;
+      sized = ro !== null;
+    }
+    const width = lastW;
+    const height = lastH;
     const dims = width > 0 && height > 0 ? { width, height } : undefined;
 
     let svg = await renderDataChartD3(
@@ -138,13 +147,18 @@ export function mountD3DataChart(
     }
   };
 
-  // Re-render (debounced) when the pane size changes.
+  // Re-render (debounced) when the pane size changes. The callback runs after
+  // layout, so reading the size here costs no extra layout; it is the only
+  // place a mounted chart learns its size once the first paint has measured.
   const ro =
     typeof ResizeObserver !== 'undefined'
       ? new ResizeObserver(() => {
           const w = container.clientWidth;
           const h = container.clientHeight;
           if (w === lastW && h === lastH) return;
+          lastW = w;
+          lastH = h;
+          sized = true;
           if (resizeTimer) clearTimeout(resizeTimer);
           resizeTimer = setTimeout(() => void paint(), 120);
         })
