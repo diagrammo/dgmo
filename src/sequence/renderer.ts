@@ -110,6 +110,12 @@ import {
   TITLE_Y,
 } from '../utils/title-constants';
 import { ScaleContext } from '../utils/scaling';
+import {
+  collectSequenceSteps,
+  foldsAtStep,
+  stepIndexAtLine,
+  type SequenceStep,
+} from './steps';
 
 // ============================================================
 // Layout Constants
@@ -561,6 +567,16 @@ export interface SequenceRenderOptions {
   onFitChange?: (fit: { keepOpen: Set<number>; showAll: boolean }) => void;
   exportWidth?: number; // Explicit width for CLI/export rendering (bypasses getBoundingClientRect)
   activeTagGroup?: string | null; // Active tag group name for tag-driven recoloring; null = explicitly none
+  /**
+   * Step-through (#2970): the source line of the last step shown — a
+   * message's, or a folded section's or block's (see {@link sequenceSteps}) —
+   * the share link's `st`; `0` is step 0, the participants and empty
+   * lifelines. A line that is no step's falls back to the nearest step above
+   * it. Every later message is absent, not drawn, and nothing drawn moves:
+   * the layout is the final one. A folded section or block opens on the step
+   * after its own. The SVG's `data-step` / `data-step-count` say where.
+   */
+  step?: number;
 }
 
 /**
@@ -1806,6 +1822,8 @@ interface ActivationBar {
   y: number;
   width: number;
   height: number;
+  /** Still open at a step-through's cut (#2970): it fades out there. */
+  fadeOut?: boolean;
 }
 
 /** Where a step's arrow is drawn, index-aligned with `renderSteps`. */
@@ -1959,6 +1977,8 @@ interface BlockFrame {
   dividers: BlockDivider[];
   /** What folding it would hide; absent when it holds no message (#2959). */
   foldCounts?: string;
+  /** Cut by a step-through (#2970): top and sides only, to the cut. */
+  openBottom?: boolean;
 }
 
 /** A section's band across the diagram and the label set on it. */
@@ -2041,6 +2061,8 @@ interface SequenceLayout {
   /** Each step's label as drawn: wrapped, and cut at MSG_LABEL_MAX_LINES. */
   stepLabelLines: MessageLabelLines[];
   stepYPositions: number[];
+  /** Where each step's slot starts, above any section band before it. */
+  stepTopY: number[];
   labelRoomBefore: number[];
   activations: (Activation & {
     implicitEnd: boolean;
@@ -2077,6 +2099,8 @@ interface SequenceLayout {
   blockFrames: BlockFrame[];
   foldBands: FoldBand[];
   hiddenStrips: HiddenStrip[];
+  /** Step-through (#2970): where the drawing stops; absent, it does not. */
+  stepCut?: StepCut;
   /** The call each written reply answers, by message index (#2962). */
   replyCalls: Map<number, number>;
   sectionBands: SectionBand[];
@@ -2116,6 +2140,23 @@ interface SequenceLayout {
  * Returns `null` when there is no participant to lay out.
  */
 export function layoutSequence(
+  parsed: ParsedSequenceDgmo,
+  containerWidth: number,
+  options?: SequenceRenderOptions
+): SequenceLayout | null {
+  if (options?.step === undefined)
+    return layoutFitted(parsed, containerWidth, options);
+  // Step-through (#2970): laid out under the step's folds, then cut.
+  const at = stepThrough(parsed, options, options.step);
+  const layout = layoutFitted(parsed, containerWidth, {
+    ...options,
+    collapsedSections: at.collapsedSections,
+    collapsedBlocks: at.collapsedBlocks,
+  });
+  return layout && { ...layout, stepCut: stepCutOf(layout, at) };
+}
+
+function layoutFitted(
   parsed: ParsedSequenceDgmo,
   containerWidth: number,
   options?: SequenceRenderOptions
@@ -2171,6 +2212,215 @@ export function layoutSequence(
   );
   const layout = layoutFor(plan.collapsedGroups);
   return layout && { ...layout, fitFolded: plan.folded };
+}
+
+// ── Step-through (#2970) ──────────────────────────────────
+
+/** The author's folds and the messages hidden by tag, as steps see them. */
+function stepFolds(
+  parsed: ParsedSequenceDgmo,
+  options: SequenceRenderOptions | undefined
+): {
+  collapsedSections: ReadonlySet<number> | undefined;
+  collapsedBlocks: ReadonlySet<number>;
+  hiddenLines: Set<number>;
+} {
+  const hidden = messagesHiddenByTag(
+    parsed.tagGroups,
+    parsed.messages,
+    buildRenderSequence(
+      parsed.messages,
+      collectBranchPoints(parsed.elements, parsed.messages)
+    ),
+    options?.hiddenTagValues
+  );
+  const hiddenLines = new Set<number>();
+  for (const mi of hidden.keys()) {
+    const message = parsed.messages[mi];
+    if (message) hiddenLines.add(message.lineNumber);
+  }
+  return {
+    collapsedSections: options?.collapsedSections,
+    collapsedBlocks:
+      options?.collapsedBlocks ?? collapsedSequenceBlockLinesFromSource(parsed),
+    hiddenLines,
+  };
+}
+
+/**
+ * The steps of a step-through (#2970), in order, under the same folds and
+ * hidden tags a render with these options draws: one per message the author
+ * wrote, a message hidden by tag excepted, and one per folded section or
+ * block. Step `k` shows the first `k`; pass `steps[k - 1].line` as
+ * `step` to draw it.
+ */
+export function sequenceSteps(
+  parsed: ParsedSequenceDgmo,
+  options?: SequenceRenderOptions
+): SequenceStep[] {
+  return collectSequenceSteps(parsed, stepFolds(parsed, options));
+}
+
+interface StepAt {
+  steps: SequenceStep[];
+  /** Steps shown: `steps[0..index-1]`. */
+  index: number;
+  collapsedSections: Set<number>;
+  collapsedBlocks: Set<number>;
+  /** Blocks with a step shown and a step still to come: no bottom edge yet. */
+  openBlocks: Set<number>;
+}
+
+function stepThrough(
+  parsed: ParsedSequenceDgmo,
+  options: SequenceRenderOptions | undefined,
+  line: number
+): StepAt {
+  const folds = stepFolds(parsed, options);
+  const steps = collectSequenceSteps(parsed, folds);
+  const index = stepIndexAtLine(steps, line);
+  const next = index < steps.length ? steps[index]!.line : Infinity;
+  const openBlocks = new Set<number>();
+  // The last line inside each block, nested content included.
+  const lastLine = (els: readonly SequenceElement[]): number => {
+    let max = -Infinity;
+    for (const el of els) {
+      max = Math.max(
+        max,
+        el.kind === 'note' ? el.endLineNumber : el.lineNumber
+      );
+      if (isSequenceBlock(el)) {
+        max = Math.max(
+          max,
+          lastLine(el.children),
+          lastLine(el.elseChildren),
+          ...(el.elseIfBranches ?? []).map((b) => lastLine(b.children))
+        );
+        if (el.lineNumber < next && max >= next) openBlocks.add(el.lineNumber);
+      }
+    }
+    return max;
+  };
+  lastLine(parsed.elements);
+  return {
+    steps,
+    index,
+    openBlocks,
+    ...foldsAtStep(
+      steps,
+      index,
+      folds.collapsedSections,
+      folds.collapsedBlocks
+    ),
+  };
+}
+
+/** Where a step-through's drawing stops (#2970). */
+interface StepCut {
+  /** Steps shown, and how many there are. */
+  index: number;
+  count: number;
+  /** The last step shown's line; `0` at step 0. */
+  last: number;
+  /** The next step's line; `Infinity` on the last step. */
+  next: number;
+  /** The first render step not drawn. */
+  fromStep: number;
+  /** The top of the next step's slot: nothing below it is drawn but lifelines. */
+  y: number;
+  openBlocks: ReadonlySet<number>;
+}
+
+function stepCutOf(layout: SequenceLayout, at: StepAt): StepCut {
+  const { steps, index } = at;
+  const last = index > 0 ? steps[index - 1]!.line : 0;
+  const next = index < steps.length ? steps[index]!.line : Infinity;
+  let fromStep = layout.renderSteps.length;
+  let y = Infinity;
+  if (next !== Infinity) {
+    // Everything above the next step: render steps are in Y order, so an
+    // inferred return drawn below the next message waits for it too.
+    const s = layout.renderSteps.findIndex(
+      (step) => (layout.messages[step.messageIndex]?.lineNumber ?? -1) >= next
+    );
+    if (s >= 0) {
+      fromStep = s;
+      y = layout.stepTopY[s]!;
+    } else {
+      // A folded section after the last message drawn.
+      const band = layout.sectionBands.find(
+        (b) => b.region.section.lineNumber >= next
+      );
+      y = band ? band.y - band.height / 2 : layout.totalHeight;
+    }
+  }
+  return {
+    index,
+    count: steps.length,
+    last,
+    next,
+    fromStep,
+    y,
+    openBlocks: at.openBlocks,
+  };
+}
+
+/**
+ * The layout as drawn at a step (#2970): later messages, notes, strips,
+ * bands and labels are absent; activation bars and open block frames stop
+ * at the cut; lifelines run to the foot. A section heading or a block's
+ * frame and label waits for the first step under it. Nothing moves.
+ */
+function cutLayout(layout: SequenceLayout, cut: StepCut): SequenceLayout {
+  // The last step draws the whole diagram.
+  if (cut.next === Infinity) return layout;
+  const { last, next, fromStep, y, openBlocks } = cut;
+  const lifelines = new Map<string, Array<[number, number]>>();
+  for (const [id, runs] of layout.lifelines) {
+    // A run is cut around a section label; one below the cut has no label.
+    const merged: Array<[number, number]> = [];
+    for (const run of runs) {
+      const prev = merged[merged.length - 1];
+      if (prev && prev[1] >= y) prev[1] = Math.max(prev[1], run[1]);
+      else merged.push([run[0], run[1]]);
+    }
+    lifelines.set(id, merged);
+  }
+  return {
+    ...layout,
+    messageArrows: layout.messageArrows.map((a, i) =>
+      i < fromStep ? a : null
+    ),
+    activationBars: layout.activationBars.map((bar) => {
+      if (!bar || bar.y >= y) return null;
+      return bar.y + bar.height > y
+        ? { ...bar, height: y - bar.y, fadeOut: true }
+        : bar;
+    }),
+    noteBoxes: new Map(
+      [...layout.noteBoxes].filter(([note]) => note.lineNumber < next)
+    ),
+    blockFrames: layout.blockFrames
+      .filter((f) => f.lineNumber < last)
+      .map((f) => ({
+        ...f,
+        dividers: f.dividers.filter((d) =>
+          d.lineNumber !== undefined ? d.lineNumber < last : d.y < y
+        ),
+        ...(openBlocks.has(f.lineNumber) && {
+          height: Math.max(0, y - f.y),
+          openBottom: true,
+        }),
+      })),
+    foldBands: layout.foldBands.filter((b) => b.lineNumber <= last),
+    hiddenStrips: layout.hiddenStrips.filter((s) => s.lineNumber < next),
+    sectionBands: layout.sectionBands.filter((b) =>
+      b.collapsed
+        ? b.region.section.lineNumber <= last
+        : b.region.section.lineNumber < last
+    ),
+    lifelines,
+  };
 }
 
 /**
@@ -5012,6 +5262,7 @@ function layoutSequencePass(
     msgToFirstStep,
     msgToLastStep,
     stepYPositions,
+    stepTopY: stepYBeforeSection,
     sectionYPositions,
     sectionRegions,
     sectionMsgCounts,
@@ -5058,6 +5309,54 @@ function layoutSequencePass(
   };
 }
 
+/** A block frame cut by a step-through (#2970): top and sides, no bottom. */
+function openFramePath(frame: BlockFrame): string {
+  const { x, y, width: w, height: h } = frame;
+  const r = Math.min(3, h);
+  return (
+    `M${x},${y + h} L${x},${y + r} Q${x},${y} ${x + r},${y} ` +
+    `L${x + w - r},${y} Q${x + w},${y} ${x + w},${y + r} L${x + w},${y + h}`
+  );
+}
+
+/** The longest fade an activation bar takes at a step-through's cut. */
+const STEP_FADE_LENGTH = 24;
+
+/**
+ * A mask that fades what wears it out over its last pixels (#2970): an
+ * activation bar still open at a step-through's cut. Returns the `url(#…)`.
+ */
+function fadeOutMask(
+  defs: d3Selection.Selection<SVGDefsElement, unknown, null, undefined>,
+  id: string,
+  height: number
+): string {
+  // The mask's rect reaches half a box past the bar on every side but the
+  // bottom, so the outline's outer half stays; the ramp spans that rect.
+  const solid =
+    ((height > 0 ? Math.max(0, 1 - STEP_FADE_LENGTH / height) : 0) + 0.5) / 1.5;
+  const gradient = defs
+    .append('linearGradient')
+    .attr('id', `${id}-ramp`)
+    .attr('x1', 0)
+    .attr('y1', 0)
+    .attr('x2', 0)
+    .attr('y2', 1);
+  gradient.append('stop').attr('offset', solid).attr('stop-color', 'white');
+  gradient.append('stop').attr('offset', 1).attr('stop-color', 'black');
+  defs
+    .append('mask')
+    .attr('id', id)
+    .attr('maskContentUnits', 'objectBoundingBox')
+    .append('rect')
+    .attr('x', -0.5)
+    .attr('y', -0.5)
+    .attr('width', 2)
+    .attr('height', 1.5)
+    .attr('fill', `url(#${id}-ramp)`);
+  return `url(#${id})`;
+}
+
 /**
  * Render a sequence diagram into the given container element.
  */
@@ -5079,13 +5378,16 @@ export function renderSequenceDiagram(
   // and drew it a third of the size (#1767). `clientWidth` is free of
   // transforms; the rect stays as the fallback where there is no layout box
   // (jsdom, a detached container), which reports 0 for both.
-  const layout = layoutSequence(
+  const laidOut = layoutSequence(
     parsed,
     options?.exportWidth ??
       (container.clientWidth || container.getBoundingClientRect().width),
     options
   );
-  if (!layout) return;
+  if (!laidOut) return;
+  // Step-through (#2970): draw only what the step shows.
+  const stepCut = laidOut.stepCut;
+  const layout = stepCut ? cutLayout(laidOut, stepCut) : laidOut;
   const {
     ctx,
     participants,
@@ -5196,6 +5498,11 @@ export function renderSequenceDiagram(
   // "N folded to fit", and a group the reader opens is one of these lines.
   if (layout.fitFolded.length > 0) {
     svg.attr('data-fit-folded', layout.fitFolded.join(','));
+  }
+  // Step-through (#2970), for the host: the step shown and how many there are.
+  if (stepCut) {
+    svg.attr('data-step', String(stepCut.index));
+    svg.attr('data-step-count', String(stepCut.count));
   }
 
   // `highlight` story view (#2041): what is not lit is painted with the grey
@@ -5761,18 +6068,24 @@ export function renderSequenceDiagram(
   // Render block frames (behind everything else); their dividers and labels
   // are drawn after the activations, so they sit on top.
   for (const frame of blockFrames) {
-    svg
-      .append('rect')
-      .attr('x', frame.x)
-      .attr('y', frame.y)
-      .attr('width', frame.width)
-      .attr('height', frame.height)
+    // Cut by a step-through (#2970): the top and sides down to the cut; the
+    // bottom edge comes with the block's last step.
+    const frameEl: d3Selection.Selection<SVGElement, unknown, null, undefined> =
+      frame.openBottom
+        ? svg.append<SVGElement>('path').attr('d', openFramePath(frame))
+        : svg
+            .append<SVGElement>('rect')
+            .attr('x', frame.x)
+            .attr('y', frame.y)
+            .attr('width', frame.width)
+            .attr('height', frame.height);
+    frameEl
       .attr('fill', 'none')
       .attr('stroke', ground ? ground.groundStroke : palette.textMuted)
       .attr('stroke-width', 1)
-      .attr('stroke-dasharray', HAIRLINE_DASH)
-      .attr('rx', 3)
-      .attr('ry', 3)
+      .attr('stroke-dasharray', HAIRLINE_DASH);
+    if (!frame.openBottom) frameEl.attr('rx', 3).attr('ry', 3);
+    frameEl
       .attr('class', 'block-frame')
       .attr('data-block-line', String(frame.lineNumber));
   }
@@ -5970,14 +6283,20 @@ export function renderSequenceDiagram(
       actTagColor ?? participantTagColor(act.participantId) ?? palette.primary;
     const actReceded = ground && !isLitParticipant(act.participantId);
 
+    // Still open at a step-through's cut (#2970): it fades out there.
+    const fadeMask = bar.fadeOut
+      ? fadeOutMask(defs, `seq-step-fade-${ai}`, height)
+      : undefined;
+
     // Opaque background to mask the lifeline
-    svg
+    const barBg = svg
       .append('rect')
       .attr('x', x)
       .attr('y', y1)
       .attr('width', bar.width)
       .attr('height', height)
       .attr('fill', themeBaseBg(palette, isDark));
+    if (fadeMask) barBg.attr('mask', fadeMask);
 
     // Canonical 25% tint via shapeFill() (or full intent when solid-fill is on).
     const actFill = shapeFill(palette, actBaseColor, isDark, {
@@ -5997,6 +6316,7 @@ export function renderSequenceDiagram(
       .attr('data-msg-lines', coveredLines.join(','))
       .attr('data-line-number', coveredLines[0] ?? '')
       .attr('class', 'activation');
+    if (fadeMask) actRect.attr('mask', fadeMask);
     if (tagKey && actTagValue) {
       actRect.attr(`data-tag-${tagAttrKey(tagKey)}`, actTagValue.toLowerCase());
     }

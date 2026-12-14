@@ -28,6 +28,13 @@ export interface CompactViewState {
    */
   cb?: number[];
   cg?: string[]; // collapsed groups/nodes (IDs or names)
+  /**
+   * Sequence step-through (#2970): the SOURCE LINE of the last step shown,
+   * never a count, so the link still lands on the same message when a tag is
+   * hidden; `0` is step 0. Present, the reader lands in step-through there; a
+   * line that is no longer a step falls back to the nearest one above it.
+   */
+  st?: number;
   swim?: string | null; // swimlane tag group
   cl?: string[]; // collapsed lanes
   cc?: string[]; // collapsed columns (kanban)

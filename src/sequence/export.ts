@@ -85,6 +85,11 @@ export async function exportVisualization(ctx: ExportContext): Promise<string> {
         )
       )
     : undefined;
+  // Step-through (#2970): an export draws the step on screen, one slide.
+  const step =
+    typeof viewState?.st === 'number' && Number.isFinite(viewState.st)
+      ? viewState.st
+      : undefined;
   const seqActiveTagGroup = ctxTagOverride(ctx);
   renderSequenceDiagram(
     container,
@@ -101,6 +106,7 @@ export async function exportVisualization(ctx: ExportContext): Promise<string> {
       ...(collapsedGroups !== undefined && { collapsedGroups }),
       ...(collapsedBlocks !== undefined && { collapsedBlocks }),
       ...(hiddenTagValues !== undefined && { hiddenTagValues }),
+      ...(step !== undefined && { step }),
       collapsedNotes,
     }
   );

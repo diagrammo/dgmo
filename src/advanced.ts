@@ -1163,7 +1163,9 @@ export {
   applyGroupOrdering,
   groupMessagesBySection,
   buildNoteMessageMap,
+  sequenceSteps,
 } from './sequence/renderer';
+export type { SequenceStep } from './sequence/steps';
 export type {
   RenderStep,
   Activation,
