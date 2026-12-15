@@ -6222,7 +6222,7 @@ The map's own directive set is **all colon-free**: six naming intent the rendere
 
 A live link is the address of a diagram you show on the web. It always draws your latest version. A live-link file is a pointer to it: the file holds no drawing of its own, and whoever opens it sees the publisher's current version. Renders as a reference card until a host resolves it.
 
-**Where the link comes from.** In the Diagrammo app, open the diagram and press Share on the left rail (or ⌘E / Ctrl+E), then press "Show on the web" in the Live link row; or right-click the diagram in the file list and choose "Show on the web and copy link". Either route copies the link to the clipboard. A diagram that is shown on the web wears an amber globe; pressing the lit amber globe on the left rail copies the link again.
+**Where the link comes from.** In the Diagrammo app, open the diagram and press Share on the left rail (or ⌘E / Ctrl+E), then press "Show on the web" under Live link and "Copy" beside the link; or right-click the diagram in the file list and choose "Show on the web and copy link". The right-click route copies the link in the same press. A diagram that is shown on the web wears an amber globe; pressing the lit amber globe on the left rail copies the link again.
 
 **Do not author one from scratch.** A pointer needs a diagram id only the publisher can hand out, so it arrives by being saved from a live link. It is not offered in any chart-type picker for that reason.
 
