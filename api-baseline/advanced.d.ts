@@ -998,6 +998,15 @@ interface LegendConfig {
      * Where it landed comes back as `LegendCapsuleLayout.trailingAddon`.
      */
     capsuleTrailingAddonWidth?: number;
+    /**
+     * Extra width (px) after a collapsed pill's name, by lower-case group name:
+     * room the caller draws into (sequence: a closed eye and the hidden count,
+     * diagrammo/diagrammo#3045). A group named here keeps its collapsed pill
+     * beside an active capsule, as `showInactivePills` would, so what it carries
+     * stays in view. Preview only — an export draws no collapsed pill. Omitted,
+     * the layout is byte-identical to before.
+     */
+    pillAddonWidths?: Readonly<Record<string, number>>;
     /** When true, groups with no entries are still rendered as collapsed pills. Default: false (empty groups hidden). */
     showEmptyGroups?: boolean;
     /** When true, INACTIVE sibling groups still render as collapsed pills next to
@@ -1030,6 +1039,9 @@ interface LegendPillLayout {
     width: number;
     height: number;
     isActive: boolean;
+    /** `LegendConfig.pillAddonWidths`' room, at the pill's right end and
+     *  included in `width`; absent ⇒ none. */
+    addonWidth?: number;
 }
 interface LegendEntryLayout {
     value: string;
