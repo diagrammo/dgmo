@@ -889,7 +889,7 @@ dmy` once at the top; then `7/4` is **Apr 7**.
 **`now` is a value in every date or time slot** of gantt, timeline,
 event-line, pert, countdown and calendar. At day grain it means today; where a
 time is allowed it means this minute. It resolves each time the chart is drawn,
-never frozen into the source or a share link, so open ranges work:
+never frozen into the source or a Snapshot link, so open ranges work:
 `2020 -> now Still running`.
 
 ### 2B.1 `now-marker`
@@ -1589,7 +1589,7 @@ Blackbeard
     Powder Monkey
 ```
 
-**Colon form only on a person** — a person's line takes no bare trailing `collapsed` flag (mindmap/gantt/kanban do), because an org label is a person's name and a trailing bare word cannot be told from part of one. A `[Team]` header does take it (`[Gun Deck] collapsed`), since the `]` ends the name. Only the literal `true` collapses; the key is reserved, so it never becomes part of a label and never draws as an attribute row. Honoured by every render path, so a folded chart survives save, export, share link and embed; applied before `focus`.
+**Colon form only on a person** — a person's line takes no bare trailing `collapsed` flag (mindmap/gantt/kanban do), because an org label is a person's name and a trailing bare word cannot be told from part of one. A `[Team]` header does take it (`[Gun Deck] collapsed`), since the `]` ends the name. Only the literal `true` collapses; the key is reserved, so it never becomes part of a label and never draws as an attribute row. Honoured by every render path, so a folded chart survives save, export, Snapshot link and embed; applied before `focus`.
 
 ### 6.5 Options
 
@@ -1613,7 +1613,7 @@ Dana Reyes
     import teams/engineering.dgmo
 ```
 
-No colon — `import: x.dgmo` is an error, and so is any other keyword before a `.dgmo` path (`tags shared.dgmo` reports an unknown directive rather than drawing a person named after a file). C4's `import:` is a different construct: indented metadata on an element, where the colon is required. Paths are relative to the importing file; imports nest, circular chains are reported, depth is capped at ten. Tag groups clash-resolve inline > header import > imported subtree. Reads the filesystem, so a share link or an embedded fence needs the chart flattened into one file.
+No colon — `import: x.dgmo` is an error, and so is any other keyword before a `.dgmo` path (`tags shared.dgmo` reports an unknown directive rather than drawing a person named after a file). C4's `import:` is a different construct: indented metadata on an element, where the colon is required. Paths are relative to the importing file; imports nest, circular chains are reported, depth is capped at ten. Tag groups clash-resolve inline > header import > imported subtree. Reads the filesystem, so a Snapshot link or an embedded fence needs the chart flattened into one file.
 
 ---
 
@@ -2244,7 +2244,7 @@ divvy shares 1 2 3
 | `default-confidence <level>`    | M-only heuristic: `high`, `medium`, `low`, or a custom `O/P` factor pair (e.g. `0.6/2.5`)                                                                                                                                                                              |
 | `direction-lr` / `direction-tb` | Layout direction booleans (last one wins; default `LR`); key+value `direction LR\|TB` accepted legacy                                                                                                                                                                  |
 | `node-detail <compact\|full>`   | Visual density; `full` adds slack bars and σ-as-border-thickness                                                                                                                                                                                                       |
-| `no-analysis`                   | Bare flag — hide the analysis layer (tornado + S-curve). The layer renders by default whenever Monte Carlo ran; this suppresses it. An explicit `viewState.an` (app toggle / share link) overrides it. The project subtitle is not part of the layer and still renders |
+| `no-analysis`                   | Bare flag — hide the analysis layer (tornado + S-curve). The layer renders by default whenever Monte Carlo ran; this suppresses it. An explicit `viewState.an` (app toggle / Snapshot link) overrides it. The project subtitle is not part of the layer and still renders |
 | `trials <N>`                    | Canonical Monte Carlo trial count, at most 100000 (`< 100` clamps to analytical)                                                                                                                                                                                       |
 | `seed <N>`                      | Mulberry32 PRNG seed for deterministic runs                                                                                                                                                                                                                            |
 | `scrubber-trials <N>`           | Fast-MC trials for the interactive duration scrubber                                                                                                                                                                                                                   |
@@ -2353,7 +2353,7 @@ The first declared tag group is active by default and colors nodes; `active-tag 
 
 ### Date anchoring
 
-`start-date YYYY-MM-DD` anchors the forward pass; `end-date YYYY-MM-DD` anchors the backward pass. They are mutually exclusive. When anchored, ES / EF / LS / LF cells render as calendar dates and slack normalizes to days. `start-date now` and `end-date now` resolve to today each time the chart is drawn (§2B); a share link carries `now` as written.
+`start-date YYYY-MM-DD` anchors the forward pass; `end-date YYYY-MM-DD` anchors the backward pass. They are mutually exclusive. When anchored, ES / EF / LS / LF cells render as calendar dates and slack normalizes to days. `start-date now` and `end-date now` resolve to today each time the chart is drawn (§2B); a Snapshot link carries `now` as written.
 
 In backward mode with Monte Carlo active, the S-curve reframes its percentile reference lines from _finishes_ to _latest-safe starts_ — higher confidence demands an earlier start. A latest-safe-start date that falls in the past relative to the parse-time today date draws dashed with a `(past)` suffix on its label.
 
@@ -4452,7 +4452,7 @@ Polish UX p: Medium
 
 ### Collapse
 
-Any node with children may be collapsed. Add a bare `collapsed` trailing flag to the node line (§1.8) to make a subtree start collapsed (legacy: `collapsed: true` in same-line metadata); collapsed nodes render with an accent drill-bar so they remain discoverable. The flag is case-sensitive lowercase — a node actually named "… Collapsed" (capitalized) or a quoted name keeps the word as label text. Collapse is **portable view-state** — because the `collapsed` marker lives in the source, every renderer (app, `dgmo` CLI, remark-dgmo, Obsidian, code-fence embeds) reproduces the collapsed view from the `.dgmo` alone; in the app, collapsing/expanding a node writes/removes the marker in the source (source stays the single source of truth), and a runtime `viewState.cg` from a share-link is applied in addition to source markers.
+Any node with children may be collapsed. Add a bare `collapsed` trailing flag to the node line (§1.8) to make a subtree start collapsed (legacy: `collapsed: true` in same-line metadata); collapsed nodes render with an accent drill-bar so they remain discoverable. The flag is case-sensitive lowercase — a node actually named "… Collapsed" (capitalized) or a quoted name keeps the word as label text. Collapse is **portable view-state** — because the `collapsed` marker lives in the source, every renderer (app, `dgmo` CLI, remark-dgmo, Obsidian, code-fence embeds) reproduces the collapsed view from the `.dgmo` alone; in the app, collapsing/expanding a node writes/removes the marker in the source (source stays the single source of truth), and a runtime `viewState.cg` from a Snapshot link is applied in addition to source markers.
 
 ```
 Nice-to-haves p: Low collapsed
