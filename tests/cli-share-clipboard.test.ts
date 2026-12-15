@@ -93,6 +93,8 @@ describe.runIf(process.platform === 'linux')('dgmo share clipboard', () => {
       expect(run.status).toBe(0);
       const url = run.stdout.trim();
       expect(url).toMatch(/^https:\/\/\S+$/);
+      // Piped stdout stays a bare URL: the Snapshot-link label is TTY-only.
+      expect(run.stdout).not.toContain('Snapshot link');
       expect(run.stderr).toContain('URL copied to clipboard');
       expect(readFileSync(received, 'utf8')).toBe(url);
     },

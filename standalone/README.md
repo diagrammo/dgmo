@@ -76,7 +76,7 @@ watch it from any page, and every reader gets the version its author has now:
 ></dgmo-diagram>
 ```
 
-Paste the share link you were sent, or just the id at the end of it. The
+Paste the live link you were sent, or just the id at the end of it. The
 diagram is fetched when the page loads — there is no polling, so a page left
 open shows what it fetched on arrival until it is reloaded.
 

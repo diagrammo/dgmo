@@ -16,7 +16,7 @@ dgmo diagram.dgmo                          # PNG (the default)
 dgmo diagram.dgmo -o output.svg            # format follows the extension
 cat diagram.dgmo | dgmo > out.png          # stdin
 dgmo diagram.dgmo --theme dark --palette catppuccin
-dgmo share diagram.dgmo                    # shareable link, copied to the clipboard
+dgmo share diagram.dgmo                    # Snapshot link (frozen copy), copied to the clipboard
 ```
 
 ## AI editors

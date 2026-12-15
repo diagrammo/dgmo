@@ -129,7 +129,7 @@ function printHelp(): void {
        cat input.dgmo | dgmo [options]  Render from stdin
 
 Commands:
-  dgmo share <input>       Print a shareable diagrammo.app URL (copies to clipboard)
+  dgmo share <input>       Print a Snapshot link (a frozen copy) and copy it to the clipboard
   dgmo types               List all supported chart types
   dgmo diagnostics         List every error/warning code (add --json for full catalog)
   dgmo install [target]    Set up AI assistants (auto-detects all if no target).
@@ -656,6 +656,11 @@ function runShareCommand(args: string[]): void {
         null,
         2
       ) + '\n'
+    );
+  } else if (process.stdout.isTTY) {
+    process.stdout.write('Snapshot link: ' + result.url + '\n');
+    process.stdout.write(
+      'Frozen. For a live link that follows your edits: Share (⌘E) → Live link → Show on the web in the Diagrammo app.\n'
     );
   } else {
     process.stdout.write(result.url + '\n');
@@ -1634,7 +1639,7 @@ async function main(): Promise<void> {
   if (chartType === 'countdown' && !opts.json) {
     const asof = new Date().toISOString().slice(0, 10);
     console.error(
-      `⚠ countdown is dynamic — this file is a snapshot as of ${asof}. Use a live embed to keep it ticking.`
+      `⚠ countdown is dynamic — this file is a snapshot as of ${asof}. Use a live link to keep it ticking.`
     );
   }
 

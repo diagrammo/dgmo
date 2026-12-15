@@ -36,7 +36,7 @@ Want a richer editing experience than a text file? The **[Diagrammo desktop app]
 - **Live preview** — the diagram redraws as you type
 - **Smart editing** — syntax highlighting, autocomplete, and optional vim keybindings
 - **7 themeable palettes**, each with light / dark / transparent variants
-- **One-click export** to PNG or SVG, plus instant shareable links
+- **One-click export** to PNG or SVG, plus instant snapshot links
 - **Local-first** — your `.dgmo` files are plain text on disk, work fully offline, and never go stale the way an exported image does
 
 Because every diagram is just text, it lives in git, diffs cleanly in PRs, and drops straight into your docs, your [AI tools](https://diagrammo.app/ai), or any web page.
