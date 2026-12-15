@@ -14,6 +14,7 @@ const TOGGLE_ATTRS = [
   'data-node-toggle',
   'data-group-toggle',
   'data-section-toggle',
+  'data-block-toggle',
   'data-note-toggle',
 ] as const;
 const TOGGLE_SELECTOR = TOGGLE_ATTRS.map((a) => `[${a}]`).join(', ');
@@ -144,6 +145,34 @@ const CASES: Record<string, Case> = {
     kind: 'data-section-toggle',
     handFolded:
       'sequence Flow\nA -hi-> B\n== Phase == collapsed\nA -one-> B\nB -two-> A',
+  },
+  'sequence if block': {
+    source:
+      'sequence Flow\nif score below 0.8\n  A -one-> B\nelse if score below 0.9\n  A -two-> B\nelse\n  A -three-> B',
+    line: 2,
+    kind: 'data-block-toggle',
+    handFolded:
+      'sequence Flow\nif score below 0.8 collapsed\n  A -one-> B\nelse if score below 0.9\n  A -two-> B\nelse\n  A -three-> B',
+  },
+  'sequence loop block': {
+    source: 'sequence Flow\nloop retry: up to 3x\n  A -one-> B',
+    line: 2,
+    kind: 'data-block-toggle',
+    handFolded: 'sequence Flow\nloop retry: up to 3x, collapsed\n  A -one-> B',
+  },
+  'sequence parallel block': {
+    source: 'sequence Flow\nparallel fan-out\n  A -one-> B\n  A -two-> C',
+    line: 2,
+    kind: 'data-block-toggle',
+    handFolded:
+      'sequence Flow\nparallel fan-out collapsed\n  A -one-> B\n  A -two-> C',
+  },
+  'sequence block inside another': {
+    source: 'sequence Flow\nloop outer\n  if inner\n    A -one-> B',
+    line: 3,
+    kind: 'data-block-toggle',
+    handFolded:
+      'sequence Flow\nloop outer\n  if inner collapsed\n    A -one-> B',
   },
   'sequence note': {
     source:
@@ -324,6 +353,65 @@ describe('every rendered toggle writes something (#1741)', () => {
       }
     });
   }
+});
+
+describe('foldAtLine on a sequence block line (#3022)', () => {
+  const fold = (head: string, collapse: boolean): string | null => {
+    const out = foldAtLine(`sequence Flow\n${head}\n  A -one-> B`, 2, collapse);
+    return out === null ? null : out.split('\n')[1]!;
+  };
+
+  it('writes the bare flag, never `collapsed: true`', () => {
+    expect(fold('if score below 0.8', true)).toBe(
+      'if score below 0.8 collapsed'
+    );
+    expect(fold('LOOP retry  ', true)).toBe('LOOP retry collapsed');
+  });
+
+  it('a label that ends in the word keeps it', () => {
+    expect(fold('if "label printed collapsed"', true)).toBe(
+      'if "label printed collapsed" collapsed'
+    );
+    expect(fold('if "label printed collapsed"', false)).toBeNull();
+    expect(fold('loop collapsed', true)).toBe('loop collapsed collapsed');
+    expect(fold('loop collapsed collapsed', false)).toBe('loop collapsed');
+    expect(fold('loop collapsed', false)).toBeNull();
+  });
+
+  it('a `parallel` with no label has no folded spelling', () => {
+    expect(fold('parallel', true)).toBeNull();
+  });
+
+  it('reaches a block inside an else-if and an else branch', () => {
+    const src = [
+      'sequence Flow',
+      'if a',
+      '  A -one-> B',
+      'else if b',
+      '  loop c',
+      '    A -two-> B',
+      'else',
+      '  loop d',
+      '    A -three-> B',
+    ].join('\n');
+    expect(foldAtLine(src, 5, true)).toBe(
+      src.replace('loop c', 'loop c collapsed')
+    );
+    expect(foldAtLine(src, 8, true)).toBe(
+      src.replace('loop d', 'loop d collapsed')
+    );
+  });
+
+  it('refuses branch lines and note text that starts with a block word', () => {
+    const branches =
+      'sequence Flow\nif a\n  A -one-> B\nelse if b\n  A -two-> B\nelse\n  A -three-> B';
+    expect(foldAtLine(branches, 4, true)).toBeNull();
+    expect(foldAtLine(branches, 6, true)).toBeNull();
+    const note =
+      'sequence Flow\nA -one-> B\nnote right of B\n  if it fails, retry\n  loop until done';
+    expect(foldAtLine(note, 4, true)).toBeNull();
+    expect(foldAtLine(note, 5, true)).toBeNull();
+  });
 });
 
 describe('foldAtLine refuses what folds nothing', () => {

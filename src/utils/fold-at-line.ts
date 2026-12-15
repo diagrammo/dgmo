@@ -1,8 +1,8 @@
 /**
  * One host-facing fold edit for every chart type (#1741). A static host
  * (Obsidian, a docs site) finds a toggle by `data-node-toggle`,
- * `data-group-toggle`, `data-section-toggle` or `data-note-toggle`, reads its
- * `data-line-number` and `aria-expanded`, and asks for the source with that
+ * `data-group-toggle`, `data-section-toggle`, `data-block-toggle` or
+ * `data-note-toggle`, reads its `data-line-number` and `aria-expanded`, and asks for the source with that
  * fold flipped. The host writes the result back and re-renders; the fold lives
  * in the source as a `collapsed` marker on that line.
  *
@@ -11,6 +11,12 @@
 import { parseDgmoChartType } from '../chart-type-detect';
 import { parseMindmap } from '../mindmap/parser';
 import { parseOrg } from '../org/parser';
+import {
+  isSequenceBlock,
+  parseSequenceDgmo,
+  type SequenceBlock,
+  type SequenceElement,
+} from '../sequence/parser';
 import { parseSitemap } from '../sitemap/parser';
 import {
   applyCollapsedMarkerAtLine,
@@ -18,6 +24,7 @@ import {
   applyIndentedGroupCollapsedMarkerAtLine,
   applyNoteCollapsedMarkerAtLine,
 } from './collapse-marker';
+import { peelTrailingCollapsedFlag } from './parsing';
 
 interface LabelledNode {
   readonly label: string;
@@ -83,6 +90,51 @@ function foldSection(
   return applyCollapsedMarkerAtLine(source, line, label, collapse);
 }
 
+/** The `if`, `loop` or `parallel` block that opens on `line`, at any depth. */
+function blockAtLine(
+  elements: readonly SequenceElement[],
+  line: number
+): SequenceBlock | null {
+  for (const el of elements) {
+    if (!isSequenceBlock(el)) continue;
+    if (el.lineNumber === line) return el;
+    const inner =
+      blockAtLine(el.children, line) ??
+      (el.elseIfBranches ?? []).reduce<SequenceBlock | null>(
+        (found, branch) => found ?? blockAtLine(branch.children, line),
+        null
+      ) ??
+      blockAtLine(el.elseChildren, line);
+    if (inner !== null) return inner;
+  }
+  return null;
+}
+
+/**
+ * A sequence `if`, `loop` or `parallel` line (#3022). It folds with the bare
+ * trailing `collapsed` only: `collapsed: true` there is label text, so the
+ * shared marker writer would rename the block. The parser says which lines are
+ * blocks, because note text can start with the same words.
+ *
+ * Null when the line opens no block, already has that state, or is a
+ * `parallel` with no label: `parallel collapsed` is a block named "collapsed".
+ */
+function foldBlock(
+  source: string,
+  line: number,
+  text: string,
+  collapse: boolean
+): string | null {
+  const block = blockAtLine(parseSequenceDgmo(source).elements, line);
+  if (block === null || (block.collapsed === true) === collapse) return null;
+  if (collapse && block.label === '') return null;
+  const lines = source.split('\n');
+  lines[line - 1] = collapse
+    ? `${text.trimEnd()} collapsed`
+    : peelTrailingCollapsedFlag(text).rest;
+  return lines.join('\n');
+}
+
 /**
  * Chart types that also read an indented `collapsed: true` property line under
  * the folded thing — a node or a `[group]` header alike. The same-line edit
@@ -132,6 +184,8 @@ export function foldAtLine(
       next = foldSection(source, line, text, collapse);
     } else if (/^note(\s|$)/i.test(trimmed)) {
       next = applyNoteCollapsedMarkerAtLine(source, line, collapse);
+    } else {
+      next = foldBlock(source, line, text, collapse);
     }
   } else {
     const tree = NODE_TREES[chartType];
