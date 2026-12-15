@@ -60,6 +60,7 @@ export interface IntegratedLegendOptions {
   controlsHost?: 'app' | 'inline';
   titleWidth?: number;
   capsulePillAddonWidth?: number;
+  pillAddonWidths?: Readonly<Record<string, number>>;
   showEmptyGroups?: boolean;
   showInactivePills?: boolean;
   // ── Optional state passthroughs ──
@@ -92,6 +93,9 @@ function integratedLegendConfig(
     ...(opts.titleWidth !== undefined && { titleWidth: opts.titleWidth }),
     ...(opts.capsulePillAddonWidth !== undefined && {
       capsulePillAddonWidth: opts.capsulePillAddonWidth,
+    }),
+    ...(opts.pillAddonWidths !== undefined && {
+      pillAddonWidths: opts.pillAddonWidths,
     }),
     ...(opts.showEmptyGroups !== undefined && {
       showEmptyGroups: opts.showEmptyGroups,

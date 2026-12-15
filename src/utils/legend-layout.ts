@@ -557,18 +557,24 @@ export function computeLegendLayoutWith(
             config.capsulePillAddonWidth ?? 0,
             config.capsuleTrailingAddonWidth ?? 0
           );
-    } else if (!activeGroupName || config.showInactivePills) {
+    } else {
+      const addon = Math.max(
+        0,
+        config.pillAddonWidths?.[g.name.toLowerCase()] ?? 0
+      );
+      if (activeGroupName && !config.showInactivePills && addon === 0) continue;
       const fitted = fitPill(g.name, groupAvailW);
       pills.push({
         groupName: g.name,
         x: 0,
         y: 0,
-        width: fitted.width,
+        width: fitted.width + addon,
         height: LEGEND_HEIGHT,
         isActive: false,
         ...(fitted.displayName !== undefined && {
           displayName: fitted.displayName,
         }),
+        ...(addon > 0 && { addonWidth: addon }),
       });
     }
   }

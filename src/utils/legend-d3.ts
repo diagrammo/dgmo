@@ -618,8 +618,9 @@ function renderPill(
     .attr('fill', groupBg);
   if (interactive) wireGroupToggleKeys(pillRect, pill.groupName, false);
 
+  // The name stays centred in its own room; an addon follows it (#3045).
   g.append('text')
-    .attr('x', pill.width / 2)
+    .attr('x', (pill.width - (pill.addonWidth ?? 0)) / 2)
     .attr('y', pill.height / 2)
     .attr('text-anchor', 'middle')
     .call(centerText)

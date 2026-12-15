@@ -10,7 +10,8 @@
 // - and, only when the caller can act on a click (`onVisibilityToggle`, never
 //   an export), the controls: an eye on the hovered or focused value, the hint
 //   line under the legend, the closed eye a hidden value keeps at rest,
-//   `Show all · N hidden`, and the strips' hover list and click.
+//   `Show all · N hidden`, a collapsed group pill's closed eye and hidden
+//   count (#3045), and the strips' hover list and click.
 //
 // Every control carries `data-export-ignore`. None is drawn at rest except the
 // closed eyes and `Show all`, which are state.
@@ -25,6 +26,9 @@ import {
   EYE_OPEN_PATH,
   LEGEND_ENTRY_FONT_SIZE,
   LEGEND_HEIGHT,
+  LEGEND_PILL_FONT_SIZE,
+  LEGEND_PILL_PAD,
+  LEGEND_PILL_TOGGLE_CLASS,
   measureLegendText,
 } from '../utils/legend-constants';
 
@@ -48,6 +52,35 @@ const HIDDEN_LABEL_OPACITY = 0.55;
 const HINT_FONT_SIZE = 10;
 const CHIP_PAD_X = 6;
 const CHIP_H = 16;
+/** A collapsed pill's closed eye (#3045): gap from the name, gap to the
+ *  count. The pill's own right padding follows the count. */
+const PILL_EYE_GAP = 4;
+const PILL_COUNT_GAP = 3;
+
+/** What a collapsed pill shows after its name: how many values are hidden. */
+const pillCountText = (n: number): string => String(n);
+
+/**
+ * The width each collapsed group pill grows by to carry its closed eye and
+ * hidden count (#3045), by lower-case group name: every group with something
+ * hidden. The layout reads it for collapsed pills only, so the active group's
+ * capsule is untouched, and one config serves every group a click can make
+ * active (the legend's reserved height). For the layout's `pillAddonWidths`;
+ * the caller passes it only when it draws the controls (`onToggle`), as the
+ * active group's closed eyes are.
+ */
+export function pillHiddenAddons(hidden: HiddenSet): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const [group, values] of hidden) {
+    if (values.size === 0) continue;
+    out[group] =
+      PILL_EYE_GAP +
+      EYE_SIZE +
+      PILL_COUNT_GAP +
+      measureLegendText(pillCountText(values.size), LEGEND_PILL_FONT_SIZE);
+  }
+  return out;
+}
 
 /**
  * The reader's hidden set keyed by each group's own name, whatever name or
@@ -482,6 +515,60 @@ export function decorateLegendForHiding(opts: LegendHideOptions): void {
       touchArmed = null;
       for (const e of eyes) e.hide();
     });
+  }
+
+  // A collapsed pill with hidden values: a closed eye and the count, in the
+  // room the layout left after its name (#3045). The pill keeps its click.
+  for (const pill of layout.pills) {
+    const addon = pill.addonWidth ?? 0;
+    const values = hidden.get(pill.groupName.trim().toLowerCase());
+    if (addon <= 0 || !values || values.size === 0) continue;
+    const pillG = legendG
+      .selectAll<SVGGElement, unknown>(
+        `[data-legend-group="${tagAttrKey(pill.groupName)}"]`
+      )
+      .filter(function () {
+        return !this.querySelector('[data-legend-entry]');
+      });
+    if (pillG.empty()) continue;
+    const at = translateOf(pillG.node()!);
+    const nameRight = at.x + pill.width - addon - LEGEND_PILL_PAD / 2;
+    const eyeX = nameRight + PILL_EYE_GAP;
+    const cy = at.y + pill.height / 2;
+    const badge = overlay
+      .append('g')
+      .attr('class', 'sequence-legend-pill-hidden')
+      .attr('data-legend-pill-hidden', tagAttrKey(pill.groupName))
+      .attr('data-export-ignore', 'true')
+      .attr('pointer-events', 'none');
+    badge
+      .append('path')
+      .attr('d', EYE_CLOSED_PATH)
+      .attr(
+        'transform',
+        `translate(${eyeX}, ${cy - EYE_SIZE / 2}) scale(${EYE_SCALE})`
+      )
+      .attr('fill', 'none')
+      .attr('stroke', palette.textMuted)
+      .attr('stroke-width', 1.4)
+      .attr('stroke-linecap', 'round')
+      .attr('stroke-linejoin', 'round');
+    badge
+      .append('text')
+      .attr('x', eyeX + EYE_SIZE + PILL_COUNT_GAP)
+      .attr('y', cy)
+      .attr('dominant-baseline', 'central')
+      .attr('font-size', LEGEND_PILL_FONT_SIZE)
+      .attr('font-family', FONT_FAMILY)
+      .attr('fill', palette.textMuted)
+      .text(pillCountText(values.size));
+    // The pill's own name stays its label: a key press finds it again by it.
+    pillG
+      .select(`.${LEGEND_PILL_TOGGLE_CLASS}`)
+      .attr(
+        'aria-description',
+        `${values.size} value${values.size === 1 ? '' : 's'} hidden`
+      );
   }
 
   // `Show all · N hidden`, at the end of the legend, while anything is hidden.

@@ -80,6 +80,7 @@ import { resolveSequenceTags } from './tag-resolution';
 import {
   canonicalHidden,
   decorateLegendForHiding,
+  pillHiddenAddons,
   restoreHideFocus,
   wireHiddenStrips,
 } from './legend-hide';
@@ -3652,6 +3653,15 @@ function layoutSequencePass(
     parsed.tagGroups,
     usedTagRecords
   );
+  // A collapsed pill whose group has hidden values grows to carry a closed eye
+  // and the count, and stays in view beside the active group (#3045) — only
+  // where the legend's controls are drawn (`decorateLegendForHiding`).
+  const pillAddons =
+    options?.exportWidth || !options?.onVisibilityToggle
+      ? {}
+      : pillHiddenAddons(
+          canonicalHidden(parsed.tagGroups, options.hiddenTagValues)
+        );
   const legendConfig: LegendConfig = {
     groups: resolvedGroups,
     position: { placement: 'top-center', titleRelation: 'below-title' },
@@ -3659,6 +3669,9 @@ function layoutSequencePass(
     // app's export); a static render draws the plain key, never the app's
     // group pill (#1826).
     mode: options?.exportWidth ? 'export' : 'preview',
+    ...(Object.keys(pillAddons).length > 0 && {
+      pillAddonWidths: pillAddons,
+    }),
   };
   // §1.9 `no-legend` — suppress the legend and collapse the band reserved for
   // it above the participant row.
