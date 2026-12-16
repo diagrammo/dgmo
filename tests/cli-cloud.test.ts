@@ -394,3 +394,46 @@ describe('failures and the key', () => {
     expect(h.out() + h.err()).not.toContain('\r');
   });
 });
+
+describe('a dgmo below the Cloud floor (426)', () => {
+  // The Worker's own text for the dgmo surface (diagrammo-cloud
+  // middleware/client-version.ts).
+  const TOO_OLD =
+    'This dgmo (0.105.0) is older than the Cloud accepts (0.110.0 or newer). Update it: npm install -g @diagrammo/dgmo-cli';
+
+  const put = async (body: unknown, args: string[] = []) => {
+    const h = harness({ 'PUT /spaces/s-1/diagrams': { status: 426, body } });
+    const code = await runCloudCommand(
+      'put',
+      ['system.dgmo', '--space', 's-1', ...args],
+      h.io
+    );
+    expect(code).toBe(1);
+    return h;
+  };
+
+  it("prints the Cloud's text as it was sent, with no prefix", async () => {
+    const body = { title: 'Upgrade Required', status: 426, detail: TOO_OLD };
+    expect((await put(body)).err()).toBe(`Error: ${TOO_OLD}\n`);
+    expect(JSON.parse((await put(body, ['--json'])).out())).toEqual({
+      success: false,
+      error: TOO_OLD,
+      status: 426,
+    });
+  });
+
+  it.each([
+    ['no body', undefined],
+    ['a title only', { title: 'Upgrade Required', status: 426 }],
+    ['an empty detail', { title: 'Upgrade Required', detail: '' }],
+  ])(
+    'names its own version and the update command given %s',
+    async (_, body) => {
+      const h = await put(body);
+      const sent = h.requests[0]!.headers['x-diagrammo-client']!;
+      expect(h.err()).toBe(
+        `Error: This dgmo (${sent.replace('dgmo/', '')}) is too old for the Cloud. Update it: npm install -g @diagrammo/dgmo-cli\n`
+      );
+    }
+  );
+});

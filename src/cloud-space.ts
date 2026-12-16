@@ -19,9 +19,9 @@ declare const __DGMO_VERSION__: string;
  * ~1,100 agent writes read as an anonymous caller. `0.0.0` only when built
  * without the define (the test runner).
  */
-const CLIENT_HEADER = `dgmo/${
-  (typeof __DGMO_VERSION__ === 'string' && __DGMO_VERSION__) || '0.0.0'
-}`;
+const CLIENT_VERSION =
+  (typeof __DGMO_VERSION__ === 'string' && __DGMO_VERSION__) || '0.0.0';
+const CLIENT_HEADER = `dgmo/${CLIENT_VERSION}`;
 
 export interface CloudSpaceTarget {
   /** A space API key (`dgmo_sk_…`). */
@@ -85,8 +85,9 @@ interface WireContents {
 }
 
 /** What the server's refusal means to whoever asked. */
-function describeStatus(status: number, detail: string): string {
-  const why = detail ? `: ${detail.replace(/\.+$/, '')}` : '';
+function describeStatus(status: number, detail: string, title: string): string {
+  const reason = detail || title;
+  const why = reason ? `: ${reason.replace(/\.+$/, '')}` : '';
   switch (status) {
     case 401:
       return `The API key was refused (401)${why}. Check DGMO_API_KEY — it may be mistyped or revoked.`;
@@ -96,6 +97,14 @@ function describeStatus(status: number, detail: string): string {
       return `Not found (404)${why}. Check the space, folder, title or id.`;
     case 409:
       return `Another write to this diagram landed first (409)${why}. Try again.`;
+    case 426:
+      // The Cloud's `detail` is already the whole message: this version, the
+      // oldest it accepts and the update command (#3036). A bare `title` names
+      // none of them, so it does not stand in for one.
+      return (
+        detail ||
+        `This dgmo (${CLIENT_VERSION}) is too old for the Cloud. Update it: npm install -g @diagrammo/dgmo-cli`
+      );
     default:
       return `The Cloud API answered ${status}${why}.`;
   }
@@ -135,13 +144,12 @@ async function call<T>(
   }
   if (!res.ok) {
     const problem = (data ?? {}) as { detail?: unknown; title?: unknown };
-    const detail =
-      typeof problem.detail === 'string'
-        ? problem.detail
-        : typeof problem.title === 'string'
-          ? problem.title
-          : '';
-    throw new CloudSpaceError(describeStatus(res.status, detail), res.status);
+    const detail = typeof problem.detail === 'string' ? problem.detail : '';
+    const title = typeof problem.title === 'string' ? problem.title : '';
+    throw new CloudSpaceError(
+      describeStatus(res.status, detail, title),
+      res.status
+    );
   }
   return { status: res.status, data: data as T };
 }
