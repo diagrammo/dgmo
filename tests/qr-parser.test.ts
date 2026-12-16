@@ -396,12 +396,6 @@ describe('qr — event times', () => {
       'BYDAY=MO;BYMONTHDAY=9,10,11,12,13,14,15',
     ],
     [
-      'when: 2027-01-31 19:00',
-      'month by weekday',
-      'America/Los_Angeles',
-      'BYDAY=MO;BYMONTHDAY=30,31,1',
-    ],
-    [
       'when: 2027-02-28 19:00',
       'month by last weekday',
       'America/Los_Angeles',
@@ -420,6 +414,14 @@ describe('qr — event times', () => {
       'Asia/Tokyo',
       'BYDAY=SA;BYMONTHDAY=-8,-7,-6,-5,-4,-3,-2',
     ],
+    // The 1st in Sydney is the last day of the month before in UTC.
+    ['when: 2027-02-01 09:00', 'month', 'Australia/Sydney', 'BYMONTHDAY=-1'],
+    [
+      'when: 2027-02-01 09:00',
+      '2 months',
+      'Australia/Sydney',
+      'BYMONTHDAY=-1;INTERVAL=2',
+    ],
     // Same date in UTC: the plain rule.
     [
       'when: 2027-02-14 14:00',
@@ -431,6 +433,25 @@ describe('qr — event times', () => {
     expect(lines(when, `every: ${every}`, `tz: ${tz}`).at(-1)).toBe(
       `RRULE:FREQ=MONTHLY;${rule}`
     );
+  });
+
+  it.each([
+    ['2027-01-24 19:00', 'month by weekday', 'America/Los_Angeles'],
+    ['2027-01-31 19:00', 'month by weekday', 'America/Los_Angeles'],
+    ['2027-01-29 08:00', 'month by weekday', 'Asia/Tokyo'],
+    ['2027-01-28 19:00', 'month', 'America/Los_Angeles'],
+    ['2027-01-31 19:00', '3 months', 'America/Los_Angeles'],
+    ['2027-01-29 08:00', 'month', 'Asia/Tokyo'],
+    ['2027-02-28 19:00', 'year', 'America/Los_Angeles'],
+    ['2027-03-01 08:00', 'year', 'Asia/Tokyo'],
+  ])('%s every %s in %s has no rule in UTC, so no code', (when, every, tz) => {
+    const src = event(`when: ${when}`, `every: ${every}`, `tz: ${tz}`);
+    const qr = parseQr(src);
+    expect(qr.payload).toBeNull();
+    expect(qr.diagnostics).toMatchObject([{ line: 4, severity: 'error' }]);
+    expect(qr.error).toContain('Remove `tz:`');
+    // The same event with no zone is drawn.
+    expect(payload(event(`when: ${when}`, `every: ${every}`))).not.toBeNull();
   });
 
   it.each([

@@ -111,6 +111,8 @@ interface Reporter {
   stop(line: number, spec: DiagnosticSpec, params?: DiagnosticParams): null;
   /** The same for a field value with no code of its own. */
   badValue(name: string, field: QrField, takes: string): null;
+  /** The same for any other problem with no code of its own. */
+  refuse(line: number, message: string): null;
   /** A problem the code is drawn in spite of. */
   note(line: number, spec: DiagnosticSpec, params?: DiagnosticParams): void;
 }
@@ -153,6 +155,7 @@ function parseQrRaw(content: string): ParsedQr {
           `\`${name}:\` takes ${takes}, not "${field.value}". No code is drawn.`
         )
       ),
+    refuse: (line, message) => stopWith(makeDgmoError(line, message)),
     note: (line, spec, params) => {
       diagnostics.push(emit(spec, line, params));
     },
@@ -453,9 +456,15 @@ function buildEvent(
   const repeat = readRepeat(qr.fields, report);
   if (times === null || typeof times === 'string' || repeat === 'invalid')
     return null;
+  const timeLines = eventTimeLines(times, zone, repeat);
+  if (!timeLines)
+    return report.refuse(
+      qr.fields['every']!.lineNumber,
+      `\`every: ${qr.fields['every']!.value}\` cannot repeat on this date with \`tz:\`. The code holds UTC times, where the event is on another date, and no rule follows it through months of different lengths. Remove \`tz:\` to repeat at the local time. No code is drawn.`
+    );
   return eventPayload({
     summary: qr.title,
-    timeLines: eventTimeLines(times, zone, repeat),
+    timeLines,
     where: where?.value,
     description: description?.value,
   });
