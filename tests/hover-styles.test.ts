@@ -382,6 +382,27 @@ describe('render() integration — Task 3 diagram/connection rows', () => {
     );
   });
 
+  it('sequence: hovering any tagged mark fades the other legend entries (#3109)', async () => {
+    const src = `sequence
+active-tag Concern
+
+tag Concern
+  Money green
+  Cargo blue
+
+Captain -pay-> Gunner concern: Money
+Gunner -load-> Captain concern: Cargo`;
+    const { svg } = await render(src);
+    expect(svg).toContain(
+      'svg:has(*[data-tag-concern="money"]:hover):has([data-legend-entry="money"]) [data-legend-entry]:not([data-legend-entry="money"]){opacity:'
+    );
+    expect(svg).toContain('svg:has(*[data-tag-concern="cargo"]:hover)');
+    // The pointer lands on the wide transparent hit area, so it needs the tag.
+    const hits = svg.match(/<rect[^>]*message-hit-area[^>]*>/g) ?? [];
+    expect(hits).toHaveLength(2);
+    for (const h of hits) expect(h).toMatch(/data-tag-concern="(money|cargo)"/);
+  });
+
   it('flowchart: connection dims non-incident edges (baked endpoint attrs)', async () => {
     const { svg } = await render('flowchart Q\n[A] -> [B] -> [C]');
     expect(svg).toContain('.fc-node:hover');

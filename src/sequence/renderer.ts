@@ -5803,11 +5803,14 @@ export function renderSequenceDiagram(
       .attr('stroke-opacity', 0.5)
       .attr('class', 'group-box');
     if (!collapsible) frameRect.attr('pointer-events', 'none');
+    if (tagKey && groupTagValue) {
+      frameRect.attr(`data-tag-${tagKey}`, groupTagValue.toLowerCase());
+    }
 
     // Transparent hit area over the header strip (above the participant boxes,
     // so it is never occluded). Gives the toggle a generous, discoverable
     // click target — mirrors the section-label-hit pattern.
-    groupG
+    const labelHit = groupG
       .append('rect')
       .attr('x', frame.x)
       .attr('y', frame.y)
@@ -5815,6 +5818,9 @@ export function renderSequenceDiagram(
       .attr('height', frame.headerHeight)
       .attr('fill', 'transparent')
       .attr('class', 'group-label-hit');
+    if (tagKey && groupTagValue) {
+      labelHit.attr(`data-tag-${tagKey}`, groupTagValue.toLowerCase());
+    }
 
     // Group label — centered across the header strip.
     groupG
@@ -6724,7 +6730,7 @@ export function renderSequenceDiagram(
         const hitX = x;
 
         // Hit area for self-call
-        svg
+        const hitArea = svg
           .append('rect')
           .attr('x', hitX)
           .attr('y', y - 5)
@@ -6735,6 +6741,12 @@ export function renderSequenceDiagram(
           .attr('data-line-number', String(msg.lineNumber))
           .attr('data-msg-index', String(step.messageIndex))
           .attr('data-step-index', String(i));
+        if (tagKey && msgTagValue) {
+          hitArea.attr(
+            `data-tag-${tagAttrKey(tagKey)}`,
+            msgTagValue.toLowerCase()
+          );
+        }
 
         const selfCallEl = svg
           .append('path')
@@ -6797,7 +6809,7 @@ export function renderSequenceDiagram(
         const { x1, x2 } = arrow;
 
         // Hit area for call arrow
-        svg
+        const hitArea = svg
           .append('rect')
           .attr('x', Math.min(x1, x2))
           .attr('y', y - HIT_H / 2)
@@ -6808,6 +6820,12 @@ export function renderSequenceDiagram(
           .attr('data-line-number', String(msg.lineNumber))
           .attr('data-msg-index', String(step.messageIndex))
           .attr('data-step-index', String(i));
+        if (tagKey && msgTagValue) {
+          hitArea.attr(
+            `data-tag-${tagAttrKey(tagKey)}`,
+            msgTagValue.toLowerCase()
+          );
+        }
 
         const markerRef = step.async
           ? coloredMarker('async', msgTagColor, receded)
@@ -6880,7 +6898,7 @@ export function renderSequenceDiagram(
         : (msgTagColor ?? palette.textMuted);
 
       // Hit area for return arrow
-      svg
+      const hitArea = svg
         .append('rect')
         .attr('x', Math.min(x1, x2))
         .attr('y', y - HIT_H / 2)
@@ -6891,6 +6909,12 @@ export function renderSequenceDiagram(
         .attr('data-line-number', String(msg.lineNumber))
         .attr('data-msg-index', String(step.messageIndex))
         .attr('data-step-index', String(i));
+      if (tagKey && msgTagValue) {
+        hitArea.attr(
+          `data-tag-${tagAttrKey(tagKey)}`,
+          msgTagValue.toLowerCase()
+        );
+      }
 
       const returnEl = svg
         .append('line')

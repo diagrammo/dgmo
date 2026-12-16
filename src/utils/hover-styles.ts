@@ -68,6 +68,10 @@ export interface HoverSpec {
    *  set, the legend is always paired through `legendAttr` resolution on these
    *  marks, never by the enumerated branch's own per-value legend rules. */
   legendMarkSelector?: string;
+  /** The marks whose hover lights their legend entry, when they are more than
+   *  the marks a legend hover dims: sequence's tag also colours messages,
+   *  activation bars, lifelines and group frames (#3109). */
+  legendTriggerSelector?: string;
   /** Emit the `${mark}:hover` self rule. Default true. */
   selfEmphasis?: boolean;
   /** Chart-specific cross rules the strategies cannot express, appended
@@ -121,6 +125,8 @@ export interface HoverDerived {
    *  for the tag-active enumerated charts, whose `groupAttr` already IS the
    *  tag attr and whose legend rules the enumerated branch emits. */
   legendAttr?: string;
+  /** Distinct values of `legendAttr` on `legendTriggerSelector` marks. */
+  legendTriggerValues?: string[];
   /** Distinct values of `legendAttr`, read off the marks (never off the
    *  legend — a legend entry with no matching mark would dim everything). */
   legendValues?: string[];
@@ -386,23 +392,32 @@ export function buildHoverCss(
   // `data-legend-entry` lowercased, so this needs no renderer change.
   const legendValues = derived.legendValues ?? [];
   const legendMark = spec.legendMarkSelector ?? spec.markSelector;
-  if (spec.legend && derived.legendAttr && legendValues.length) {
-    if (legendValues.length > MAX_HOVER_GROUPS) {
+  const triggerMark = spec.legendTriggerSelector ?? legendMark;
+  const triggerValues = derived.legendTriggerValues ?? legendValues;
+  const pairings = Math.max(legendValues.length, triggerValues.length);
+  if (spec.legend && derived.legendAttr && pairings) {
+    if (pairings > MAX_HOVER_GROUPS) {
       base.push(
-        `/* hover: ${legendValues.length} legend groups exceeds cap ${MAX_HOVER_GROUPS}; no legend pairing */`
+        `/* hover: ${pairings} legend groups exceeds cap ${MAX_HOVER_GROUPS}; no legend pairing */`
       );
     } else {
-      for (const v of legendValues) {
-        cross.push(
-          legendRule(legendMark, derived.legendAttr, v, emphasis, dimOpacity),
-          legendReverseRule(
-            legendMark,
-            derived.legendAttr,
-            v,
-            emphasis,
-            dimOpacity
-          )
-        );
+      // One pass over both lists, so a chart with no trigger selector keeps
+      // its rules in the order it always had.
+      for (const v of new Set([...legendValues, ...triggerValues])) {
+        if (legendValues.includes(v))
+          cross.push(
+            legendRule(legendMark, derived.legendAttr, v, emphasis, dimOpacity)
+          );
+        if (triggerValues.includes(v))
+          cross.push(
+            legendReverseRule(
+              triggerMark,
+              derived.legendAttr,
+              v,
+              emphasis,
+              dimOpacity
+            )
+          );
       }
     }
   }
@@ -545,6 +560,8 @@ export const HOVER_SPECS: Record<string, HoverSpec> = {
     fromAttr: 'data-from',
     toAttr: 'data-to',
     legend: true,
+    // Everything the active tag colours carries its `data-tag-<slug>`.
+    legendTriggerSelector: '*',
     emphasis: 'dim',
   },
   arc: {
@@ -1082,12 +1099,16 @@ function deriveFromSvg(svg: string, spec: HoverSpec): HoverDerived {
     // rules (`buildHoverCss`) are emitted per value regardless.
     if (!root.querySelector('[data-legend-entry]')) return {};
     const mark = spec.legendMarkSelector ?? spec.markSelector;
-    const attr = resolveTagAttr(root, mark) ?? spec.legendAttr;
+    const trigger = spec.legendTriggerSelector;
+    const attr = resolveTagAttr(root, trigger ?? mark) ?? spec.legendAttr;
     if (!attr) return {};
     if (attr === spec.groupAttr && !spec.legendMarkSelector) return {};
     return {
       legendAttr: attr,
       legendValues: distinctAttrValues(root, mark, attr),
+      ...(trigger && {
+        legendTriggerValues: distinctAttrValues(root, trigger, attr),
+      }),
     };
   };
 
