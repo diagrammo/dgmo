@@ -72,8 +72,8 @@ function cylinder(
 }
 
 /**
- * A stick figure with no background. Every number scales by `h` over the
- * nominal box height, so when ScaleContext compresses the box the head does
+ * A stick figure with no background, `h` tall — the caller leaves room for the
+ * name under it. Every number scales by `h` over the nominal box height, so when ScaleContext compresses the box the head does
  * not balloon over a shrunken body.
  */
 function actor(h: number): ParticipantShape {

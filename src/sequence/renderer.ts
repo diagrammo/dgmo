@@ -357,9 +357,19 @@ function writeMessageLabel(
 
 const SELF_CALL_HEIGHT = 25;
 const SELF_CALL_WIDTH = 30;
-// Actors render their label below the stick figure (at boxH + 14). Their
-// lifeline starts this far below the box so the dashes clear the label text.
-const ACTOR_LABEL_CLEARANCE = 22;
+// An actor's name sits under its stick figure, and the two together fill the
+// height of the box every other participant has. Drawn below the box, the name
+// was cut by the foot of a group frame (#3110).
+/** The stick figure's height above a one-line name in a nominal box. */
+const ACTOR_FIGURE_HEIGHT = 35;
+/** Room under the last line's baseline, for descenders. */
+const ACTOR_LABEL_DESCENT = 3;
+
+/** Height of `lines` lines of an actor's name, baseline to baseline. */
+function actorLabelHeight(lines: number, fontSize: number): number {
+  return lines * (fontSize + 2);
+}
+
 function wrapTextLines(
   text: string,
   maxWidth: number,
@@ -2089,7 +2099,7 @@ interface SequenceLayout {
   lifelineLength: number;
   /**
    * Each lifeline's runs of dashes, top to bottom, keyed by participant id —
-   * starting below a collapsed group's box or an actor's label, and cut
+   * starting below a collapsed group's box, and cut
    * around every section label it crosses.
    */
   lifelines: Map<string, Array<[number, number]>>;
@@ -2117,6 +2127,8 @@ interface SequenceLayout {
   sTopMargin: number;
   sBoxW: number;
   sBoxH: number;
+  /** Height of an actor's stick figure; its name fills the rest of sBoxH. */
+  sActorFigureH: number;
   sLabelFontSize: number;
   sLabelTextWidth: number;
   sGroupLabelSize: number;
@@ -2658,22 +2670,28 @@ function layoutSequencePass(
   // Pixel width available for a participant label inside the scaled box.
   const sLabelTextWidth = labelTextWidth(sBoxW);
   // Every box in the row takes the height of the tallest wrapped label drawn
-  // inside one, so no header line leaves its box (#1421). Actor labels sit
-  // below the figure and do not count.
+  // inside one, so no header line leaves its box (#1421). An actor's name
+  // shares the height with its figure, so it is counted apart.
   let maxInBoxLines = 1;
+  let maxActorLines = 0;
   for (const p of participants) {
-    if (p.type === 'actor') continue;
     const n = splitParticipantLabel(
       p.label,
       sLabelTextWidth,
       sLabelFontSize
     ).length;
-    maxInBoxLines = Math.max(maxInBoxLines, n);
+    if (p.type === 'actor') maxActorLines = Math.max(maxActorLines, n);
+    else maxInBoxLines = Math.max(maxInBoxLines, n);
   }
+  // The same figure height for every actor in the row, whatever its own name
+  // wraps to, so the figures line up.
+  const sActorLabelH = actorLabelHeight(maxActorLines, sLabelFontSize);
   const sBoxH = Math.max(
     ctx.structural(PARTICIPANT_BOX_HEIGHT),
-    participantLabelHeight(maxInBoxLines, sLabelFontSize)
+    participantLabelHeight(maxInBoxLines, sLabelFontSize),
+    maxActorLines > 0 ? ctx.structural(ACTOR_FIGURE_HEIGHT) + sActorLabelH : 0
   );
+  const sActorFigureH = sBoxH - sActorLabelH;
 
   // Participant index lookup — used to clamp note width within one lane
   const participantIndexMap = new Map<string, number>();
@@ -3746,10 +3764,8 @@ function layoutSequencePass(
     sParticipantYOffset +
     groupOffset;
   const lifelineStartY0 = participantStartY + sBoxH;
-  const hasActors = participants.some((p) => p.type === 'actor');
   const messageStartOffset =
     sMsgStartOffset +
-    (hasActors ? 20 : 0) +
     (parsed.groups.length > 0 ? groupBottomPad(0, maxGroupDepth) : 0);
   const ACTIVATION_NEST_OFFSET = ctx.structural(6);
 
@@ -3875,8 +3891,8 @@ function layoutSequencePass(
   const sectionYPositions = new Map<number, number>(); // section lineNumber → Y
   let layoutEndY: number; // final Y after all steps and trailing sections
   let stepsEndY: number; // where a step after the last one would sit
-  // Notes with no call above them stack here, clear of the participant row,
-  // an actor's name and a group frame's foot (#2976).
+  // Notes with no call above them stack here, clear of the participant row and
+  // a group frame's foot (#2976).
   const leadingNotesTop =
     lifelineStartY0 +
     (messageStartOffset - sMsgStartOffset) +
@@ -4968,18 +4984,14 @@ function layoutSequencePass(
     y2: band.labelBaseline + SECTION_LABEL_CLEARANCE_BELOW,
   }));
 
-  // Lifelines — collapsed groups start below the taller box; actors carry
-  // their label *below* the stick figure (at boxH + 14), so their lifeline
-  // must start below that label or the dashes run through the text.
+  // Lifelines — collapsed groups start below the taller box.
   const lifelines = new Map<string, Array<[number, number]>>();
   for (const participant of participants) {
     const cx = participantX.get(participant.id)!;
     const collapsedBox = collapsedGroupBoxes.get(participant.id);
     const yTop = collapsedBox
       ? lifelineStartY0 + collapsedBox.padBottom
-      : participant.type === 'actor'
-        ? lifelineStartY0 + ACTOR_LABEL_CLEARANCE
-        : lifelineStartY0;
+      : lifelineStartY0;
     const yBottom = lifelineStartY0 + lifelineLength;
     // One run of dashes per gap between the section labels it crosses.
     const cuts = sectionLabelBoxes
@@ -5304,6 +5316,7 @@ function layoutSequencePass(
     sTopMargin,
     sBoxW,
     sBoxH,
+    sActorFigureH,
     sLabelFontSize,
     sLabelTextWidth,
     sGroupLabelSize,
@@ -5434,6 +5447,7 @@ export function renderSequenceDiagram(
     sTopMargin,
     sBoxW,
     sBoxH,
+    sActorFigureH,
     sLabelFontSize,
     sLabelTextWidth,
     sGroupLabelSize,
@@ -5882,7 +5896,8 @@ export function renderSequenceDiagram(
       sLabelTextWidth,
       sLabelFontSize,
       isCollapsedGroup,
-      ground && !isLitParticipant(participant.id) ? ground : undefined
+      ground && !isLitParticipant(participant.id) ? ground : undefined,
+      sActorFigureH
     );
 
     // Collapsed group: overlay a group-shaped box carrying the collapse bar.
@@ -7324,8 +7339,10 @@ function renderParticipant(
   labelTextW: number = labelTextWidth(W),
   labelFontSize: number = LABEL_FONT_SIZE,
   overlaid: boolean = false,
-  ground?: { groundFill: string; groundStroke: string; groundText: string }
+  ground?: { groundFill: string; groundStroke: string; groundText: string },
+  actorFigureH: number = ACTOR_FIGURE_HEIGHT
 ): void {
+  const isActor = participant.type === 'actor';
   const g = svg
     .append('g')
     .attr('transform', `translate(${cx}, ${cy})`)
@@ -7350,13 +7367,12 @@ function renderParticipant(
 
   drawParticipantShape(
     g,
-    participantShape(participant.type, boxW, boxH),
+    participantShape(participant.type, boxW, isActor ? actorFigureH : boxH),
     ground ? ground.groundFill : fill(palette, isDark, color, fillMode),
     ground ? ground.groundStroke : stroke(palette, color)
   );
 
-  // Render label — below the shape for actors, centered inside for others
-  const isActor = participant.type === 'actor';
+  // Render label — under the figure for actors, centered inside for others
   const labelLines = splitParticipantLabel(
     participant.label,
     labelTextW,
@@ -7364,6 +7380,8 @@ function renderParticipant(
   );
   const fontSize = labelFontSize;
   const lineHeight = fontSize + 2;
+  // First baseline of an actor's name, directly under the figure.
+  const actorBaseY = actorFigureH + lineHeight - ACTOR_LABEL_DESCENT;
   const labelFill = ground
     ? ground.groundText
     : isActor
@@ -7387,12 +7405,12 @@ function renderParticipant(
 
   if (labelLines.length === 1) {
     textEl
-      .attr('y', isActor ? boxH + 14 : boxH / 2 + 5)
+      .attr('y', isActor ? actorBaseY : boxH / 2 + 5)
       .text(truncLine(participant.label));
   } else {
     const totalHeight = labelLines.length * lineHeight;
     const baseY = isActor
-      ? boxH + 14 - ((labelLines.length - 1) * lineHeight) / 2
+      ? actorBaseY
       : boxH / 2 + 5 - (totalHeight - lineHeight) / 2;
 
     labelLines.forEach((line, i) => {
