@@ -69,7 +69,9 @@ function retiredSlotMessage(slot: string): string {
  * count pushes the next occurrence past the JavaScript Date range, where the
  * month resolver used to loop forever (#2194).
  */
-const MAX_INTERVAL_N: Readonly<Record<'day' | 'week' | 'month', number>> = {
+export const MAX_INTERVAL_N: Readonly<
+  Record<'day' | 'week' | 'month', number>
+> = {
   day: 36500,
   week: 5200,
   month: 1200,
@@ -80,7 +82,7 @@ const MAX_INTERVAL_N: Readonly<Record<'day' | 'week' | 'month', number>> = {
  * anchor's day-of-month; `month by weekday` follows its nth weekday, the one
  * reading a bare date cannot settle on its own.
  */
-function parseCadence(toks: readonly string[]): Cadence | null {
+export function parseCadence(toks: readonly string[]): Cadence | null {
   const low = toks.map((t) => t.toLowerCase());
   const head = low[0] ?? '';
   if (low.length === 1) {
@@ -124,7 +126,7 @@ export function targetToMs(
 }
 
 /** Whether `zone` is an IANA zone (or `UTC`) that `Intl` recognizes. */
-function isValidZone(zone: string): boolean {
+export function isValidZone(zone: string): boolean {
   try {
     new Intl.DateTimeFormat('en-US', { timeZone: zone });
     return true;

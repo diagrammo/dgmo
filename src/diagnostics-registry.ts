@@ -46,6 +46,7 @@ import { AXIS_FORMAT_DX } from './utils/axis-format';
 import { RACI_DIAGNOSTICS } from './raci/diagnostics';
 import { SWOT_DIAGNOSTICS } from './swot/diagnostics';
 import { COMPARISON_DIAGNOSTICS } from './comparison/diagnostics';
+import { QR_DIAGNOSTICS } from './qr/diagnostics';
 import { OWNERSHIP_DIAGNOSTICS } from './ownership/diagnostics';
 import { CALENDAR_DIAGNOSTICS } from './calendar/diagnostics';
 import { WATERFALL_DIAGNOSTICS } from './waterfall/diagnostics';
@@ -309,6 +310,7 @@ const REGISTRY: DiagnosticSpec[] = [
   ...RACI_DIAGNOSTICS,
   ...SWOT_DIAGNOSTICS,
   ...COMPARISON_DIAGNOSTICS,
+  ...QR_DIAGNOSTICS,
   ...OWNERSHIP_DIAGNOSTICS,
   ...CALENDAR_DIAGNOSTICS,
   ...WATERFALL_DIAGNOSTICS,
