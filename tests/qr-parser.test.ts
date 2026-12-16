@@ -388,6 +388,52 @@ describe('qr — event times', () => {
   });
 
   it.each([
+    // The second Sunday, 7 pm in Los Angeles, is a Monday in UTC: 9th to 15th.
+    [
+      'when: 2027-02-14 19:00',
+      'month by weekday',
+      'America/Los_Angeles',
+      'BYDAY=MO;BYMONTHDAY=9,10,11,12,13,14,15',
+    ],
+    [
+      'when: 2027-01-31 19:00',
+      'month by weekday',
+      'America/Los_Angeles',
+      'BYDAY=MO;BYMONTHDAY=30,31,1',
+    ],
+    [
+      'when: 2027-02-28 19:00',
+      'month by last weekday',
+      'America/Los_Angeles',
+      'BYDAY=MO;BYMONTHDAY=-6,-5,-4,-3,-2,-1,1',
+    ],
+    // The first Sunday, 8 am in Tokyo, is a Saturday in UTC.
+    [
+      'when: 2027-02-07 08:00',
+      'month by weekday',
+      'Asia/Tokyo',
+      'BYDAY=SA;BYMONTHDAY=-1,1,2,3,4,5,6',
+    ],
+    [
+      'when: 2027-02-28 08:00',
+      'month by last weekday',
+      'Asia/Tokyo',
+      'BYDAY=SA;BYMONTHDAY=-8,-7,-6,-5,-4,-3,-2',
+    ],
+    // Same date in UTC: the plain rule.
+    [
+      'when: 2027-02-14 14:00',
+      'month by weekday',
+      'America/Los_Angeles',
+      'BYDAY=2SU',
+    ],
+  ])('%s, %s in %s keeps its own weekday', (when, every, tz, rule) => {
+    expect(lines(when, `every: ${every}`, `tz: ${tz}`).at(-1)).toBe(
+      `RRULE:FREQ=MONTHLY;${rule}`
+    );
+  });
+
+  it.each([
     ['day', 'FREQ=DAILY'],
     ['week', 'FREQ=WEEKLY'],
     ['2 weeks', 'FREQ=WEEKLY;INTERVAL=2'],

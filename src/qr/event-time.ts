@@ -79,8 +79,31 @@ function toUtc(wall: number, tz: string): number {
 
 const WEEKDAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
 
-/** `FREQ=…` with its interval and weekday; `start` is DTSTART as written. */
-function frequency(cadence: Cadence, start: number): string {
+/**
+ * The nth (or last) weekday of the month when UTC puts the event on the day
+ * before or after its own date. The nth Sunday is then not the nth Monday in
+ * most months, so the rule names the days of the month it can fall on: the
+ * second Sunday is the 8th to the 14th, and the Monday after it the 9th to the
+ * 15th. Day 0 is the last day of the month before, which a rule writes as -1.
+ */
+function shiftedWeekday(nth: number, shift: number, weekday: string): string {
+  const first = nth < 0 ? -7 : nth * 7 - 6;
+  const days: number[] = [];
+  for (let day = first; day < first + 7; day++) {
+    if (day > 31) break;
+    const moved = day + shift;
+    if (nth > 0 && moved === 0) days.push(-1);
+    else if (moved === 0 || moved > 31) days.push(1);
+    else days.push(moved);
+  }
+  return `FREQ=MONTHLY;BYDAY=${weekday};BYMONTHDAY=${days.join(',')}`;
+}
+
+/**
+ * `FREQ=…` with its interval and weekday. `start` is the event's own start and
+ * `written` is DTSTART as the code holds it, which a zone can move by a day.
+ */
+function frequency(cadence: Cadence, start: number, written: number): string {
   switch (cadence.kind) {
     case 'year':
       return 'FREQ=YEARLY';
@@ -91,6 +114,13 @@ function frequency(cadence: Cadence, start: number): string {
     case 'month-weekday': {
       const d = new Date(start);
       const nth = cadence.last ? -1 : Math.ceil(d.getUTCDate() / 7);
+      const shift = Math.floor(written / DAY_MS) - Math.floor(start / DAY_MS);
+      if (shift !== 0)
+        return shiftedWeekday(
+          nth,
+          shift,
+          WEEKDAYS[new Date(written).getUTCDay()]!
+        );
       return `FREQ=MONTHLY;BYDAY=${nth}${WEEKDAYS[d.getUTCDay()]!}`;
     }
     case 'interval': {
@@ -130,7 +160,7 @@ export function eventTimeLines(
     lines.push(`DTEND${param}:${stamp(endMs)}`);
   }
   if (repeat) {
-    let rule = frequency(repeat.cadence, startMs);
+    let rule = frequency(repeat.cadence, start.ms, startMs);
     if (repeat.until) {
       // UNTIL is compared with each occurrence, so it carries DTSTART's time:
       // whole days on from the start, as the rule itself steps.
