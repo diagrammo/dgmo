@@ -147,7 +147,12 @@ describe('#2961 the pick control', () => {
   it('puts the target in the label toggle, so the label shows it', () => {
     const svg = renderToSvg(CHAIN);
     for (const p of picks(svg)) {
-      expect(p.closest('[data-block-toggle]')).not.toBeNull();
+      // The control follows its label's toggle as a sibling: a button may
+      // not hold a tab stop (axe nested-interactive).
+      expect(p.closest('[data-block-toggle]')).toBeNull();
+      expect(p.previousElementSibling?.matches('[data-block-toggle]')).toBe(
+        true
+      );
     }
   });
 });
@@ -171,9 +176,10 @@ describe('#2961 a pick', () => {
     expect(
       picked.querySelector('.dgmo-pick-hit')!.getAttribute('pointer-events')
     ).toBe('all');
-    // The mark sits in the same label toggle, and an unpicked branch has none.
+    // The mark sits in the label toggle the control follows, and an unpicked
+    // branch has none.
     expect(marks(svg)[0]!.closest('[data-block-toggle]')).toBe(
-      picked.closest('[data-block-toggle]')
+      picked.previousElementSibling
     );
     expect(picks(svg)).toHaveLength(1);
   });
@@ -210,9 +216,7 @@ describe('#2961 a pick', () => {
     // The mark is on the block's own label.
     expect(marks(svg)).toHaveLength(1);
     expect(
-      picks(svg)[0]!
-        .closest('[data-block-toggle]')!
-        .getAttribute('data-line-number')
+      picks(svg)[0]!.previousElementSibling!.getAttribute('data-line-number')
     ).toBe('3');
   });
 

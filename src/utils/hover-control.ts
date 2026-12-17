@@ -19,6 +19,7 @@
 // export paths strip, and `stripFoldAffordance` removes it where a click does
 // nothing. The outline is a cue, not information, so it goes the same way.
 
+import { select as d3Select } from 'd3-selection';
 import type { D3Sel } from './legend-types';
 
 /** Class on a control glyph (the chevron). */
@@ -167,7 +168,7 @@ function targetPaths(
 }
 
 /**
- * Draw a branch's pick control into `item` (the branch's label toggle): the
+ * Draw a branch's pick control for `item` (the branch's label toggle): the
  * target icon (◎) after the label, hidden until the label is on, and a click
  * target 22 units square around it, itself a button and a tab stop so the
  * keyboard picks with Enter (#2961). Picked, the target is a filled blue mark
@@ -199,8 +200,17 @@ export function appendBranchPickControl(
   }
   if (opts.interactive === false) return;
   const plural = opts.others > 1;
-  const control = item
-    .append('g')
+  // A SIBLING of the label's toggle, never its child: the toggle is a
+  // `role="button"` and a button may not hold a tab stop (axe
+  // `nested-interactive`). It sits right after the toggle, which the reveal
+  // rules in {@link hoverControlCss} rely on.
+  const itemNode = item.node() as Element;
+  const controlNode = itemNode.ownerDocument.createElementNS(
+    'http://www.w3.org/2000/svg',
+    'g'
+  );
+  itemNode.after(controlNode);
+  const control = (d3Select(controlNode) as unknown as D3Sel)
     .attr('data-pick-toggle', '')
     .attr('data-pick-key', String(opts.key))
     .attr('role', 'button')
@@ -248,9 +258,23 @@ export function appendBranchPickControl(
  */
 export function hoverControlCss(scope: string): string {
   const item = `${scope}[${HOVER_ITEM_ATTR}]`;
+  const states = [':hover', ':focus-visible', `[${HOVER_ARMED_ATTR}]`];
+  // A branch's pick control is the SIBLING right after its label's toggle, so
+  // the toggle being on reveals it (`+`), and the pointer or focus on the
+  // control keeps the toggle's own cues on (`:has`). The control is itself an
+  // item, so its own `item:hover .x` rule still covers its icon.
+  const pick = `[data-pick-toggle]`;
   const on = (inner: string): string =>
-    [':hover', ':focus-visible', `[${HOVER_ARMED_ATTR}]`]
-      .map((s) => `${item}${s} .${inner}`)
+    states
+      .flatMap((s) => [
+        `${item}${s} .${inner}`,
+        `${item}${s}+${pick} .${inner}`,
+      ])
+      .concat(
+        [':hover', ':focus-visible'].map(
+          (s) => `${item}:has(+${pick}${s}) .${inner}`
+        )
+      )
       .join(',');
   return (
     `${on(HOVER_CONTROL_CLASS)},${on(HOVER_OUTLINE_CLASS)}{opacity:1}` +
