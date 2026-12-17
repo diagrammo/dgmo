@@ -179,19 +179,22 @@ export function renderQuadrantFocus(
 // Quarter-Circle SVG Rendering
 // ============================================================
 
-function renderQuarterCircle(
-  svg: d3Selection.Selection<SVGSVGElement, unknown, null, undefined>,
+type QuarterCircleGeometry = {
+  cx: number;
+  cy: number;
+  startAngle: number;
+  endAngle: number;
+  ringBandWidth: number;
+  arcGen: (innerR: number, outerR: number) => string;
+};
+
+/** Where the quarter circle sits in its box and how wide each ring band is. */
+function quarterCircleGeometry(
   parsed: ParsedTechRadar,
   quadrant: ParsedTechRadar['quadrants'][number],
-  qColor: string,
-  palette: PaletteColors,
   width: number,
-  height: number,
-  mutedColor: string,
-  _tooltip: HTMLDivElement,
-  rootContainer: HTMLElement,
-  onClickItem?: (lineNumber: number) => void
-): void {
+  height: number
+): QuarterCircleGeometry {
   const padding = 8;
   const size = Math.min(width - padding, height - padding);
   const maxRadius = size * 0.95;
@@ -223,6 +226,115 @@ function renderQuarterCircle(
   // Ring arcs with zebra shading
   const arcGen = (innerR: number, outerR: number) =>
     `M${cx + outerR * Math.cos(startAngle)},${cy - outerR * Math.sin(startAngle)} A${outerR},${outerR} 0 0,0 ${cx + outerR * Math.cos(endAngle)},${cy - outerR * Math.sin(endAngle)} L${cx + innerR * Math.cos(endAngle)},${cy - innerR * Math.sin(endAngle)} A${innerR},${innerR} 0 0,1 ${cx + innerR * Math.cos(startAngle)},${cy - innerR * Math.sin(startAngle)} Z`;
+
+  return { cx, cy, startAngle, endAngle, ringBandWidth, arcGen };
+}
+
+/** Each blip of a quadrant with the point it sits at, ring by ring. */
+function placeQuadrantBlips(
+  parsed: ParsedTechRadar,
+  quadrant: ParsedTechRadar['quadrants'][number],
+  geom: QuarterCircleGeometry
+): { blip: TechRadarBlip; bx: number; by: number }[] {
+  const { cx, cy, startAngle, endAngle, ringBandWidth } = geom;
+  const placed: { blip: TechRadarBlip; bx: number; by: number }[] = [];
+  const ringOrder = parsed.rings.map((r) => r.name);
+  const angularPadding = 0.08;
+  const radialPadding = ringBandWidth * 0.12;
+  const usableArcStart = startAngle + angularPadding;
+  const usableArcEnd = endAngle - angularPadding;
+  const arcSpan = usableArcEnd - usableArcStart;
+
+  const blipsByRing = new Map<string, TechRadarBlip[]>();
+  for (const blip of quadrant.blips) {
+    const list = blipsByRing.get(blip.ring) ?? [];
+    list.push(blip);
+    blipsByRing.set(blip.ring, list);
+  }
+
+  for (const [ringName, blips] of blipsByRing) {
+    const ringIndex = ringOrder.indexOf(ringName);
+    if (ringIndex < 0) continue;
+    const rInner = ringIndex * ringBandWidth + radialPadding;
+    const rOuter = (ringIndex + 1) * ringBandWidth - radialPadding;
+    const rMid = (rInner + rOuter) / 2;
+
+    for (let bi = 0; bi < blips.length; bi++) {
+      // In-bounds by loop guard (bi < blips.length).
+      const blip = blips[bi]!;
+      const angle =
+        blips.length === 1
+          ? (usableArcStart + usableArcEnd) / 2
+          : usableArcStart + ((bi + 0.5) / blips.length) * arcSpan;
+
+      const radius =
+        blips.length <= 3
+          ? rMid
+          : rInner +
+            BLIP_RADIUS +
+            ((bi % 3) / 2) * (rOuter - rInner - BLIP_RADIUS * 2);
+
+      placed.push({
+        blip,
+        bx: cx + radius * Math.cos(angle),
+        by: cy - radius * Math.sin(angle),
+      });
+    }
+  }
+  return placed;
+}
+
+/** The trend mark and the number inside one blip group. */
+function drawBlipMarks(
+  blipGroup: d3Selection.Selection<SVGGElement, unknown, null, undefined>,
+  blip: TechRadarBlip,
+  bx: number,
+  by: number,
+  geom: QuarterCircleGeometry,
+  qColor: string,
+  palette: PaletteColors
+): void {
+  const angleToCenter = Math.atan2(geom.cy - by, geom.cx - bx);
+  renderTrendIndicator(
+    blipGroup,
+    blip.trend,
+    qColor,
+    bx,
+    by,
+    BLIP_RADIUS,
+    angleToCenter
+  );
+
+  blipGroup
+    .append('text')
+    .attr('x', bx)
+    .attr('y', by + 3)
+    .attr('text-anchor', 'middle')
+    .attr(
+      'fill',
+      contrastText(qColor, palette.textOnFillLight, palette.textOnFillDark)
+    )
+    .attr('font-family', FONT_FAMILY)
+    .attr('font-size', BLIP_FONT_SIZE)
+    .attr('font-weight', 'bold')
+    .text(blip.globalNumber);
+}
+
+function renderQuarterCircle(
+  svg: d3Selection.Selection<SVGSVGElement, unknown, null, undefined>,
+  parsed: ParsedTechRadar,
+  quadrant: ParsedTechRadar['quadrants'][number],
+  qColor: string,
+  palette: PaletteColors,
+  width: number,
+  height: number,
+  mutedColor: string,
+  _tooltip: HTMLDivElement,
+  rootContainer: HTMLElement,
+  onClickItem?: (lineNumber: number) => void
+): void {
+  const geom = quarterCircleGeometry(parsed, quadrant, width, height);
+  const { ringBandWidth, arcGen } = geom;
 
   for (let ri = parsed.rings.length - 1; ri >= 0; ri--) {
     const innerR = ri * ringBandWidth;
@@ -276,100 +388,37 @@ function renderQuarterCircle(
   // Ring labels removed — the side panel ring headers serve this purpose
 
   // Blip dots
-  const ringOrder = parsed.rings.map((r) => r.name);
-  const angularPadding = 0.08;
-  const radialPadding = ringBandWidth * 0.12;
-  const usableArcStart = startAngle + angularPadding;
-  const usableArcEnd = endAngle - angularPadding;
-  const arcSpan = usableArcEnd - usableArcStart;
+  for (const { blip, bx, by } of placeQuadrantBlips(parsed, quadrant, geom)) {
+    const blipGroup = svg
+      .append('g')
+      .attr('data-line-number', blip.lineNumber)
+      .attr('data-ring', blip.ring)
+      .attr('data-trend', blip.trend ?? 'stable')
+      .style('cursor', 'pointer');
+    drawBlipMarks(blipGroup, blip, bx, by, geom, qColor, palette);
 
-  const blipsByRing = new Map<string, TechRadarBlip[]>();
-  for (const blip of quadrant.blips) {
-    const list = blipsByRing.get(blip.ring) ?? [];
-    list.push(blip);
-    blipsByRing.set(blip.ring, list);
-  }
-
-  for (const [ringName, blips] of blipsByRing) {
-    const ringIndex = ringOrder.indexOf(ringName);
-    if (ringIndex < 0) continue;
-    const rInner = ringIndex * ringBandWidth + radialPadding;
-    const rOuter = (ringIndex + 1) * ringBandWidth - radialPadding;
-    const rMid = (rInner + rOuter) / 2;
-
-    for (let bi = 0; bi < blips.length; bi++) {
-      // In-bounds by loop guard (bi < blips.length).
-      const blip = blips[bi]!;
-      const angle =
-        blips.length === 1
-          ? (usableArcStart + usableArcEnd) / 2
-          : usableArcStart + ((bi + 0.5) / blips.length) * arcSpan;
-
-      const radius =
-        blips.length <= 3
-          ? rMid
-          : rInner +
-            BLIP_RADIUS +
-            ((bi % 3) / 2) * (rOuter - rInner - BLIP_RADIUS * 2);
-
-      const bx = cx + radius * Math.cos(angle);
-      const by = cy - radius * Math.sin(angle);
-
-      const blipGroup = svg
-        .append('g')
-        .attr('data-line-number', blip.lineNumber)
-        .attr('data-ring', blip.ring)
-        .attr('data-trend', blip.trend ?? 'stable')
-        .style('cursor', 'pointer');
-
-      const angleToCenter = Math.atan2(cy - by, cx - bx);
-      renderTrendIndicator(
-        blipGroup,
-        blip.trend,
-        qColor,
-        bx,
-        by,
-        BLIP_RADIUS,
-        angleToCenter
-      );
-
-      blipGroup
-        .append('text')
-        .attr('x', bx)
-        .attr('y', by + 3)
-        .attr('text-anchor', 'middle')
-        .attr(
-          'fill',
-          contrastText(qColor, palette.textOnFillLight, palette.textOnFillDark)
-        )
-        .attr('font-family', FONT_FAMILY)
-        .attr('font-size', BLIP_FONT_SIZE)
-        .attr('font-weight', 'bold')
-        .text(blip.globalNumber);
-
-      // Hover: scale up + dim others (preview only, no expansion)
-      const lineNum = String(blip.lineNumber);
-      blipGroup
-        .on('mouseenter', () => {
-          blipGroup.attr(
-            'transform',
-            `translate(${bx},${by}) scale(1.5) translate(${-bx},${-by})`
-          );
-          dimExcept(rootContainer, lineNum);
-        })
-        .on('mouseleave', () => {
-          blipGroup.attr('transform', null);
-          clearDim(rootContainer);
-        });
-
-      // Click: expand description in panel (persistent)
-      blipGroup.on('click', () => {
-        if (onClickItem) {
-          onClickItem(blip.lineNumber);
-          requestAnimationFrame(() => dimExcept(rootContainer, lineNum));
-        }
+    // Hover: scale up + dim others (preview only, no expansion)
+    const lineNum = String(blip.lineNumber);
+    blipGroup
+      .on('mouseenter', () => {
+        blipGroup.attr(
+          'transform',
+          `translate(${bx},${by}) scale(1.5) translate(${-bx},${-by})`
+        );
+        dimExcept(rootContainer, lineNum);
+      })
+      .on('mouseleave', () => {
+        blipGroup.attr('transform', null);
+        clearDim(rootContainer);
       });
-    }
+
+    // Click: expand description in panel (persistent)
+    blipGroup.on('click', () => {
+      if (onClickItem) {
+        onClickItem(blip.lineNumber);
+        requestAnimationFrame(() => dimExcept(rootContainer, lineNum));
+      }
+    });
   }
 }
 
@@ -868,37 +917,8 @@ function renderQuarterCircleStatic(
   height: number,
   mutedColor: string
 ): void {
-  const padding = 8;
-  const size = Math.min(width - padding, height - padding);
-  const maxRadius = size * 0.95;
-  const ringCount = parsed.rings.length;
-  const ringBandWidth = maxRadius / ringCount;
-
-  const { startAngle, endAngle } = getQuadrantArc(quadrant.position);
-  let cx: number, cy: number;
-
-  switch (quadrant.position) {
-    case 'top-right':
-      cx = padding;
-      cy = size + padding;
-      break;
-    case 'top-left':
-      cx = width - padding;
-      cy = size + padding;
-      break;
-    case 'bottom-left':
-      cx = width - padding;
-      cy = padding;
-      break;
-    case 'bottom-right':
-      cx = padding;
-      cy = padding;
-      break;
-  }
-
-  // Ring arcs with zebra shading
-  const arcGen = (innerR: number, outerR: number) =>
-    `M${cx + outerR * Math.cos(startAngle)},${cy - outerR * Math.sin(startAngle)} A${outerR},${outerR} 0 0,0 ${cx + outerR * Math.cos(endAngle)},${cy - outerR * Math.sin(endAngle)} L${cx + innerR * Math.cos(endAngle)},${cy - innerR * Math.sin(endAngle)} A${innerR},${innerR} 0 0,1 ${cx + innerR * Math.cos(startAngle)},${cy - innerR * Math.sin(startAngle)} Z`;
+  const geom = quarterCircleGeometry(parsed, quadrant, width, height);
+  const { ringBandWidth, startAngle, endAngle, arcGen, cx, cy } = geom;
 
   for (let ri = parsed.rings.length - 1; ri >= 0; ri--) {
     const innerR = ri * ringBandWidth;
@@ -937,72 +957,9 @@ function renderQuarterCircleStatic(
   }
 
   // Blip dots
-  const ringOrder = parsed.rings.map((r) => r.name);
-  const angularPadding = 0.08;
-  const radialPadding = ringBandWidth * 0.12;
-  const usableArcStart = startAngle + angularPadding;
-  const usableArcEnd = endAngle - angularPadding;
-  const arcSpan = usableArcEnd - usableArcStart;
-
-  const blipsByRing = new Map<string, TechRadarBlip[]>();
-  for (const blip of quadrant.blips) {
-    const list = blipsByRing.get(blip.ring) ?? [];
-    list.push(blip);
-    blipsByRing.set(blip.ring, list);
-  }
-
-  for (const [ringName, blips] of blipsByRing) {
-    const ringIndex = ringOrder.indexOf(ringName);
-    if (ringIndex < 0) continue;
-    const rInner = ringIndex * ringBandWidth + radialPadding;
-    const rOuter = (ringIndex + 1) * ringBandWidth - radialPadding;
-    const rMid = (rInner + rOuter) / 2;
-
-    for (let bi = 0; bi < blips.length; bi++) {
-      // In-bounds by loop guard (bi < blips.length).
-      const blip = blips[bi]!;
-      const angle =
-        blips.length === 1
-          ? (usableArcStart + usableArcEnd) / 2
-          : usableArcStart + ((bi + 0.5) / blips.length) * arcSpan;
-
-      const radius =
-        blips.length <= 3
-          ? rMid
-          : rInner +
-            BLIP_RADIUS +
-            ((bi % 3) / 2) * (rOuter - rInner - BLIP_RADIUS * 2);
-
-      const bx = cx + radius * Math.cos(angle);
-      const by = cy - radius * Math.sin(angle);
-
-      const blipGroup = svg.append('g');
-
-      const angleToCenter = Math.atan2(cy - by, cx - bx);
-      renderTrendIndicator(
-        blipGroup,
-        blip.trend,
-        qColor,
-        bx,
-        by,
-        BLIP_RADIUS,
-        angleToCenter
-      );
-
-      blipGroup
-        .append('text')
-        .attr('x', bx)
-        .attr('y', by + 3)
-        .attr('text-anchor', 'middle')
-        .attr(
-          'fill',
-          contrastText(qColor, palette.textOnFillLight, palette.textOnFillDark)
-        )
-        .attr('font-family', FONT_FAMILY)
-        .attr('font-size', BLIP_FONT_SIZE)
-        .attr('font-weight', 'bold')
-        .text(blip.globalNumber);
-    }
+  for (const { blip, bx, by } of placeQuadrantBlips(parsed, quadrant, geom)) {
+    const blipGroup = svg.append('g');
+    drawBlipMarks(blipGroup, blip, bx, by, geom, qColor, palette);
   }
 }
 

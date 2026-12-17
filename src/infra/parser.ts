@@ -464,6 +464,50 @@ function parseInfraRaw(content: string): ParsedInfra {
     result.diagnostics.push(makeDgmoError(line, message, 'warning'));
   };
 
+  // A component line inside a group: the node it declares, with the group's
+  // metadata cascaded into its tags (node-level metadata overrides).
+  function declareGroupedComponent(
+    groups: Record<string, string | undefined>,
+    lineNumber: number,
+    group: Writable<InfraGroup>
+  ): Writable<InfraNode> {
+    const { qname, uname, isa, alias: asAlias, meta } = groups;
+    // The `is a <type>` suffix rides back onto the name so the peeler can
+    // warn about it — infra has no such declaration on either path.
+    const rawName = ((qname ?? uname ?? '') + (isa ?? '')).trim();
+    const peeled = peelInfraDecorations(rawName, lineNumber);
+    const name = peeled.label;
+    const alias = asAlias ?? peeled.alias;
+    const rest = meta ?? '';
+    const { tags: nodeTags } = extractPipeMetadata(rest);
+    warnMisplacedProperties(nodeTags, name, lineNumber);
+    warnUnknownMetaKeys(
+      nodeTags,
+      withTagAliases(INFRA_REGISTRY, tagAliasSet),
+      (msg) => warn(lineNumber, msg)
+    );
+    // A bare reference line may be an alias for an already-declared node
+    // (its label-slug differs from the alias, e.g. "Web App" as web). Resolve
+    // through the alias map first so an edge-source/reference merges into
+    // that node instead of spawning a duplicate stub.
+    const id = nameAliasMap.resolve(name) ?? nodeId(name);
+    if (alias) nameAliasMap.declare(alias, id, lineNumber);
+    nameAliasMap.noteCanonical(id, lineNumber);
+    const tags: Record<string, string> = group.metadata
+      ? { ...group.metadata, ...nodeTags }
+      : nodeTags;
+    nodeMutableTags.set(id, tags);
+    return {
+      id,
+      label: name,
+      properties: [],
+      groupId: group.id,
+      tags,
+      isEdge: false,
+      lineNumber,
+    };
+  }
+
   // Track parser state
   let currentNode: Writable<InfraNode> | null = null;
   let currentGroup: Writable<InfraGroup> | null = null;
@@ -846,43 +890,11 @@ function parseInfraRaw(content: string): ParsedInfra {
       const compMatch = trimmed.match(COMPONENT_RE);
       if (compMatch) {
         finishCurrentTagGroup();
-        const { qname, uname, isa, alias: asAlias, meta } = compMatch.groups!;
-        // The `is a <type>` suffix rides back onto the name so the peeler can
-        // warn about it — infra has no such declaration on either path.
-        const rawName = ((qname ?? uname ?? '') + (isa ?? '')).trim();
-        const peeled = peelInfraDecorations(rawName, lineNumber);
-        const name = peeled.label;
-        const alias = asAlias ?? peeled.alias;
-        const rest = meta ?? '';
-        const { tags: nodeTags } = extractPipeMetadata(rest);
-        warnMisplacedProperties(nodeTags, name, lineNumber);
-        warnUnknownMetaKeys(
-          nodeTags,
-          withTagAliases(INFRA_REGISTRY, tagAliasSet),
-          (msg) => warn(lineNumber, msg)
-        );
-        // A bare reference line may be an alias for an already-declared node
-        // (its label-slug differs from the alias, e.g. "Web App" as web). Resolve
-        // through the alias map first so an edge-source/reference merges into
-        // that node instead of spawning a duplicate stub.
-        const id = nameAliasMap.resolve(name) ?? nodeId(name);
-        if (alias) nameAliasMap.declare(alias, id, lineNumber);
-        nameAliasMap.noteCanonical(id, lineNumber);
-        // Cascade group metadata into node tags; node-level metadata overrides
-        const tags: Record<string, string> = currentGroup.metadata
-          ? { ...currentGroup.metadata, ...nodeTags }
-          : nodeTags;
-
-        currentNode = {
-          id,
-          label: name,
-          properties: [],
-          groupId: currentGroup.id,
-          tags,
-          isEdge: false,
+        currentNode = declareGroupedComponent(
+          compMatch.groups!,
           lineNumber,
-        };
-        nodeMutableTags.set(id, tags);
+          currentGroup
+        );
         baseIndent = indent;
         continue;
       }
@@ -1156,42 +1168,11 @@ function parseInfraRaw(content: string): ParsedInfra {
 
       const compMatch = trimmed.match(COMPONENT_RE);
       if (compMatch) {
-        const { qname, uname, isa, alias: asAlias, meta } = compMatch.groups!;
-        // The `is a <type>` suffix rides back onto the name so the peeler can
-        // warn about it — infra has no such declaration on either path.
-        const rawName = ((qname ?? uname ?? '') + (isa ?? '')).trim();
-        const peeled = peelInfraDecorations(rawName, lineNumber);
-        const name = peeled.label;
-        const alias = asAlias ?? peeled.alias;
-        const rest = meta ?? '';
-        const { tags: nodeTags } = extractPipeMetadata(rest);
-        warnMisplacedProperties(nodeTags, name, lineNumber);
-        warnUnknownMetaKeys(
-          nodeTags,
-          withTagAliases(INFRA_REGISTRY, tagAliasSet),
-          (msg) => warn(lineNumber, msg)
-        );
-        // A bare reference line may be an alias for an already-declared node
-        // (its label-slug differs from the alias, e.g. "Web App" as web). Resolve
-        // through the alias map first so an edge-source/reference merges into
-        // that node instead of spawning a duplicate stub.
-        const id = nameAliasMap.resolve(name) ?? nodeId(name);
-        if (alias) nameAliasMap.declare(alias, id, lineNumber);
-        nameAliasMap.noteCanonical(id, lineNumber);
-        const tags: Record<string, string> = currentGroup.metadata
-          ? { ...currentGroup.metadata, ...nodeTags }
-          : nodeTags;
-
-        currentNode = {
-          id,
-          label: name,
-          properties: [],
-          groupId: currentGroup.id,
-          tags,
-          isEdge: false,
+        currentNode = declareGroupedComponent(
+          compMatch.groups!,
           lineNumber,
-        };
-        nodeMutableTags.set(id, tags);
+          currentGroup
+        );
         baseIndent = indent;
         continue;
       }

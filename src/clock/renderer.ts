@@ -566,36 +566,7 @@ function drawRow(
       .attr('height', rowH)
       .attr('fill', fm === 'outline' ? col.baseBg : auto.laneTint);
   }
-  g.attr('data-dgmo-clock', '')
-    .attr('data-dgmo-clock-zone', entry.zone)
-    .attr('data-dgmo-clock-face', parsed.face)
-    .attr('data-dgmo-clock-hours12', parsed.hours12 ? '1' : '0')
-    .attr('data-dgmo-clock-sun', sun ? '1' : '0')
-    // Baked palette swatches — the ticker is palette-blind, so recolors read these.
-    .attr('data-dgmo-clock-c-day', sw.day)
-    .attr('data-dgmo-clock-c-night', sw.night)
-    .attr('data-dgmo-clock-c-day-soft', sw.dayTint)
-    .attr('data-dgmo-clock-c-night-soft', sw.nightTint)
-    .attr('data-dgmo-clock-c-ok', sw.ok)
-    .attr('data-dgmo-clock-c-soon', sw.soon)
-    .attr('data-dgmo-clock-c-off', sw.off)
-    .attr('data-dgmo-clock-c-ok-soft', sw.okSoft)
-    .attr('data-dgmo-clock-c-soon-soft', sw.soonSoft)
-    .attr('data-dgmo-clock-c-off-soft', sw.offSoft);
-  if (entry.lat !== null) g.attr('data-dgmo-clock-lat', entry.lat);
-  if (entry.lon !== null) g.attr('data-dgmo-clock-lon', entry.lon);
-  // A fixed UTC offset ticks off UTC+offset, not an IANA zone — the ticker
-  // branches on this attr so it never asks `Intl` about a synthetic zone name.
-  if (entry.kind === 'fixed')
-    g.attr('data-dgmo-clock-fixed-offset', entry.fixedOffsetMin ?? 0);
-  if (parsed.work) {
-    g.attr('data-dgmo-clock-work-start', parsed.work.startMin)
-      .attr('data-dgmo-clock-work-end', parsed.work.endMin)
-      .attr(
-        'data-dgmo-clock-work-days',
-        WEEKDAY_ABBR.filter((d) => parsed.work!.days[d]).join(',')
-      );
-  }
+  bakeAnchors(g, entry, parsed, sun, sw);
 
   const contentLeft = padX + 4;
   // Solid coloring of the reading itself (time + label + dial accents).
@@ -641,70 +612,19 @@ function drawRow(
     const size = rowH - 20;
     const fx = contentLeft;
     const fy = center - size / 2;
-    const fg = g
-      .append('g')
-      .attr('transform', `translate(${fx},${fy}) scale(${size / 100})`) as Sel;
-    fg.append('circle')
-      .attr('data-dgmo-clock-facebg', '')
-      .attr('cx', 50)
-      .attr('cy', 50)
-      .attr('r', 47)
-      .attr('fill', faceFill);
-    fg.append('circle')
-      .attr('data-dgmo-clock-facering', '')
-      .attr('cx', 50)
-      .attr('cy', 50)
-      .attr('r', 47)
-      .attr('fill', 'none')
-      .attr('stroke', ringColor)
-      .attr('stroke-width', auto ? 1.6 : 1.4);
-    for (let k = 0; k < 12; k++) {
-      const a = (k * 30 * Math.PI) / 180;
-      fg.append('line')
-        .attr('x1', 50 + 39 * Math.sin(a))
-        .attr('y1', 50 - 39 * Math.cos(a))
-        .attr('x2', 50 + 46 * Math.sin(a))
-        .attr('y2', 50 - 46 * Math.cos(a))
-        .attr('stroke', tick)
-        .attr('stroke-width', 1.8);
-    }
-    const ang = handAngles(parts.h, parts.m, parts.s);
-    fg.append('line')
-      .attr('data-dgmo-clock-hand', 'h')
-      .attr('x1', 50)
-      .attr('y1', 50)
-      .attr('x2', 50)
-      .attr('y2', 28)
-      .attr('stroke', handInk)
-      .attr('stroke-width', 4)
-      .attr('stroke-linecap', 'round')
-      .attr('transform', `rotate(${ang.hour} 50 50)`);
-    fg.append('line')
-      .attr('data-dgmo-clock-hand', 'm')
-      .attr('x1', 50)
-      .attr('y1', 50)
-      .attr('x2', 50)
-      .attr('y2', 17)
-      .attr('stroke', handInk)
-      .attr('stroke-width', 2.6)
-      .attr('stroke-linecap', 'round')
-      .attr('transform', `rotate(${ang.minute} 50 50)`);
-    fg.append('line')
-      .attr('data-dgmo-clock-hand', 's')
-      .attr('x1', 50)
-      .attr('y1', 55)
-      .attr('x2', 50)
-      .attr('y2', 14)
-      .attr('stroke', accentColor)
-      .attr('stroke-width', 1.3)
-      .attr('stroke-linecap', 'round')
-      .attr('transform', `rotate(${ang.second} 50 50)`);
-    fg.append('circle')
-      .attr('data-dgmo-clock-center', '')
-      .attr('cx', 50)
-      .attr('cy', 50)
-      .attr('r', 2.6)
-      .attr('fill', accentColor);
+    drawAnalogDial(
+      g,
+      `translate(${fx},${fy}) scale(${size / 100})`,
+      {
+        faceFill,
+        ringColor,
+        ringWidth: auto ? 1.6 : 1.4,
+        tick,
+        handInk,
+        accentColor,
+      },
+      parts
+    );
   } else {
     // Digital readout — big left-aligned time. Seconds + am/pm ride in a tight
     // stack hugging the minutes: seconds cap-aligned to the TOP of the digits,
@@ -920,6 +840,87 @@ function drawStatusClock(
     .attr('fill', color);
 }
 
+type AnalogDial = {
+  faceFill: string;
+  ringColor: string;
+  ringWidth: number;
+  tick: string;
+  handInk: string;
+  accentColor: string;
+};
+
+/** The analog face: ring, hour ticks, three hands and the center dot, in a 0-100 box. */
+function drawAnalogDial(
+  g: Sel,
+  transform: string,
+  dial: AnalogDial,
+  parts: ZoneParts
+): void {
+  const { faceFill, ringColor, ringWidth, tick, handInk, accentColor } = dial;
+  const fg = g.append('g').attr('transform', transform) as Sel;
+  fg.append('circle')
+    .attr('data-dgmo-clock-facebg', '')
+    .attr('cx', 50)
+    .attr('cy', 50)
+    .attr('r', 47)
+    .attr('fill', faceFill);
+  fg.append('circle')
+    .attr('data-dgmo-clock-facering', '')
+    .attr('cx', 50)
+    .attr('cy', 50)
+    .attr('r', 47)
+    .attr('fill', 'none')
+    .attr('stroke', ringColor)
+    .attr('stroke-width', ringWidth);
+  for (let k = 0; k < 12; k++) {
+    const a = (k * 30 * Math.PI) / 180;
+    fg.append('line')
+      .attr('x1', 50 + 39 * Math.sin(a))
+      .attr('y1', 50 - 39 * Math.cos(a))
+      .attr('x2', 50 + 46 * Math.sin(a))
+      .attr('y2', 50 - 46 * Math.cos(a))
+      .attr('stroke', tick)
+      .attr('stroke-width', 1.8);
+  }
+  const ang = handAngles(parts.h, parts.m, parts.s);
+  fg.append('line')
+    .attr('data-dgmo-clock-hand', 'h')
+    .attr('x1', 50)
+    .attr('y1', 50)
+    .attr('x2', 50)
+    .attr('y2', 28)
+    .attr('stroke', handInk)
+    .attr('stroke-width', 4)
+    .attr('stroke-linecap', 'round')
+    .attr('transform', `rotate(${ang.hour} 50 50)`);
+  fg.append('line')
+    .attr('data-dgmo-clock-hand', 'm')
+    .attr('x1', 50)
+    .attr('y1', 50)
+    .attr('x2', 50)
+    .attr('y2', 17)
+    .attr('stroke', handInk)
+    .attr('stroke-width', 2.6)
+    .attr('stroke-linecap', 'round')
+    .attr('transform', `rotate(${ang.minute} 50 50)`);
+  fg.append('line')
+    .attr('data-dgmo-clock-hand', 's')
+    .attr('x1', 50)
+    .attr('y1', 55)
+    .attr('x2', 50)
+    .attr('y2', 14)
+    .attr('stroke', accentColor)
+    .attr('stroke-width', 1.3)
+    .attr('stroke-linecap', 'round')
+    .attr('transform', `rotate(${ang.second} 50 50)`);
+  fg.append('circle')
+    .attr('data-dgmo-clock-center', '')
+    .attr('cx', 50)
+    .attr('cy', 50)
+    .attr('r', 2.6)
+    .attr('fill', accentColor);
+}
+
 /** Bake the ticker anchors (zone/face/state + palette swatches) onto a row/col group. */
 function bakeAnchors(
   g: Sel,
@@ -1061,73 +1062,19 @@ function drawColumns(
 
     if (parsed.face === 'analog') {
       const size = Math.min(innerW, 96);
-      const fg = g
-        .append('g')
-        .attr(
-          'transform',
-          `translate(${cx - size / 2},${cy}) scale(${size / 100})`
-        ) as Sel;
-      fg.append('circle')
-        .attr('data-dgmo-clock-facebg', '')
-        .attr('cx', 50)
-        .attr('cy', 50)
-        .attr('r', 47)
-        .attr('fill', faceFill);
-      fg.append('circle')
-        .attr('data-dgmo-clock-facering', '')
-        .attr('cx', 50)
-        .attr('cy', 50)
-        .attr('r', 47)
-        .attr('fill', 'none')
-        .attr('stroke', ringColor)
-        .attr('stroke-width', auto ? 1.6 : 1.4);
-      for (let k = 0; k < 12; k++) {
-        const a = (k * 30 * Math.PI) / 180;
-        fg.append('line')
-          .attr('x1', 50 + 39 * Math.sin(a))
-          .attr('y1', 50 - 39 * Math.cos(a))
-          .attr('x2', 50 + 46 * Math.sin(a))
-          .attr('y2', 50 - 46 * Math.cos(a))
-          .attr('stroke', tick)
-          .attr('stroke-width', 1.8);
-      }
-      const ang = handAngles(parts.h, parts.m, parts.s);
-      fg.append('line')
-        .attr('data-dgmo-clock-hand', 'h')
-        .attr('x1', 50)
-        .attr('y1', 50)
-        .attr('x2', 50)
-        .attr('y2', 28)
-        .attr('stroke', handInk)
-        .attr('stroke-width', 4)
-        .attr('stroke-linecap', 'round')
-        .attr('transform', `rotate(${ang.hour} 50 50)`);
-      fg.append('line')
-        .attr('data-dgmo-clock-hand', 'm')
-        .attr('x1', 50)
-        .attr('y1', 50)
-        .attr('x2', 50)
-        .attr('y2', 17)
-        .attr('stroke', handInk)
-        .attr('stroke-width', 2.6)
-        .attr('stroke-linecap', 'round')
-        .attr('transform', `rotate(${ang.minute} 50 50)`);
-      fg.append('line')
-        .attr('data-dgmo-clock-hand', 's')
-        .attr('x1', 50)
-        .attr('y1', 55)
-        .attr('x2', 50)
-        .attr('y2', 14)
-        .attr('stroke', accentColor)
-        .attr('stroke-width', 1.3)
-        .attr('stroke-linecap', 'round')
-        .attr('transform', `rotate(${ang.second} 50 50)`);
-      fg.append('circle')
-        .attr('data-dgmo-clock-center', '')
-        .attr('cx', 50)
-        .attr('cy', 50)
-        .attr('r', 2.6)
-        .attr('fill', accentColor);
+      drawAnalogDial(
+        g,
+        `translate(${cx - size / 2},${cy}) scale(${size / 100})`,
+        {
+          faceFill,
+          ringColor,
+          ringWidth: auto ? 1.6 : 1.4,
+          tick,
+          handInk,
+          accentColor,
+        },
+        parts
+      );
       cy += size + 6;
     } else {
       // Big HH:MM with a stack to its right — seconds hug the digits' TOP, am/pm

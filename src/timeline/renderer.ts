@@ -1615,7 +1615,24 @@ function applyEventTreatments(
 // Timeline — horizontal-time-sort renderer (extracted from renderTimeline)
 // ============================================================
 
-function renderTimelineHorizontalTimeSort(
+type TimelineFrameLayout = {
+  margin: { top: number; right: number; bottom: number; left: number };
+  innerWidth: number;
+  innerHeight: number;
+  usedHeight: number;
+  eraReserve: number;
+  markerReserve: number;
+  eraLabelY: number;
+  markerLabelY: number;
+  nowLabelY: number;
+};
+
+/**
+ * The svg, the plot group, the title, the eras, the markers, the now marker
+ * and the time scale: everything the two horizontal timeline layouts draw the
+ * same way before their events.
+ */
+function drawTimelineFrame(
   container: HTMLDivElement,
   parsed: ParsedTimeline,
   palette: PaletteColors,
@@ -1624,13 +1641,12 @@ function renderTimelineHorizontalTimeSort(
   hovers: TimelineHoverHelpers,
   onClickItem: ((lineNumber: number) => void) | undefined,
   exportDims: D3ExportDimensions | undefined,
-  _swimlaneTagGroup: string | null | undefined,
-  activeTagGroup: string | null | undefined,
-  _onTagStateChange:
-    | ((activeTagGroup: string | null, swimlaneTagGroup: string | null) => void)
-    | undefined,
-  _viewMode: boolean | undefined
-): void {
+  layout: TimelineFrameLayout
+): {
+  svg: d3Selection.Selection<SVGSVGElement, unknown, null, undefined>;
+  g: d3Selection.Selection<SVGGElement, unknown, null, undefined>;
+  xScale: d3Scale.ScaleLinear<number, number>;
+} {
   const {
     width,
     height,
@@ -1639,102 +1655,28 @@ function renderTimelineHorizontalTimeSort(
     textColor,
     bgColor,
     bg,
-    groupColorMap,
-    eventColor,
     minDate,
     maxDate,
     datePadding,
     earliestStartDateStr,
     latestEndDateStr,
-    tagLegendReserve,
     ctx,
   } = setup;
-  const { fadeToGroup, fadeToEra, fadeToMarker, fadeReset, setTagAttrs } =
-    hovers;
-  const {
-    timelineEvents,
-    timelineGroups,
-    timelineEras,
-    timelineMarkers,
-    timelineScale,
-  } = parsed;
+  const { fadeToEra, fadeToMarker, fadeReset } = hovers;
+  const { timelineEras, timelineMarkers, timelineScale } = parsed;
   const title = parsed.noTitle ? null : parsed.title;
+  const {
+    margin,
+    innerWidth,
+    innerHeight,
+    usedHeight,
+    eraReserve,
+    markerReserve,
+    eraLabelY,
+    markerLabelY,
+    nowLabelY,
+  } = layout;
 
-  const sBarH = ctx.structural(22);
-  const sPointR = ctx.structural(5);
-  const sPointStroke = ctx.structural(2);
-  const sBarRx = ctx.structural(4);
-  const sBarStroke = ctx.structural(2);
-  const sEventFont = ctx.text(13);
-  const sEventFontSm = ctx.text(12);
-  const sCharW = ctx.structural(7);
-
-  // === TIME SORT, horizontal: each event on its own row ===
-  const sorted = timelineEvents
-    .slice()
-    .sort((a, b) => parseTimelineDate(a.date) - parseTimelineDate(b.date));
-
-  const scaleMargin = timelineScale ? ctx.aesthetic(24) : 0;
-  const ERA_ROW_H = ctx.structural(22);
-  const MARKER_ROW_H = ctx.structural(22);
-  const eraReserve = timelineEras.length > 0 ? ERA_ROW_H : 0;
-  // The era label (13px, baseline on the row's middle) rises above its row.
-  const eraLabelPoke = eraReserve ? Math.max(0, 13 - ERA_ROW_H / 2) : 0;
-  const markerReserve = timelineMarkers.length > 0 ? MARKER_ROW_H : 0;
-  // The now-marker's tab row (#2816), at full size: the tab is drawn so.
-  const nowReserve = parsed.timelineNowMarker ? NOW_ROW_H : 0;
-  // The top tick labels are drawn at full size (renderTimeScale), so their
-  // band may shrink with the layout but never below the labels themselves.
-  const topScaleH = timelineScale
-    ? Math.max(ctx.structural(40), MIN_TOP_SCALE_BAND)
-    : 0;
-  // Title (50) and group legend (54) are drawn at full size, so their bands
-  // are reserved at full size; scaling them laid the ticks over both.
-  const hasGroupLegend = timelineGroups.length > 0 && !parsed.noLegend;
-  const margin = {
-    top:
-      FRAME_BODY_TOP +
-      eraLabelPoke +
-      wrappedTitleExtra(title, width) +
-      (hasGroupLegend ? 54 : ctx.aesthetic(54)) +
-      topScaleH +
-      eraReserve +
-      markerReserve +
-      nowReserve +
-      tagLegendReserve,
-    right: ctx.aesthetic(40),
-    bottom: Math.max(ctx.aesthetic(40), MIN_BOTTOM_BAND) + scaleMargin,
-    left: ctx.aesthetic(60),
-  };
-  const nowLabelY = -(topScaleH + nowReserve / 2);
-  const markerLabelY = markerReserve
-    ? -(topScaleH + nowReserve + MARKER_ROW_H / 2)
-    : 0;
-  const eraLabelY = eraReserve
-    ? -(topScaleH + nowReserve + markerReserve + ERA_ROW_H / 2)
-    : 0;
-  const innerWidth = width - margin.left - margin.right;
-  // Each event gets a fixed comfortable row. The old behaviour compressed rowH
-  // to fit the container height (`min(28, avail / n)`), but that only ever
-  // shrank rows BELOW the 22px bar height — cramming events into overlap when
-  // the host surface was shorter than the content required (e.g. the app's
-  // fixed-height embedded-diagram surface). A constant rowH never overlaps:
-  // when the container is taller than needed the SVG shrinks to the content
-  // (top-aligned via preserveAspectRatio); when shorter, the SVG grows past it
-  // and the host collapses/expands to the rendered height. This also makes the
-  // interactive preview match the exported image, which already used rowH=28.
-  const rowH = ctx.structural(28);
-  // Draw the era bands and time axis to the content height (not the full
-  // container) so the axis sits just below the last event.
-  const innerHeight = rowH * sorted.length;
-  const usedHeight = margin.top + innerHeight + margin.bottom;
-
-  // On-screen (non-export) the content can be taller than the host pane. Rather
-  // than overflow it (forcing the user to scroll), scale the whole SVG down to
-  // fit the available height: the viewBox keeps the natural content geometry
-  // while the rendered height is clamped to the container, and
-  // preserveAspectRatio uniformly shrinks + centers it. Export keeps the full
-  // natural height so the image is never compressed.
   const fitToContainer = !exportDims && height > 0 && usedHeight > height;
   const svgHeight = fitToContainer ? height : usedHeight;
 
@@ -1819,6 +1761,143 @@ function renderTimelineHorizontalTimeSort(
       formatBoundaryLabel(latestEndDateStr, earliestStartDateStr)
     );
   }
+
+  return { svg, g, xScale };
+}
+
+function renderTimelineHorizontalTimeSort(
+  container: HTMLDivElement,
+  parsed: ParsedTimeline,
+  palette: PaletteColors,
+  isDark: boolean,
+  setup: TimelineSetup,
+  hovers: TimelineHoverHelpers,
+  onClickItem: ((lineNumber: number) => void) | undefined,
+  exportDims: D3ExportDimensions | undefined,
+  _swimlaneTagGroup: string | null | undefined,
+  activeTagGroup: string | null | undefined,
+  _onTagStateChange:
+    | ((activeTagGroup: string | null, swimlaneTagGroup: string | null) => void)
+    | undefined,
+  _viewMode: boolean | undefined
+): void {
+  const {
+    width,
+    tooltip,
+    fillMode,
+    textColor,
+    bg,
+    groupColorMap,
+    eventColor,
+    tagLegendReserve,
+    ctx,
+  } = setup;
+  const { fadeToGroup, fadeReset, setTagAttrs } = hovers;
+  const {
+    timelineEvents,
+    timelineGroups,
+    timelineEras,
+    timelineMarkers,
+    timelineScale,
+  } = parsed;
+  const title = parsed.noTitle ? null : parsed.title;
+
+  const sBarH = ctx.structural(22);
+  const sPointR = ctx.structural(5);
+  const sPointStroke = ctx.structural(2);
+  const sBarRx = ctx.structural(4);
+  const sBarStroke = ctx.structural(2);
+  const sEventFont = ctx.text(13);
+  const sEventFontSm = ctx.text(12);
+  const sCharW = ctx.structural(7);
+
+  // === TIME SORT, horizontal: each event on its own row ===
+  const sorted = timelineEvents
+    .slice()
+    .sort((a, b) => parseTimelineDate(a.date) - parseTimelineDate(b.date));
+
+  const scaleMargin = timelineScale ? ctx.aesthetic(24) : 0;
+  const ERA_ROW_H = ctx.structural(22);
+  const MARKER_ROW_H = ctx.structural(22);
+  const eraReserve = timelineEras.length > 0 ? ERA_ROW_H : 0;
+  // The era label (13px, baseline on the row's middle) rises above its row.
+  const eraLabelPoke = eraReserve ? Math.max(0, 13 - ERA_ROW_H / 2) : 0;
+  const markerReserve = timelineMarkers.length > 0 ? MARKER_ROW_H : 0;
+  // The now-marker's tab row (#2816), at full size: the tab is drawn so.
+  const nowReserve = parsed.timelineNowMarker ? NOW_ROW_H : 0;
+  // The top tick labels are drawn at full size (renderTimeScale), so their
+  // band may shrink with the layout but never below the labels themselves.
+  const topScaleH = timelineScale
+    ? Math.max(ctx.structural(40), MIN_TOP_SCALE_BAND)
+    : 0;
+  // Title (50) and group legend (54) are drawn at full size, so their bands
+  // are reserved at full size; scaling them laid the ticks over both.
+  const hasGroupLegend = timelineGroups.length > 0 && !parsed.noLegend;
+  const margin = {
+    top:
+      FRAME_BODY_TOP +
+      eraLabelPoke +
+      wrappedTitleExtra(title, width) +
+      (hasGroupLegend ? 54 : ctx.aesthetic(54)) +
+      topScaleH +
+      eraReserve +
+      markerReserve +
+      nowReserve +
+      tagLegendReserve,
+    right: ctx.aesthetic(40),
+    bottom: Math.max(ctx.aesthetic(40), MIN_BOTTOM_BAND) + scaleMargin,
+    left: ctx.aesthetic(60),
+  };
+  const nowLabelY = -(topScaleH + nowReserve / 2);
+  const markerLabelY = markerReserve
+    ? -(topScaleH + nowReserve + MARKER_ROW_H / 2)
+    : 0;
+  const eraLabelY = eraReserve
+    ? -(topScaleH + nowReserve + markerReserve + ERA_ROW_H / 2)
+    : 0;
+  const innerWidth = width - margin.left - margin.right;
+  // Each event gets a fixed comfortable row. The old behaviour compressed rowH
+  // to fit the container height (`min(28, avail / n)`), but that only ever
+  // shrank rows BELOW the 22px bar height — cramming events into overlap when
+  // the host surface was shorter than the content required (e.g. the app's
+  // fixed-height embedded-diagram surface). A constant rowH never overlaps:
+  // when the container is taller than needed the SVG shrinks to the content
+  // (top-aligned via preserveAspectRatio); when shorter, the SVG grows past it
+  // and the host collapses/expands to the rendered height. This also makes the
+  // interactive preview match the exported image, which already used rowH=28.
+  const rowH = ctx.structural(28);
+  // Draw the era bands and time axis to the content height (not the full
+  // container) so the axis sits just below the last event.
+  const innerHeight = rowH * sorted.length;
+  const usedHeight = margin.top + innerHeight + margin.bottom;
+
+  // On-screen (non-export) the content can be taller than the host pane. Rather
+  // than overflow it (forcing the user to scroll), scale the whole SVG down to
+  // fit the available height: the viewBox keeps the natural content geometry
+  // while the rendered height is clamped to the container, and
+  // preserveAspectRatio uniformly shrinks + centers it. Export keeps the full
+  // natural height so the image is never compressed.
+  const { svg, g, xScale } = drawTimelineFrame(
+    container,
+    parsed,
+    palette,
+    isDark,
+    setup,
+    hovers,
+    onClickItem,
+    exportDims,
+    {
+      margin,
+      innerWidth,
+      innerHeight,
+      usedHeight,
+      eraReserve,
+      markerReserve,
+      eraLabelY,
+      markerLabelY,
+      nowLabelY,
+    }
+  );
 
   // Group legend at top-left (pill style); `no-legend` suppresses it (#48).
   if (hasGroupLegend) {
@@ -2028,25 +2107,17 @@ function renderTimelineHorizontalGrouped(
 ): void {
   const {
     width,
-    height,
     tooltip,
     fillMode,
     textColor,
-    bgColor,
     bg,
     groupColorMap,
     tagLanes,
     eventColor,
-    minDate,
-    maxDate,
-    datePadding,
-    earliestStartDateStr,
-    latestEndDateStr,
     tagLegendReserve,
     ctx,
   } = setup;
-  const { fadeToGroup, fadeToEra, fadeToMarker, fadeReset, setTagAttrs } =
-    hovers;
+  const { fadeToGroup, fadeReset, setTagAttrs } = hovers;
   const {
     timelineEvents,
     timelineGroups,
@@ -2168,90 +2239,27 @@ function renderTimelineHorizontalGrouped(
   // natural content geometry while the rendered height is clamped to the
   // container, and preserveAspectRatio uniformly shrinks + centers it. Export
   // keeps the full natural height so the image is never compressed.
-  const fitToContainer = !exportDims && height > 0 && usedHeight > height;
-  const svgHeight = fitToContainer ? height : usedHeight;
-
-  const xScale = d3Scale
-    .scaleLinear()
-    .domain([minDate - datePadding, maxDate + datePadding])
-    .range([0, innerWidth]);
-
-  const svg = d3Selection
-    .select(container)
-    .append('svg')
-    .attr('width', width)
-    .attr('height', svgHeight)
-    .attr('viewBox', `0 0 ${width} ${usedHeight}`)
-    .attr('preserveAspectRatio', 'xMidYMin meet')
-    .style('background', bgColor);
-
-  if (ctx.isBelowFloor && !fitToContainer) {
-    svg.attr('width', '100%');
-  }
-
-  const g = svg
-    .append('g')
-    .attr('transform', `translate(${margin.left},${margin.top})`);
-
-  renderChartTitle(
-    svg,
-    title,
-    parsed.titleLineNumber,
-    width,
-    textColor,
+  const { svg, g, xScale } = drawTimelineFrame(
+    container,
+    parsed,
+    palette,
+    isDark,
+    setup,
+    hovers,
     onClickItem,
-    2
-  );
-
-  renderEras(
-    g,
-    timelineEras,
-    xScale,
-    innerHeight,
-    (s, e) => fadeToEra(g, s, e),
-    () => fadeReset(g),
-    timelineScale,
-    tooltip,
-    palette,
-    eraReserve ? eraLabelY : undefined,
-    fillMode,
-    bg
-  );
-
-  renderMarkers(
-    g,
-    timelineMarkers,
-    xScale,
-    innerWidth,
-    innerHeight,
-    (d) => fadeToMarker(g, d),
-    () => fadeReset(g),
-    timelineScale,
-    tooltip,
-    palette,
-    markerReserve ? markerLabelY : undefined,
-    fillMode,
-    bg
-  );
-  renderTimelineNowMarker(g, parsed, setup, palette, isDark, {
-    scale: xScale,
-    tabCross: nowLabelY,
-    ruleFrom: 0,
-    ruleTo: innerHeight,
-  });
-
-  if (timelineScale) {
-    renderTimeScale(
-      g,
-      xScale,
+    exportDims,
+    {
+      margin,
+      innerWidth,
       innerHeight,
-      textColor,
-      minDate,
-      maxDate,
-      formatBoundaryLabel(earliestStartDateStr, latestEndDateStr),
-      formatBoundaryLabel(latestEndDateStr, earliestStartDateStr)
-    );
-  }
+      usedHeight,
+      eraReserve,
+      markerReserve,
+      eraLabelY,
+      markerLabelY,
+      nowLabelY,
+    }
+  );
 
   // Marker labels now live in their reserved row above the chart, so
   // events can start at y=0 (chart top edge).
