@@ -389,12 +389,19 @@ export interface MathRewrite {
   diagnostics: DgmoError[];
 }
 
+/** The first line that is not blank or a comment declares a `qr` chart. */
+const QR_SOURCE_RE = /^(?:[^\S\n]*(?:\/\/[^\n]*)?\n)*[^\S\n]*qr(?:\s|$)/i;
+
 /**
  * Rewrites every `$…$` span in `content`. A file with no `$` comes back the
  * same string with no diagnostics. Running it twice is the same as once.
+ *
+ * A `qr` chart comes back untouched: a scanner reads its text exactly, so a
+ * rewritten Wi-Fi password would draw a code that looks right and fails.
  */
 export function rewriteMathText(content: string): MathRewrite {
-  if (!content.includes('$')) return { content, diagnostics: [] };
+  if (!content.includes('$') || QR_SOURCE_RE.test(content))
+    return { content, diagnostics: [] };
   const diagnostics: DgmoError[] = [];
   const lines = content.split('\n');
   for (let n = 0; n < lines.length; n++) {

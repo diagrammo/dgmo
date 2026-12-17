@@ -104,7 +104,7 @@ Valid markup is the floor, not the goal. A good diagram reads at a glance. Apply
 - **On a chart of numbers, the title states the finding.** Write what the reader should take away, not what is plotted — `bar Nassau landed twice the gold of any other port`, not `bar Gold by Port`. Put what is measured (the quantity, units, period) in `subtitle` and where the numbers came from in a `footnote` line such as `footnote **Source:** …` (§1.12). Fall back to a label title only when the user names one or the data shows no single finding (§26.8).
   <!-- TITLE end -->
   <!-- CATEGORIZE start -->
-- **Categorize and color — by default, not only when obvious.** Before drawing, find the axis that sorts the items into kinds and color by it: layer (frontend / backend / data), role (client / service / datastore), trust zone (internal / external / third-party), status (done / active / blocked), owner/team, or read-path vs write-path. Almost every diagram has such an axis — actively look for one rather than leaving everything monochrome. Express it with a **tag group**, never ad-hoc per-node colors: declare `tag <Axis> as t` (the name is a single word — `tag TrustZone as tz` — or quote a multi-word name: `tag "Trust Zone" as tz`), indent the category values (a trailing color is optional — bare values auto-pick a palette color), set `active-tag <Axis>` in the header — after the tag group and before the first element, because a type such as c4 refuses it after content — then assign each item `Node t: <Category>` (see the tag-group syntax in the per-type section below). **Bracket, block, body, event-line and whiteboard** take the tag group but no `active-tag` line — declare the group and stop there; on event-line the line would be drawn as an element. **Class, flowchart, wireframe, raci, pyramid, ring, sankey, tech-radar, venn, version-control, wordcloud, arc, bar, clock, countdown, funnel, function, goal, heatmap, line, pie, polar-area, quadrant, radar, scatter, slope, waterfall, dot, boxplot and histogram** take no tag group at all — skip this rule for them. Most report the lines; pyramid, ring, sankey, venn, version-control and wordcloud read them as content, and flowchart and tech-radar drop them without a word. Only the 11 named palette colors exist, and they re-resolve per palette/theme. Color the grouping so the categories — and the boundaries between them — read at a glance. **Buckets, not name tags — never 1:1.** A tag group must have _fewer_ values than it has members: each color should bucket two or more items so the palette compresses the diagram into a few meaningful kinds (aim for ~2–4 categories, and keep distinct colors well under half the item count). If you find yourself giving nearly every item its own value, you've enumerated, not categorized — merge the singletons up a level until each color groups at least two (a `cache` and a `database` are both `datastore`; a caller and a gateway are both `client`; two microservices are both `service`). One color per item is the same visual noise as random colors — the grouping only earns its place when a color means "these belong together." Leave items uncolored only when they genuinely form a single undifferentiated kind, or the user asked for no color.
+- **Categorize and color — by default, not only when obvious.** Before drawing, find the axis that sorts the items into kinds and color by it: layer (frontend / backend / data), role (client / service / datastore), trust zone (internal / external / third-party), status (done / active / blocked), owner/team, or read-path vs write-path. Almost every diagram has such an axis — actively look for one rather than leaving everything monochrome. Express it with a **tag group**, never ad-hoc per-node colors: declare `tag <Axis> as t` (the name is a single word — `tag TrustZone as tz` — or quote a multi-word name: `tag "Trust Zone" as tz`), indent the category values (a trailing color is optional — bare values auto-pick a palette color), set `active-tag <Axis>` in the header — after the tag group and before the first element, because a type such as c4 refuses it after content — then assign each item `Node t: <Category>` (see the tag-group syntax in the per-type section below). **Bracket, block, body, event-line and whiteboard** take the tag group but no `active-tag` line — declare the group and stop there; on event-line the line would be drawn as an element. **Class, flowchart, wireframe, raci, pyramid, ring, sankey, tech-radar, venn, version-control, wordcloud, arc, bar, clock, countdown, funnel, function, goal, heatmap, line, pie, polar-area, qr, quadrant, radar, scatter, slope, waterfall, dot, boxplot and histogram** take no tag group at all — skip this rule for them. Most report the lines; pyramid, ring, sankey, venn, version-control and wordcloud read them as content, and flowchart and tech-radar drop them without a word. Only the 11 named palette colors exist, and they re-resolve per palette/theme. Color the grouping so the categories — and the boundaries between them — read at a glance. **Buckets, not name tags — never 1:1.** A tag group must have _fewer_ values than it has members: each color should bucket two or more items so the palette compresses the diagram into a few meaningful kinds (aim for ~2–4 categories, and keep distinct colors well under half the item count). If you find yourself giving nearly every item its own value, you've enumerated, not categorized — merge the singletons up a level until each color groups at least two (a `cache` and a `database` are both `datastore`; a caller and a gateway are both `client`; two microservices are both `service`). One color per item is the same visual noise as random colors — the grouping only earns its place when a color means "these belong together." Leave items uncolored only when they genuinely form a single undifferentiated kind, or the user asked for no color.
   <!-- CATEGORIZE end -->
   <!-- COMMENTS start -->
 - **Keep every comment line to 20 characters or fewer, counting the `//`.** DGMO source runs narrow and terse, and one long `//` line widens the whole editor pane. Add a comment only when it says something the source does not. If it needs more than 20 characters, break it across several short `//` lines, or cut it.
@@ -159,6 +159,7 @@ Valid markup is the floor, not the goal. A good diagram reads at a glance. Apply
 | `goal`            | progress-toward-a-target value (`actual` vs `target`) as a progress bar, thermometer, or gauge, with optional named `bands`; several `[Measure]` rows make a bullet chart — KPIs, dashboards, fundraising, quotas                                                                                                                                                           |
 | `countdown`       | live "N days until X" that ticks every second and is accurate on every load — trip dates, launches, deadlines; the only dynamic chart type                                                                                                                                                                                                                                  |
 | `clock`           | live world-clock board: current time for people/places across time zones, ticking every second, with optional working-hours status and sundown line                                                                                                                                                                                                                         |
+| `qr`              | QR code card to scan or print: a link, Wi-Fi network, contact, calendar event, place or raw text, with the code and its printed details                                                                                                                                                                                                                                     |
 | `map`             | geographic concept map: regions, points, routes                                                                                                                                                                                                                                                                                                                             |
 | `wireframe`       | low-fidelity UI layout with panels and controls                                                                                                                                                                                                                                                                                                                             |
 | `bar`             | categorical comparisons (multi-series via `stack` / `group`; a line or step line over the bars via `mark: line` / `mark: step`, on its own axis under `y-right-axis`; bare `mean`, `median`, `target N`, `trend`, `pareto` overlays)                                                                                                                                        |
@@ -542,7 +543,7 @@ footnote
 
 - There is no `source` or `byline` keyword. Write a source or a credit as a paragraph of the footnote: `**Source:** …`, `*Chart: …*`. Put a blank line above it, or it joins the paragraph before it. A one-line footer is `footnote Source: Company annual report`.
 - Type scale, the same in every chart: title 20 > subtitle 15 > body 13 > footer 11.
-- The title is 20 bold on one baseline in every chart, except the large titles of `goal`, `countdown`, `body` and `clock`. A chart that sizes itself grows by the frame; at a size the caller sets, the drawing shrinks to make room. The footer sits under the drawing, not at the far edge of a larger canvas.
+- The title is 20 bold on one baseline in every chart, except the titles of `goal`, `countdown`, `body`, `clock` and `qr`, which are part of their own design. A chart that sizes itself grows by the frame; at a size the caller sets, the drawing shrinks to make room. The footer sits under the drawing, not at the far edge of a larger canvas.
 - **Left by default.** The title, subtitle, legend and footer line up on the drawing's own left edge, at least 20 in from the canvas edge. A title wider than the drawing slides inward to stay on the canvas. Move them with `left`, `center` or `right`:
 
 | Directive               | Moves                                                              |
@@ -553,7 +554,7 @@ footnote
 | `legend-align <edge>`   | The legend's rows                                                  |
 | `footer-align <edge>`   | The footnote                                                       |
 
-- A part's own directive wins over `align`. Any other value warns and the line is ignored. On `goal`, `countdown`, `body` and `clock`, `align` and `title-align` warn and are ignored. `legend-inline` keeps its title-left, legend-right row.
+- A part's own directive wins over `align`. Any other value warns and the line is ignored. On `goal`, `countdown`, `body`, `clock` and `qr`, `align` and `title-align` warn and are ignored. `legend-inline` keeps its title-left, legend-right row.
 - An exported legend is a plain key. `legend-box` draws a hairline box round it; `legend-pill` a faint rounded band behind it. The app's interactive legend is unchanged.
 - The keyword is lowercase and starts the line, anywhere in the file (a footer usually goes last). The body is every indented or blank line after it, up to the next line that starts in column 1. A node named `Footnote` (capitalised) stays content, and `footnote -> Grid 5` stays a flow.
 - The footer note is `footnote`, never `note`: `note` is the note-card element in boxes-and-lines, class, countdown, er, flowchart, goal, sequence, state, swimlane, version-control and whiteboard.
@@ -687,7 +688,7 @@ A caller can ask for a canvas size: `--width` and `--height` on the CLI, `width`
 
   <!-- exact-size-types:start -->
 
-  `bar`, `arc layout chord`, `boxplot`, `cycle`, `dot`, `funnel`, `function`, `heatmap`, `histogram`, `line`, `pie`, `polar-area`, `pyramid`, `quadrant`, `radar`, `ring`, `sankey`, `scatter`, `slope`, `tech-radar`, `treemap`, `venn`, `waterfall`, `wordcloud`
+  `bar`, `arc layout chord`, `boxplot`, `cycle`, `dot`, `funnel`, `function`, `heatmap`, `histogram`, `line`, `pie`, `polar-area`, `pyramid`, `qr`, `quadrant`, `radar`, `ring`, `sankey`, `scatter`, `slope`, `tech-radar`, `treemap`, `venn`, `waterfall`, `wordcloud`
 
   <!-- exact-size-types:end -->
 
@@ -712,7 +713,7 @@ Gunners 25
 
 ### 1.16 Math in Text — `$…$`
 
-Any text on any chart type — labels, notes, descriptions, titles — may hold `$…$` math. It becomes plain Unicode before parsing: `$O(10^4)$` → `O(10⁴)`, `$\log_2 n$` → `log₂ n`, `$a \times b$` → `a × b`, `$\alpha \le \beta$` → `α ≤ β`, `$90^\circ$` → `90°`.
+Any text on any chart type but `qr`, whose text must reach the scanner as written — labels, notes, descriptions, titles — may hold `$…$` math. It becomes plain Unicode before parsing: `$O(10^4)$` → `O(10⁴)`, `$\log_2 n$` → `log₂ n`, `$a \times b$` → `a × b`, `$\alpha \le \beta$` → `α ≤ β`, `$90^\circ$` → `90°`.
 
 - Supported: `^x` / `^{…}` superscript (digits, `+ - = ( )`, lowercase letters but `q`), `_x` / `_{…}` subscript (digits, `+ - = ( )`, `aehijklmnoprstuvx`), Greek letters, `\times \cdot \div \pm \le \ge \ne \approx \infty \sum \int \sqrt \partial \to \Rightarrow \ldots`, and `\log \sin \max`-style names.
 - A span opens on a `$` not followed by a space and closes on a `$` not preceded by a space or followed by a digit, and must contain `^`, `_` or `\` or be a one- or two-character variable (`$v$` → `v`). So `$5 to $10` stays money. Operators get a space each side; `\Delta x` → `Δx` as in LaTeX.
@@ -6004,6 +6005,82 @@ Markers in cells are always **rendered in canonical alphabet order** (`R A C I`,
 ---
 
 ## 25. Map Diagrams
+
+<!-- TYPE:qr -->
+
+**Beta — expect rough edges and syntax changes.**
+
+<!-- TIPS start -->
+
+**Styling tips:** A code someone will scan with a phone: a link, a Wi-Fi network, a contact, an event, a place. Pick the kind and fill its fields; dgmo builds the code's contents. Use `payload` only for contents no kind covers. Write the subtitle and footnote in your own words — dgmo never builds them from the fields. A shorter text makes a smaller, easier code. For a set paper size give the ratio: `aspect 85:55` is a business card.
+
+<!-- TIPS end -->
+
+A card: the title, an optional subtitle, the QR code, the printed details, an optional footnote. One code per file.
+
+### Declaration
+
+```
+qr [Title]
+subtitle <text>            // optional
+<kind>                     // one of: link, wifi, contact, event, place, payload
+  <field>: <value>         // the kind's fields, indented
+footnote <text>            // optional
+```
+
+### Example
+
+```
+qr Guest Wi-Fi
+subtitle Make yourself at home
+wifi
+  network: Lighthouse Guest
+  password: kraken;tide42
+footnote Point your phone camera at the code
+direction-lr
+```
+
+### Kinds
+
+The line after the title names the kind. The fields go indented under it, each `field: value`.
+
+| Kind      | Form                                         | Fields                                                                                               |
+| --------- | -------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `link`    | `link <url>` on one line                     | none — `tel:`, `mailto:` and `sms:<number>` work too                                                 |
+| `wifi`    | fields                                       | `network:` (required), `password:`, `security: wpa \| none` (default `wpa`), `hidden: yes`           |
+| `contact` | fields                                       | `name:` (default: the title), `role:`, `org:`, `mobile:`, `phone:`, `email:`, `website:`, `address:` |
+| `event`   | fields                                       | `when:` (required), `where:`, `description:`, `every:`, `until:`, `count:`, `tz:`                    |
+| `place`   | fields                                       | `at: <lat>, <lng>`, or `address:` with `maps-google` or `maps-apple`                                 |
+| `payload` | `payload <text>`, or the text indented below | none — encoded exactly as written                                                                    |
+
+- The title names the event, and the contact when there is no `name:`.
+- `when:` takes a date or a datetime, then optionally `-> <end>`: `2027-04-17 14:00 -> 17:00`. A date with no time is an all-day event.
+- `every:` repeats the event: `day`, `week`, `month`, `month by weekday`, `month by last weekday`, `year`, `N days|weeks|months`. End it with `until: <date>` or `count: <n>`, never both.
+- `tz: Europe/London` pins the times to that zone. Without it they are the reader's local times.
+
+```
+qr Thursday swim class
+event
+  when: 2027-01-14 18:30 -> 19:30
+  where: Harbour Pool
+  every: week
+  until: 2027-03-25
+```
+
+### Options
+
+| Directive                                   | Effect                                                                                             |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `direction-lr`                              | Code on the left, details on the right. Stacked (`direction-tb`) is the default.                   |
+| `fill-tint` / `fill-solid` / `fill-outline` | The title band: a tint of the primary colour (default), the solid colour, or no fill and a frame.  |
+| `no-details`                                | Leave off the printed details. Wi-Fi prints its password in plain text; this hides it on the card. |
+| `no-title`                                  | Leave off the title band. The title still goes into an event or a contact.                         |
+| `maps-google` / `maps-apple`                | The map app a place opens. Without one, `at:` opens the phone's own.                               |
+| `contact-mecard`                            | A contact as MeCard: a smaller code, without the role or organisation.                             |
+
+- **Printed details** follow the kind: a link prints its address, Wi-Fi its network and password, a contact its numbers, email and website, an event its `where:`. A place and a payload print nothing.
+- The code is always dark squares on light ones. A dark palette draws it on a light plate. An embedded palette whose `text` is too close to its `bg` warns (`W_QR_LOW_CONTRAST`).
+- Contents too long for one code (about 2,300 characters) are an error. `$…$` math is not rewritten in a `qr` file.
 
 <!-- TYPE:map -->
 

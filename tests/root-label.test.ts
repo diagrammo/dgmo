@@ -47,7 +47,7 @@ describe('root aria-label names the diagram (#948)', () => {
       // A map draws nothing without its basemap; every other type needs none.
       const { svg } = await render(content, { mapData: loadMapData });
       const label = rootLabel(svg);
-      const typeLabel = /^[A-Z][\w-]* diagram$/;
+      const typeLabel = /^(?:[A-Z][\w-]* diagram|QR code)$/;
       if (!title) {
         expect(label).toMatch(typeLabel);
         return;

@@ -11,6 +11,7 @@ import { rewriteMathText } from './math-text';
 // its address for consumers and tests.
 import { parseDgmoChartType } from './chart-type-detect';
 import { extractPaletteDirective } from './palettes/directive';
+import { qrContrastWarnings } from './qr/contrast';
 import {
   extractCanvasSizeDirective,
   resolveCanvasSize,
@@ -144,6 +145,13 @@ export function parseDgmo(content: string): {
     ...directive.diagnostics,
     ...sized.diagnostics,
     ...result.diagnostics,
+    ...(result.chartType === 'qr'
+      ? qrContrastWarnings(
+          sized.content,
+          directive,
+          directive.mode ? [directive.mode] : ['light', 'dark']
+        )
+      : []),
   ];
   return {
     // `attachHints` backfills the registry's repair sentence by code, so the

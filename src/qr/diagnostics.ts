@@ -2,9 +2,8 @@
 // QR code diagnostic catalog (spec §45.7)
 // ============================================================
 //
-// Every coded diagnostic the parser emits. The too-long error needs the encoder
-// and the low-contrast warning needs the palette, so both arrive with the card
-// renderer. Every message builder tolerates `{}`.
+// The low-contrast warning needs the palette, so `contrast.ts` raises it; the
+// parser raises every other one. Every message builder tolerates `{}`.
 
 import type { DiagnosticSpec } from '../diagnostics';
 
@@ -94,6 +93,15 @@ export const QR_DX = {
     example:
       'qr Swim class\nevent\n  when: 2027-01-14 18:30\n  every: week\n  until: 2027-03-25\n  count: 11',
   },
+  TOO_LONG: {
+    code: 'E_QR_TOO_LONG',
+    severity: 'error',
+    chartType: 'qr',
+    title: 'Contents too long',
+    message: (p) =>
+      `The contents are ${typeof p.over === 'number' ? `${p.over} ${s(p.unit, 'bytes')} ` : ''}too long for a QR code, so no code is drawn.`,
+    hint: 'Shorten the text, or put it on a web page and use `link` with its address.',
+  },
   UNKNOWN_FIELD: {
     code: 'W_QR_UNKNOWN_FIELD',
     severity: 'warning',
@@ -132,6 +140,15 @@ export const QR_DX = {
     message: (p) =>
       `A phone will misread this payload: ${s(p.why, 'it breaks the format it starts with')}. The code is drawn as written.`,
     example: 'qr Guest Wi-Fi\npayload WIFI:T:WPA;P:kraken;;',
+  },
+  LOW_CONTRAST: {
+    code: 'W_QR_LOW_CONTRAST',
+    severity: 'warning',
+    chartType: 'qr',
+    title: 'Symbol contrast too low',
+    message: (p) =>
+      `The code's symbol contrast is ${typeof p.percent === 'number' ? `${p.percent}%` : 'too low'}; scanners need 40%. Drawn anyway.`,
+    hint: "Move the palette's `text` and `bg` colours further apart in lightness.",
   },
 } satisfies Record<string, DiagnosticSpec>;
 

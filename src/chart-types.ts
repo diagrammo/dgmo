@@ -239,6 +239,12 @@ const chartTypesData = [
       'Live world-clock board: current time for people/places across time zones, ticking every second, with optional working-hours status and sundown line',
   },
   {
+    id: 'qr',
+    description:
+      'QR code card to scan or print: a link, Wi-Fi network, contact, calendar event, place or raw text, with a title, the code and its printed details',
+    beta: true,
+  },
+  {
     id: 'map',
     description:
       'Geographic concept map: highlight/score regions, drop points of interest, connect with routes or edges',

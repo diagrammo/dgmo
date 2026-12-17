@@ -1267,6 +1267,23 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
     }),
   ],
   [
+    'qr',
+    // §45.5. The kinds are STRUCTURAL_KEYWORDS; `no-title`, `aspect` and the
+    // frame come via globals, the fill family via FILL_FAMILY_CAPABLE.
+    withGlobals({
+      'direction-tb': SHARED_DIRECTIVES.directionTbDefault,
+      'direction-lr': {
+        description: 'Code on the left, details on the right',
+      },
+      'no-details': { description: 'Leave the printed details off the card' },
+      'maps-google': { description: 'A place opens in Google Maps' },
+      'maps-apple': { description: 'A place opens in Apple Maps' },
+      'contact-mecard': {
+        description: 'A contact uses MeCard, a smaller code than vCard',
+      },
+    }),
+  ],
+  [
     'goal',
     // actual/target value, optional `bands` block (#1973), optional
     // `[Measure]` rows — the bullet chart (#1851). Mode is a bare flag
@@ -1561,6 +1578,7 @@ const FILL_FAMILY_CAPABLE = new Set([
   'line',
   'event-line',
   'goal',
+  'qr',
   'quadrant',
   'arc',
   'bracket',
@@ -1646,6 +1664,7 @@ export const STRUCTURAL_KEYWORDS = new Map<string, string[]>([
   ['kanban', ['tag']],
   ['swot', ['tag', 'strengths', 'weaknesses', 'opportunities', 'threats']],
   ['comparison', ['tag', 'criteria']],
+  ['qr', ['link', 'wifi', 'contact', 'event', 'place', 'payload']],
   ['ownership', ['tag']],
   ['calendar', ['tag']],
   ['sitemap', ['tag']],

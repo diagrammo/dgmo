@@ -67,7 +67,8 @@ describe('flowchart routing', () => {
     // ownership added (#1873): 53 → 54. boxplot added (#1848): 54 → 55.
     // histogram added (#1847): 55 → 56. waterfall added (#1850): 56 → 57.
     // dot added (#1849): 57 → 58. comparison added (#2819): 58 → 59.
-    expect(getAllChartTypes().length).toBe(59);
+    // qr added (#3056): 59 → 60.
+    expect(getAllChartTypes().length).toBe(60);
   });
 });
 

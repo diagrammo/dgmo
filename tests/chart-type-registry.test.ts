@@ -83,6 +83,7 @@ const EXPECTED_CATEGORY: Record<
   treemap: 'visualization',
   block: 'visualization',
   goal: 'visualization',
+  qr: 'visualization',
   countdown: 'visualization',
   clock: 'visualization',
   map: 'visualization',

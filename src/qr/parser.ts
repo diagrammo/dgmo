@@ -10,8 +10,6 @@
 //
 // `payload` on the result is exactly what the code holds. It is null when an
 // error leaves nothing safe to draw: a wrong code looks like a right one.
-//
-// Not in the chart-type registry yet: the card renderer registers the type.
 
 import { parseCadence, isValidZone, MAX_INTERVAL_N } from '../countdown/parser';
 import type { Cadence } from '../countdown/resolve';
@@ -198,7 +196,12 @@ function parseQrRaw(content: string): ParsedQr {
     }
     block = null;
 
-    if (parseChartFrameLine(result, raw, lineNumber, diagnostics)) continue;
+    if (
+      parseChartFrameLine(result, raw, lineNumber, diagnostics, {
+        heroTitle: 'QR code',
+      })
+    )
+      continue;
     if (CANVAS_LINE_RE.test(trimmed)) continue;
 
     const word = /^\S+/.exec(trimmed)![0];
@@ -254,7 +257,15 @@ function parseQrRaw(content: string): ParsedQr {
     report.stop(result.titleLineNumber, QR_DX.NO_KIND);
     return result;
   }
-  result.payload = buildPayload(result, result.kind, report);
+  const payload = buildPayload(result, result.kind, report);
+  const excess = payload === null ? null : overCapacity(payload);
+  if (excess)
+    report.stop(
+      result.kindLineNumber ?? result.titleLineNumber,
+      QR_DX.TOO_LONG,
+      excess
+    );
+  else result.payload = payload;
   return result;
 
   function readField(kind: QrKind, line: string, lineNumber: number): void {
@@ -282,6 +293,22 @@ function parseQrRaw(content: string): ParsedQr {
       );
     fields[name] = { value, lineNumber };
   }
+}
+
+/** What the largest code holds at level M, by how the text can be packed. */
+const CAPACITY = [
+  { fits: /^\d*$/, max: 5596, unit: 'digits' },
+  { fits: /^[A-Z\d $%*+./:-]*$/, max: 3391, unit: 'characters' },
+] as const;
+const CAPACITY_BYTES = 2331;
+
+/** How far past the largest code `payload` runs, or null when it fits. */
+function overCapacity(payload: string): { over: number; unit: string } | null {
+  const packed = CAPACITY.find((c) => c.fits.test(payload));
+  const over = packed
+    ? payload.length - packed.max
+    : new TextEncoder().encode(payload).length - CAPACITY_BYTES;
+  return over > 0 ? { over, unit: packed?.unit ?? 'bytes' } : null;
 }
 
 /**

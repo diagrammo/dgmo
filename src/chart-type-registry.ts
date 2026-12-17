@@ -82,6 +82,7 @@ import { parseBlock } from './block/parser';
 import { parseGoal } from './goal/parser';
 import { parseCountdown } from './countdown/parser';
 import { parseClock } from './clock/parser';
+import { parseQr } from './qr/parser';
 import { parseBracket } from './bracket/parser';
 import { parseRaci } from './raci/parser';
 import { parseSwot } from './swot/parser';
@@ -199,6 +200,8 @@ const REGISTRY: Record<ChartTypeId, Omit<ChartTypeDescriptor, 'id'>> = {
   // Clock: live world-clock board — one row per place/zone, ticking every
   // second; sizes to its rows and scales to fit.
   clock: { category: 'visualization', parse: parseClock },
+  // QR: one code on a card that sizes itself to its text.
+  qr: { category: 'visualization', parse: parseQr },
   // Bracket: single-elim tournament tree. A diagram (structural, node-and-edge);
   // sizes to content and scales to fit its rectangle.
   bracket: { category: 'diagram', parse: parseBracket },

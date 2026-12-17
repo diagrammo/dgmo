@@ -55,7 +55,9 @@ const SCOPE = '@diagrammo/';
 //
 // `perfect-freehand` joined 2026-10-07: the whiteboard snapshot asserts the
 // exact ink outline it draws, so its smoothing must not drift by range.
-const EXACT_PINS = new Set(['@dagrejs/dagre', 'perfect-freehand']);
+//
+// `uqr` joined 2026-12-17: the QR snapshots hold the exact squares it encodes.
+const EXACT_PINS = new Set(['@dagrejs/dagre', 'perfect-freehand', 'uqr']);
 
 function npmView(spec, field) {
   try {

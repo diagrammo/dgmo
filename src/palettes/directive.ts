@@ -42,6 +42,8 @@ export interface PaletteDirective {
   palette?: PaletteConfig;
   /** The mode word, or the one mode an embedded block defines. */
   mode?: PaletteMode;
+  /** Embedded palette: the line of each section's `text` colour. */
+  textLines?: Partial<Record<PaletteMode, number>>;
   diagnostics: DgmoError[];
 }
 
@@ -84,7 +86,13 @@ function readBlock(
   name: string,
   headerLine: number,
   block: readonly BlockLine[]
-): { palette: PaletteConfig; mode: PaletteMode | null } | DgmoError[] {
+):
+  | {
+      palette: PaletteConfig;
+      mode: PaletteMode | null;
+      textLines: Partial<Record<PaletteMode, number>>;
+    }
+  | DgmoError[] {
   const diagnostics: DgmoError[] = [];
   const sections: Partial<
     Record<
@@ -180,7 +188,14 @@ function readBlock(
   }
 
   const result = validateThemeFile(input);
-  if (result.ok) return { palette: result.palette, mode: result.mode };
+  if (result.ok) {
+    const textLines: Partial<Record<PaletteMode, number>> = {};
+    for (const mode of modes) {
+      const line = where.get(`${mode}.text`);
+      if (line !== undefined) textLines[mode] = line;
+    }
+    return { palette: result.palette, mode: result.mode, textLines };
+  }
 
   return result.errors.map((error) => {
     // `dark.textMuted: invalid hex`, `dark.colors.red: …`, or a contrast
@@ -217,6 +232,7 @@ export function extractPaletteDirective(content: string): PaletteDirective {
   let paletteId: string | undefined;
   let palette: PaletteConfig | undefined;
   let mode: PaletteMode | undefined;
+  let textLines: PaletteDirective['textLines'];
 
   for (let i = 0; i < lines.length; i++) {
     const match = PALETTE_LINE_RE.exec(lines[i]!.replace(/\r$/, ''));
@@ -268,6 +284,7 @@ export function extractPaletteDirective(content: string): PaletteDirective {
       paletteId = undefined;
       palette = read.palette;
       mode = read.mode ?? undefined;
+      textLines = read.textLines;
       continue;
     }
 
@@ -295,6 +312,7 @@ export function extractPaletteDirective(content: string): PaletteDirective {
     }
     paletteId = id;
     palette = undefined;
+    textLines = undefined;
     mode =
       modeWord !== undefined && MODES.has(modeWord)
         ? (modeWord as PaletteMode)
@@ -306,6 +324,7 @@ export function extractPaletteDirective(content: string): PaletteDirective {
     ...(paletteId !== undefined && { paletteId }),
     ...(palette !== undefined && { palette }),
     ...(mode !== undefined && { mode }),
+    ...(textLines !== undefined && { textLines }),
     diagnostics,
   };
 }

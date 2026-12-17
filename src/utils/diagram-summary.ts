@@ -15,6 +15,7 @@ import { parseBlock } from '../block/parser';
 import type { BlockGrid } from '../block/types';
 import { isBlockNode } from '../block/types';
 import { parseClock } from '../clock/parser';
+import { parseQr } from '../qr/parser';
 import { parseCountdown } from '../countdown/parser';
 import type { RecurRule } from '../countdown/resolve';
 import { parseCycle } from '../cycle/parser';
@@ -985,6 +986,23 @@ function summarizeClock(content: string): string | null {
   return `World clock of ${namedCount(places, 'place', 'places')}.`;
 }
 
+// Read aloud and indexed wherever the SVG goes, so it names what the code is
+// for and leaves a Wi-Fi password, a number or an address to the card.
+const QR_CONTENTS = {
+  link: 'a link',
+  wifi: 'a Wi-Fi network',
+  contact: 'a contact',
+  event: 'a calendar event',
+  place: 'a place on a map',
+  payload: 'text',
+} as const;
+
+function summarizeQr(content: string): string | null {
+  const parsed = parseQr(content);
+  if (parsed.kind === null || parsed.payload === null) return null;
+  return `QR code for ${QR_CONTENTS[parsed.kind]}.`;
+}
+
 function poiName(pos: PoiPos): string {
   return pos.kind === 'name' ? pos.name : `${pos.lat}, ${pos.lon}`;
 }
@@ -1138,6 +1156,7 @@ const SUMMARIZERS: Record<ChartTypeId, Summarizer> = {
   goal: summarizeGoal,
   countdown: summarizeCountdown,
   clock: summarizeClock,
+  qr: summarizeQr,
   map: summarizeMap,
   quadrant: summarizeQuadrant,
   venn: summarizeVenn,

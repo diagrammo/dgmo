@@ -289,6 +289,11 @@ thermometer
 actual 6400
 target 10000`,
 
+  qr: `qr Crew Wi-Fi
+wifi
+  network: Black Pearl
+  password: kraken42`,
+
   countdown: `countdown Voyage to Tortuga
 
 target 2099-08-21

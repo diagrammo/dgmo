@@ -345,6 +345,7 @@ export const DIRECTIVES_REGISTRY: readonly RegistryEntry[] = [
       'pie',
       'polar-area',
       'pyramid',
+      'qr',
       'quadrant',
       'raci',
       'radar',
@@ -397,6 +398,7 @@ export const DIRECTIVES_REGISTRY: readonly RegistryEntry[] = [
       'pie',
       'polar-area',
       'pyramid',
+      'qr',
       'quadrant',
       'raci',
       'radar',
@@ -449,6 +451,7 @@ export const DIRECTIVES_REGISTRY: readonly RegistryEntry[] = [
       'pie',
       'polar-area',
       'pyramid',
+      'qr',
       'quadrant',
       'raci',
       'radar',
@@ -1062,6 +1065,7 @@ export const DIRECTIVES_REGISTRY: readonly RegistryEntry[] = [
       'infra',
       'org',
       'pert',
+      'qr',
       'sitemap',
       'state',
       'swimlane',
@@ -1080,6 +1084,7 @@ export const DIRECTIVES_REGISTRY: readonly RegistryEntry[] = [
       'infra',
       'org',
       'pert',
+      'qr',
       'sitemap',
       'state',
       'swimlane',
@@ -1327,6 +1332,34 @@ export const DIRECTIVES_REGISTRY: readonly RegistryEntry[] = [
   { token: 'no-axes', category: 'directive', chartTypes: ['swot'] },
   { token: 'no-tint-items', category: 'directive', chartTypes: ['swot'] },
 
+  // ── QR (#3056) ───────────────────────────────────────────
+  { token: 'link', category: 'control', chartTypes: ['qr'] },
+  { token: 'wifi', category: 'control', chartTypes: ['qr'] },
+  { token: 'contact', category: 'control', chartTypes: ['qr'] },
+  { token: 'event', category: 'control', chartTypes: ['qr'] },
+  { token: 'place', category: 'control', chartTypes: ['qr'] },
+  { token: 'payload', category: 'control', chartTypes: ['qr'] },
+  { token: 'no-details', category: 'directive', chartTypes: ['qr'] },
+  { token: 'maps-google', category: 'directive', chartTypes: ['qr'] },
+  { token: 'maps-apple', category: 'directive', chartTypes: ['qr'] },
+  { token: 'contact-mecard', category: 'directive', chartTypes: ['qr'] },
+  // Field names. `role`, `phone`, `email`, `description` and `at` are shared
+  // attribute keys already.
+  { token: 'network', colonKey: true, chartTypes: ['qr'] },
+  { token: 'password', colonKey: true, chartTypes: ['qr'] },
+  { token: 'security', colonKey: true, chartTypes: ['qr'] },
+  { token: 'hidden', colonKey: true, chartTypes: ['qr'] },
+  { token: 'name', colonKey: true, chartTypes: ['qr'] },
+  { token: 'org', colonKey: true, chartTypes: ['qr'] },
+  { token: 'mobile', colonKey: true, chartTypes: ['qr'] },
+  { token: 'website', colonKey: true, chartTypes: ['qr'] },
+  { token: 'address', colonKey: true, chartTypes: ['qr'] },
+  { token: 'when', colonKey: true, chartTypes: ['qr'] },
+  { token: 'where', colonKey: true, chartTypes: ['qr'] },
+  { token: 'every', colonKey: true, chartTypes: ['qr'] },
+  { token: 'until', colonKey: true, chartTypes: ['qr'] },
+  { token: 'count', colonKey: true, chartTypes: ['qr'] },
+
   // ── Comparison (#2819) ───────────────────────────────────
   { token: 'criteria', category: 'control', chartTypes: ['comparison'] },
   { token: 'marks', category: 'directive', chartTypes: ['comparison'] },
@@ -1494,7 +1527,9 @@ export const REGISTRY_MODIFIER_TOKENS = tokensWhere(
 /**
  * Token → the chart types it highlights in as a bare keyword, or `'all'`
  * (#1734). A token listed in several entries takes the union; one `'all'`
- * entry makes it global. Read by the editor's keyword specializer.
+ * entry makes it global. Colon-key entries are not bare keywords, so they do
+ * not widen it: `mobile` is a wireframe keyword and a `qr` field name. Read by
+ * the editor's keyword specializer.
  */
 export const REGISTRY_TOKEN_CHART_TYPES: ReadonlyMap<
   string,
@@ -1502,6 +1537,7 @@ export const REGISTRY_TOKEN_CHART_TYPES: ReadonlyMap<
 > = (() => {
   const out = new Map<string, Set<string> | 'all'>();
   for (const e of DIRECTIVES_REGISTRY) {
+    if (e.colonKey) continue;
     const prev = out.get(e.token);
     if (prev === 'all') continue;
     if (e.chartTypes === 'all') {

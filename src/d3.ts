@@ -32,6 +32,7 @@ import { exportBracket } from './bracket/export';
 import { exportC4 } from './c4/export';
 import { exportClass } from './class/export';
 import { exportClock } from './clock/export';
+import { exportQr } from './qr/export';
 import { exportCountdown } from './countdown/export';
 import { exportCycle } from './cycle/export';
 import { exportEr } from './er/export';
@@ -130,6 +131,7 @@ export const DIAGRAM_EXPORT_HANDLERS: Record<string, DiagramExportHandler> = {
   goal: exportGoal,
   countdown: exportCountdown,
   clock: exportClock,
+  qr: exportQr,
   bracket: exportBracket,
   raci: exportRaci,
   swot: exportSwot,

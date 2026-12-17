@@ -64,6 +64,7 @@ export const HERO_TITLE_TYPES: readonly string[] = [
   'countdown',
   'body',
   'clock',
+  'qr',
 ];
 // A title wider than the canvas less this much a side wraps (#1718).
 export const TITLE_SIDE_PAD = 12;

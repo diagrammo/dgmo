@@ -1,0 +1,76 @@
+// ============================================================
+// QR code — the details printed on the card (spec §45.5)
+// ============================================================
+
+import type { ParsedQr } from './types';
+
+export interface QrDetail {
+  readonly label: string;
+  readonly value: string;
+  readonly lineNumber: number;
+}
+
+/** What each kind prints, in order; a field left out is not printed. */
+const FIELD_LABELS: Partial<
+  Record<NonNullable<ParsedQr['kind']>, readonly (readonly [string, string])[]>
+> = {
+  contact: [
+    ['mobile', 'Mobile'],
+    ['phone', 'Phone'],
+    ['email', 'Email'],
+    ['website', 'Website'],
+  ],
+  event: [['where', 'Where']],
+};
+
+const withoutHttps = (url: string): string => url.replace(/^https:\/\//i, '');
+
+export function qrDetails(parsed: ParsedQr): QrDetail[] {
+  const { kind, fields, options, text } = parsed;
+  const kindLine = parsed.kindLineNumber ?? 1;
+  if (kind === null || options.noDetails) return [];
+
+  if (kind === 'link') return text ? [linkDetail(text, kindLine)] : [];
+  if (kind === 'wifi') {
+    const { network, password, security } = fields;
+    if (!network) return [];
+    const rows: QrDetail[] = [{ label: 'Network', ...network }];
+    if (security?.value.toLowerCase() === 'none')
+      rows.push({
+        label: 'Password',
+        value: 'No password',
+        lineNumber: security.lineNumber,
+      });
+    // Left out of a secured network it is not printed: the phone asks for it.
+    else if (password) rows.push({ label: 'Password', ...password });
+    return rows;
+  }
+  return (FIELD_LABELS[kind] ?? []).flatMap(([name, label]) => {
+    const field = fields[name];
+    if (!field) return [];
+    return [
+      {
+        label,
+        value: name === 'website' ? withoutHttps(field.value) : field.value,
+        lineNumber: field.lineNumber,
+      },
+    ];
+  });
+}
+
+const LINK_LABELS: Record<string, string> = {
+  tel: 'Number',
+  sms: 'Text',
+  mailto: 'Email',
+};
+
+/** The address, or the number or mailbox a phone, text or mail link opens. */
+function linkDetail(url: string, lineNumber: number): QrDetail {
+  const scheme = /^(tel|sms|mailto):([^?]*)/i.exec(url);
+  if (!scheme) return { label: 'Link', value: withoutHttps(url), lineNumber };
+  return {
+    label: LINK_LABELS[scheme[1]!.toLowerCase()]!,
+    value: scheme[2]!.trim(),
+    lineNumber,
+  };
+}

@@ -24,6 +24,7 @@ import {
   liftUnsupportedHighlight,
 } from './utils/emphasis';
 import { parseDgmoChartType } from './chart-type-detect';
+import { qrContrastWarnings } from './qr/contrast';
 import type { CompactViewState } from './sharing';
 import type { MapDataSource } from './d3';
 import type * as Jsdom from 'jsdom';
@@ -342,8 +343,17 @@ export async function render(
   };
 
   const parsed = parseDgmo(content);
-  let diagnostics = [...directive.diagnostics, ...parsed.diagnostics];
   const chartType = parsed.chartType;
+  let diagnostics = [
+    ...directive.diagnostics,
+    ...parsed.diagnostics,
+    // The palette line is lifted by now, so `parseDgmo` cannot see this one.
+    ...(chartType === 'qr' && chosen.palette
+      ? qrContrastWarnings(content, palette, [
+          theme === 'dark' ? 'dark' : 'light',
+        ])
+      : []),
+  ];
   const category = chartType ? getRenderCategory(chartType) : null;
 
   // §1.9 `legend-inline` (decision #50): warn when the directive is present on a

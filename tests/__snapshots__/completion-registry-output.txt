@@ -1116,6 +1116,27 @@ block	no-legend	{"description":"Hide the tag legend"}
 block	fill-solid	{"description":"Render shapes with full intent color instead of the default 25% tint"}
 block	fill-outline	{"description":"No fill — theme-background shapes with the color carried by the outline"}
 block	fill-tint	{"description":"The default 25% tint fill, spelled explicitly (overrides an earlier fill-solid/fill-outline)"}
+qr	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
+qr	no-title	{"description":"Hide the diagram title"}
+qr	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
+qr	subtitle	{"description":"A deck line under the title"}
+qr	footnote	{"description":"Notes under the chart: text on the line, or a markdown body indented below"}
+qr	align	{"description":"Put the title, subtitle, legend and footer left, center or right","values":["left","center","right"]}
+qr	title-align	{"description":"Put the title left, center or right","values":["left","center","right"]}
+qr	subtitle-align	{"description":"Put the subtitle left, center or right","values":["left","center","right"]}
+qr	legend-align	{"description":"Put the legend left, center or right","values":["left","center","right"]}
+qr	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
+qr	legend-box	{"description":"Draw a thin box round the exported legend"}
+qr	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+qr	direction-tb	{"description":"Top-to-bottom layout (the default)"}
+qr	direction-lr	{"description":"Code on the left, details on the right"}
+qr	no-details	{"description":"Leave the printed details off the card"}
+qr	maps-google	{"description":"A place opens in Google Maps"}
+qr	maps-apple	{"description":"A place opens in Apple Maps"}
+qr	contact-mecard	{"description":"A contact uses MeCard, a smaller code than vCard"}
+qr	fill-solid	{"description":"Render shapes with full intent color instead of the default 25% tint"}
+qr	fill-outline	{"description":"No fill — theme-background shapes with the color carried by the outline"}
+qr	fill-tint	{"description":"The default 25% tint fill, spelled explicitly (overrides an earlier fill-solid/fill-outline)"}
 goal	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
 goal	no-title	{"description":"Hide the diagram title"}
 goal	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}

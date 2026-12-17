@@ -730,7 +730,7 @@ export interface GrowChartFrameOptions {
    */
   size?: 'grow' | 'fit';
   /**
-   * A hero title (goal, countdown, body, clock: `HERO_TITLE_TYPES`) is part of
+   * A hero title (goal, countdown, body, clock, qr: `HERO_TITLE_TYPES`) is part of
    * the chart's own design and stays where the renderer drew it (#1838).
    */
   keepTitle?: boolean;

@@ -19,7 +19,7 @@
 /**
  * Add `role="img"` and an `aria-label` naming the diagram to the root `<svg>`
  * when it carries neither: `<title> — <Type> diagram`, or `<Type> diagram`
- * with no title. Leaves an existing `role` or `aria-label` untouched.
+ * with no title (a `qr` chart is a "QR code"). Leaves an existing `role` or `aria-label` untouched.
  */
 export function applyRootA11y(
   svg: string,
@@ -31,7 +31,10 @@ export function applyRootA11y(
   if (!m) return svg;
   const rootTag = m[0];
   if (/\brole=/.test(rootTag) || /\baria-label=/.test(rootTag)) return svg;
-  const typeLabel = `${chartType.charAt(0).toUpperCase()}${chartType.slice(1)} diagram`;
+  const typeLabel =
+    chartType === 'qr'
+      ? 'QR code'
+      : `${chartType.charAt(0).toUpperCase()}${chartType.slice(1)} diagram`;
   const label = title ? `${title} — ${typeLabel}` : typeLabel;
   // Functions, not strings, in both replaces: the label carries the author's
   // title, and a `$'` or `$&` in a replacement STRING splices the root tag's

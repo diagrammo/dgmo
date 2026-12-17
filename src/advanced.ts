@@ -867,6 +867,14 @@ export { collapsedComparisonGroupsFromSource } from './comparison/collapse';
 export type { ComparisonRenderOptions } from './comparison/renderer';
 export type { ParsedComparison } from './comparison/types';
 
+// `encodeQr` is async (it loads the encoder) and throws on text too long for a
+// code; a file whose `payload` is null has nothing to draw.
+export { parseQr } from './qr/parser';
+export { encodeQr } from './qr/matrix';
+export { renderQr } from './qr/renderer';
+export type { ParsedQr } from './qr/types';
+export type { QrMatrix } from './qr/matrix';
+
 export { parseDot } from './dot/parser';
 export { renderDot } from './dot/renderer';
 export type { ParsedDot } from './dot/types';

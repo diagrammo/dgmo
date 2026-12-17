@@ -322,6 +322,7 @@ export const NOT_SCALABLE_C: Record<string, string> = {
   ring: 'parser caps a ring at 15 layers, below the 20-element small size',
   body: 'fixed catalog of anatomical muscle groups per figure; no element count to grow',
   goal: 'one now/target pair; nothing to grow',
+  qr: 'one code per card; its size is capped by the QR standard',
   countdown: 'one target instant per diagram; nothing to grow',
   'live-link': 'a single pointer to a published diagram; nothing to grow',
 };

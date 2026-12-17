@@ -141,11 +141,11 @@ It auto-detects Claude Code, Codex, Claude Desktop, Cursor, Windsurf, Copilot, G
 
 **Data charts** — bar · line · area · pie · doughnut · radar · polar-area · bar-stacked · multi-line · scatter · heatmap · funnel · sankey · chord
 
-**Visualizations** — slope · wordcloud · arc · timeline · venn · quadrant · tech-radar · cycle · pyramid · ring · function · map
+**Visualizations** — slope · wordcloud · arc · timeline · venn · quadrant · tech-radar · cycle · pyramid · ring · function · map · qr
 
 **Diagrams** — sequence · flowchart · class · er · org · c4 · state · infra · kanban · sitemap · mindmap · gantt · pert · journey-map · boxes-and-lines · wireframe · raci · rasci · daci
 
-_Beta — expect rough edges and syntax changes: **c4**, **comparison**, **venn**, **whiteboard**. `dgmo types` marks them too._
+_Beta — expect rough edges and syntax changes: **c4**, **comparison**, **qr**, **venn**, **whiteboard**. `dgmo types` marks them too._
 
 **Every chart type** is categorized with live examples at **[diagrammo.app/reference](https://diagrammo.app/reference)**.
 
