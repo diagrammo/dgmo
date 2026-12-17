@@ -34,6 +34,13 @@ import {
 } from '../utils/tag-groups';
 import { renderIntegratedLegend } from '../utils/legend-integration';
 import {
+  treatmentsFor,
+  boldStrokeWidth,
+  fadeChildren,
+  styleLabel,
+  DASHED_TREATMENT_DASH,
+} from '../utils/tag-treatments';
+import {
   getMaxLegendReservedHeight,
   getLegendExtent,
 } from '../utils/legend-layout';
@@ -844,6 +851,30 @@ export function renderState(
         )
         .attr('font-size', sNodeFontSize)
         .text(node.label);
+    }
+
+    // Tag treatments (#2965): only the active group's value draws them, on
+    // the state box (and a collapsed group's stand-in). The label is plain, so
+    // `bold` thickens the border and bolds the label.
+    if (node.shape !== 'pseudostate') {
+      const treat = treatmentsFor(
+        node.metadata,
+        tagGroups,
+        activeTagGroup,
+        isCollapsedGroup
+      );
+      if (treat.any) {
+        const box = nodeG.select<SVGRectElement>(':scope > rect');
+        if (treat.bold)
+          box.attr('stroke-width', boldStrokeWidth(sNodeStrokeWidth));
+        if (treat.dashed) box.attr('stroke-dasharray', DASHED_TREATMENT_DASH);
+        nodeG
+          .selectAll<SVGTextElement, unknown>(':scope > text')
+          .each(function () {
+            styleLabel({ node: () => this }, treat);
+          });
+        if (treat.faded) fadeChildren(nodeG);
+      }
     }
 
     if (hasNote && node.note) {

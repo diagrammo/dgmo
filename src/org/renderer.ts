@@ -20,6 +20,13 @@ import {
   groupStroke,
 } from '../palettes/color-utils';
 import { resolveTagColor } from '../utils/tag-groups';
+import {
+  treatmentsFor,
+  boldStrokeWidth,
+  fadeChildren,
+  styleLabel,
+} from '../utils/tag-treatments';
+import type { DrawnTreatments } from '../utils/tag-treatments';
 import type { ParsedOrg } from './parser';
 import type { OrgLayoutResult } from './layout';
 import type { AncestorInfo } from './collapse';
@@ -423,6 +430,17 @@ export function renderOrg(
       metaLineHeight: sContainerMetaLineHeight,
     });
 
+    applyCardTreatments(
+      cG,
+      treatmentsFor(
+        c.tagMetadata,
+        parsed.tagGroups,
+        activeTagGroup ?? null,
+        true
+      ),
+      sNodeStrokeWidth
+    );
+
     // Folded: the bar. Expanded: its hover preview (#1741).
     if (c.hasChildren) {
       renderCollapseBar(cG, {
@@ -597,6 +615,12 @@ export function renderOrg(
       }),
     });
 
+    applyCardTreatments(
+      nodeG,
+      treatmentsFor(node.tagMetadata, parsed.tagGroups, activeTagGroup ?? null),
+      sNodeStrokeWidth
+    );
+
     // Folded: the bar. Expanded: its hover preview (#1741).
     if (node.hasChildren) {
       renderCollapseBar(nodeG, {
@@ -761,7 +785,11 @@ export function renderOrg(
   if (fixedLegend || legendOnly || (exportDims && hasLegend)) {
     const groups = layout.legend.map((g) => ({
       name: g.name,
-      entries: g.entries.map((e) => ({ value: e.value, color: e.color })),
+      entries: g.entries.map((e) => ({
+        value: e.value,
+        color: e.color,
+        ...(e.treatments && { treatments: e.treatments }),
+      })),
     }));
 
     const eyeAddonWidth = fixedLegend ? LEGEND_EYE_SIZE + LEGEND_EYE_GAP : 0;
@@ -785,6 +813,7 @@ export function renderOrg(
               entries: lg.entries.map((e) => ({
                 value: e.value,
                 color: e.color,
+                ...(e.treatments && { treatments: e.treatments }),
               })),
             },
           ],
@@ -918,4 +947,29 @@ export function renderOrgForExport(
     });
     return extractExportSvg(container, theme, palette);
   });
+}
+
+/**
+ * Tag treatments (#2965) on one card or container. Only the active group's
+ * value draws them. Labels are already bold, so `bold` thickens the border.
+ * `faded` fades the children: the card itself keeps its legend-hover opacity.
+ */
+function applyCardTreatments(
+  g: d3Selection.Selection<SVGGElement, unknown, null, undefined>,
+  treat: DrawnTreatments,
+  plainStrokeWidth: number
+): void {
+  if (!treat.any) return;
+  if (treat.bold)
+    g.select(':scope > rect').attr(
+      'stroke-width',
+      boldStrokeWidth(plainStrokeWidth)
+    );
+  if (treat.struck)
+    g.selectAll<SVGTextElement, unknown>(
+      ':scope > text[font-weight="bold"]'
+    ).each(function () {
+      styleLabel(d3Selection.select(this), { bold: false, struck: true });
+    });
+  if (treat.faded) fadeChildren(g);
 }

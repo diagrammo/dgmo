@@ -50,6 +50,12 @@ import {
   getEraColors,
 } from '../palettes/color-utils';
 import { keepUsedTagValues, resolveTagColor } from '../utils/tag-groups';
+import {
+  treatmentsFor,
+  boldStrokeWidth,
+  fadeChildren,
+  DASHED_TREATMENT_DASH,
+} from '../utils/tag-treatments';
 import type { TagGroup } from '../utils/tag-groups';
 import { FRAME_BODY_TOP } from '../utils/title-constants';
 import {
@@ -978,7 +984,11 @@ function setupTimeline(
             timelineEvents.map((ev) => ev.metadata)
           ).map((g) => ({
             name: g.name,
-            entries: g.entries.map((e) => ({ value: e.value, color: e.color })),
+            entries: g.entries.map((e) => ({
+              value: e.value,
+              color: e.color,
+              ...(e.treatments && { treatments: e.treatments }),
+            })),
           })),
           mode: exportDims ? 'export' : 'preview',
           capsulePillAddonWidth: TL_SWIMLANE_ICON_W,
@@ -1378,6 +1388,7 @@ function renderTimelineTagLegendOverlay(
         entries: lg.group.entries.map((e) => ({
           value: e.value,
           color: e.color,
+          ...(e.treatments && { treatments: e.treatments }),
         })),
       }));
 
@@ -1524,10 +1535,79 @@ function renderTimelineTagLegendOverlay(
         el.selectAll('circle:not(.tl-event-point-outline)')
           .attr('fill', shapeFill(palette, color, isDark, { mode: fillMode }))
           .attr('stroke', color);
+        applyEventTreatments(el, ev, parsed, currentActiveGroup);
       });
     }
 
     drawLegend();
+  }
+}
+
+/**
+ * Draw the ACTIVE tag group's treatments on one event (#2965). Idempotent: it
+ * first undoes what an earlier call drew, so switching the active group in the
+ * legend re-styles the same marks. `faded` fades the event's children, never
+ * the event `<g>`, whose opacity the legend hover dim owns.
+ */
+function applyEventTreatments(
+  evG: d3Selection.Selection<SVGGElement, unknown, null, undefined>,
+  ev: TimelineEvent,
+  parsed: ParsedTimeline,
+  activeGroup: string | null | undefined
+): void {
+  const el = evG.node();
+  if (!el) return;
+  // Undo an earlier draw.
+  for (const child of Array.from(el.querySelectorAll('*'))) {
+    if (child.hasAttribute('data-treat-faded')) {
+      child.removeAttribute('data-treat-faded');
+      child.removeAttribute('opacity');
+    }
+    const base = child.getAttribute('data-treat-base-stroke');
+    if (base !== null) {
+      child.setAttribute('stroke-width', base);
+      child.removeAttribute('data-treat-base-stroke');
+    }
+    if (child.hasAttribute('data-treat-dashed')) {
+      child.removeAttribute('data-treat-dashed');
+      child.removeAttribute('stroke-dasharray');
+    }
+    if (child.hasAttribute('data-treat-text')) {
+      child.removeAttribute('data-treat-text');
+      child.removeAttribute('text-decoration');
+      child.removeAttribute('font-weight');
+    }
+  }
+  const treat = treatmentsFor(
+    ev.metadata,
+    parsed.timelineTagGroups,
+    activeGroup ?? null
+  );
+  if (!treat.any) return;
+  for (const shape of Array.from(
+    el.querySelectorAll('rect, circle:not(.tl-event-point-outline)')
+  )) {
+    if (treat.bold) {
+      const plain = Number(shape.getAttribute('stroke-width') ?? '1');
+      shape.setAttribute('data-treat-base-stroke', String(plain));
+      shape.setAttribute('stroke-width', String(boldStrokeWidth(plain)));
+    }
+    if (treat.dashed) {
+      shape.setAttribute('data-treat-dashed', '');
+      shape.setAttribute('stroke-dasharray', DASHED_TREATMENT_DASH);
+    }
+  }
+  if (treat.struck || treat.bold) {
+    for (const text of Array.from(el.querySelectorAll('text'))) {
+      text.setAttribute('data-treat-text', '');
+      if (treat.struck) text.setAttribute('text-decoration', 'line-through');
+      if (treat.bold) text.setAttribute('font-weight', 'bold');
+    }
+  }
+  if (treat.faded) {
+    fadeChildren(evG);
+    for (const child of Array.from(el.children))
+      child.setAttribute('data-treat-faded', '');
   }
 }
 
@@ -1545,7 +1625,7 @@ function renderTimelineHorizontalTimeSort(
   onClickItem: ((lineNumber: number) => void) | undefined,
   exportDims: D3ExportDimensions | undefined,
   _swimlaneTagGroup: string | null | undefined,
-  _activeTagGroup: string | null | undefined,
+  activeTagGroup: string | null | undefined,
   _onTagStateChange:
     | ((activeTagGroup: string | null, swimlaneTagGroup: string | null) => void)
     | undefined,
@@ -1920,6 +2000,7 @@ function renderTimelineHorizontalTimeSort(
         .attr('font-size', sEventFontSm)
         .text(ev.label);
     }
+    applyEventTreatments(evG, ev, parsed, activeTagGroup);
   });
 }
 
@@ -1937,7 +2018,7 @@ function renderTimelineHorizontalGrouped(
   onClickItem: ((lineNumber: number) => void) | undefined,
   exportDims: D3ExportDimensions | undefined,
   _swimlaneTagGroup: string | null | undefined,
-  _activeTagGroup: string | null | undefined,
+  activeTagGroup: string | null | undefined,
   _onTagStateChange:
     | ((activeTagGroup: string | null, swimlaneTagGroup: string | null) => void)
     | undefined,
@@ -2505,6 +2586,7 @@ function renderTimelineHorizontalGrouped(
           .attr('stroke', evColor)
           .attr('stroke-width', sPointStroke);
       }
+      applyEventTreatments(evG, ev, parsed, activeTagGroup);
     });
 
     curY += (lane.events.length + 1) * rowH + sGroupGap;

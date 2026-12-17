@@ -20,7 +20,7 @@ import type {
   C4Shape,
   C4DeploymentNode,
 } from './types';
-import type { TagGroup } from '../utils/tag-groups';
+import type { TagGroup, TagTreatment } from '../utils/tag-groups';
 import { legendSuppressed } from '../utils/parsing';
 import type { Writable } from '../utils/brand';
 
@@ -102,6 +102,8 @@ export interface C4LayoutEdge {
 export interface C4LegendEntry {
   readonly value: string;
   readonly color: string;
+  /** The value's drawing treatments (#2965), drawn on the legend entry. */
+  readonly treatments?: readonly TagTreatment[];
 }
 
 export interface C4LegendGroup {
@@ -879,7 +881,11 @@ function computeLegendGroups(
   for (const group of tagGroups) {
     const entries: C4LegendEntry[] = [];
     for (const entry of group.entries) {
-      entries.push({ value: entry.value, color: entry.color });
+      entries.push({
+        value: entry.value,
+        color: entry.color,
+        ...(entry.treatments && { treatments: entry.treatments }),
+      });
     }
     if (entries.length === 0) continue;
 

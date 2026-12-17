@@ -10,6 +10,13 @@ import {
   HAIRLINE_DASH,
 } from '../utils/visual-conventions';
 import { tagAttrKey, UNTAGGED_TAG_COLOR } from '../utils/tag-groups';
+import {
+  treatmentsFor,
+  boldStrokeWidth,
+  fadeChildren,
+  FADED_TREATMENT_OPACITY,
+  DASHED_TREATMENT_DASH,
+} from '../utils/tag-treatments';
 import * as d3Scale from 'd3-scale';
 import * as d3Selection from 'd3-selection';
 import { FONT_FAMILY } from '../fonts';
@@ -1440,7 +1447,13 @@ function drawGantt(
       if (rt.isMilestone) {
         const mx = xScale(dateToFractionalYear(rt.startDate));
         const my = yOffset + sBarH / 2;
-        g.append('polygon')
+        const msTreat = treatmentsFor(
+          rt.effectiveMetadata,
+          resolved.tagGroups,
+          currentActiveGroup
+        );
+        const msPoly = g
+          .append('polygon')
           .attr('class', 'gantt-milestone')
           .attr(
             'points',
@@ -1483,6 +1496,19 @@ function drawGantt(
             hideGanttDateIndicators(g);
             g.selectAll('.gantt-milestone-hover-label').remove();
           });
+
+        // Tag treatments (#2965). A diamond has no children to fade, so
+        // `faded` lowers its fill and stroke opacity: the legend hover dim is
+        // a CSS `opacity` on the mark and leaves both alone.
+        if (msTreat.bold) msPoly.attr('stroke-width', boldStrokeWidth(1.5));
+        if (msTreat.dashed)
+          msPoly.attr('stroke-dasharray', DASHED_TREATMENT_DASH);
+        if (msTreat.faded)
+          msPoly
+            .attr('fill-opacity', FADED_TREATMENT_OPACITY)
+            .attr('stroke-opacity', FADED_TREATMENT_OPACITY);
+        if (msTreat.struck) taskLabel.attr('text-decoration', 'line-through');
+        if (msTreat.bold) taskLabel.attr('font-weight', 'bold');
 
         taskPositions.set(task.id, { x1: mx, x2: mx, y: my });
       } else {
@@ -1693,6 +1719,27 @@ function drawGantt(
               .attr('stroke-linejoin', 'round')
               .attr('paint-order', 'stroke');
           }
+        }
+
+        // Tag treatments (#2965): drawn only under the active group. The
+        // bar's own border and children carry them; the mark `taskG` keeps
+        // its opacity free for the highlight dim.
+        const treat = treatmentsFor(
+          rt.effectiveMetadata,
+          resolved.tagGroups,
+          currentActiveGroup
+        );
+        if (treat.any) {
+          const barRect = taskG.select<SVGRectElement>(':scope > rect');
+          if (treat.bold) barRect.attr('stroke-width', boldStrokeWidth(2));
+          if (treat.dashed)
+            barRect.attr('stroke-dasharray', DASHED_TREATMENT_DASH);
+          if (treat.bold) taskLabel.attr('font-weight', 'bold');
+          if (treat.struck) {
+            taskLabel.attr('text-decoration', 'line-through');
+            taskG.selectAll('text').attr('text-decoration', 'line-through');
+          }
+          if (treat.faded) fadeChildren(taskG);
         }
 
         taskPositions.set(task.id, {
@@ -2434,7 +2481,11 @@ function renderTagLegend(
       const entries = filteredEntries.get(key) ?? g.entries;
       return {
         name: g.name,
-        entries: entries.map((e) => ({ value: e.value, color: e.color })),
+        entries: entries.map((e) => ({
+          value: e.value,
+          color: e.color,
+          ...(e.treatments && { treatments: e.treatments }),
+        })),
       };
     });
 

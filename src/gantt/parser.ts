@@ -32,7 +32,9 @@ import {
   validateTagGroupNames,
   tagAttrKey,
   activeTagNoMatchMessage,
+  peelTagTreatments,
 } from '../utils/tag-groups';
+import { treatmentRules } from '../utils/tag-treatments';
 import {
   measureIndent,
   extractColor,
@@ -168,6 +170,14 @@ function prescanGanttYear(lines: string[], order: DateOrder): number | null {
   }
   return null;
 }
+
+/** Tag treatments a gantt bar draws (#2965): all four. Dependency arrows and
+ *  the critical path are separate marks, so a bar border is free for `dashed`. */
+const GANTT_TREATMENTS = treatmentRules(
+  'gantt',
+  ['bold', 'faded', 'struck', 'dashed'],
+  {}
+);
 
 export function parseGantt(
   content: string,
@@ -668,12 +678,23 @@ function parseGanttRaw(content: string, palette?: PaletteColors): ParsedGantt {
         // First entry is the default unless another is marked `default`
         if (COMMENT_RE.test(line)) continue;
         const { text: cleanEntry, isDefault } = stripDefaultModifier(line);
-        const extracted = extractColor(
+        const colorExtracted = extractColor(
           cleanEntry,
           palette,
           diagnostics,
           lineNumber
         );
+        const peeled = peelTagTreatments(
+          colorExtracted.label,
+          GANTT_TREATMENTS.accepted,
+          GANTT_TREATMENTS.refusal,
+          diagnostics,
+          lineNumber
+        );
+        const extracted = {
+          label: peeled.label,
+          color: colorExtracted.color,
+        };
         const color =
           extracted.color ??
           seriesColors[currentTagGroup.entries.length % seriesColors.length] ??
@@ -682,6 +703,9 @@ function parseGanttRaw(content: string, palette?: PaletteColors): ParsedGantt {
         currentTagGroup.entries.push({
           value: extracted.label,
           color,
+          ...(peeled.treatments.length > 0 && {
+            treatments: peeled.treatments,
+          }),
           lineNumber,
         });
         if (isDefault) {

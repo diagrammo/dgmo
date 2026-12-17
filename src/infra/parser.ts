@@ -6,7 +6,8 @@
 // Handles: chart metadata, component blocks with indented properties
 // and connections, [Group] containers, tag groups, pipe metadata.
 
-import { tagAttrKey } from '../utils/tag-groups';
+import { tagAttrKey, peelTagTreatments } from '../utils/tag-groups';
+import { treatmentRules } from '../utils/tag-treatments';
 import { withPaletteLifted } from '../palettes/directive';
 import {
   emit,
@@ -270,6 +271,12 @@ function warnUnparsedPipeMeta(
 // ============================================================
 // Parser
 // ============================================================
+
+/** Tag treatments infra draws on a component (#2965): bold, faded, struck.
+ *  Dashed is refused: a dashed border already means an open circuit breaker. */
+const INFRA_TREATMENTS = treatmentRules('infra', ['bold', 'faded', 'struck'], {
+  dashed: 'a dashed component border already means its circuit breaker is open',
+});
 
 export function parseInfra(content: string): ParsedInfra {
   return withPaletteLifted(content, (lifted) => parseInfraRaw(lifted));
@@ -752,6 +759,14 @@ function parseInfraRaw(content: string): ParsedInfra {
       // a color word inside the value — and before the shape check below,
       // which admits only bare words. The assignment side peels already, so
       // an unpeeled declaration would fail to match its own use.
+      const peel = peelTagTreatments(
+        valueName,
+        INFRA_TREATMENTS.accepted,
+        INFRA_TREATMENTS.refusal,
+        result.diagnostics,
+        lineNumber
+      );
+      valueName = peel.label;
       const peeledValue = peelQuotedName(valueName);
       const wasQuoted = peeledValue !== valueName;
       valueName = peeledValue;
@@ -760,6 +775,7 @@ function parseInfraRaw(content: string): ParsedInfra {
         currentTagGroup.values.push({
           name: valueName,
           ...(rawColor !== undefined && { color: rawColor }),
+          ...(peel.treatments.length > 0 && { treatments: peel.treatments }),
         });
         if (isDefault) {
           currentTagGroup.defaultValue = valueName;

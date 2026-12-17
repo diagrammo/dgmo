@@ -33,7 +33,9 @@ import {
   tagAttrKey,
   activeTagNoMatchMessage,
 } from '../utils/tag-groups';
+import { peelTagTreatments } from '../utils/tag-groups';
 import type { TagGroup } from '../utils/tag-groups';
+import { treatmentRules } from '../utils/tag-treatments';
 import { tryCollectNote, resolveNotes, type DiagramNote } from '../utils/notes';
 import type { Writable } from '../utils/brand';
 import {
@@ -249,6 +251,15 @@ function parseColumn(trimmed: string): ColumnParse {
 // Main parser
 // ============================================================
 
+/** Tag treatments ER draws on a table (#2965): all four. Tags sit on tables,
+ *  never on columns, so a treatment styles the whole table. Relationship lines
+ *  keep their own styles; a treatment never touches a line. */
+const ER_TREATMENTS = treatmentRules(
+  'er',
+  ['bold', 'faded', 'struck', 'dashed'],
+  {}
+);
+
 export function parseERDiagram(
   content: string,
   palette?: PaletteColors
@@ -420,9 +431,16 @@ function parseERDiagramRaw(
     // Tag group entries (indented under tag heading)
     if (currentTagGroup && !contentStarted && indent > 0) {
       const { text: cleanEntry, isDefault } = stripDefaultModifier(trimmed);
-      const { label, color } = extractColor(
+      const { label: colorless, color } = extractColor(
         cleanEntry,
         palette,
+        result.diagnostics,
+        lineNumber
+      );
+      const { label, treatments } = peelTagTreatments(
+        colorless,
+        ER_TREATMENTS.accepted,
+        ER_TREATMENTS.refusal,
         result.diagnostics,
         lineNumber
       );
@@ -435,6 +453,7 @@ function parseERDiagramRaw(
       currentTagGroup.entries.push({
         value: label,
         color: color ?? AUTO_TAG_COLOR_SENTINEL,
+        ...(treatments.length > 0 && { treatments }),
         lineNumber,
       });
       continue;

@@ -6,6 +6,12 @@ import { CLOUD_BUMP, CYLINDER_RY, QUEUE_CAP } from '../shape-caps';
 import { drawCloudCard, drawCylinderCard, drawQueueCard } from '../shapes/draw';
 import { serializeSvg } from '../utils/svg-serialize';
 import { tagAttrKey, resolveGroupTagColor } from '../utils/tag-groups';
+import {
+  treatmentsFor,
+  boldStrokeWidth,
+  fadeChildren,
+} from '../utils/tag-treatments';
+import type { DrawnTreatments } from '../utils/tag-treatments';
 import { fillModeFromOptions } from '../utils/parsing';
 import * as d3Selection from 'd3-selection';
 import * as d3Shape from 'd3-shape';
@@ -314,7 +320,8 @@ function drawCardName(
   cx: number,
   yPos: number,
   fill: string,
-  stroke: string
+  stroke: string,
+  struck = false
 ): void {
   const lineY = (i: number): number =>
     yPos + LABEL_FONT_SIZE / 2 + i * C4_NAME_LINE_H;
@@ -337,8 +344,24 @@ function drawCardName(
       .attr('fill', fill)
       .attr('font-size', LABEL_FONT_SIZE)
       .attr('font-weight', 'bold')
+      .attr('text-decoration', struck ? 'line-through' : null)
       .text(line);
   });
+}
+
+/**
+ * Tag treatments on a card (#2965), drawn once the card is complete. The name
+ * is already bold, so `bold` thickens the border; `struck` is drawn by
+ * `drawCardName`; `faded` fades the children, never the card, because the
+ * legend hover dims the card with a CSS opacity.
+ */
+function applyCardTreatments(nodeG: GSelection, treat: DrawnTreatments): void {
+  if (treat.bold) {
+    nodeG
+      .selectAll(`:scope > [stroke-width="${NODE_STROKE_WIDTH}"]`)
+      .attr('stroke-width', boldStrokeWidth(NODE_STROKE_WIDTH));
+  }
+  if (treat.faded) fadeChildren(nodeG);
 }
 
 /** A relationship label's knockout box and lines, centred on (x, y). */
@@ -746,6 +769,11 @@ export function renderC4Context(
     const fillMode = fillModeFromOptions(parsed.options);
     const fill = nodeFill(palette, isDark, node.type, node.color, fillMode);
     const stroke = nodeStroke(palette, node.type, node.color);
+    const treat = treatmentsFor(
+      node.metadata,
+      parsed.tagGroups,
+      activeTagGroup ?? null
+    );
     const onFillText = contrastText(
       fill,
       palette.textOnFillLight,
@@ -797,7 +825,8 @@ export function renderC4Context(
       0,
       yPos,
       onFillText,
-      stroke
+      stroke,
+      treat.struck
     );
 
     yPos += NAME_HEIGHT + c4NameExtraHeight(name);
@@ -845,6 +874,8 @@ export function renderC4Context(
     if (node.drillable) {
       drawC4DrillBar(nodeG, node, fillMode, onFillText, stroke);
     }
+
+    applyCardTreatments(nodeG, treat);
   }
 
   drawC4LegendAndFrame(
@@ -1354,7 +1385,11 @@ function placeEdgeLabels(
 function c4LegendGroups(layout: C4LayoutResult) {
   return layout.legend.map((g) => ({
     name: g.name,
-    entries: g.entries.map((e) => ({ value: e.value, color: e.color })),
+    entries: g.entries.map((e) => ({
+      value: e.value,
+      color: e.color,
+      ...(e.treatments && { treatments: e.treatments }),
+    })),
   }));
 }
 
@@ -1619,6 +1654,11 @@ export function renderC4Containers(
     const fillMode = fillModeFromOptions(parsed.options);
     const fill = nodeFill(palette, isDark, node.type, node.color, fillMode);
     const stroke = nodeStroke(palette, node.type, node.color);
+    const treat = treatmentsFor(
+      node.metadata,
+      parsed.tagGroups,
+      activeTagGroup ?? null
+    );
     const onFillText = contrastText(
       fill,
       palette.textOnFillLight,
@@ -1699,7 +1739,8 @@ export function renderC4Containers(
       textCx,
       yPos,
       onFillText,
-      stroke
+      stroke,
+      treat.struck
     );
 
     yPos += NAME_HEIGHT + c4NameExtraHeight(name);
@@ -1825,6 +1866,8 @@ export function renderC4Containers(
     if (node.drillable) {
       drawC4DrillBar(nodeG, node, fillMode, onFillText, stroke);
     }
+
+    applyCardTreatments(nodeG, treat);
   }
 
   drawC4LegendAndFrame(

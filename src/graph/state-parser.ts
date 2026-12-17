@@ -38,7 +38,17 @@ import {
   AUTO_TAG_COLOR_SENTINEL,
   type TagGroup,
 } from '../utils/tag-groups';
+import { peelTagTreatments } from '../utils/tag-groups';
+import { treatmentRules } from '../utils/tag-treatments';
 import { normalizeName, displayName } from '../utils/name-normalize';
+
+/** Tag treatments state draws on a state box (#2965): all four. Transition
+ *  arrows keep their own styles; a treatment never touches a line. */
+const STATE_TREATMENTS = treatmentRules(
+  'state',
+  ['bold', 'faded', 'struck', 'dashed'],
+  {}
+);
 import type { Writable } from '../utils/brand';
 import type { ParsedGraph, GraphNode, GraphGroup, GraphNote } from './types';
 import { tryCollectNote, resolveNotes } from './notes';
@@ -462,9 +472,16 @@ function parseStateRaw(content: string, palette?: PaletteColors): ParsedGraph {
       // entry is the group default unless another is marked `default`.
       if (currentTagGroup && indent > 0) {
         const { text: cleanEntry, isDefault } = stripDefaultModifier(trimmed);
-        const { label, color } = extractColor(
+        const { label: colorless, color } = extractColor(
           cleanEntry,
           palette,
+          result.diagnostics,
+          lineNumber
+        );
+        const { label, treatments } = peelTagTreatments(
+          colorless,
+          STATE_TREATMENTS.accepted,
+          STATE_TREATMENTS.refusal,
           result.diagnostics,
           lineNumber
         );
@@ -476,6 +493,7 @@ function parseStateRaw(content: string, palette?: PaletteColors): ParsedGraph {
           // Bare value → sentinel; finalizeAutoTagColors assigns a
           // deterministic palette color after the parse.
           color: color ?? AUTO_TAG_COLOR_SENTINEL,
+          ...(treatments.length > 0 && { treatments }),
           lineNumber,
         });
         continue;

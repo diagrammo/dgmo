@@ -13,7 +13,9 @@ import {
   UNCLOSED_BRACKET_DX,
 } from '../diagnostics';
 import { ORG_REGISTRY, withTagAliases } from '../utils/reserved-key-registry';
+import { peelTagTreatments } from '../utils/tag-groups';
 import type { TagGroup } from '../utils/tag-groups';
+import { treatmentRules } from '../utils/tag-treatments';
 import type { Writable } from '../utils/brand';
 import type { ChartFrame } from '../utils/chart-frame-parse';
 import {
@@ -221,6 +223,13 @@ export function looksLikeOrg(content: string): boolean {
 // Parser
 // ============================================================
 
+/** Tag treatments org draws on a card (#2965). `faded` is the open role: a
+ *  ghosted card reads as an empty seat, and nothing else in org uses opacity.
+ *  `dashed` is refused because a dashed card border already marks a team. */
+const ORG_TREATMENTS = treatmentRules('org', ['bold', 'faded', 'struck'], {
+  dashed: 'a dashed card border already marks a team',
+});
+
 export function parseOrg(content: string, palette?: PaletteColors): ParsedOrg {
   return withPaletteLifted(content, (lifted) => parseOrgRaw(lifted, palette));
 }
@@ -395,9 +404,16 @@ function parseOrgRaw(content: string, palette?: PaletteColors): ParsedOrg {
       const indent = measureIndent(line);
       if (indent > 0) {
         const { text: cleanEntry, isDefault } = stripDefaultModifier(trimmed);
-        const { label, color } = extractColor(
+        const { label: colorless, color } = extractColor(
           cleanEntry,
           palette,
+          result.diagnostics,
+          lineNumber
+        );
+        const { label, treatments } = peelTagTreatments(
+          colorless,
+          ORG_TREATMENTS.accepted,
+          ORG_TREATMENTS.refusal,
           result.diagnostics,
           lineNumber
         );
@@ -411,6 +427,7 @@ function parseOrgRaw(content: string, palette?: PaletteColors): ParsedOrg {
         currentTagGroup.entries.push({
           value: label,
           color: color ?? AUTO_TAG_COLOR_SENTINEL,
+          ...(treatments.length > 0 && { treatments }),
           lineNumber,
         });
         continue;

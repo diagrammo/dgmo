@@ -229,7 +229,7 @@ tag GroupName as <alias>
 - Inline values also supported: `tag Priority as p Low green, High red`
 - Color follows the value as a bare trailing token (see §1.5). Capitalize the color word (`Red`, `Yellow`) to keep it as a literal value with no color.
 - **Color is optional** — a bare value (`High`, not `High red`) auto-assigns a deterministic palette color, skipping any color used by an explicit entry in the same group. An explicit `Value color` always wins. So `tag Priority as p High, Med, Low` is valid and renders three distinct colors.
-- **Treatments** — a value may also carry `bold`, `faded` or `struck` just before its colour (`Removed struck faded red`), so a difference reads without colour. See §1.5.1; only sequence draws them today (§2.8).
+- **Treatments** — a value may also carry `bold`, `faded` or `struck` just before its colour (`Removed struck faded red`), so a difference reads without colour. See §1.5.1 for the charts that draw them.
 - First entry is the default value — reorder to change
 - The first declared group is active by default (colors nodes immediately); `active-tag <GroupName>` only matters with ≥2 groups to pick a non-first group, and `active-tag none` suppresses all coloring
 - Must appear before diagram content
@@ -314,7 +314,22 @@ tag Change as ch
 - **Only the active group draws.** Under another group, or `active-tag none`, the elements draw plain. To open with the treatments showing, make their group active (`active-tag <Group>`).
 - **The legend entry wears the treatments**: a `bold` value's label is bold, `struck` struck, `faded` faded.
 
-**Which charts draw treatments**: **sequence** only (§2.8: `bold`, `faded`, `struck`). On every other chart a treatment word stays part of the value's name.
+**Which charts draw treatments.** A treatment draws on a chart's nodes, cards or bars, never on its edges, and only while its group is active. A chart refuses a word that clashes with a line style it already draws: the parser warns, drops the word from the value's name, and keeps the other treatments. `faded` draws the shape's contents at 45% opacity.
+
+| Chart           | Accepts                 | Refuses (reason)                                | Notes                                                                   |
+| --------------- | ----------------------- | ----------------------------------------------- | ----------------------------------------------------------------------- |
+| sequence (§2.8) | `bold` `faded` `struck` | `dashed` (dashes mean a reply or async message) | messages                                                                |
+| boxes-and-lines | all four                | none                                            | `dashed` = proposed, `faded` = retiring                                 |
+| infra           | `bold` `faded` `struck` | `dashed` (dashed border = open circuit breaker) | `faded` = proposed or retiring                                          |
+| C4              | `bold` `faded` `struck` | `dashed` (dashed border = external element)     | `faded` = proposed or retiring                                          |
+| kanban          | all four                | none                                            | `struck` = cancelled card                                               |
+| gantt           | all four                | none                                            | `faded` = tentative task; a milestone fades its fill and outline        |
+| timeline        | all four                | none                                            | `faded` = tentative event                                               |
+| org             | `bold` `faded` `struck` | `dashed` (dashed card = team)                   | open role = `faded`                                                     |
+| ER              | all four                | none                                            | tags sit on tables, not columns: `struck` strikes a whole dropped table |
+| state           | all four                | none                                            | deprecated state = `struck` or `faded`                                  |
+
+`bold` doubles the border width (the label too, where the chart does not already draw it bold). `struck` draws a line through the label. `dashed` draws the border dashed. On every other chart a treatment word stays part of the value's name.
 
 ### 1.6 Indentation
 

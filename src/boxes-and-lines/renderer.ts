@@ -52,6 +52,12 @@ import {
   tagAttrKey,
 } from '../utils/tag-groups';
 import type { TagGroup } from '../utils/tag-groups';
+import {
+  treatmentsFor,
+  boldStrokeWidth,
+  fadeChildren,
+  DASHED_TREATMENT_DASH,
+} from '../utils/tag-treatments';
 import type { PaletteColors } from '../palettes';
 import {
   renderInlineText,
@@ -1429,6 +1435,23 @@ export function renderBoxesAndLines(
         palette,
         isDark
       );
+    }
+
+    // Tag treatments (#2965): only the active group's value draws them. A
+    // box label is already bold, so `bold` thickens the border.
+    const treat = treatmentsFor(node.metadata, parsed.tagGroups, activeGroup);
+    if (treat.any) {
+      const box = nodeG.select<SVGRectElement>(':scope > rect');
+      if (treat.bold)
+        box.attr('stroke-width', boldStrokeWidth(sNodeStrokeWidth));
+      if (treat.dashed) box.attr('stroke-dasharray', DASHED_TREATMENT_DASH);
+      if (treat.struck)
+        nodeG
+          .selectAll<SVGTextElement, unknown>(
+            ':scope > text:not(.bl-node-value)[font-weight="bold"]'
+          )
+          .attr('text-decoration', 'line-through');
+      if (treat.faded) fadeChildren(nodeG);
     }
   }
 

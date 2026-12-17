@@ -16,6 +16,13 @@ import type { PaletteColors } from '../palettes';
 import { contrastText, shapeFill } from '../palettes/color-utils';
 import { getSeriesColors } from '../palettes';
 import { resolveTagColor, keepUsedTagValues } from '../utils/tag-groups';
+import {
+  treatmentsFor,
+  boldStrokeWidth,
+  fadeChildren,
+  styleLabel,
+  DASHED_TREATMENT_DASH,
+} from '../utils/tag-treatments';
 import { LEGEND_HEIGHT, LEGEND_INK_BOTTOM } from '../utils/legend-constants';
 import { getLegendExtent } from '../utils/legend-layout';
 import { layoutInlineHeader } from '../utils/inline-header';
@@ -683,6 +690,29 @@ export function renderERDiagram(
 
         memberY += sMemberLineHeight;
       }
+    }
+
+    // Tag treatments (#2965): only the active group's value draws them, on the
+    // table as a whole (tags sit on tables, not columns). The table name is
+    // already bold, so `bold` thickens the border; `struck` strikes the name
+    // and every column line.
+    const treat = treatmentsFor(
+      node.metadata,
+      parsed.tagGroups,
+      activeTagGroup ?? null
+    );
+    if (treat.any) {
+      const box = nodeG.select<SVGRectElement>(':scope > rect');
+      if (treat.bold)
+        box.attr('stroke-width', boldStrokeWidth(sNodeStrokeWidth));
+      if (treat.dashed) box.attr('stroke-dasharray', DASHED_TREATMENT_DASH);
+      if (treat.struck)
+        nodeG
+          .selectAll<SVGTextElement, unknown>(':scope > text')
+          .each(function () {
+            styleLabel({ node: () => this }, { bold: false, struck: true });
+          });
+      if (treat.faded) fadeChildren(nodeG);
     }
 
     // ── Note (floated beside the table, or a collapsed corner badge) ──

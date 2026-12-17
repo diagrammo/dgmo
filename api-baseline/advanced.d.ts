@@ -1,14 +1,14 @@
-import { D as DgmoError, C as ChartFrame, T as TagGroup, g as TagEntry } from './tag-groups-CiuCH0ed.js';
-export { b as DgmoFix, c as DgmoSeverity, h as autoTagColorCycle, f as formatDgmoError, m as makeDgmoError, r as resolveActiveTagGroup, i as resolveTagColor, j as resolveTagValue, t as tagAttrKey, k as takeFootnoteBlock } from './tag-groups-CiuCH0ed.js';
+import { D as DgmoError, C as ChartFrame, T as TagGroup, g as TagTreatment, h as TagEntry } from './tag-groups-BJ6k1xpS.js';
+export { b as DgmoFix, c as DgmoSeverity, i as autoTagColorCycle, f as formatDgmoError, m as makeDgmoError, r as resolveActiveTagGroup, j as resolveTagColor, k as resolveTagValue, t as tagAttrKey, l as takeFootnoteBlock } from './tag-groups-BJ6k1xpS.js';
 import { P as PaletteConfig, c as PaletteColors, C as CompactViewState } from './chart-types-B10YREA9.js';
 export { a as ChartTypeId, b as ChartTypeMeta, D as DecodedDiagramUrl, E as EncodeDiagramUrlOptions, e as EncodeDiagramUrlResult, d as chartTypes, f as decodeDiagramUrl, h as decodeViewState, i as encodeDiagramUrl, j as encodeViewState, k as getAvailablePalettes, g as getPalette, l as isValidHex, m as registerPalette } from './chart-types-B10YREA9.js';
-import { d as RenderForExportOptions, b as MapData, P as ParsedMap, e as ResolvedMap, f as MapNote, g as MapLayoutLegend, h as GeoExtent } from './export-context-TuUy-cPP.js';
+import { d as RenderForExportOptions, b as MapData, P as ParsedMap, e as ResolvedMap, f as MapNote, g as MapLayoutLegend, h as GeoExtent } from './export-context-CD6VBpQS.js';
 import { MapDataSource } from './block.js';
-export { A as AirportData, B as BoundaryTopology, G as Gazetteer, a as GazetteerEntry, i as MapDirectives, j as MapEdge, k as MapPoi, l as MapRegion, m as MapRoute, n as PoiPos, o as ProjectionFamily, R as RegionName, c as RegionNames, p as ResolvedEdge, q as ResolvedPoi, r as ResolvedRegion, s as ResolvedRoute } from './export-context-TuUy-cPP.js';
+export { A as AirportData, B as BoundaryTopology, G as Gazetteer, a as GazetteerEntry, i as MapDirectives, j as MapEdge, k as MapPoi, l as MapRegion, m as MapRoute, n as PoiPos, o as ProjectionFamily, R as RegionName, c as RegionNames, p as ResolvedEdge, q as ResolvedPoi, r as ResolvedRegion, s as ResolvedRoute } from './export-context-CD6VBpQS.js';
 import { InkPoint } from './index.js';
-export { C as CHART_TYPE_DESCRIPTIONS, M as MapCompletionOptions, d as MapLocationMatch, e as MapPlaceCompletion, f as MapRegionCompletion, R as RenderCategory, T as Theme, l as chartTypeParsers, g as completeMapPlaces, h as completeMapRegions, m as getAllChartTypes, n as getRenderCategory, o as isExtendedChartType, q as knownChartTypeIds, p as palettes, k as parseDgmo, s as searchMapLocations, t as themes, k as validate } from './themes-vp8EM6kB.js';
-import { E as EmphasisDirective, P as ParsedOrg, F as FillMode, R as RaciMarker, a as ParsedRaci, b as RaciVariant, c as RaciTask } from './chart-meta-BmBkZJQn.js';
-export { A as ALL_CHART_TYPES, I as ImportSource, O as OrgNode, d as RaciPhase, e as RaciRoleAssignment, f as ReadFileFn, g as ResolveImportsResult, h as contrastText, i as findOrgNodeIdByName, j as getSeriesColors, k as hexToHSL, l as hexToHSLString, m as hslToHex, n as mix, p as parseDgmoChartType, o as parseFirstLine, q as parseOrg, r as parseRaci, s as resolveOrgImports, t as shade, u as shapeFill, v as tint } from './chart-meta-BmBkZJQn.js';
+export { C as CHART_TYPE_DESCRIPTIONS, M as MapCompletionOptions, d as MapLocationMatch, e as MapPlaceCompletion, f as MapRegionCompletion, R as RenderCategory, T as Theme, l as chartTypeParsers, g as completeMapPlaces, h as completeMapRegions, m as getAllChartTypes, n as getRenderCategory, o as isExtendedChartType, q as knownChartTypeIds, p as palettes, k as parseDgmo, s as searchMapLocations, t as themes, k as validate } from './themes-CoSPyk_q.js';
+import { E as EmphasisDirective, P as ParsedOrg, F as FillMode, R as RaciMarker, a as ParsedRaci, b as RaciVariant, c as RaciTask } from './chart-meta-C1SSVcky.js';
+export { A as ALL_CHART_TYPES, I as ImportSource, O as OrgNode, d as RaciPhase, e as RaciRoleAssignment, f as ReadFileFn, g as ResolveImportsResult, h as contrastText, i as findOrgNodeIdByName, j as getSeriesColors, k as hexToHSL, l as hexToHSLString, m as hslToHex, n as mix, p as parseDgmoChartType, o as parseFirstLine, q as parseOrg, r as parseRaci, s as resolveOrgImports, t as shade, u as shapeFill, v as tint } from './chart-meta-C1SSVcky.js';
 import { Selection } from 'd3-selection';
 import * as d3Scale from 'd3-scale';
 import { GlyphName } from './index.js';
@@ -417,12 +417,6 @@ interface ParsedVizEmpty extends ParsedVizBase {
 /** What `parseVisualization` returns: discriminated on `type`. */
 type ParsedVisualization = ParsedSlope | ParsedArc | ParsedTimeline | ParsedWordcloud | ParsedVenn | ParsedQuadrant | ParsedVizEmpty;
 
-/**
- * Parses D3 chart text format into structured data. Returns the discriminated
- * {@link ParsedVisualization} union; internally the single state machine fills a
- * fat {@link ParsedVizFull} accumulator, which is a structural superset of every
- * variant, so the narrowing is sound and runtime-identical.
- */
 declare function parseVisualization(content: string, palette?: PaletteColors): ParsedVisualization;
 
 type TimelineDurationUnit = 'd' | 'w' | 'm' | 'y' | 'h' | 'min' | 's';
@@ -2368,6 +2362,7 @@ interface OrgContainerBounds {
 interface OrgLegendEntry {
     readonly value: string;
     readonly color: string;
+    readonly treatments?: readonly TagTreatment[];
 }
 interface OrgLegendGroup {
     readonly name: string;
@@ -2631,6 +2626,8 @@ interface C4LayoutEdge {
 interface C4LegendEntry {
     readonly value: string;
     readonly color: string;
+    /** The value's drawing treatments (#2965), drawn on the legend entry. */
+    readonly treatments?: readonly TagTreatment[];
 }
 interface C4LegendGroup {
     readonly name: string;
@@ -4297,6 +4294,8 @@ interface InfraGroup {
 interface InfraTagValue {
     readonly name: string;
     readonly color?: string;
+    /** Drawing treatments (#2965), drawn only while the group is active. */
+    readonly treatments?: readonly TagTreatment[];
 }
 interface InfraTagGroup {
     readonly name: string;
@@ -4538,6 +4537,7 @@ declare function collectDiagramRoles(allProperties: InfraProperty[][]): InfraRol
 interface InfraLegendEntry {
     value: string;
     color: string;
+    treatments?: NonNullable<InfraTagValue['treatments']>;
     /** For role: kebab-case role name. For tag: lowercase tag value. */
     key: string;
 }

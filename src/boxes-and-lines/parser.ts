@@ -19,7 +19,9 @@ import {
   AUTO_TAG_COLOR_SENTINEL,
   tagAttrKey,
   activeTagNoMatchMessage,
+  peelTagTreatments,
 } from '../utils/tag-groups';
+import { treatmentRules } from '../utils/tag-treatments';
 import type { TagGroup } from '../utils/tag-groups';
 import type { Writable } from '../utils/brand';
 import {
@@ -52,6 +54,14 @@ import {
 
 // Deep enough for account → VPC → subnet → service (#1840).
 const MAX_GROUP_DEPTH = 4;
+
+/** Tag treatments boxes-and-lines draws on a node (#2965): all four. The
+ *  edges keep their own styles, so a treatment never touches a line. */
+const BL_TREATMENTS = treatmentRules(
+  'boxes-and-lines',
+  ['bold', 'faded', 'struck', 'dashed'],
+  {}
+);
 
 /** Boxes-and-lines requires explicit first line — no heuristic detection. */
 export function looksLikeBoxesAndLines(_content: string): boolean {
@@ -500,15 +510,23 @@ export function parseBoxesAndLines(
       if (tagBlockMatch.inlineValues) {
         for (const rawVal of tagBlockMatch.inlineValues) {
           const { text: cleanVal, isDefault } = stripDefaultModifier(rawVal);
-          const { label, color } = extractColor(
+          const { label: colorless, color } = extractColor(
             cleanVal,
             palette,
+            result.diagnostics,
+            lineNum
+          );
+          const { label, treatments } = peelTagTreatments(
+            colorless,
+            BL_TREATMENTS.accepted,
+            BL_TREATMENTS.refusal,
             result.diagnostics,
             lineNum
           );
           newTagGroup.entries.push({
             value: label,
             color: color ?? AUTO_TAG_COLOR_SENTINEL,
+            ...(treatments.length > 0 && { treatments }),
             lineNumber: lineNum,
           });
           if (isDefault) newTagGroup.defaultValue = label;
@@ -525,15 +543,23 @@ export function parseBoxesAndLines(
     // Tag group entries (indented under tag heading)
     if (currentTagGroup && !contentStarted && indent > 0) {
       const { text: cleanEntry, isDefault } = stripDefaultModifier(trimmed);
-      const { label, color } = extractColor(
+      const { label: colorless, color } = extractColor(
         cleanEntry,
         palette,
+        result.diagnostics,
+        lineNum
+      );
+      const { label, treatments } = peelTagTreatments(
+        colorless,
+        BL_TREATMENTS.accepted,
+        BL_TREATMENTS.refusal,
         result.diagnostics,
         lineNum
       );
       currentTagGroup.entries.push({
         value: label,
         color: color ?? AUTO_TAG_COLOR_SENTINEL,
+        ...(treatments.length > 0 && { treatments }),
         lineNumber: lineNum,
       });
       if (isDefault) {

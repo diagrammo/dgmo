@@ -14,7 +14,7 @@ import { tagAttrKey } from '../utils/tag-groups';
 import { hierarchy, tree } from 'd3-hierarchy';
 import type { ParsedOrg, OrgNode } from './parser';
 import type { Writable } from '../utils/brand';
-import type { TagGroup } from '../utils/tag-groups';
+import type { TagGroup, TagTreatment } from '../utils/tag-groups';
 import { resolveTagColor, injectDefaultTagMetadata } from '../utils/tag-groups';
 import { legendSuppressed } from '../utils/parsing';
 import {
@@ -85,6 +85,7 @@ export interface OrgContainerBounds {
 export interface OrgLegendEntry {
   readonly value: string;
   readonly color: string;
+  readonly treatments?: readonly TagTreatment[];
 }
 
 export interface OrgLegendGroup {
@@ -389,6 +390,7 @@ function computeLegendGroups(
       entries: visibleEntries.map((e) => ({
         value: e.value,
         color: e.color,
+        ...(e.treatments && { treatments: e.treatments }),
       })),
       x: 0,
       y: 0,

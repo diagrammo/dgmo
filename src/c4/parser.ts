@@ -14,6 +14,7 @@ import {
 import { parseInArrowLabel } from '../utils/arrows';
 import { normalizeName } from '../utils/name-normalize';
 import type { TagGroup } from '../utils/tag-groups';
+import { treatmentRules } from '../utils/tag-treatments';
 import type { Writable } from '../utils/brand';
 import {
   parseChartFrameLine,
@@ -27,6 +28,7 @@ import {
   AUTO_TAG_COLOR_SENTINEL,
   tagAttrKey,
   activeTagNoMatchMessage,
+  peelTagTreatments,
 } from '../utils/tag-groups';
 import { inferParticipantType } from '../sequence/participant-inference';
 import {
@@ -290,6 +292,12 @@ type StackEntry =
 // Parser
 // ============================================================
 
+/** Tag treatments C4 draws on a card (#2965): bold, faded, struck. Dashed is
+ *  refused: a dashed card border already marks an external element. */
+const C4_TREATMENTS = treatmentRules('c4', ['bold', 'faded', 'struck'], {
+  dashed: 'a dashed card border already marks an external element',
+});
+
 export function parseC4(content: string, palette?: PaletteColors): ParsedC4 {
   return withPaletteLifted(content, (lifted) => parseC4Raw(lifted, palette));
 }
@@ -456,9 +464,16 @@ function parseC4Raw(content: string, palette?: PaletteColors): ParsedC4 {
       const indent = measureIndent(line);
       if (indent > 0) {
         const { text: cleanEntry, isDefault } = stripDefaultModifier(trimmed);
-        const { label, color } = extractColor(
+        const { label: colorless, color } = extractColor(
           cleanEntry,
           palette,
+          result.diagnostics,
+          lineNumber
+        );
+        const { label, treatments } = peelTagTreatments(
+          colorless,
+          C4_TREATMENTS.accepted,
+          C4_TREATMENTS.refusal,
           result.diagnostics,
           lineNumber
         );
@@ -472,6 +487,7 @@ function parseC4Raw(content: string, palette?: PaletteColors): ParsedC4 {
         currentTagGroup.entries.push({
           value: label,
           color: color ?? AUTO_TAG_COLOR_SENTINEL,
+          ...(treatments.length > 0 && { treatments }),
           lineNumber,
         });
         continue;

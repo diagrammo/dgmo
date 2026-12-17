@@ -1,6 +1,6 @@
-import { M as MapDataSource } from './export-context-TuUy-cPP.js';
+import { M as MapDataSource } from './export-context-CD6VBpQS.js';
 export { f as foldAtLine } from './fold-at-line-DmSAa1eU.js';
-import './tag-groups-CiuCH0ed.js';
+import './tag-groups-BJ6k1xpS.js';
 
 /**
  * Canonical stylesheet for the standard DGMO embed block (BL-114).

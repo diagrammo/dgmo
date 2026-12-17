@@ -5,6 +5,7 @@
 import type { ChartFrame } from '../utils/chart-frame-parse';
 import type { EmphasisDirective } from '../utils/emphasis';
 import type { DgmoError } from '../diagnostics';
+import type { TagTreatment } from '../utils/tag-groups';
 import {
   INFRA_BEHAVIOR_KEY_SET,
   INFRA_EDGE_ONLY_KEY_SET,
@@ -86,6 +87,8 @@ export interface InfraGroup {
 export interface InfraTagValue {
   readonly name: string;
   readonly color?: string;
+  /** Drawing treatments (#2965), drawn only while the group is active. */
+  readonly treatments?: readonly TagTreatment[];
 }
 
 export interface InfraTagGroup {

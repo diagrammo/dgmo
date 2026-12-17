@@ -46,11 +46,23 @@ describe('language reference: tag treatments', () => {
     );
   });
 
-  it('§1.5.1 names every word and that sequence is the only chart drawing them', () => {
+  it('§1.5.1 names every word and the charts that draw them', () => {
     const s = syntax();
     for (const w of ['bold', 'faded', 'struck', 'dashed'])
       expect(s).toMatch(new RegExp('^\\| `' + w + '`', 'm'));
-    expect(s).toMatch(/\*\*sequence\*\* only/);
+    for (const chart of [
+      'sequence',
+      'boxes-and-lines',
+      'infra',
+      'C4',
+      'kanban',
+      'gantt',
+      'timeline',
+      'org',
+      'ER',
+      'state',
+    ])
+      expect(s).toMatch(new RegExp('^\\| ' + chart + '[ |]', 'm'));
     expect(s).toMatch(/Only the active group draws/);
   });
 

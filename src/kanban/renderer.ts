@@ -18,6 +18,13 @@ import {
   parseInlineMarkdown,
   renderInlineText,
 } from '../utils/inline-markdown';
+import {
+  treatmentsFor,
+  boldStrokeWidth,
+  fadeChildren,
+  styleLabel,
+  DASHED_TREATMENT_DASH,
+} from '../utils/tag-treatments';
 import type {
   ParsedKanban,
   KanbanColumn,
@@ -1192,6 +1199,14 @@ function drawKanban(
           metaY += sCardMetaLineHeight;
         }
       }
+
+      applyCardTreatments(
+        cg,
+        card,
+        parsed.tagGroups,
+        activeTagGroup ?? null,
+        sCardStrokeWidth
+      );
     }
   }
 
@@ -2173,4 +2188,28 @@ function renderSwimlaneCard(
       metaY += sCardMetaLineHeight;
     }
   }
+
+  applyCardTreatments(cg, card, tagGroups, activeTagGroup, sCardStrokeWidth);
+}
+
+/**
+ * Tag treatments (#2965): only the active group's value draws them. The title
+ * is normal weight, so `bold` thickens the border and bolds the title; `struck`
+ * strikes the title; `faded` fades the card's children (never the card, whose
+ * opacity the legend hover owns).
+ */
+function applyCardTreatments(
+  cg: d3Selection.Selection<SVGGElement, unknown, null, undefined>,
+  card: KanbanCard,
+  tagGroups: readonly KanbanTagGroup[],
+  activeTagGroup: string | null,
+  plainStrokeWidth: number
+): void {
+  const treat = treatmentsFor(card.tags, tagGroups, activeTagGroup);
+  if (!treat.any) return;
+  const box = cg.select<SVGRectElement>(':scope > rect');
+  if (treat.bold) box.attr('stroke-width', boldStrokeWidth(plainStrokeWidth));
+  if (treat.dashed) box.attr('stroke-dasharray', DASHED_TREATMENT_DASH);
+  styleLabel(cg.select<SVGTextElement>(':scope > text'), treat);
+  if (treat.faded) fadeChildren(cg);
 }

@@ -76,7 +76,9 @@ import {
   validateTagGroupNames,
   validateTagValues,
   tagAttrKey,
+  peelTagTreatments,
 } from '../utils/tag-groups';
+import { treatmentRules } from '../utils/tag-treatments';
 import type { TagGroup } from '../utils/tag-groups';
 import type { Writable } from '../utils/brand';
 import {
@@ -131,6 +133,13 @@ const SLOPE_AXES: ReadonlySet<'x' | 'y'> = new Set(['y']);
  * fat {@link ParsedVizFull} accumulator, which is a structural superset of every
  * variant, so the narrowing is sound and runtime-identical.
  */
+/** Tag treatments a timeline event draws (#2965). */
+const TIMELINE_TREATMENTS = treatmentRules(
+  'timeline',
+  ['bold', 'faded', 'struck', 'dashed'],
+  {}
+);
+
 export function parseVisualization(
   content: string,
   palette?: PaletteColors
@@ -593,9 +602,16 @@ function parseVisualizationFull(
     // Timeline tag group entries (indented under tag heading)
     if (currentTimelineTagGroup && indent > 0) {
       const { text: entryText, isDefault } = stripDefaultModifier(line);
-      const { label, color } = extractColor(
+      const { label: colorless, color } = extractColor(
         entryText,
         palette,
+        result.diagnostics,
+        lineNumber
+      );
+      const { label, treatments } = peelTagTreatments(
+        colorless,
+        TIMELINE_TREATMENTS.accepted,
+        TIMELINE_TREATMENTS.refusal,
         result.diagnostics,
         lineNumber
       );
@@ -608,6 +624,7 @@ function parseVisualizationFull(
         currentTimelineTagGroup.entries.push({
           value: label,
           color,
+          ...(treatments.length > 0 && { treatments }),
           lineNumber,
         });
         continue;

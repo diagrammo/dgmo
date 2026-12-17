@@ -19,7 +19,9 @@ import {
   AUTO_TAG_COLOR_SENTINEL,
   tagAttrKey,
   activeTagNoMatchMessage,
+  peelTagTreatments,
 } from '../utils/tag-groups';
+import { treatmentRules } from '../utils/tag-treatments';
 import {
   measureIndent,
   peelTrailingCollapsedFlag,
@@ -78,6 +80,14 @@ const REMOVED_BOOLEANS: Record<string, string> = {
 // ============================================================
 // Parser
 // ============================================================
+
+/** Tag treatments kanban draws on a card (#2965): all four. Cards use a plain
+ *  solid border and a normal-weight title, so no word clashes. */
+const KANBAN_TREATMENTS = treatmentRules(
+  'kanban',
+  ['bold', 'faded', 'struck', 'dashed'],
+  {}
+);
 
 export function parseKanban(
   content: string,
@@ -223,9 +233,16 @@ export function parseKanban(
       const indent = measureIndent(line);
       if (indent > 0) {
         const { text: cleanEntry, isDefault } = stripDefaultModifier(trimmed);
-        const { label, color } = extractColor(
+        const { label: colorless, color } = extractColor(
           cleanEntry,
           palette,
+          result.diagnostics,
+          lineNumber
+        );
+        const { label, treatments } = peelTagTreatments(
+          colorless,
+          KANBAN_TREATMENTS.accepted,
+          KANBAN_TREATMENTS.refusal,
           result.diagnostics,
           lineNumber
         );
@@ -238,6 +255,7 @@ export function parseKanban(
         currentTagGroup.entries.push({
           value: label,
           color: color ?? AUTO_TAG_COLOR_SENTINEL,
+          ...(treatments.length > 0 && { treatments }),
           lineNumber,
         });
         continue;

@@ -17,7 +17,13 @@ import {
   groupFill,
   groupStroke,
 } from '../palettes/color-utils';
-import type { InfraTagGroup } from './types';
+import type { InfraTagGroup, InfraTagValue } from './types';
+import {
+  boldStrokeWidth,
+  drawnTreatments,
+  fadeChildren,
+} from '../utils/tag-treatments';
+import type { DrawnTreatments } from '../utils/tag-treatments';
 import { resolveColor } from '../colors';
 import { renderInlineText } from '../utils/inline-markdown';
 import { FULL_TEXT_ATTR, fullNodeText } from '../utils/full-text';
@@ -1718,6 +1724,25 @@ function resolveActiveTagStroke(
   return resolveColor(tv.color, palette);
 }
 
+const NO_TREATMENTS: DrawnTreatments = drawnTreatments(undefined);
+
+/** The treatments the ACTIVE tag group gives a node through its value. */
+function activeTagTreatments(
+  node: InfraLayoutNode,
+  activeGroup: string,
+  tagGroups: readonly InfraTagGroup[]
+): DrawnTreatments {
+  const tg = tagGroups.find(
+    (t) => t.name.toLowerCase() === activeGroup.toLowerCase()
+  );
+  const tagVal = tg ? node.tags[tagAttrKey(tg.name)] : undefined;
+  if (!tg || !tagVal) return NO_TREATMENTS;
+  const tv = tg.values.find(
+    (v) => v.name.toLowerCase() === tagVal.toLowerCase()
+  );
+  return drawnTreatments(tv?.treatments);
+}
+
 function renderNodes(
   svg: d3Selection.Selection<SVGGElement, unknown, null, undefined>,
   nodes: readonly InfraLayoutNode[],
@@ -1835,6 +1860,19 @@ function renderNodes(
       .attr('stroke', stroke)
       .attr('stroke-width', strokeWidth);
 
+    // Tag treatments (#2965): only the active group's value draws them. The
+    // header label is already bold, so `bold` thickens the border.
+    const treat =
+      activeGroup && tagGroups && !node.isEdge
+        ? activeTagTreatments(node, activeGroup, tagGroups)
+        : NO_TREATMENTS;
+    if (treat.bold) {
+      g.select(':scope > rect').attr(
+        'stroke-width',
+        boldStrokeWidth(strokeWidth)
+      );
+    }
+
     const headerCenterY = y + NODE_HEADER_HEIGHT / 2 + sc.sNodeFontSize * 0.35;
     g.append('text')
       .attr('x', node.x)
@@ -1844,6 +1882,7 @@ function renderNodes(
       .attr('font-size', sc.sNodeFontSize)
       .attr('font-weight', 'bold')
       .attr('fill', textFill)
+      .attr('text-decoration', treat.struck ? 'line-through' : null)
       .text(node.label);
 
     // --- Key-value rows below header (skipped for collapsed nodes) ---
@@ -2196,6 +2235,10 @@ function renderNodes(
         });
       }
     }
+
+    // `faded` fades the children, never the node: the legend hover dims the
+    // node itself with a CSS opacity (#2965).
+    if (treat.faded) fadeChildren(g);
   }
 }
 
@@ -2348,6 +2391,7 @@ function renderRejectParticles(
 interface InfraLegendEntry {
   value: string;
   color: string;
+  treatments?: NonNullable<InfraTagValue['treatments']>;
   /** For role: kebab-case role name. For tag: lowercase tag value. */
   key: string;
 }
@@ -2413,6 +2457,7 @@ export function computeInfraLegendGroups(
           value: tv.name,
           color: resolveColor(tv.color, palette) ?? tv.color,
           key: tv.name.toLowerCase(),
+          ...(tv.treatments && { treatments: tv.treatments }),
         });
       }
     }
@@ -2488,7 +2533,11 @@ function renderLegend(
   // Build all groups including Playback as a regular group for consistent rendering
   const allGroups = legendGroups.map((g) => ({
     name: g.name,
-    entries: g.entries.map((e) => ({ value: e.value, color: e.color })),
+    entries: g.entries.map((e) => ({
+      value: e.value,
+      color: e.color,
+      ...(e.treatments && { treatments: e.treatments }),
+    })),
   }));
   // Add Playback as a group with empty entries (collapsed pill) or dummy entries
   // (expanded) — unless the app hosts it, in which case it's suppressed.
@@ -2711,6 +2760,7 @@ export function renderInfra(
               entries: g.entries.map((e) => ({
                 value: e.value,
                 color: e.color,
+                ...(e.treatments && { treatments: e.treatments }),
               })),
             })),
             position: {
