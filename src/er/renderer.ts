@@ -712,6 +712,8 @@ export function renderERDiagram(
           : `translate(0,${legendY})`
       );
     renderIntegratedLegend(legendG, {
+      pin: true,
+      hintNoun: 'table',
       frame: parsed.frame,
       groups: keepUsedTagValues(
         parsed.tagGroups,

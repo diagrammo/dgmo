@@ -860,6 +860,8 @@ function renderLegend(
     fixedWidth ?? legendGroups[0]!.x + (legendGroups[0]!.width ?? 200);
 
   renderIntegratedLegend(parent, {
+    pin: true,
+    hintNoun: 'page',
     frame,
     groups,
     activeGroup: activeTagGroup ?? null,

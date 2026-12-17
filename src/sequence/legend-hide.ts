@@ -18,6 +18,7 @@
 
 import type { PaletteColors } from '../palettes';
 import { FONT_FAMILY } from '../fonts';
+import { CHIP_H, drawChip } from '../utils/legend-pin';
 import type { TagGroup } from '../utils/tag-groups';
 import { tagAttrKey } from '../utils/tag-groups';
 import type {
@@ -53,9 +54,6 @@ const HOLLOW_R = 3.4;
 const HOLLOW_STROKE = 1.4;
 /** A hidden value's label. */
 const HIDDEN_LABEL_OPACITY = 0.55;
-const HINT_FONT_SIZE = 10;
-const CHIP_PAD_X = 6;
-const CHIP_H = 16;
 /** A collapsed pill's closed eye (#3045): gap from the name, gap to the
  *  count. The pill's own right padding follows the count. */
 const PILL_EYE_GAP = 4;
@@ -203,17 +201,41 @@ export function showHiddenKeys(
   return next;
 }
 
-/** The hint line's copy for one value (#2962). The pin a plain click will
- *  give (L2) is not built yet, so the hint does not promise it. */
+/** `hidden` with every value of `group` but `value` hidden: Alt-click on an
+ *  eye (#2963). On a second Alt-click, when it already is the only one shown,
+ *  the group is shown again, as a layer panel's solo is. */
+export function soloHidden(
+  hidden: HiddenSet,
+  group: string,
+  value: string,
+  allValues: readonly string[]
+): HiddenSet {
+  const next = copyHidden(hidden);
+  const g = group.trim().toLowerCase();
+  const v = value.trim().toLowerCase();
+  const others = allValues
+    .map((x) => x.trim().toLowerCase())
+    .filter((x) => x !== v);
+  const now = next.get(g) ?? new Set<string>();
+  const alone = !now.has(v) && others.every((o) => now.has(o));
+  if (alone || others.length === 0) next.delete(g);
+  else next.set(g, new Set(others));
+  return next;
+}
+
+/** The hint line's copy for one value (#2962, #2963): what a click keeps lit
+ *  and what the eye puts away. `noun` is the chart's word for its marks. */
 export function hideHint(
   value: string,
   count: number,
-  isHidden: boolean
+  isHidden: boolean,
+  noun = 'message'
 ): string {
-  const n = `${count} message${count === 1 ? '' : 's'}`;
+  const n = `${count} ${noun}${count === 1 ? '' : 's'}`;
+  const them = count === 1 ? 'it' : 'them';
   return isHidden
-    ? `${value} \u00b7 ${n} hidden. Click the eye to show them.`
-    : `${value} \u00b7 ${n}. Click the eye to hide them.`;
+    ? `${value} \u00b7 ${n} hidden. Click the eye to show ${them}.`
+    : `${value} \u00b7 ${n}. Click to keep ${them} lit, click the eye to put ${them} away.`;
 }
 
 // ── Focus across a redraw ────────────────────────────────────
@@ -263,7 +285,7 @@ export function asButton(
   el: D3Sel,
   label: string,
   focusId: string,
-  act: () => void,
+  act: (alt: boolean) => void,
   pressed?: boolean
 ): void {
   el.attr('role', 'button')
@@ -273,7 +295,7 @@ export function asButton(
     .style('cursor', 'pointer')
     .on('click', (event: Event) => {
       event.stopPropagation();
-      act();
+      act((event as MouseEvent).altKey);
     })
     .on('keydown.hide', (event: KeyboardEvent) => {
       if (event.key !== 'Enter' && event.key !== ' ') return;
@@ -282,52 +304,10 @@ export function asButton(
       const node = event.currentTarget as Element;
       const host = hostOf(node);
       pendingFocus = host ? { host, id: focusId } : null;
-      act();
+      act(event.altKey);
     });
   if (pressed !== undefined)
     el.attr('aria-pressed', pressed ? 'true' : 'false');
-}
-
-/** A muted line of text on a chip of the ground, readable over anything. */
-function drawChip(
-  parent: D3Sel,
-  cls: string,
-  palette: PaletteColors
-): { g: D3Sel; set: (text: string, x: number, y: number) => void } {
-  const g = parent
-    .append('g')
-    .attr('class', cls)
-    .attr('data-export-ignore', 'true')
-    .attr('pointer-events', 'none')
-    .style('display', 'none');
-  const rect = g
-    .append('rect')
-    .attr('height', CHIP_H)
-    .attr('rx', 3)
-    .attr('fill', palette.bg)
-    .attr('stroke', palette.border)
-    .attr('stroke-width', 0.5);
-  const text = g
-    .append('text')
-    .attr('font-size', HINT_FONT_SIZE)
-    .attr('font-family', FONT_FAMILY)
-    .attr('fill', palette.textMuted)
-    .attr('dominant-baseline', 'central');
-  return {
-    g,
-    set(content, x, y) {
-      const w = measureLegendText(content, HINT_FONT_SIZE) + CHIP_PAD_X * 2;
-      rect
-        .attr('x', x)
-        .attr('y', y - CHIP_H / 2)
-        .attr('width', w);
-      text
-        .attr('x', x + CHIP_PAD_X)
-        .attr('y', y)
-        .text(content);
-      g.style('display', null);
-    },
-  };
 }
 
 // ── The legend ───────────────────────────────────────────────
@@ -352,6 +332,8 @@ export interface LegendHideOptions {
    *  `Show all`, which may not fit beside it. */
   showAllRow: boolean;
   palette: PaletteColors;
+  /** The chart's word for what a value colours; default `message`. */
+  noun?: string;
   /** The caller acts on a click: draw and wire the controls. */
   onToggle?: (next: HiddenSet) => void;
 }
@@ -443,7 +425,7 @@ export function decorateLegendForHiding(opts: LegendHideOptions): void {
       const eyeCy =
         offset.y + Number(text?.getAttribute('y') ?? LEGEND_HEIGHT / 2);
       const count = opts.counts.get(value.toLowerCase()) ?? 0;
-      const hintText = hideHint(value, count, isHidden);
+      const hintText = hideHint(value, count, isHidden, opts.noun);
 
       const eye = overlay
         .append('g')
@@ -494,7 +476,17 @@ export function decorateLegendForHiding(opts: LegendHideOptions): void {
         eye,
         `${isHidden ? 'Show' : 'Hide'} ${value}`,
         `eye:${group.name.toLowerCase()}:${value.toLowerCase()}`,
-        () => onToggle(toggleHidden(hidden, group.name, value)),
+        (alt) =>
+          onToggle(
+            alt
+              ? soloHidden(
+                  hidden,
+                  group.name,
+                  value,
+                  entries.map((e) => e.value)
+                )
+              : toggleHidden(hidden, group.name, value)
+          ),
         isHidden
       );
       const eyeNode = eye.node() as SVGGElement;

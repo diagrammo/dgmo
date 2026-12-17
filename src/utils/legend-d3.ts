@@ -22,6 +22,7 @@ import { computeLegendLayout } from './legend-layout';
 import { valueRampStops } from '../palettes/color-utils';
 import { FONT_FAMILY } from '../fonts';
 import { FULL_TEXT_ATTR } from './full-text';
+import { CHIP_H, wireLegendPin } from './legend-pin';
 import type {
   LegendConfig,
   LegendState,
@@ -150,7 +151,17 @@ export function renderLegendD3(
         isDark,
         interactive,
         callbacks,
-        config.keyStyle
+        config.keyStyle,
+        config.pin
+          ? {
+              legendG,
+              hintX: currentLayout.activeCapsule.x,
+              hintY: currentLayout.height + CHIP_H / 2 + 4,
+              noun: config.hintNoun ?? 'item',
+              hint: config.hint !== false,
+              palette,
+            }
+          : undefined
       );
     }
 
@@ -306,7 +317,8 @@ function renderCapsule(
   isDark: boolean,
   interactive: boolean,
   callbacks?: LegendCallbacks,
-  keyStyle?: 'box' | 'pill'
+  keyStyle?: 'box' | 'pill',
+  pin?: EntryPin
 ): void {
   const g = parent
     .append('g')
@@ -368,7 +380,7 @@ function renderCapsule(
     .text(pill.displayName ?? capsule.groupName);
 
   renderGradientRamp(g, capsule, palette, isDark);
-  renderEntries(g, capsule, palette, true, callbacks);
+  renderEntries(g, capsule, palette, true, callbacks, pin);
 
   // Click handler on pill
   if (callbacks?.onGroupToggle) {
@@ -501,13 +513,20 @@ function renderGradientRamp(
   }
 }
 
+/** What a legend that pins its values needs besides the entry (#2963). */
+type EntryPin = Pick<
+  Parameters<typeof wireLegendPin>[1],
+  'legendG' | 'hintX' | 'hintY' | 'noun' | 'hint' | 'palette'
+>;
+
 /** Entry dots + labels. */
 function renderEntries(
   g: D3Sel,
   capsule: LegendCapsuleLayout,
   palette: LegendPalette,
   interactive: boolean,
-  callbacks?: LegendCallbacks
+  callbacks?: LegendCallbacks,
+  pin?: EntryPin
 ): void {
   for (const entry of capsule.entries) {
     const entryG = g
@@ -587,6 +606,15 @@ function renderEntries(
         .on('mouseenter', () => onHover(groupName, entryValue))
         .on('mouseleave', () => onHover(groupName, null));
     }
+    // One legend rule (#2963): a click pins the value, and the hint says so.
+    if (pin && interactive)
+      wireLegendPin(entryG, {
+        ...pin,
+        group: tagAttrKey(capsule.groupName),
+        groupName: capsule.groupName,
+        value: entry.value,
+        onHover: callbacks?.onEntryHover,
+      });
   }
 }
 

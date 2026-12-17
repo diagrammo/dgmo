@@ -18,6 +18,7 @@
 
 import * as d3Selection from 'd3-selection';
 import { resolveColor } from '../colors';
+import { LEGEND_PIN_EVENT, type LegendPinDetail } from '../utils/legend-pin';
 import { escapeHtml } from '../embed/escape';
 import { FONT_FAMILY } from '../fonts';
 import type { PaletteColors } from '../palettes';
@@ -637,6 +638,8 @@ export function renderCalendar(
         });
     };
     renderIntegratedLegend(legendG, {
+      pin: true,
+      hintNoun: 'day',
       frame: parsed.frame,
       groups: legendGroups,
       palette,
@@ -1161,7 +1164,8 @@ function attachKeyboard(
  * and outlines the month; a legend step or value dims days at other steps or
  * values; the summary's "busiest day" rings that day and shows its value.
  * Focus does what hover does. In `layout month` the event bars dim with
- * their days, and a click on a legend value pins it. Interactive renders
+ * their days, and a click on a legend value pins it in every layout (#2963).
+ * Interactive renders
  * only.
  */
 function attachSpanHovers(
@@ -1216,23 +1220,23 @@ function attachSpanHovers(
     o.hideTip();
     pinned?.();
   };
-  const bind = (el: Element, on: () => void, pin = false) => {
+  const bind = (el: Element, on: () => void) => {
     el.setAttribute('tabindex', '0');
     (el as SVGElement).style.cursor = 'pointer';
     el.addEventListener('mouseenter', on);
     el.addEventListener('focus', on);
     el.addEventListener('mouseleave', clear);
     el.addEventListener('blur', clear);
-    if (pin)
-      el.addEventListener('click', () => {
-        pinned = pinned === on ? null : on;
-        for (const p of svg.querySelectorAll('[data-calendar-pinned]'))
-          p.removeAttribute('data-calendar-pinned');
-        if (pinned) el.setAttribute('data-calendar-pinned', '');
-        clear();
-        on();
-      });
   };
+  // One legend rule (#2963): a click on a value pins it, in every layout. The
+  // legend owns the click and says which value is pinned; the pin is the
+  // focus the hover falls back to.
+  const legendOn = new Map<string, () => void>();
+  svg.addEventListener(LEGEND_PIN_EVENT, (e) => {
+    const { value } = (e as CustomEvent<LegendPinDetail>).detail;
+    pinned = value === null ? null : (legendOn.get(value) ?? null);
+    clear();
+  });
   for (const label of svg.querySelectorAll('.calendar-month')) {
     const month = label.getAttribute('data-month');
     if (month)
@@ -1257,22 +1261,20 @@ function attachSpanHovers(
     )) {
       const value = entry.getAttribute('data-series-name') ?? '';
       const blank = value === o.emptyLabel;
-      bind(
-        entry,
-        () =>
-          focus(
-            (d) =>
-              blank
-                ? !d.hasAttribute('data-tag')
-                : d.getAttribute('data-tag') === value,
-            false,
-            (e) =>
-              blank
-                ? !e.hasAttribute('data-tag')
-                : e.getAttribute('data-tag') === value
-          ),
-        o.month
-      );
+      const on = () =>
+        focus(
+          (d) =>
+            blank
+              ? !d.hasAttribute('data-tag')
+              : d.getAttribute('data-tag') === value,
+          false,
+          (e) =>
+            blank
+              ? !e.hasAttribute('data-tag')
+              : e.getAttribute('data-tag') === value
+        );
+      legendOn.set(value.toLowerCase(), on);
+      bind(entry, on);
     }
 
   if (!o.busiest) return;

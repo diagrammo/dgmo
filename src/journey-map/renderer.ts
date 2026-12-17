@@ -468,6 +468,8 @@ export function renderJourneyMap(
     };
 
     renderIntegratedLegend(legendG, {
+      pin: true,
+      hintNoun: 'step',
       frame: parsed.frame,
       groups: keepUsedTagValues(
         parsed.tagGroups,

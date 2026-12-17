@@ -153,7 +153,7 @@ describe('#2962 hover, click and undo', () => {
     expect(shown(eye(svg, 'pii'))).toBe(false);
     expect(shown(hint(svg))).toBe(true);
     expect(hint(svg).textContent).toBe(
-      'Internal · 2 messages. Click the eye to hide them.'
+      'Internal · 2 messages. Click to keep them lit, click the eye to put them away.'
     );
     // Moving onto the eye keeps it; leaving both takes it away.
     fire(entry(svg, 'internal'), 'mouseleave', {
@@ -191,6 +191,32 @@ describe('#2962 hover, click and undo', () => {
     );
     expect(calls).toHaveLength(1);
     expect(plain(calls[0]!)).toEqual({ concern: ['internal', 'pii'] });
+  });
+
+  it('Alt-click on an eye hides every other value, and again shows them (#2963)', () => {
+    const { svg, calls } = preview(CHECKOUT);
+    eye(svg, 'pii').dispatchEvent(
+      new win.MouseEvent('click', { bubbles: true, altKey: true })
+    );
+    expect(plain(calls[0]!)).toEqual({ concern: ['internal', 'public'] });
+    const again = preview(CHECKOUT, { hiddenTagValues: calls[0]! });
+    eye(again.svg, 'pii').dispatchEvent(
+      new win.MouseEvent('click', { bubbles: true, altKey: true })
+    );
+    expect(plain(again.calls[0]!)).toEqual({});
+  });
+
+  it('Alt+Enter on an eye hides every other value (#2963)', () => {
+    const { svg, calls } = preview(CHECKOUT);
+    eye(svg, 'internal').dispatchEvent(
+      new win.KeyboardEvent('keydown', {
+        key: 'Enter',
+        altKey: true,
+        bubbles: true,
+        cancelable: true,
+      })
+    );
+    expect(plain(calls[0]!)).toEqual({ concern: ['pii', 'public'] });
   });
 
   it('a hidden value keeps a closed eye, a hollow swatch and a muted label', () => {

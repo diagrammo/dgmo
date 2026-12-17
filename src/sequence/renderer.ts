@@ -7812,6 +7812,11 @@ export function renderSequenceDiagram(
     const legendHandle = renderIntegratedLegend(legendG, {
       frame: parsed.frame,
       ...legendConfig,
+      // One legend rule (#2963): a click pins the value; the eyes draw their
+      // own hint where the caller acts on them.
+      pin: true,
+      hint: onVisibilityToggle === undefined,
+      hintNoun: 'message',
       // Inline → left-origin so the wrapper's right-flush translate lands the
       // legend at the header's right edge; stacked → centered below the title
       // (identical to legendConfig.position, so the stacked path is unchanged).

@@ -375,6 +375,32 @@ from 2025-11-01 to 2026-12-31
     expect(outline(c).match(/M/g)).toHaveLength(4);
   });
 
+  it('a click on a legend value pins it in every layout, and again lets go (#2963)', () => {
+    const c = draw(`calendar
+year 2026
+tag Mood
+  Great green
+  Rough red
+
+01-01 Mood: Great
+01-02 Mood: Rough
+01-03 Mood: Rough
+`);
+    const entry = [
+      ...c.querySelectorAll('.calendar-legend [data-legend-entry]'),
+    ].find((e) => e.getAttribute('data-series-name') === 'Great')!;
+    hover(entry);
+    expect(lit(c)).toEqual(['2026-01-01']);
+    entry.dispatchEvent(new MouseEvent('click'));
+    expect(entry.getAttribute('data-legend-pinned')).toBe('true');
+    leave(entry);
+    expect(lit(c)).toEqual(['2026-01-01']);
+    entry.dispatchEvent(new MouseEvent('click'));
+    leave(entry);
+    expect(lit(c)).toHaveLength(365);
+    expect(c.querySelector('[data-legend-eye]')).toBeNull();
+  });
+
   it('export mode adds no hovers and no month keys', () => {
     const c = draw(YEAR, true);
     expect(c.querySelector('[data-month]')).toBeNull();

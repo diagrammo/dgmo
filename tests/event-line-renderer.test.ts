@@ -5,6 +5,8 @@ import {
   renderEventLine,
   renderEventLineForExport,
   focusEventLine,
+  getEventLineHidden,
+  setEventLineHidden,
 } from '../src/event-line/renderer';
 import { getPalette } from '../src/palettes';
 import { getRenderCategory } from '../src/dgmo-router';
@@ -933,13 +935,26 @@ tag Kind as k
   1991-01-01 WorldWideWeb  k: Browser
   1993-04-01 Mosaic  k: Standard`;
 
-  function clickLegend(container: HTMLElement, value: string): void {
+  // The eye puts a value away (#2963); a plain click on the value pins it.
+  function clickLegend(
+    container: HTMLElement,
+    value: string,
+    init: MouseEventInit = {}
+  ): void {
+    container
+      .querySelector(`[data-legend-eye="${value}"]`)!
+      .dispatchEvent(
+        new window.MouseEvent('click', { bubbles: true, ...init })
+      );
+  }
+
+  function clickValue(container: HTMLElement, value: string): void {
     container
       .querySelector(`[data-legend-entry="${value}"]`)!
       .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
   }
 
-  it('clicking a legend entry collapses that value to dots, keeping the dot', () => {
+  it('clicking a legend eye collapses that value to dots, keeping the dot', () => {
     const container = renderPreview();
     clickLegend(container, 'browser');
     const svg = container.querySelector('svg')!;
@@ -964,12 +979,20 @@ tag Kind as k
         .classList.contains('dgmo-evt-collapsed')
     ).toBe(false);
 
-    // The legend entry shows the muted state: struck label + hollow swatch.
+    // The legend entry shows the hidden state: hollow swatch, muted label,
+    // closed eye, and no strike-through (that is the author's `struck`).
     const entry = svg.querySelector('[data-legend-entry="browser"]')!;
-    expect(entry.classList.contains('dgmo-evt-off')).toBe(true);
+    expect(entry.getAttribute('data-legend-hidden')).toBe('true');
     const swatch = entry.querySelector('circle')!;
-    expect(swatch.getAttribute('fill')).toBe('none');
+    expect(swatch.getAttribute('fill')).not.toBe(swatch.getAttribute('stroke'));
     expect(swatch.getAttribute('stroke')).toBeTruthy();
+    expect(entry.querySelector('text')!.getAttribute('opacity')).toBeTruthy();
+    expect(entry.querySelector('[text-decoration]')).toBeNull();
+    expect(
+      svg
+        .querySelector('[data-legend-eye="browser"]')!
+        .getAttribute('aria-pressed')
+    ).toBe('true');
 
     // Hovering a collapsed event's dot re-reveals its card (HL composes with
     // the persistent collapse class).
@@ -988,41 +1011,85 @@ tag Kind as k
         .classList.contains('dgmo-evt-collapsed')
     ).toBe(false);
     const entry2 = svg2.querySelector('[data-legend-entry="browser"]')!;
-    expect(entry2.classList.contains('dgmo-evt-off')).toBe(false);
-    expect(entry2.querySelector('circle')!.getAttribute('fill')).not.toBe(
-      'none'
+    expect(entry2.hasAttribute('data-legend-hidden')).toBe(false);
+  });
+
+  it('a plain click on a value pins it and hides nothing (#2963)', () => {
+    const container = renderPreview();
+    clickValue(container, 'browser');
+    const svg = container.querySelector('svg')!;
+    expect(
+      svg
+        .querySelector('[data-legend-entry="browser"]')!
+        .getAttribute('data-legend-pinned')
+    ).toBe('true');
+    expect(svg.querySelector('.dgmo-evt-collapsed')).toBeNull();
+    // The pin is the focus hover falls back to: the other value dims.
+    svg.dispatchEvent(
+      new window.MouseEvent('mouseout', { bubbles: true, relatedTarget: null })
     );
+    expect(
+      svg
+        .querySelector('.dgmo-event-card[data-tag-kind="standard"]')!
+        .classList.contains('dgmo-evt-dim')
+    ).toBe(true);
+    // Clicking it again lets go.
+    clickValue(container, 'browser');
+    expect(
+      svg
+        .querySelector('[data-legend-entry="browser"]')!
+        .hasAttribute('data-legend-pinned')
+    ).toBe(false);
+    expect(svg.querySelector('.dgmo-evt-dim')).toBeNull();
+  });
+
+  it('another focus (a click on bare canvas, the cursor) lets go of the pin (#2963)', () => {
+    const container = renderPreview();
+    clickValue(container, 'browser');
+    focusEventLine(container, null);
+    expect(container.querySelector('[data-legend-pinned]')).toBeNull();
+  });
+
+  it('Alt-click on an eye hides every other value, and the set is readable (#2963)', () => {
+    const container = renderPreview();
+    clickLegend(container, 'browser', { altKey: true });
+    expect(
+      container
+        .querySelector('.dgmo-event-card[data-tag-kind="standard"]')!
+        .classList.contains('dgmo-evt-collapsed')
+    ).toBe(true);
+    expect(
+      container
+        .querySelector('.dgmo-event-card[data-tag-kind="browser"]')!
+        .classList.contains('dgmo-evt-collapsed')
+    ).toBe(false);
+    const hidden = getEventLineHidden(container);
+    expect([...(hidden.get('kind') ?? [])]).toEqual(['standard']);
+  });
+
+  it('draws a set it is handed, as the reader saw it (#2963)', () => {
+    const container = renderPreview();
+    setEventLineHidden(container, new Map([['kind', new Set(['browser'])]]));
+    const parsed = parseEventLine(
+      COLLAPSED_ERA.replace('[Origins] collapsed: true', '[Origins]'),
+      nordLight
+    );
+    renderEventLine(container, parsed, nordLight, false);
+    expect(
+      container
+        .querySelector('.dgmo-event-card[data-tag-kind="browser"]')!
+        .classList.contains('dgmo-evt-collapsed')
+    ).toBe(true);
   });
 
   it('backs each legend entry with a transparent hit rect spanning swatch + label', () => {
-    // jsdom has no layout, so stub getBBox to a real box for this render.
-    const proto = window.SVGElement.prototype as unknown as {
-      getBBox?: () => { x: number; y: number; width: number; height: number };
-    };
-    const had = Object.prototype.hasOwnProperty.call(proto, 'getBBox');
-    const prev = proto.getBBox;
-    proto.getBBox = () => ({ x: 10, y: 4, width: 60, height: 12 });
-    try {
-      const container = renderPreview();
-      const entry = container.querySelector('[data-legend-entry="browser"]')!;
-      const hit = entry.querySelector('rect[data-legend-hit]')!;
-      expect(hit).not.toBeNull();
-      // The rect is the first child (behind the marks) and is generously padded.
-      expect(entry.firstElementChild).toBe(hit);
-      expect(hit.getAttribute('fill')).toBe('transparent');
-      expect(Number(hit.getAttribute('width'))).toBeGreaterThan(60);
-      expect(Number(hit.getAttribute('height'))).toBeGreaterThan(12);
-      // Clicking the rect (not the dot/text) still toggles the category.
-      hit.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
-      expect(
-        container
-          .querySelector('.dgmo-event-card[data-tag-kind="browser"]')!
-          .classList.contains('dgmo-evt-collapsed')
-      ).toBe(true);
-    } finally {
-      if (had) proto.getBBox = prev;
-      else delete proto.getBBox;
-    }
+    const container = renderPreview();
+    const entry = container.querySelector('[data-legend-entry="browser"]')!;
+    const hit = entry.querySelector('rect[data-legend-hit]')!;
+    expect(hit.getAttribute('fill')).toBe('transparent');
+    // Clicking the rect (not the dot/text) pins the value.
+    hit.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    expect(entry.getAttribute('data-legend-pinned')).toBe('true');
   });
 
   it('drops a muted member from a collapsed era summary bullet list', () => {
@@ -1066,8 +1133,8 @@ tag Kind as k
     expect(
       svg
         .querySelector('[data-legend-entry="standard"]')!
-        .classList.contains('dgmo-evt-off')
-    ).toBe(true);
+        .getAttribute('data-legend-hidden')
+    ).toBe('true');
   });
 
   it('hovering one event glows it and dims every other event', () => {

@@ -1386,6 +1386,8 @@ function renderLegend(
   const groups = c4LegendGroups(layout);
   const containerWidth = fixedWidth ?? layout.width;
   renderIntegratedLegend(parent, {
+    pin: true,
+    hintNoun: 'element',
     frame,
     groups,
     activeGroup: activeTagGroup ?? null,

@@ -19,6 +19,25 @@ export async function exportEventLine(ctx: ExportContext): Promise<string> {
   const parsed = parseEventLine(content, effectivePalette);
   if (parsed.error || parsed.events.length === 0) return '';
 
+  // An export draws what the reader sees (#2963): `htv`, as sequence reads it.
+  // A hand-edited link can carry anything: only lists of strings count.
+  const htv = ctx.viewState?.htv;
+  const hidden = htv
+    ? new Map(
+        Object.entries(htv).map(
+          ([k, v]) =>
+            [
+              k,
+              new Set(
+                Array.isArray(v)
+                  ? v.filter((x): x is string => typeof x === 'string')
+                  : []
+              ),
+            ] as const
+        )
+      )
+    : undefined;
+
   const container = createExportContainer(ctx.width, ctx.height);
   renderEventLineForExport(
     container,
@@ -27,7 +46,8 @@ export async function exportEventLine(ctx: ExportContext): Promise<string> {
     ctx.isDark,
     { width: ctx.width, height: ctx.height },
     ctxTagOverride(ctx),
-    new Date()
+    new Date(),
+    hidden
   );
   return finalizeSvgExport(container, theme, effectivePalette);
 }

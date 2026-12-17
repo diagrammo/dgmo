@@ -40,6 +40,18 @@ import {
 import { renderInlineText } from '../utils/inline-markdown';
 import type { WrappedDescLine } from '../utils/wrapped-desc';
 import { renderIntegratedLegend } from '../utils/legend-integration';
+import {
+  LEGEND_PIN_EVENT,
+  releaseLegendPin,
+  type LegendPinDetail,
+} from '../utils/legend-pin';
+import {
+  canonicalHidden,
+  decorateLegendForHiding,
+  pillHiddenAddons,
+  withEyeRoom,
+  type HiddenSet,
+} from '../sequence/legend-hide';
 import { formatDateLabel } from '../timeline/renderer';
 import type { LegendGroupData } from '../utils/legend-types';
 import {
@@ -108,19 +120,18 @@ const ERA_LABEL_FONT = 11.5;
 const HL = 'dgmo-evt-hl';
 const DIM = 'dgmo-evt-dim';
 const ERA_HL = 'dgmo-evt-era-hl';
-// Clicking a legend entry collapses that tag value's cards (and their leaders)
-// to bare dots — the dot stays on the spine in its tag color and still reveals
-// its card on hover; the legend entry dims with a hollow swatch so the muted
-// state is self-documenting and reversible. Preview-only
-// (never in `exportMode`), so static SVG/PNG always carries the full set.
+// The eye on a legend value (#2963) puts that tag value away: its cards (and
+// their leaders) collapse to bare dots, which stay on the spine in their tag
+// color and still reveal their card on hover. A plain click on a value pins it
+// lit instead (utils/legend-pin.ts). Preview-only: the hidden set is held on
+// the container and read back by `getEventLineHidden`; an export draws the set
+// its caller passes, `htv`-shaped, as sequence does.
 const COLLAPSED = 'dgmo-evt-collapsed';
-const OFF = 'dgmo-evt-off';
 const HIDDEN_ATTR = 'data-evt-hidden';
 const HOVER_CSS =
   `.dgmo-event-dot{transition:transform .12s ease;transform-box:fill-box;transform-origin:center}` +
   `.dgmo-event-leader,.dgmo-event-card,.dgmo-event-era{transition:opacity .12s ease,filter .12s ease}` +
   `.dgmo-event-dot,.dgmo-event-card,.dgmo-event-era{cursor:default}` +
-  `[data-legend-entry]{cursor:pointer}` +
   `.${DIM}{opacity:.2}` +
   `.dgmo-event-dot.${HL}{transform:scale(1.55)}` +
   `.dgmo-event-leader.${HL}{stroke-opacity:1;stroke-width:2.5}` +
@@ -130,8 +141,7 @@ const HOVER_CSS =
   // glows the event (HL on all its pieces) transiently re-reveals the card —
   // the extra class out-specifies both the collapse rule and DIM.
   `.dgmo-event-card.${COLLAPSED},.dgmo-event-leader.${COLLAPSED}{opacity:0;pointer-events:none}` +
-  `.dgmo-event-card.${COLLAPSED}.${HL},.dgmo-event-leader.${COLLAPSED}.${HL}{opacity:1;pointer-events:auto}` +
-  `[data-legend-entry].${OFF} text{opacity:.5}`;
+  `.dgmo-event-card.${COLLAPSED}.${HL},.dgmo-event-leader.${COLLAPSED}.${HL}{opacity:1;pointer-events:auto}`;
 
 export function renderEventLine(
   container: HTMLDivElement,
@@ -143,7 +153,10 @@ export function renderEventLine(
   tagOverride?: string,
   /** Injectable clock for the computed `now` marker (§28.6b). Defaults to the
    *  live wall-clock; tests/snapshots pass a fixed date for determinism. */
-  nowDate?: Date
+  nowDate?: Date,
+  /** What an export draws as hidden (a share link's `htv`); a preview reads
+   *  the container's set instead. */
+  hiddenOverride?: EventLineHidden
 ): void {
   if (parsed.events.length === 0) return;
 
@@ -153,10 +166,30 @@ export function renderEventLine(
   if (width <= 0 || heightHint <= 0) return;
 
   const exportMode = !!exportDims;
-  // Preview-only legend-muted tag values (persisted on the container so they
-  // survive every re-render — era collapse/expand, resize, palette change). The
-  // export path always builds the full set; muting is interactive chrome only.
-  const hiddenSet = exportMode ? new Set<string>() : readHidden(container);
+  const rerender = (): void =>
+    renderEventLine(
+      container,
+      parsed,
+      palette,
+      isDark,
+      onClickItem,
+      exportDims,
+      tagOverride,
+      nowDate,
+      hiddenOverride
+    );
+  // Hidden tag values (§28.5). A preview keeps them on the container, so they
+  // survive every re-render (era collapse/expand, resize, palette change); an
+  // export draws only what its caller names, as the reader saw it.
+  const hidden = canonicalHidden(
+    parsed.tagGroups,
+    hiddenOverride ?? (exportMode ? undefined : readStored(container))
+  );
+  // The legend's controls are drawn only where a click can act on them.
+  const eyes: HiddenSet = exportMode ? new Map<string, Set<string>>() : hidden;
+  const hiddenSet = new Set<string>(
+    [...hidden].flatMap(([g, vs]) => [...vs].map((v) => `${g}:${v}`))
+  );
   const activeGroup = resolveActiveTagGroup(
     parsed.tagGroups,
     undefined,
@@ -183,6 +216,7 @@ export function renderEventLine(
     heightHint,
     exportMode,
     hiddenSet,
+    eyes,
     activeGroup,
     nowDate,
   });
@@ -266,14 +300,22 @@ export function renderEventLine(
       parsed.tagGroups,
       parsed.events.map((ev) => ev.metadata)
     );
-    renderIntegratedLegend(legendG, {
+    const legendHandle = renderIntegratedLegend(legendG, {
       frame: parsed.frame,
-      groups,
+      groups: withEyeRoom(groups, eyes),
       palette,
       isDark,
       width: contentW,
       mode: exportMode ? 'export' : 'preview',
       activeGroup,
+      // One legend rule (#2963): a click pins, the eye puts away; the eyes
+      // draw their own hint.
+      pin: true,
+      hint: false,
+      hintNoun: 'event',
+      ...(Object.keys(pillHiddenAddons(eyes)).length > 0 && {
+        pillAddonWidths: pillHiddenAddons(eyes),
+      }),
       // Inline → left-origin so the wrapper's right-flush translate lands the
       // legend at the header's right edge; stacked → centered below the title
       // (== DEFAULT_POSITION, so the stacked output is byte-identical).
@@ -282,12 +324,49 @@ export function renderEventLine(
         titleRelation: header.inline ? 'inline-with-title' : 'below-title',
       },
     });
-    // Mute-toggling a category (§28.5) means clicking its legend entry, but the
-    // painted swatch + label are a tiny target. Back each entry with a
-    // transparent hit rect spanning its whole bounding box (+ padding) so the
-    // entire swatch-and-label region is clickable. Preview only — exports carry
-    // no interaction, so their snapshots are untouched.
-    if (!exportMode) addLegendEntryHitAreas(legendG);
+    // Hidden values: a hollow swatch and a muted label in every render; the
+    // eyes, hint and `Show all` where a click can act (#2963).
+    const counts = new Map<string, number>();
+    const groupKey = (activeGroup ?? '').toLowerCase();
+    for (const ev of parsed.events) {
+      const v = ev.metadata[groupKey];
+      if (v)
+        counts.set(v.toLowerCase(), (counts.get(v.toLowerCase()) ?? 0) + 1);
+    }
+    decorateLegendForHiding({
+      svg,
+      legendG,
+      layout: legendHandle.getLayout(),
+      groups: parsed.tagGroups,
+      activeGroup,
+      hidden,
+      counts,
+      hiddenMessages: parsed.events.filter((ev) =>
+        [...hidden].some(([g, vs]) =>
+          vs.has((ev.metadata[g] ?? '').toLowerCase())
+        )
+      ).length,
+      width: contentW,
+      showAllRow: eyes.size > 0,
+      palette,
+      noun: 'event',
+      ...(!exportMode && {
+        onToggle: (next: HiddenSet) => {
+          setEventLineHidden(container, next);
+          const root = svg.node();
+          const pin = root ? readPin(root) : null;
+          rerender();
+          if (pin) focusEventLine(container, pin);
+          container.dispatchEvent(
+            new CustomEvent(EVENT_LINE_HIDDEN_EVENT, { detail: next })
+          );
+          // The rebuild replaced the SVG, so any post-render normalization the
+          // host applied to the previous root (e.g. fit-to-canvas sizing) is
+          // gone. Hosts that render the intrinsic size verbatim can ignore it.
+          container.dispatchEvent(new CustomEvent('dgmo-event-line-rerender'));
+        },
+      }),
+    });
   }
 
   // ── Spine ──
@@ -942,22 +1021,20 @@ export function renderEventLine(
     const root = svg.node();
     wireEventLineHover(root);
     if (root) {
-      wireLegendToggle(container, root, () =>
-        renderEventLine(
-          container,
-          parsed,
-          palette,
-          isDark,
-          onClickItem,
-          exportDims,
-          tagOverride,
-          nowDate
-        )
-      );
-      // Re-apply the persisted muted state to the freshly built SVG (live event
-      // cards collapse-to-dot + legend entries struck/hollow). Era bullets are
-      // already excluded at build time above.
-      applyEvtHidden(container, root);
+      // A value pinned from the legend is the focus the hover reverts to.
+      root.addEventListener(LEGEND_PIN_EVENT, (e) => {
+        const d = (e as CustomEvent<LegendPinDetail>).detail;
+        if (d.value === null) root.removeAttribute(PIN_ATTR);
+        else
+          root.setAttribute(
+            PIN_ATTR,
+            JSON.stringify({ kind: 'tag', group: d.group, value: d.value })
+          );
+        applyEvtFocus(root, readPin(root));
+      });
+      // Re-apply the persisted hidden state to the freshly built SVG (live event
+      // cards collapse-to-dot). Era bullets are already excluded at build time.
+      applyEvtHidden(container, root, hidden);
     }
   }
 
@@ -1102,150 +1179,82 @@ export function focusEventLine(
 ): void {
   const root = container.querySelector('svg');
   if (!root) return;
+  // Another focus (the editor's cursor, a click on bare canvas) replaces a
+  // value pinned from the legend.
+  if (spec?.kind !== 'tag') releaseLegendPin(container);
   if (spec) root.setAttribute(PIN_ATTR, JSON.stringify(spec));
   else root.removeAttribute(PIN_ATTR);
   applyEvtFocus(root, spec);
 }
 
-// ── Legend-toggled card hiding (preview only) ───────────────
-// A muted category is recorded on the CONTAINER (not the throwaway SVG) as a
-// `"group:value"` list, so it survives every re-render — era collapse/expand,
-// resize, palette change. The hidden set is independent of focus state
-// (HL/DIM): collapse and focus compose because they live in different classes.
-function readHidden(el: Element): Set<string> {
+// ── Hidden tag values (preview only) ────────────────────────
+// The reader's hidden set is recorded on the CONTAINER (not the throwaway SVG)
+// as `{ "<group>": ["<value>", …] }`, the share link's `htv` shape (#2962,
+// #2963), so it survives every re-render and the host can carry it into a
+// link. The hidden set is independent of focus state (HL/DIM): collapse and
+// focus compose because they live in different classes.
+
+/** Tag group name → hidden values, both lower-case, as `htv` carries them. */
+export type EventLineHidden = ReadonlyMap<string, ReadonlySet<string>>;
+
+/** Fired on the container, with the new set as `detail`, after the reader
+ *  hides or shows a value from the legend. */
+export const EVENT_LINE_HIDDEN_EVENT = 'dgmo-event-line-hidden';
+
+function readStored(el: Element): Map<string, Set<string>> {
+  const out = new Map<string, Set<string>>();
   const raw = el.getAttribute(HIDDEN_ATTR);
-  if (!raw) return new Set();
+  if (!raw) return out;
   try {
-    return new Set(JSON.parse(raw) as string[]);
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== 'object' || parsed === null) return out;
+    for (const [g, vs] of Object.entries(parsed)) {
+      if (!Array.isArray(vs)) continue;
+      const values = vs.filter((v): v is string => typeof v === 'string');
+      if (values.length > 0) out.set(g, new Set(values));
+    }
   } catch {
-    return new Set();
+    // A hand-edited attribute hides nothing.
   }
+  return out;
 }
 
-// Prepend a transparent hit rect to each legend entry so the full swatch+label
-// region toggles its category, not just the tiny dot/glyphs. Sized from the
-// entry's own bbox (+ padding) and inserted first so it sits behind the visible
-// marks; a delegated click on it still resolves to the entry via `closest()`.
-function addLegendEntryHitAreas(
-  legendG: d3Selection.Selection<SVGGElement, unknown, null, undefined>
+/** The set a preview container holds (empty when nothing is hidden). */
+export function getEventLineHidden(container: Element): EventLineHidden {
+  return readStored(container);
+}
+
+/** Sets what a preview container hides, for the next render: a link's `htv`
+ *  arriving, or a reader's click. Pass an empty map to show everything. */
+export function setEventLineHidden(
+  container: Element,
+  hidden: EventLineHidden
 ): void {
-  const PAD_X = 6;
-  const PAD_Y = 7;
-  legendG
-    .selectAll<SVGGElement, unknown>('[data-legend-entry]')
-    .each(function () {
-      let bb: { x: number; y: number; width: number; height: number };
-      try {
-        bb = this.getBBox();
-      } catch {
-        return; // no layout (e.g. jsdom) — the entry itself stays clickable
-      }
-      if (!bb.width || !bb.height) return;
-      d3Selection
-        .select(this)
-        .insert('rect', ':first-child')
-        .attr('x', bb.x - PAD_X)
-        .attr('y', bb.y - PAD_Y)
-        .attr('width', bb.width + PAD_X * 2)
-        .attr('height', bb.height + PAD_Y * 2)
-        .attr('fill', 'transparent')
-        .attr('data-legend-hit', '');
-    });
+  const obj: Record<string, string[]> = {};
+  for (const [g, vs] of hidden) if (vs.size > 0) obj[g] = [...vs];
+  if (Object.keys(obj).length === 0) container.removeAttribute(HIDDEN_ATTR);
+  else container.setAttribute(HIDDEN_ATTR, JSON.stringify(obj));
 }
 
-// Reconcile the rendered SVG to the container's hidden set: collapse matching
-// cards/leaders (never the dot) and mark the matching legend entries muted
-// (struck label + hollow swatch). The collapsed-era BULLETS are handled at build
-// time (excluded from the summary card); this covers the live event cards and
-// the legend chrome. Idempotent — safe to call on every render.
-function applyEvtHidden(container: Element, root: Element): void {
-  const hidden = readHidden(container);
+// Reconcile the rendered SVG to the hidden set: collapse matching
+// cards/leaders (never the dot). The legend's hollow swatches are drawn by
+// `decorateLegendForHiding`; the collapsed-era BULLETS are excluded at build
+// time. Idempotent — safe to call on every render.
+function applyEvtHidden(
+  _container: Element,
+  root: Element,
+  hidden: HiddenSet
+): void {
   const isHidden = (el: Element): boolean => {
-    for (const key of hidden) {
-      const sep = key.indexOf(':');
-      if (sep < 0) continue;
-      const group = key.slice(0, sep);
-      const value = key.slice(sep + 1);
-      if (el.getAttribute(`data-tag-${tagAttrKey(group)}`) === value)
-        return true;
+    for (const [group, values] of hidden) {
+      const v = el.getAttribute(`data-tag-${tagAttrKey(group)}`);
+      if (v !== null && values.has(v.toLowerCase())) return true;
     }
     return false;
   };
   root
     .querySelectorAll('.dgmo-event-card,.dgmo-event-leader')
     .forEach((el) => el.classList.toggle(COLLAPSED, isHidden(el)));
-  root.querySelectorAll('[data-legend-entry]').forEach((entry) => {
-    const group = entry
-      .closest('[data-legend-group]')
-      ?.getAttribute('data-legend-group');
-    const value = entry.getAttribute('data-legend-entry');
-    setLegendEntryOff(entry, !!group && hidden.has(`${group}:${value}`));
-  });
-}
-
-// Hollow the legend swatch (fill → none, stroke = its own color) for the muted
-// state, restoring the stashed fill when un-muted.
-function setLegendEntryOff(entry: Element, off: boolean): void {
-  entry.classList.toggle(OFF, off);
-  const c = entry.querySelector('circle');
-  if (!c) return;
-  if (off) {
-    if (!c.hasAttribute('data-fill0'))
-      c.setAttribute('data-fill0', c.getAttribute('fill') ?? '');
-    c.setAttribute('fill', 'none');
-    // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- a circle with no fill stores an empty data-fill0, which must still fall back to currentColor
-    c.setAttribute('stroke', c.getAttribute('data-fill0') || 'currentColor');
-    c.setAttribute('stroke-width', '1.5');
-  } else {
-    const fill0 = c.getAttribute('data-fill0');
-    if (fill0 !== null) c.setAttribute('fill', fill0);
-    c.removeAttribute('stroke');
-    c.removeAttribute('stroke-width');
-  }
-}
-
-function toggleHidden(container: Element, group: string, value: string): void {
-  const hidden = readHidden(container);
-  const key = `${group}:${value}`;
-  if (hidden.has(key)) hidden.delete(key);
-  else hidden.add(key);
-  container.setAttribute(HIDDEN_ATTR, JSON.stringify([...hidden]));
-}
-
-// A click on a legend entry mutes/un-mutes that tag value, then re-renders so
-// both effects flow from one build: live event cards collapse-to-dot AND any
-// member folded inside a collapsed era drops out of its summary bullets. The
-// hidden set lives on the container, so the rebuild (and any later era toggle /
-// resize) reads it back and stays in sync. Renderer-owned, so it behaves the
-// same in the app, web editor, and Obsidian.
-function wireLegendToggle(
-  container: HTMLElement,
-  root: SVGSVGElement,
-  rerender: () => void
-): void {
-  root.addEventListener('click', (e) => {
-    const t = e.target as Element | null;
-    if (!t || typeof t.closest !== 'function') return;
-    const entry = t.closest('[data-legend-entry]');
-    if (!entry) return;
-    const value = entry.getAttribute('data-legend-entry');
-    const group = entry
-      .closest('[data-legend-group]')
-      ?.getAttribute('data-legend-group');
-    if (!group || !value) return;
-    toggleHidden(container, group, value);
-    // Preserve the editor-cursor focus pin across the rebuild — the host
-    // re-applies it only on its own renders, not on this renderer-owned one.
-    const pin = readPin(root);
-    rerender();
-    if (pin) focusEventLine(container, pin);
-    // This rebuild replaced the SVG, so any post-render normalization the host
-    // applied to the previous root (e.g. fit-to-canvas sizing) is gone. Signal
-    // the host to re-apply it. Hosts that render the renderer's intrinsic size
-    // verbatim can ignore the event.
-    if (typeof CustomEvent !== 'undefined')
-      container.dispatchEvent(new CustomEvent('dgmo-event-line-rerender'));
-  });
 }
 
 // One delegated handler: hover focuses transiently; on mouseout (or over bare
@@ -1307,7 +1316,8 @@ export function renderEventLineForExport(
   isDark: boolean,
   exportDims?: D3ExportDimensions,
   tagOverride?: string,
-  nowDate?: Date
+  nowDate?: Date,
+  hiddenOverride?: EventLineHidden
 ): void {
   renderEventLine(
     container,
@@ -1317,7 +1327,8 @@ export function renderEventLineForExport(
     undefined,
     exportDims,
     tagOverride,
-    nowDate
+    nowDate,
+    hiddenOverride
   );
 }
 

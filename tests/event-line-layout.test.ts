@@ -28,6 +28,7 @@ function layout(
     heightHint,
     exportMode: true,
     hiddenSet: new Set(),
+    eyes: new Map(),
     activeGroup,
     nowDate,
   });

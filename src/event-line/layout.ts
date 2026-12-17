@@ -36,6 +36,12 @@ import { CHAR_WIDTH_RATIO, wrapTextToWidth } from '../utils/text-measure';
 import { LEGEND_HEIGHT, LEGEND_INK_BOTTOM } from '../utils/legend-constants';
 import { integratedLegendHeight } from '../utils/legend-integration';
 import {
+  pillHiddenAddons,
+  SHOW_ALL_ROW_H,
+  withEyeRoom,
+  type HiddenSet,
+} from '../sequence/legend-hide';
+import {
   LEGEND_BODY_GAP,
   TITLE_FONT_SIZE,
   TITLE_Y,
@@ -160,6 +166,8 @@ export interface EventLineLayoutOptions {
   exportMode: boolean;
   /** Legend-muted `group:value` keys; their members drop out of era cards. */
   hiddenSet: ReadonlySet<string>;
+  /** What the legend draws eyes for (#2963): leaves room for them. */
+  eyes: HiddenSet;
   activeGroup: string | null;
   /** Clock for a computed `now` marker (§28.6b); defaults to the wall clock. */
   nowDate?: Date | undefined;
@@ -260,9 +268,16 @@ export function layoutEventLine(
   isDark: boolean,
   opts: EventLineLayoutOptions
 ): EventLineLayout {
-  const { width, heightHint, exportMode, hiddenSet, activeGroup, nowDate } =
-    opts;
-  const header = layoutHeader(parsed, activeGroup, width, exportMode);
+  const {
+    width,
+    heightHint,
+    exportMode,
+    hiddenSet,
+    eyes,
+    activeGroup,
+    nowDate,
+  } = opts;
+  const header = layoutHeader(parsed, activeGroup, width, exportMode, eyes);
   const { topUsed } = header;
   const seriesColors = getSeriesColors(palette);
   const accent = seriesColors[0]!;
@@ -824,7 +839,8 @@ function layoutHeader(
   parsed: ParsedEventLine,
   activeGroup: string | null,
   width: number,
-  exportMode: boolean
+  exportMode: boolean,
+  eyes: HiddenSet
 ): HeaderBand {
   const showTitle = !!parsed.title && !parsed.options.noTitle;
   const hasLegend =
@@ -838,17 +854,23 @@ function layoutHeader(
     ? LEGEND_BAND +
       integratedLegendHeight({
         frame: parsed.frame,
-        groups: keepUsedTagValues(
-          parsed.tagGroups,
-          parsed.tagGroups,
-          parsed.events.map((ev) => ev.metadata)
+        groups: withEyeRoom(
+          keepUsedTagValues(
+            parsed.tagGroups,
+            parsed.tagGroups,
+            parsed.events.map((ev) => ev.metadata)
+          ),
+          eyes
         ),
         mode: exportMode ? 'export' : 'preview',
         activeGroup,
         width,
+        ...(eyes.size > 0 && { pillAddonWidths: pillHiddenAddons(eyes) }),
       }) -
       LEGEND_HEIGHT
     : 0;
+  // `Show all` takes a row under the legend while anything is hidden (#2963).
+  const showAllH = hasLegend && eyes.size > 0 ? SHOW_ALL_ROW_H : 0;
   const inlineRequested = parsed.options.legendInline === true;
   const legendExtent =
     inlineRequested && hasLegend
@@ -878,7 +900,7 @@ function layoutHeader(
     titleFontSize: TITLE_FONT_SIZE,
   });
   // Inline → one band (title only); stacked → title + legend band.
-  const topUsed = placement.inline ? titleH : titleH + legendH;
+  const topUsed = (placement.inline ? titleH : titleH + legendH) + showAllH;
   return { showTitle, hasLegend, titleH, topUsed, placement };
 }
 
