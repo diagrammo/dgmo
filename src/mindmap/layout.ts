@@ -75,7 +75,9 @@ export function foldFanHeight(children: number): number {
 /**
  * Bare leaves bow outward on a shallow arc (#2646): the leaf furthest from
  * its parent's centre line draws in toward the parent by this share of the
- * gap, the middle ones not at all, quadratically between.
+ * gap, the middle ones not at all, quadratically between. A leaf with a
+ * labelled branch further out on its side stays in the column: drawn in, its
+ * line would end short of the branch's and cross it (diagrammo/diagrammo#3090).
  */
 const LEAF_ARC_PULL = 0.3;
 export const MARGIN = 40;
@@ -814,16 +816,22 @@ function layoutSideS(
   // The furthest a child's centre sits from the parent's centre line, for
   // the leaves' arc (#2646).
   const reach = groupHeight / 2;
+  // The run of bare leaves at each end of the group: only these are drawn in.
+  const isBare = (c: MindmapNode): boolean => sc.bareLeaves.has(c.id);
+  const branchAt = children.flatMap((c, i) => (isBare(c) ? [] : [i]));
+  const firstBranch = branchAt[0] ?? children.length;
+  const lastBranch = branchAt.at(-1) ?? -1;
 
-  for (const child of children) {
+  for (const [i, child] of children.entries()) {
     const w = nodeWidthS(child, hideDescriptions, sc);
     const h = nodeHeightS(child, hideDescriptions, sc);
     const subtreeH = computeSubtreeHeightS(child, depth, hideDescriptions, sc);
 
     const nodeY = currentY + subtreeH / 2 - h / 2;
     const off = (nodeY + h / 2 - parentCenterY) / (reach || 1);
+    const outermost = off < 0 ? i < firstBranch : i > lastBranch;
     const pull =
-      depth >= 2 && sc.bareLeaves.has(child.id)
+      depth >= 2 && isBare(child) && outermost
         ? sc.hGap * LEAF_ARC_PULL * off * off
         : 0;
     const nodeX = direction === 'right' ? startX - pull : startX - w + pull;
@@ -1007,7 +1015,9 @@ function finalizeS(
   }
 
   // One horizontal S-curve per child (#2100): out of the parent's facing
-  // edge, into the child's. Siblings stack in one column, so no two cross.
+  // edge, into the child's. Siblings stack in one column, except that
+  // `layoutSideS` draws in the bare leaves with no branch further out, so no
+  // two cross (diagrammo/diagrammo#3090).
   for (const c of positioned) {
     if (!c.node.parentId) continue;
     const parent = nodeMap.get(c.node.parentId);
