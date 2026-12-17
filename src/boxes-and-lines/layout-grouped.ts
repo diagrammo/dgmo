@@ -563,11 +563,12 @@ export function groupedTierCandidates(
   // The fewest-crossings ordering closest to source order always survives, so
   // the search can pick it on a tie (#1887). Added beside the top K, never in
   // place of one, so no candidate the search could pick before is lost.
+  type Found = (typeof found)[number];
   const minCross = found[0]?.cross;
   const closest = found
     .filter((f) => f.cross === minCross)
     .reduce<
-      (typeof found)[number] | undefined
+      Found | undefined
     >((m, f) => (m === undefined || f.inv < m.inv ? f : m), undefined);
   if (closest && !keep.includes(closest)) keep.push(closest);
   if (keep.length === 0) return [];
