@@ -83,6 +83,8 @@ import {
   pillHiddenAddons,
   restoreHideFocus,
   wireHiddenStrips,
+  withEyeRoom,
+  type HiddenSet,
 } from './legend-hide';
 import { decorateFit } from './fit-chip';
 import type { ResolvedTagMap } from './tag-resolution';
@@ -3672,16 +3674,16 @@ function layoutSequencePass(
     usedTagRecords
   );
   // A collapsed pill whose group has hidden values grows to carry a closed eye
-  // and the count, and stays in view beside the active group (#3045) — only
-  // where the legend's controls are drawn (`decorateLegendForHiding`).
-  const pillAddons =
+  // and the count, and stays in view beside the active group (#3045); in the
+  // active group each hidden value gets room for its own closed eye (#2962).
+  // Only where the legend's controls are drawn (`decorateLegendForHiding`).
+  const eyesFor: HiddenSet =
     options?.exportWidth || !options?.onVisibilityToggle
-      ? {}
-      : pillHiddenAddons(
-          canonicalHidden(parsed.tagGroups, options.hiddenTagValues)
-        );
+      ? new Map()
+      : canonicalHidden(parsed.tagGroups, options.hiddenTagValues);
+  const pillAddons = pillHiddenAddons(eyesFor);
   const legendConfig: LegendConfig = {
-    groups: resolvedGroups,
+    groups: withEyeRoom(resolvedGroups, eyesFor),
     position: { placement: 'top-center', titleRelation: 'below-title' },
     // `exportWidth` is set by the export handler alone (the CLI, embeds, the
     // app's export); a static render draws the plain key, never the app's

@@ -215,6 +215,77 @@ describe('#2962 hover, click and undo', () => {
     expect(plain(calls[0]!)).toEqual({});
   });
 
+  it('a closed eye has its own room, clear of the next value and the capsule end', () => {
+    const translateX = (el: Element): number =>
+      Number(/translate\(([-\d.]+)/.exec(el.getAttribute('transform')!)![1]);
+    const { svg } = preview(CHECKOUT, {
+      hiddenTagValues: hide({ concern: ['internal', 'pii'] }),
+    });
+    const capsule = entry(svg, 'internal').closest('[data-legend-group]')!;
+    const eyeEnd = (value: string): number =>
+      translateX(eye(svg, value).querySelector('path')!) + 10;
+    const dot = entry(svg, 'pii').querySelector('circle')!;
+    const dotLeft = translateX(capsule) + Number(dot.getAttribute('cx')) - 4;
+    expect(eyeEnd('internal')).toBeLessThan(dotLeft);
+    const capsuleEnd =
+      translateX(capsule) +
+      Number(capsule.querySelector('rect')!.getAttribute('width'));
+    expect(eyeEnd('pii')).toBeLessThan(capsuleEnd);
+  });
+
+  it("in a wrapped legend, each eye is on its own value's row", () => {
+    const names = ['Public', 'Confidential', 'Restricted', 'Regulated'];
+    const input = [
+      'sequence Wrapped',
+      '',
+      'tag Concern',
+      ...names.map((n, i) => `  ${n} ${['green', 'red', 'blue', 'gray'][i]}`),
+      '',
+      ...names.map((n) => `A -go-> B concern: ${n}`),
+    ].join('\n');
+    const host = doc.createElement('div') as unknown as HTMLDivElement;
+    Object.defineProperty(host, 'clientWidth', { value: 300 });
+    doc.body.appendChild(host);
+    const { svg } = preview(
+      input,
+      { hiddenTagValues: hide({ concern: ['regulated'] }) },
+      host
+    );
+    const rows = new Set<number>();
+    for (const n of names.map((v) => v.toLowerCase())) {
+      const capsule = entry(svg, n).closest('[data-legend-group]')!;
+      const capsuleY = Number(
+        /translate\([-\d.]+,\s*([-\d.]+)/.exec(
+          capsule.getAttribute('transform')!
+        )![1]
+      );
+      const rowY =
+        capsuleY +
+        Number(entry(svg, n).querySelector('text')!.getAttribute('y'));
+      const hit = eye(svg, n).querySelector('.sequence-legend-eye-hit')!;
+      const eyeY =
+        Number(hit.getAttribute('y')) + Number(hit.getAttribute('height')) / 2;
+      expect(eyeY).toBeCloseTo(rowY);
+      rows.add(rowY);
+    }
+    expect(rows.size).toBeGreaterThan(1);
+  });
+
+  it('hiding leaves the legend of a static render and an export as it was', () => {
+    const hiddenTagValues = hide({ concern: ['internal'] });
+    const textX = (options: SequenceRenderOptions): string | null =>
+      entry(preview(CHECKOUT, options).svg, 'pii')
+        .querySelector('text')!
+        .getAttribute('x');
+    for (const base of [
+      { onVisibilityToggle: undefined },
+      { exportWidth: 800 },
+    ])
+      expect(textX({ ...base, hiddenTagValues } as SequenceRenderOptions)).toBe(
+        textX(base as SequenceRenderOptions)
+      );
+  });
+
   it('Show all names the hidden count and shows everything again', () => {
     const { svg, calls } = preview(CHECKOUT, {
       hiddenTagValues: hide({ concern: ['internal', 'pii'] }),

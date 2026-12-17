@@ -171,17 +171,15 @@ const shownText = (e: {
   readonly label?: string;
 }): string => e.label ?? e.value;
 
-function entriesWidth(
-  entries: ReadonlyArray<{ readonly value: string; readonly label?: string }>
-): number {
+type SizedEntry = {
+  readonly value: string;
+  readonly label?: string;
+  readonly addonWidth?: number;
+};
+
+function entriesWidth(entries: ReadonlyArray<SizedEntry>): number {
   let w = 0;
-  for (const e of entries) {
-    w +=
-      LEGEND_DOT_R * 2 +
-      LEGEND_ENTRY_DOT_GAP +
-      measureLegendText(shownText(e), LEGEND_ENTRY_FONT_SIZE) +
-      LEGEND_ENTRY_TRAIL;
-  }
+  for (const e of entries) w += capsuleEntryWidth(e);
   return w;
 }
 
@@ -203,6 +201,10 @@ export function legendEntryWidth(value: string): number {
 
 const entryWidth = legendEntryWidth;
 
+/** An entry's advance width in the active capsule: its `addonWidth` too. */
+const capsuleEntryWidth = (e: SizedEntry): number =>
+  entryWidth(shownText(e)) + (e.addonWidth ?? 0);
+
 function controlWidth(control: LegendControl): number {
   let w = CONTROL_PILL_PAD;
   if (control.label) {
@@ -221,7 +223,7 @@ function controlWidth(control: LegendControl): number {
 
 function capsuleWidth(
   name: string,
-  entries: ReadonlyArray<{ readonly value: string; readonly label?: string }>,
+  entries: ReadonlyArray<SizedEntry>,
   containerWidth: number,
   addonWidth = 0,
   trailWidth = 0
@@ -267,7 +269,7 @@ function capsuleWidth(
   let visible = 0;
 
   for (let i = 0; i < entries.length; i++) {
-    let ew2 = entryWidth(shownText(entries[i]!));
+    let ew2 = capsuleEntryWidth(entries[i]!);
     const availW = rowWidth - rowX;
     if (ew2 > availW && i > 0) {
       row++;
@@ -763,7 +765,7 @@ function buildCapsuleLayout(
 
   for (let i = 0; i < info.visibleEntries; i++) {
     const entry = group.entries[i]!;
-    let ew = entryWidth(shownText(entry));
+    let ew = capsuleEntryWidth(entry);
 
     if (info.entryRows > 1 && rowX + ew > maxRowW && rowX > ex && i > 0) {
       currentRow++;
@@ -774,18 +776,15 @@ function buildCapsuleLayout(
     let displayValue: string | undefined;
     const availW = maxRowW - rowX;
     if (ew > availW) {
-      const textAvail = entryTextRoom(availW);
+      const addon = entry.addonWidth ?? 0;
+      const textAvail = entryTextRoom(availW - addon);
       if (textAvail > 0) {
         displayValue = truncateLegendText(
           shownText(entry),
           LEGEND_ENTRY_FONT_SIZE,
           textAvail
         );
-        ew =
-          LEGEND_DOT_R * 2 +
-          LEGEND_ENTRY_DOT_GAP +
-          measureLegendText(displayValue, LEGEND_ENTRY_FONT_SIZE) +
-          LEGEND_ENTRY_TRAIL;
+        ew = entryWidth(displayValue) + addon;
       }
     }
 

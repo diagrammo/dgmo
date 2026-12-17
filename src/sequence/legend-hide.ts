@@ -20,7 +20,11 @@ import type { PaletteColors } from '../palettes';
 import { FONT_FAMILY } from '../fonts';
 import type { TagGroup } from '../utils/tag-groups';
 import { tagAttrKey } from '../utils/tag-groups';
-import type { D3Sel, LegendLayout } from '../utils/legend-types';
+import type {
+  D3Sel,
+  LegendGroupData,
+  LegendLayout,
+} from '../utils/legend-types';
 import {
   EYE_CLOSED_PATH,
   EYE_OPEN_PATH,
@@ -80,6 +84,29 @@ export function pillHiddenAddons(hidden: HiddenSet): Record<string, number> {
       measureLegendText(pillCountText(values.size), LEGEND_PILL_FONT_SIZE);
   }
   return out;
+}
+
+/**
+ * `groups` with room after every hidden value for its closed eye, so the eye
+ * never covers the next value's dot: the entry's trail then follows the eye.
+ * The caller passes it only when it draws the controls (`onToggle`).
+ */
+export function withEyeRoom(
+  groups: readonly LegendGroupData[],
+  hidden: HiddenSet
+): LegendGroupData[] {
+  return groups.map((g) => {
+    const values = hidden.get(g.name.trim().toLowerCase());
+    if (!values) return g;
+    return {
+      ...g,
+      entries: g.entries.map((e) =>
+        values.has(e.value.trim().toLowerCase())
+          ? { ...e, addonWidth: EYE_GAP + EYE_SIZE }
+          : e
+      ),
+    };
+  });
 }
 
 /**
@@ -374,7 +401,9 @@ export function decorateLegendForHiding(opts: LegendHideOptions): void {
         textX +
         measureLegendText(label, LEGEND_ENTRY_FONT_SIZE) +
         EYE_GAP;
-      const eyeCy = offset.y + LEGEND_HEIGHT / 2;
+      // The entry's own row: a long group wraps inside its capsule.
+      const eyeCy =
+        offset.y + Number(text?.getAttribute('y') ?? LEGEND_HEIGHT / 2);
       const count = opts.counts.get(value.toLowerCase()) ?? 0;
       const hintText = hideHint(value, count, isHidden);
 

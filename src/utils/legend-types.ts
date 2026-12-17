@@ -93,6 +93,10 @@ export interface LegendGroupData {
     /** The value's drawing treatments (#2964): the entry is drawn with them,
      *  a bold value's label bold, a struck one struck, a faded one faded. */
     readonly treatments?: ReadonlyArray<'bold' | 'faded' | 'struck' | 'dashed'>;
+    /** Extra width (px) after the label, inside the active capsule: room the
+     *  caller draws into (sequence: a hidden value's closed eye,
+     *  diagrammo/diagrammo#2962). Preview only: a static key ignores it. */
+    readonly addonWidth?: number;
   }>;
   /** Continuous (choropleth) groups carry a gradient ramp instead of discrete
    *  entries — its active capsule renders `min ▭gradient▭ max` rather than dots.
