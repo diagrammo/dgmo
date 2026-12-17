@@ -26,8 +26,8 @@ export const GOAL_DX = {
     severity: 'error',
     chartType: 'goal',
     title: 'Too many measures',
-    message: (p) =>
-      `This goal has ${(p.count as number) ?? 'too many'} measures; only the first ${(p.limit as number) ?? GOAL_MAX_MEASURES} are drawn. Split the measures into several goals.`,
+    message: (p: { count?: number; limit?: number }) =>
+      `This goal has ${p.count ?? 'too many'} measures; only the first ${p.limit ?? GOAL_MAX_MEASURES} are drawn. Split the measures into several goals.`,
     hint: `Keep a goal to ${GOAL_MAX_MEASURES} bar measures, or ${GOAL_MAX_CELLS} thermometer or gauge measures: split them into several goals.`,
     example: `goal Q3 Report\n\n[Revenue]\nactual 760\ntarget 900\n\n[Recruits]\nactual 41\ntarget 45`,
   },

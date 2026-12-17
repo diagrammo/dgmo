@@ -21,8 +21,8 @@ export const JOURNEY_DX = {
     severity: 'error',
     chartType: 'journey-map',
     title: 'Too many steps',
-    message: (p) =>
-      `This journey map has ${(p.count as number) ?? 'too many'} steps; only the first ${JOURNEY_MAX_STEPS} are drawn. Split the journey into several maps, or merge small steps into one.`,
+    message: (p: { count?: number }) =>
+      `This journey map has ${p.count ?? 'too many'} steps; only the first ${JOURNEY_MAX_STEPS} are drawn. Split the journey into several maps, or merge small steps into one.`,
     hint: `Keep a journey map to ${JOURNEY_MAX_STEPS} steps or fewer: split it into several maps (one per stage of the journey), or merge small steps into one.`,
     example: `journey-map Onboarding\n\n[Signup]\n  Create account score: 4\n[Activation]\n  First project score: 5`,
   },

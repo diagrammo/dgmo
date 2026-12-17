@@ -81,7 +81,7 @@ export const WIREFRAME_DX = {
     severity: 'error',
     chartType: 'wireframe',
     title: 'Table too large',
-    message: (p) =>
+    message: (p: { cells?: number }) =>
       `This wireframe's tables have ${Number.isFinite(p.cells) ? String(p.cells) : 'too many'} cells; a wireframe draws at most ${WIREFRAME_MAX_TABLE_CELLS} table cells. Show a few sample rows, or use a smaller table RxC.`,
     hint: `Keep the tables in one wireframe to ${WIREFRAME_MAX_TABLE_CELLS} cells or fewer (rows times columns): a mockup needs a few sample rows, not the whole data set.`,
     example: `wireframe\ntable 100x100`,

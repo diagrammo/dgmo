@@ -56,8 +56,8 @@ export const FUNCTION_DX = {
     severity: 'error',
     chartType: 'function',
     title: 'Function too large to plot',
-    message: (p) =>
-      `Overflow ${(p.name as string) ?? 'function'}: ${(p.expression as string) ?? 'this function'} grows past 1e15 on x ${(p.range as string) ?? 'the x range'} and cannot be plotted. Narrow the x range or rescale the function.`,
+    message: (p: { name?: string; expression?: string; range?: string }) =>
+      `Overflow ${p.name ?? 'function'}: ${p.expression ?? 'this function'} grows past 1e15 on x ${p.range ?? 'the x range'} and cannot be plotted. Narrow the x range or rescale the function.`,
     hint: 'Keep every value within 1e15 of zero: narrow the x range with `x-axis`, or divide the function by a constant.',
     example: `function Growth\n\nx-axis 0..10\n\nslow: exp(x / 2)`,
   },

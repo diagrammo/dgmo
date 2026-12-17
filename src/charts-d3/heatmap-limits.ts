@@ -8,7 +8,7 @@
 // error naming the counts. Not author-tunable: crowding is the renderer's
 // decision (dgmo/CLAUDE.md → Output rules).
 
-import type { DiagnosticMessageParams, DiagnosticSpec } from '../diagnostics';
+import type { DiagnosticSpec } from '../diagnostics';
 
 /**
  * Most rows one heatmap draws. At the default canvas (EXPORT_HEIGHT 800, a
@@ -24,9 +24,9 @@ export const HEATMAP_MAX_ROWS = 50;
  */
 export const HEATMAP_MAX_COLS = 50;
 
-const describe = (p: DiagnosticMessageParams): string => {
-  const rows = p.rows as number;
-  const cols = p.cols as number;
+const describe = (p: { rows: number; cols: number }): string => {
+  const rows = p.rows;
+  const cols = p.cols;
   const parts: string[] = [];
   if (rows > HEATMAP_MAX_ROWS) parts.push(`${rows} rows`);
   if (cols > HEATMAP_MAX_COLS) parts.push(`${cols} columns`);
@@ -42,7 +42,7 @@ export const HEATMAP_DX = {
     severity: 'error',
     chartType: 'heatmap',
     title: 'Too many rows or columns',
-    message: (p) => describe(p),
+    message: (p: { rows: number; cols: number }) => describe(p),
     hint: `Keep a heatmap to ${HEATMAP_MAX_ROWS} rows and ${HEATMAP_MAX_COLS} columns or fewer: split it into several heatmaps, or add neighbouring rows or columns up into one.`,
     example: `heatmap Load\ncolumns Mon Tue Wed\n\nWeb 3 5 2\nAPI 4 1 6`,
   },

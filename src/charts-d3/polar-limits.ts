@@ -28,8 +28,8 @@ export const POLAR_AREA_DX = {
     severity: 'error',
     chartType: 'polar-area',
     title: 'Too many wedges',
-    message: (p) =>
-      `This polar-area chart has ${(p.count as number) ?? 'too many'} wedges; only the first ${MAX_POLAR_AREA_WEDGES} are drawn. Use a bar chart for a long list of categories.`,
+    message: (p: { count?: number }) =>
+      `This polar-area chart has ${p.count ?? 'too many'} wedges; only the first ${MAX_POLAR_AREA_WEDGES} are drawn. Use a bar chart for a long list of categories.`,
     hint: `Keep a polar-area chart to ${MAX_POLAR_AREA_WEDGES} wedges or fewer. For a long list of categories, use a bar chart.`,
     example: `bar Incidents by category\n\nNetwork 42\nStorage 31\nAuth 17`,
   },

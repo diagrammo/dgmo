@@ -24,8 +24,8 @@ export const FUNNEL_DX = {
     severity: 'error',
     chartType: 'funnel',
     title: 'Too many stages',
-    message: (p) =>
-      `This funnel has ${(p.count as number) ?? 'too many'} stages; only the first ${FUNNEL_MAX_STAGES} are drawn. Split it into several funnels, or merge small stages.`,
+    message: (p: { count?: number }) =>
+      `This funnel has ${p.count ?? 'too many'} stages; only the first ${FUNNEL_MAX_STAGES} are drawn. Split it into several funnels, or merge small stages.`,
     hint: `Keep a funnel to ${FUNNEL_MAX_STAGES} stages or fewer: split it into several funnels, or merge neighbouring stages.`,
     example: `funnel Signups\n\nVisitors 1000\nTrials 300\nPaid 80`,
   },

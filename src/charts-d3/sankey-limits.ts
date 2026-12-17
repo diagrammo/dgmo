@@ -31,8 +31,8 @@ export const SANKEY_DX = {
     severity: 'error',
     chartType: 'sankey',
     title: 'Too many nodes in one column',
-    message: (p) =>
-      `This sankey has ${(p.count as number) ?? 'too many'} nodes in one column; only the first ${MAX_SANKEY_NODES_PER_COLUMN} are drawn. Group the small targets into one node, such as Other.`,
+    message: (p: { count?: number }) =>
+      `This sankey has ${p.count ?? 'too many'} nodes in one column; only the first ${MAX_SANKEY_NODES_PER_COLUMN} are drawn. Group the small targets into one node, such as Other.`,
     hint: `Keep a sankey column to ${MAX_SANKEY_NODES_PER_COLUMN} nodes or fewer: add the small targets up into one node, such as Other, or split the chart.`,
     example: `sankey Traffic\n\nSearch -> Signup 120\nAds -> Signup 80\nAds -> Other 30`,
   },

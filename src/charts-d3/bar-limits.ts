@@ -18,8 +18,8 @@ export const BAR_DX = {
     severity: 'error',
     chartType: 'bar',
     title: 'Too many categories',
-    message: (p) =>
-      `This bar chart has ${(p.count as number) ?? 'too many'} categories; only the first ${BAR_MAX_CATEGORIES} are drawn. Split the data into several charts, or group the small ones.`,
+    message: (p: { count?: number }) =>
+      `This bar chart has ${p.count ?? 'too many'} categories; only the first ${BAR_MAX_CATEGORIES} are drawn. Split the data into several charts, or group the small ones.`,
     hint: `Keep a bar chart to ${BAR_MAX_CATEGORIES} categories or fewer: split it into several charts, or add the small categories up into one row.`,
     example: `bar Sales by region\n\nNorth 120\nSouth 95\nEast 80`,
   },

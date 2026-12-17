@@ -22,8 +22,8 @@ export const INFRA_DX = {
     severity: 'error',
     chartType: 'infra',
     title: 'Too many nodes',
-    message: (p) =>
-      `This infra diagram has ${(p.count as number) ?? 'too many'} nodes; an infra diagram can show at most ${INFRA_MAX_NODES}. Split it into several diagrams, or merge nodes into [Group] blocks with instances.`,
+    message: (p: { count?: number }) =>
+      `This infra diagram has ${p.count ?? 'too many'} nodes; an infra diagram can show at most ${INFRA_MAX_NODES}. Split it into several diagrams, or merge nodes into [Group] blocks with instances.`,
     hint: `Keep an infra diagram to ${INFRA_MAX_NODES} nodes or fewer: split it by subsystem, or merge replicas into one node with instances.`,
     example: `infra Checkout\n\nedge\n  rps: 1000\n  -> API\n\nAPI\n  instances: 4`,
   },

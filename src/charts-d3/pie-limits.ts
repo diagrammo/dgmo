@@ -27,8 +27,8 @@ export const PIE_DX = {
     severity: 'warning',
     chartType: 'pie',
     title: 'Too many slices',
-    message: (p) =>
-      `This pie has ${(p.count as number) ?? 'too many'} slices; the smallest ${(p.folded as number) ?? 'ones'} are merged into one "Other" slice, so ${MAX_PIE_SLICES} are drawn.`,
+    message: (p: { count?: number; folded?: number }) =>
+      `This pie has ${p.count ?? 'too many'} slices; the smallest ${p.folded ?? 'ones'} are merged into one "Other" slice, so ${MAX_PIE_SLICES} are drawn.`,
     hint: `Keep a pie to ${MAX_PIE_SLICES} slices or fewer, or use a bar chart for a long list of categories.`,
     example: `bar Incidents by category\n\nNetwork 42\nStorage 31\nAuth 17`,
   },

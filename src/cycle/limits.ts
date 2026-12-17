@@ -23,8 +23,8 @@ export const CYCLE_DX = {
     severity: 'error',
     chartType: 'cycle',
     title: 'Too many steps',
-    message: (p) =>
-      `This cycle has ${(p.count as number) ?? 'too many'} steps; a cycle can show at most ${CYCLE_MAX_STEPS}. Group steps into phases, or use a flowchart.`,
+    message: (p: { count?: number }) =>
+      `This cycle has ${p.count ?? 'too many'} steps; a cycle can show at most ${CYCLE_MAX_STEPS}. Group steps into phases, or use a flowchart.`,
     hint: `Keep a cycle to ${CYCLE_MAX_STEPS} steps or fewer: group steps into phases, or draw it as a flowchart.`,
     example: `cycle Release\n\nPlan\nBuild\nShip`,
   },

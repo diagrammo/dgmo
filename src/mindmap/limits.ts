@@ -46,8 +46,8 @@ export const MINDMAP_DX = {
     severity: 'error',
     chartType: 'mindmap',
     title: 'Too many nodes',
-    message: (p) =>
-      `This mindmap has ${(p.count as number) ?? 'too many'} nodes; only the first ${MAX_MINDMAP_NODES} are drawn. Collapse branches into fewer nodes, or split the map into several mindmaps.`,
+    message: (p: { count?: number }) =>
+      `This mindmap has ${p.count ?? 'too many'} nodes; only the first ${MAX_MINDMAP_NODES} are drawn. Collapse branches into fewer nodes, or split the map into several mindmaps.`,
     hint: `Keep a mindmap to ${MAX_MINDMAP_NODES} nodes or fewer: collapse branches into fewer nodes, or split the map into several mindmaps (one per branch).`,
     example: `mindmap Launch\n\nDesign\n  Research\nBuild\nShip`,
   },

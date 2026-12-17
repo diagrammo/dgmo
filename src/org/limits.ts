@@ -22,8 +22,8 @@ export const ORG_DX = {
     severity: 'error',
     chartType: 'org',
     title: 'Too many people',
-    message: (p) =>
-      `This org chart has ${(p.count as number) ?? 'too many'} people; only the first ${MAX_ORG_NODES} are drawn. Split the chart into several org charts, one per department.`,
+    message: (p: { count?: number }) =>
+      `This org chart has ${p.count ?? 'too many'} people; only the first ${MAX_ORG_NODES} are drawn. Split the chart into several org charts, one per department.`,
     hint: `Keep an org chart to ${MAX_ORG_NODES} people or fewer: split it into several org charts (one per department), or collapse a team into one box.`,
     example: `org\nBoss\n  Ana\n  Ben`,
   },
