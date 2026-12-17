@@ -565,11 +565,11 @@ export function groupedTierCandidates(
   // place of one, so no candidate the search could pick before is lost.
   type Found = (typeof found)[number];
   const minCross = found[0]?.cross;
+  const fewerInversions = (m: Found | undefined, f: Found) =>
+    m === undefined || f.inv < m.inv ? f : m;
   const closest = found
     .filter((f) => f.cross === minCross)
-    .reduce<
-      Found | undefined
-    >((m, f) => (m === undefined || f.inv < m.inv ? f : m), undefined);
+    .reduce(fewerInversions, undefined);
   if (closest && !keep.includes(closest)) keep.push(closest);
   if (keep.length === 0) return [];
 
