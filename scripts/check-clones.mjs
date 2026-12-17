@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-export const MAX_CLONES = 12;
+export const MAX_CLONES = 10;
 export const MIN_LINES = 30;
 export const MIN_TOKENS = 200;
 
