@@ -66,7 +66,7 @@ export const NUMBER_FORMAT_DX: DiagnosticSpec = {
   severity: 'warning',
   chartType: null,
   title: 'Number format not applied',
-  message: (p) =>
+  message: (p: { directive?: string; reason?: string }) =>
     `${p.directive ?? 'format'}: ${p.reason ?? 'not a known format'} — the line is ignored.`,
   hint: 'Use `format currency USD`, `format percent 1`, `format compact`, `format ",.2f"`, `unit ms` or `locale de-DE`.',
   example: 'bar Sales\nformat money\nQ1 100',

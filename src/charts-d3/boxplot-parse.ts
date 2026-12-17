@@ -28,8 +28,8 @@ export const BOXPLOT_DX = {
     severity: 'error',
     chartType: 'boxplot',
     title: 'Box plot value is not a number',
-    message: (p) =>
-      `'${(p.token as string) ?? 'value'}' is not a number. A box plot row holds only numbers; the word is left out.`,
+    message: (p: { token?: string }) =>
+      `'${p.token ?? 'value'}' is not a number. A box plot row holds only numbers; the word is left out.`,
     hint: 'Write the values as bare numbers, separated by spaces or commas: 12 15.5 17. Name a group with a [Name] header line above its values.',
     example: 'boxplot Delivery time\n12 15.5 late 17',
   },
@@ -38,8 +38,8 @@ export const BOXPLOT_DX = {
     severity: 'warning',
     chartType: 'boxplot',
     title: 'Box plot group has no values',
-    message: (p) =>
-      `The group [${(p.group as string) ?? 'Group'}] has no values, so it draws no box.`,
+    message: (p: { group?: string }) =>
+      `The group [${p.group ?? 'Group'}] has no values, so it draws no box.`,
     hint: 'Put the group’s numbers on the lines under its header, or remove the header.',
     example: 'boxplot Delivery time\n[Downtown]\n[Suburbs]\n26 31 22 24 29',
   },
@@ -48,8 +48,8 @@ export const BOXPLOT_DX = {
     severity: 'warning',
     chartType: 'boxplot',
     title: 'Too few values for a meaningful box',
-    message: (p) =>
-      `${(p.group as string) ? `The group [${p.group as string}]` : 'The chart'} has ${(p.count as number) ?? 'few'} value(s). Below ${BOXPLOT_MIN_VALUES}, the quartiles say little; the box is still drawn.`,
+    message: (p: { group?: string; count?: number }) =>
+      `${p.group ? `The group [${p.group}]` : 'The chart'} has ${p.count ?? 'few'} value(s). Below ${BOXPLOT_MIN_VALUES}, the quartiles say little; the box is still drawn.`,
     hint: `Give each group at least ${BOXPLOT_MIN_VALUES} values, or show so few values as points on a scatter chart.`,
     example: 'boxplot Delivery time\n12 15 17',
   },
@@ -58,8 +58,8 @@ export const BOXPLOT_DX = {
     severity: 'error',
     chartType: 'boxplot',
     title: 'Too many groups',
-    message: (p) =>
-      `This box plot has ${(p.count as number) ?? 'too many'} groups; only the first ${BOXPLOT_MAX_GROUPS} are drawn. Split the data into several charts.`,
+    message: (p: { count?: number }) =>
+      `This box plot has ${p.count ?? 'too many'} groups; only the first ${BOXPLOT_MAX_GROUPS} are drawn. Split the data into several charts.`,
     hint: `Keep a box plot to ${BOXPLOT_MAX_GROUPS} groups or fewer: split it into several charts, or merge small groups into one.`,
     example:
       'boxplot Delivery time\n[Downtown]\n12 15 17 19 22\n[Suburbs]\n26 31 22 24 29',

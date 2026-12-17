@@ -97,7 +97,12 @@ export const BORROWED_ARROW_DX: DiagnosticSpec = {
   severity: 'warning',
   chartType: null,
   title: 'Arrow spelling from another diagram language',
-  message: (p) =>
+  message: (p: {
+    token?: string;
+    fixed?: string;
+    chartType?: string;
+    alternative?: string;
+  }) =>
     `\`${p.token ?? '-->'}\` is not a dgmo arrow, so this line does not draw what it looks like: dgmo reads the extra characters as part of a name or a label. Write \`${p.fixed ?? 'A -> B'}\`. dgmo has no dashed edges on ${p.chartType ?? 'boxes-and-lines'}.${p.alternative ?? ''}`,
   hint: 'Every dgmo edge is `->`, and a label goes between the dashes: `A -calls-> B`. To mark an edge as weaker, planned or inferred, say so in its label or give it a tag colour.',
   example: 'boxes-and-lines T\nA\nB\nA --> B',

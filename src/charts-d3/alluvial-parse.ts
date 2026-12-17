@@ -38,8 +38,8 @@ export const ALLUVIAL_DX = {
     severity: 'error',
     chartType: 'sankey',
     title: 'Path length does not match the periods',
-    message: (p) =>
-      `This path names ${(p.steps as number) ?? 'a different number of'} categories, but the period line names ${(p.periods as number) ?? 'another number of'} columns. The row is not drawn.`,
+    message: (p: { steps?: number; periods?: number }) =>
+      `This path names ${p.steps ?? 'a different number of'} categories, but the period line names ${p.periods ?? 'another number of'} columns. The row is not drawn.`,
     hint: 'Write one category for each period, then the count: Free -> Free -> Pro 80 for three periods.',
     example: 'sankey Plans\nperiod Q1 Q2 Q3\nFree -> Pro 80',
   },
@@ -78,8 +78,8 @@ export const ALLUVIAL_DX = {
     severity: 'error',
     chartType: 'sankey',
     title: 'Path with a zero count',
-    message: (p) =>
-      `The path ${(p.label as string) ? `"${p.label as string}" ` : ''}has a count of 0, so it has no width and is not drawn.`,
+    message: (p: { label?: string }) =>
+      `The path ${p.label ? `"${p.label}" ` : ''}has a count of 0, so it has no width and is not drawn.`,
     hint: 'Give the path a count above 0, or remove the row.',
     example: 'sankey Plans\nperiod Q1 Q2\nFree -> Pro 0',
   },

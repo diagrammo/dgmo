@@ -18,8 +18,8 @@ export const HISTOGRAM_DX = {
     severity: 'error',
     chartType: 'histogram',
     title: 'Histogram value is not a number',
-    message: (p) =>
-      `'${(p.token as string) ?? 'value'}' is not a number. A histogram row holds only numbers; the word is left out.`,
+    message: (p: { token?: string }) =>
+      `'${p.token ?? 'value'}' is not a number. A histogram row holds only numbers; the word is left out.`,
     hint: 'Write the values as bare numbers, separated by spaces or commas: 12 15.5 17. A histogram takes no labels.',
     example: 'histogram Delivery time\n12 15.5 late 17',
   },
@@ -28,8 +28,8 @@ export const HISTOGRAM_DX = {
     severity: 'error',
     chartType: 'histogram',
     title: 'Raw values mixed with pre-counted rows',
-    message: (p) =>
-      `This line is ${(p.found as string) ?? 'a pre-counted row'}, but the chart started with ${(p.first as string) ?? 'raw values'}. A histogram takes one or the other; the line is left out.`,
+    message: (p: { found?: string; first?: string }) =>
+      `This line is ${p.found ?? 'a pre-counted row'}, but the chart started with ${p.first ?? 'raw values'}. A histogram takes one or the other; the line is left out.`,
     hint: 'Use raw values (12 15 17) or pre-counted ranges (10-20 31) throughout, not both.',
     example: 'histogram Tickets\n12 15 17\n10-20 31',
   },
@@ -38,8 +38,8 @@ export const HISTOGRAM_DX = {
     severity: 'error',
     chartType: 'histogram',
     title: 'Pre-counted ranges overlap',
-    message: (p) =>
-      `The range ${(p.range as string) ?? 'here'} overlaps ${(p.other as string) ?? 'an earlier range'}; the line is left out.`,
+    message: (p: { range?: string; other?: string }) =>
+      `The range ${p.range ?? 'here'} overlaps ${p.other ?? 'an earlier range'}; the line is left out.`,
     hint: 'Make each range start where the one before it ends: 0-10, 10-20, 20-30.',
     example: 'histogram Tickets\n0-10 4\n5-20 31',
   },
@@ -48,8 +48,8 @@ export const HISTOGRAM_DX = {
     severity: 'error',
     chartType: 'histogram',
     title: 'Pre-counted range runs backwards or has a bad count',
-    message: (p) =>
-      `'${(p.row as string) ?? 'row'}': ${(p.reason as string) ?? 'the low end must come first'}. The line is left out.`,
+    message: (p: { row?: string; reason?: string }) =>
+      `'${p.row ?? 'row'}': ${p.reason ?? 'the low end must come first'}. The line is left out.`,
     hint: 'Write the low end, a dash, the high end, then the count: 10-20 31.',
     example: 'histogram Tickets\n20-10 31',
   },
@@ -58,8 +58,8 @@ export const HISTOGRAM_DX = {
     severity: 'error',
     chartType: 'histogram',
     title: 'bin-width is not a number above 0',
-    message: (p) =>
-      `bin-width needs a number above 0, not '${(p.value as string) ?? ''}'. The automatic width is used.`,
+    message: (p: { value?: string }) =>
+      `bin-width needs a number above 0, not '${p.value ?? ''}'. The automatic width is used.`,
     hint: 'Write the width of each bin in the units of the values: bin-width 5.',
     example: 'histogram Delivery time\nbin-width 0\n12 15 17',
   },
@@ -68,8 +68,8 @@ export const HISTOGRAM_DX = {
     severity: 'error',
     chartType: 'histogram',
     title: 'bins is not a whole number of 1 or more',
-    message: (p) =>
-      `bins needs a whole number of 1 or more, not '${(p.value as string) ?? ''}'. The automatic width is used.`,
+    message: (p: { value?: string }) =>
+      `bins needs a whole number of 1 or more, not '${p.value ?? ''}'. The automatic width is used.`,
     hint: 'Write about how many bins to draw: bins 10. For an exact width, use bin-width.',
     example: 'histogram Delivery time\nbins 0\n12 15 17',
   },
@@ -78,8 +78,8 @@ export const HISTOGRAM_DX = {
     severity: 'error',
     chartType: 'histogram',
     title: 'More bins than a histogram can draw',
-    message: (p) =>
-      `${(p.what as string) ?? 'This line'} would make ${(p.count as string) ?? 'too many'} bins; a histogram draws at most ${MAX_HISTOGRAM_BINS}. The automatic width is used.`,
+    message: (p: { what?: string; count?: string }) =>
+      `${p.what ?? 'This line'} would make ${p.count ?? 'too many'} bins; a histogram draws at most ${MAX_HISTOGRAM_BINS}. The automatic width is used.`,
     hint: `Use a wider bin-width, or bins ${MAX_HISTOGRAM_BINS} or fewer.`,
     example: 'histogram Delivery time\nbin-width 0.001\n0 1000',
   },
@@ -88,8 +88,8 @@ export const HISTOGRAM_DX = {
     severity: 'error',
     chartType: 'histogram',
     title: 'bin-start is not a number',
-    message: (p) =>
-      `bin-start needs a number, not '${(p.value as string) ?? ''}'. The line is ignored.`,
+    message: (p: { value?: string }) =>
+      `bin-start needs a number, not '${p.value ?? ''}'. The line is ignored.`,
     hint: 'Write where the first bin starts: bin-start 0.',
     example: 'histogram Delivery time\nbin-start soon\n12 15 17',
   },
@@ -108,8 +108,8 @@ export const HISTOGRAM_DX = {
     severity: 'warning',
     chartType: 'histogram',
     title: 'Histogram group has no values',
-    message: (p) =>
-      `The group [${(p.group as string) ?? 'Group'}] has no values, so it draws nothing.`,
+    message: (p: { group?: string }) =>
+      `The group [${p.group ?? 'Group'}] has no values, so it draws nothing.`,
     hint: 'Put the group’s numbers on the lines under its header, or remove the header.',
     example: 'histogram Delivery time\n[Downtown]\n[Suburbs]\n26 31 22',
   },
@@ -118,8 +118,8 @@ export const HISTOGRAM_DX = {
     severity: 'warning',
     chartType: 'histogram',
     title: 'Values below bin-start',
-    message: (p) =>
-      `${(p.count as number) ?? 'Some'} value(s) fall below bin-start ${(p.start as string) ?? ''} and are not counted.`,
+    message: (p: { count?: number; start?: string }) =>
+      `${p.count ?? 'Some'} value(s) fall below bin-start ${p.start ?? ''} and are not counted.`,
     hint: 'Lower bin-start to the smallest value, or remove it.',
     example: 'histogram Delivery time\nbin-start 10\n4 12 15',
   },

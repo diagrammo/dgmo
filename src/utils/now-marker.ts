@@ -84,7 +84,7 @@ export const NOW_MARKER_BAD_VALUE_DX: DiagnosticSpec = {
   severity: 'warning',
   chartType: null,
   title: '`now-marker` value is not a date or a time',
-  message: (p) =>
+  message: (p: { value?: string }) =>
     `'${String(p.value ?? '')}' is not a date or a time. Write now-marker now to mark the present.`,
   hint: 'Give it `now`, a date such as `2026-12-08`, or a time such as `14:30`.',
   example: 'gantt\nstart-date 2026-12-01\nnow-marker soon\nScout 3d\n',

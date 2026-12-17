@@ -28,7 +28,7 @@ export const AXIS_DIRECTIVE_DX: DiagnosticSpec = {
   severity: 'warning',
   chartType: null,
   title: 'Axis directive not applied',
-  message: (p) =>
+  message: (p: { directive?: string; reason?: string }) =>
     `${p.directive ?? 'y-axis'}: ${p.reason ?? 'this chart type has no numeric x-axis'} — the range and scale are ignored.`,
   hint: 'Write the axis as `y-axis <title> <min>..<max> <log|linear>`; every part is optional. A range or scale on x works only where the x-axis is numeric (scatter, function).',
   example: 'bar Sales\nx-axis 0..10\nQ1 100',
@@ -39,7 +39,7 @@ export const AXIS_LOG_NOT_POSITIVE_DX: DiagnosticSpec = {
   severity: 'warning',
   chartType: null,
   title: 'Log axis with zero or negative values',
-  message: (p) =>
+  message: (p: { axis?: string; value?: number }) =>
     `${p.axis ?? 'y'}-axis log needs every value above 0, but ${p.value ?? 0} is not — the axis stays linear.`,
   hint: 'Remove the zero or negative values, or drop the log scale.',
   example: 'line Users\ny-axis log\nJan 0\nFeb 1000',
@@ -50,7 +50,7 @@ export const AXIS_OUTSIDE_RANGE_DX: DiagnosticSpec = {
   severity: 'warning',
   chartType: null,
   title: 'Values outside the axis range',
-  message: (p) =>
+  message: (p: { count?: number; axis?: string; value?: number }) =>
     `${p.count ?? 1} value(s) fall outside the ${p.axis ?? 'y'}-axis range (${p.value ?? 500}) — they are drawn cut off at the edge.`,
   hint: 'Widen the range, or remove the bound to let the axis fit the data.',
   example: 'bar Sales\ny-axis ..100\nQ1 500',
@@ -61,7 +61,7 @@ export const AXIS_STACK_PAST_RANGE_DX: DiagnosticSpec = {
   severity: 'error',
   chartType: 'bar',
   title: 'Stacked column past the axis range',
-  message: (p) =>
+  message: (p: { columns?: string; bound?: string }) =>
     `A stacked column cannot be cut by the axis: ${p.columns ?? 'Mar (total 260)'} ${p.bound ?? 'is past the y-axis max of 100'}. Its segments above the cut would draw with no height, so the chart is not drawn.`,
   hint: 'Raise the `y-axis` max (or lower its min) past every column total, or remove the bound to let the axis fit the data.',
   example: 'bar Sales\nstack\nseries A, B\ny-axis 0..100\nQ1 80 70',
@@ -73,7 +73,7 @@ export const AXIS_OLD_DIRECTIVE_DX: DiagnosticSpec = {
   severity: 'error',
   chartType: null,
   title: 'Old axis directive',
-  message: (p) =>
+  message: (p: { directive?: string; replacement?: string }) =>
     `\`${p.directive ?? 'y-min'}\` is gone — write \`${p.replacement ?? 'y-axis 0..'}\` instead. The line is ignored.`,
   hint: 'One line sets an axis: `y-axis <title> <min>..<max> <log|linear>`. Every part is optional, so `y-axis 0..` sets only the floor.',
   example: 'bar Sales\ny-min 0\nQ1 100',

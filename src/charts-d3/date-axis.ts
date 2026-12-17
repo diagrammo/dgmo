@@ -290,7 +290,7 @@ export const TIME_AXIS_MIXED_DX: DiagnosticSpec = {
   severity: 'warning',
   chartType: null,
   title: 'Time axis not used',
-  message: (p) =>
+  message: (p: { reason?: string; label?: string }) =>
     p.reason === 'time-and-date'
       ? `"${p.label}" is a bare time among dated labels, so the x axis falls back to evenly spaced categories.`
       : `"${p.label}" is not a date or time, so the x axis falls back to evenly spaced categories.`,

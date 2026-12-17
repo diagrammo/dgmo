@@ -38,8 +38,8 @@ export const NOTE_TICK_DX = {
     severity: 'warning',
     chartType: 'line',
     title: 'Notes taller than the chart',
-    message: (p) =>
-      `The notes under this chart are ${(p.notes as number) ?? 'more'}px tall, taller than the ${(p.chart as number) ?? ''}px chart above them. Shorten the notes, or move the long ones into the chart footnote.`,
+    message: (p: { notes?: number; chart?: number }) =>
+      `The notes under this chart are ${p.notes ?? 'more'}px tall, taller than the ${p.chart ?? ''}px chart above them. Shorten the notes, or move the long ones into the chart footnote.`,
     hint: 'A faceted line chart lists every note in full under its grid, so long note bodies outgrow the chart. Keep each note to a headline and a line or two, or move the detail into the chart `footnote`.',
     example:
       'line Hauls\nfacet\nseries\n  North\n  South\n\nQ1 4 3\nQ2 5 6\n  note North Frankfurt opens\n    First mainland office.\nQ3 3 4',

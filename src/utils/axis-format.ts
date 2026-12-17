@@ -55,7 +55,7 @@ export const AXIS_FORMAT_DX: DiagnosticSpec = {
   severity: 'warning',
   chartType: null,
   title: 'Axis setting not applied',
-  message: (p) =>
+  message: (p: { directive?: string; reason?: string }) =>
     `${p.directive ?? 'y-axis'}: ${p.reason ?? 'not an axis setting'} — the line is ignored.`,
   hint: 'Under an axis line, indent `format …`, `unit …` or `locale …` (§15.1.4). They set that axis only; the range and scale stay on the axis line.',
   example: 'line Sales\ny-axis Revenue\n  ticks 5\nQ1 100',

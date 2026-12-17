@@ -70,7 +70,7 @@ export const OVERLAY_UNKNOWN_DX: DiagnosticSpec = {
   severity: 'warning',
   chartType: null,
   title: 'Unknown statistics overlay',
-  message: (p) =>
+  message: (p: { word?: string; hint?: string }) =>
     `"${p.word ?? 'average'}" is not a statistics overlay; the line is ignored. The overlays are ${formList()}.${p.hint ? ` ${p.hint}` : ''}`,
   hint: 'Write one overlay per line, by its exact name: `mean`, not `average`.',
   example: 'line Sign-ups\naverage\nJan 310\nFeb 295',
@@ -81,7 +81,7 @@ export const OVERLAY_UNSUPPORTED_DX: DiagnosticSpec = {
   severity: 'warning',
   chartType: null,
   title: 'Overlay on a chart that does not take it',
-  message: (p) =>
+  message: (p: { overlay?: string; supported?: string; chart?: string }) =>
     `\`${p.overlay ?? 'mean'}\` draws on ${p.supported ?? 'line and bar'} charts, not on ${p.chart ?? 'pie'}; ignoring it.`,
   hint: 'Remove the overlay, or change the chart type to one it draws on.',
   example: 'pie Budget\nmean\nRent 1200\nFood 400',
@@ -92,7 +92,7 @@ export const OVERLAY_BAD_N_DX: DiagnosticSpec = {
   severity: 'error',
   chartType: null,
   title: 'Overlay number missing or invalid',
-  message: (p) =>
+  message: (p: { overlay?: string; need?: string; form?: string }) =>
     `\`${p.overlay ?? 'target'}\` needs ${p.need ?? 'a number'}: write \`${p.form ?? 'target 100'}\`. The line is ignored.`,
   hint: 'Put the number right after the overlay name, as in `target 100`.',
   example: 'bar Sales\ntarget lots\nNorth 118',
@@ -103,7 +103,7 @@ export const OVERLAY_PARETO_SERIES_DX: DiagnosticSpec = {
   severity: 'error',
   chartType: 'bar',
   title: 'pareto on a stacked or grouped bar',
-  message: (p) =>
+  message: (p: { layout?: string }) =>
     `\`pareto\` needs one value per bar, so it cannot draw a \`${p.layout ?? 'stack'}\`; ignoring it.`,
   hint: 'Remove the `stack` or `group` block and give each row one value, or remove `pareto`.',
   example: 'bar Defects\npareto\nstack\n  A\n  B\nX 1 2',
