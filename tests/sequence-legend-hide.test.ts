@@ -298,6 +298,88 @@ describe('#2962 hover, click and undo', () => {
     expect(plain(calls[0]!)).toEqual({});
   });
 
+  describe('Show all, against the width the legend has', () => {
+    const draw = (width: number, input: string, hidden: string[]) => {
+      const host = doc.createElement('div') as unknown as HTMLDivElement;
+      Object.defineProperty(host, 'clientWidth', { value: width });
+      doc.body.appendChild(host);
+      const { svg } = preview(
+        input,
+        { hiddenTagValues: hide({ concern: hidden }) },
+        host
+      );
+      const num = (el: Element, a: string): number =>
+        Number(el.getAttribute(a));
+      const hit = svg.querySelector('.sequence-legend-show-all rect');
+      const capsule = svg.querySelector('[data-legend-group="concern"]')!;
+      const [, cx, cy] = /translate\(([-\d.]+),\s*([-\d.]+)/.exec(
+        capsule.getAttribute('transform')!
+      )!;
+      const box = capsule.querySelector('rect')!;
+      const legendY = Number(
+        /translate\([-\d.]+,\s*([-\d.]+)/.exec(
+          svg.querySelector('.sequence-legend')!.getAttribute('transform')!
+        )![1]
+      );
+      return {
+        svgWidth: Number(svg.getAttribute('viewBox')!.split(' ')[2]),
+        hit: hit && {
+          left: num(hit, 'x'),
+          right: num(hit, 'x') + num(hit, 'width'),
+          top: num(hit, 'y'),
+          bottom: num(hit, 'y') + num(hit, 'height') + legendY,
+        },
+        capsuleRight: Number(cx) + num(box, 'width'),
+        capsuleBottom: Number(cy) + num(box, 'height'),
+        legendX: Number(
+          /translate\(([-\d.]+)/.exec(
+            svg.querySelector('.sequence-legend')!.getAttribute('transform')!
+          )![1]
+        ),
+        lifelineTop: Math.min(
+          ...[...svg.querySelectorAll('line.lifeline')].map((l) => num(l, 'y1'))
+        ),
+      };
+    };
+    const FULL = [
+      'sequence Full',
+      '',
+      'tag Concern',
+      '  Public green',
+      '  Confidential red',
+      '  Restricted blue',
+      '',
+      'A -go-> B concern: Public',
+      'A -go-> B concern: Confidential',
+    ].join('\n');
+
+    it('sits beside the legend when it fits', () => {
+      const d = draw(800, FULL, ['confidential']);
+      expect(d.hit!.left).toBeGreaterThan(d.capsuleRight);
+      expect(d.hit!.top).toBeLessThan(d.capsuleBottom);
+    });
+
+    it('goes under a legend that fills the width, and the drawing moves down for it', () => {
+      const d = draw(300, FULL, ['confidential']);
+      expect(d.hit!.top).toBeGreaterThanOrEqual(d.capsuleBottom);
+      expect(d.hit!.right).toBeLessThanOrEqual(d.svgWidth);
+      expect(d.hit!.bottom).toBeLessThan(d.lifelineTop);
+    });
+
+    it.each([
+      ['legend-align right', 800],
+      ['legend-align center', 300],
+      ['legend-inline', 800],
+      ['legend-inline', 420],
+    ])('%s at %i px keeps it inside the drawing', (directive, width) => {
+      const d = draw(width, FULL.replace('\n', `\n${directive}\n`), [
+        'confidential',
+      ]);
+      expect(d.legendX + d.hit!.left).toBeGreaterThanOrEqual(-4);
+      expect(d.legendX + d.hit!.right).toBeLessThanOrEqual(d.svgWidth + 4);
+    });
+  });
+
   it('a click on an eye does not reach the group pill', () => {
     const { svg } = preview(CHECKOUT);
     let reached = 0;

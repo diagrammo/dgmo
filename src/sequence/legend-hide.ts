@@ -86,6 +86,34 @@ export function pillHiddenAddons(hidden: HiddenSet): Record<string, number> {
   return out;
 }
 
+/** Between the legend and a `Show all` beside it. */
+const SHOW_ALL_GAP = 10;
+/** The row `Show all` takes under a legend with no room beside it. */
+export const SHOW_ALL_ROW_H = 20;
+const SHOW_ALL_TEXT = 'Show all';
+const showAllCountText = (messages: number): string =>
+  ` \u00b7 ${messages} hidden`;
+
+/** What `Show all · N hidden` adds to the legend's width when beside it. */
+export function showAllWidth(messages: number): number {
+  return (
+    SHOW_ALL_GAP +
+    measureLegendText(SHOW_ALL_TEXT, LEGEND_ENTRY_FONT_SIZE) +
+    measureLegendText(showAllCountText(messages), LEGEND_ENTRY_FONT_SIZE)
+  );
+}
+
+/** Whether `Show all` fits beside a legend laid out in `width`. */
+export function showAllFitsBeside(
+  layout: LegendLayout,
+  messages: number,
+  width: number
+): boolean {
+  const items = layout.rows.flatMap((r) => r.items);
+  const right = Math.max(0, ...items.map((it) => it.x + it.width));
+  return right + showAllWidth(messages) <= width;
+}
+
 /**
  * `groups` with room after every hidden value for its closed eye, so the eye
  * never covers the next value's dot: the entry's trail then follows the eye.
@@ -318,6 +346,11 @@ export interface LegendHideOptions {
   counts: ReadonlyMap<string, number>;
   /** Messages hidden by tag value. */
   hiddenMessages: number;
+  /** The width the legend was laid out in. */
+  width: number;
+  /** The caller kept a row (`SHOW_ALL_ROW_H`) under the legend for
+   *  `Show all`, which may not fit beside it. */
+  showAllRow: boolean;
   palette: PaletteColors;
   /** The caller acts on a click: draw and wire the controls. */
   onToggle?: (next: HiddenSet) => void;
@@ -380,7 +413,12 @@ export function decorateLegendForHiding(opts: LegendHideOptions): void {
     .attr('class', 'sequence-legend-hide')
     .attr('data-export-ignore', 'true');
   const hint = drawChip(overlay, 'sequence-legend-hint', palette);
-  const hintY = layout.height + CHIP_H / 2 + 4;
+  const showAllBelow =
+    hidden.size > 0 &&
+    (opts.showAllRow ||
+      !showAllFitsBeside(layout, opts.hiddenMessages, opts.width));
+  const hintY =
+    layout.height + (showAllBelow ? SHOW_ALL_ROW_H : 0) + CHIP_H / 2 + 4;
 
   if (group && capsule && !capsule.empty()) {
     const offset = translateOf(capsule.node()!);
@@ -600,27 +638,31 @@ export function decorateLegendForHiding(opts: LegendHideOptions): void {
       );
   }
 
-  // `Show all · N hidden`, at the end of the legend, while anything is hidden.
+  // `Show all · N hidden`, at the end of the legend, or on a row under it when
+  // the legend leaves no room, while anything is hidden.
   if (hidden.size > 0) {
     const items = layout.rows.flatMap((r) => r.items);
     const last = layout.rows[layout.rows.length - 1];
     const right = Math.max(0, ...items.map((it) => it.x + it.width));
-    const cy = (last?.y ?? 0) + LEGEND_HEIGHT / 2;
+    const left = Math.min(...items.map((it) => it.x));
+    const cy = showAllBelow
+      ? layout.height + SHOW_ALL_ROW_H / 2
+      : (last?.y ?? 0) + LEGEND_HEIGHT / 2;
     const link = overlay
       .append('g')
       .attr('class', 'sequence-legend-show-all')
       .attr('data-export-ignore', 'true');
-    const linkText = 'Show all';
-    const countText = ` \u00b7 ${opts.hiddenMessages} hidden`;
-    const linkW = measureLegendText(linkText, LEGEND_ENTRY_FONT_SIZE);
-    const countW = measureLegendText(countText, LEGEND_ENTRY_FONT_SIZE);
-    const x = right + 10;
+    const textW = showAllWidth(opts.hiddenMessages) - SHOW_ALL_GAP;
+    // Under a legend set to the right, it ends where the legend's room does.
+    const x = showAllBelow
+      ? Math.max(0, Math.min(left + SHOW_ALL_GAP, opts.width - textW))
+      : right + SHOW_ALL_GAP;
     link
       .append('rect')
       .attr('x', x - 4)
-      .attr('y', cy - LEGEND_HEIGHT / 2 + 4)
-      .attr('width', linkW + countW + 8)
-      .attr('height', LEGEND_HEIGHT - 8)
+      .attr('y', cy - SHOW_ALL_ROW_H / 2)
+      .attr('width', textW + 8)
+      .attr('height', SHOW_ALL_ROW_H)
       .attr('fill', 'transparent');
     const t = link
       .append('text')
@@ -633,8 +675,10 @@ export function decorateLegendForHiding(opts: LegendHideOptions): void {
     t.append('tspan')
       .attr('class', 'sequence-legend-show-all-link')
       .attr('fill', palette.primary)
-      .text(linkText);
-    t.append('tspan').attr('fill', palette.textMuted).text(countText);
+      .text(SHOW_ALL_TEXT);
+    t.append('tspan')
+      .attr('fill', palette.textMuted)
+      .text(showAllCountText(opts.hiddenMessages));
     asButton(link, `Show all, ${opts.hiddenMessages} hidden`, 'show-all', () =>
       onToggle(new Map())
     );

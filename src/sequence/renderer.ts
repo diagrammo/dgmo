@@ -3,6 +3,7 @@
 // ============================================================
 
 import { growChartFrame } from '../utils/chart-frame';
+import { frameAlign } from '../utils/chart-frame-parse';
 import { tagAttrKey, keepUsedTagValues } from '../utils/tag-groups';
 import { fillModeFromOptions } from '../utils/parsing';
 import * as d3Selection from 'd3-selection';
@@ -84,6 +85,9 @@ import {
   restoreHideFocus,
   wireHiddenStrips,
   withEyeRoom,
+  SHOW_ALL_ROW_H,
+  showAllFitsBeside,
+  showAllWidth,
   type HiddenSet,
 } from './legend-hide';
 import { decorateFit } from './fit-chip';
@@ -91,6 +95,7 @@ import type { ResolvedTagMap } from './tag-resolution';
 import type { TagGroup, TagTreatment } from '../utils/tag-groups';
 import { resolveActiveTagGroup } from '../utils/tag-groups';
 import {
+  computeLegendLayout,
   getMaxLegendReservedHeight,
   getLegendExtent,
 } from '../utils/legend-layout';
@@ -2112,6 +2117,8 @@ interface SequenceLayout {
   blockFrames: BlockFrame[];
   foldBands: FoldBand[];
   hiddenStrips: HiddenStrip[];
+  /** A row is kept under the legend for `Show all` (#2962). */
+  showAllRow: boolean;
   /** Step-through (#2970): where the drawing stops; absent, it does not. */
   stepCut?: StepCut;
   /** The call each written reply answers, by message index (#2962). */
@@ -3696,10 +3703,27 @@ function layoutSequencePass(
   // §1.9 `no-legend` — suppress the legend and collapse the band reserved for
   // it above the participant row.
   const noLegend = legendSuppressed(parsedOptions);
+  // `Show all` goes on a row of its own when the legend leaves no room beside
+  // it (#2962). Decided here, before the strips are counted, so against the
+  // most messages it can name; the row is kept in the band and the drawing
+  // follows this decision.
+  const activeLegend =
+    eyesFor.size > 0 && !noLegend
+      ? computeLegendLayout(
+          { ...legendConfig, align: frameAlign(parsed.frame, 'legend') },
+          { activeGroup: activeTagGroup ?? null },
+          containerWidth
+        )
+      : null;
+  const showAllRow =
+    activeLegend !== null &&
+    !showAllFitsBeside(activeLegend, parsed.messages.length, containerWidth);
   const legendTopSpace =
     parsed.tagGroups.length > 0 && !noLegend
-      ? getMaxLegendReservedHeight(legendConfig, containerWidth) +
-        LEGEND_FIXED_GAP
+      ? Math.max(
+          getMaxLegendReservedHeight(legendConfig, containerWidth),
+          showAllRow ? activeLegend.height + SHOW_ALL_ROW_H : 0
+        ) + LEGEND_FIXED_GAP
       : 0;
   // With a legend above the participants the drawing starts LEGEND_BODY_GAP
   // under the legend's ink (#1838). The band is the legend's own row start, so
@@ -3739,7 +3763,9 @@ function layoutSequencePass(
     requested: inlineRequested,
     title: title ?? '',
     hasLegend: hasLegendForHeader,
-    legendWidth: legendExtent.width,
+    legendWidth:
+      legendExtent.width +
+      (activeLegend ? showAllWidth(parsed.messages.length) : 0),
     legendHeight: legendExtent.height,
     containerWidth,
     titleBandHeight: titleOffset,
@@ -5305,6 +5331,7 @@ function layoutSequencePass(
     blockFrames,
     foldBands,
     hiddenStrips,
+    showAllRow: showAllRow && !header.inline,
     replyCalls: writtenReplyCalls(allRenderSteps),
     sectionBands,
     maxGroupDepth,
@@ -5437,6 +5464,7 @@ export function renderSequenceDiagram(
     blockFrames,
     foldBands,
     hiddenStrips,
+    showAllRow,
     replyCalls,
     sectionBands,
     svgWidth,
@@ -7262,6 +7290,8 @@ export function renderSequenceDiagram(
       hidden: hiddenSet,
       counts,
       hiddenMessages: hiddenStrips.reduce((n, s) => n + s.holds.length, 0),
+      width: svgWidth,
+      showAllRow,
       palette,
       ...(onVisibilityToggle !== undefined && { onToggle: onVisibilityToggle }),
     });
