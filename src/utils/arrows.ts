@@ -235,3 +235,112 @@ export function parseArrow(
 
   return null;
 }
+
+/**
+ * Split a line into segments around arrow tokens.
+ * Arrows: `->`, `-label->`, and long-dash variants like `-->`, `--->`,
+ * `--foo--->` (TD-9 longest-match: the arrow token is the maximal run of `-+>`).
+ *
+ * Returns alternating: [nodeText, arrowText, nodeText, arrowText, nodeText, ...]
+ * Where arrowText is the synthesized full arrow token like `-yes->` or `->`
+ * (with visual dash-run length collapsed to the minimal `-...->` form —
+ * edge styling is not yet differentiated by arrow length).
+ */
+export function splitArrows(line: string): string[] {
+  const segments: string[] = [];
+  const arrowPositions: {
+    start: number;
+    end: number;
+    label?: string;
+  }[] = [];
+
+  // Find all arrow tokens. A token is a maximal run of `-+>` (one-or-more
+  // dashes followed by `>`). We scan for `->` and then expand leftward across
+  // adjacent dashes to absorb longer forms. `scanFloor` marks the lower
+  // bound for the next opening-dash search so an arrow's opening cannot
+  // reach back into the territory of a previously consumed arrow.
+  let searchFrom = 0;
+  let scanFloor = 0;
+  while (searchFrom < line.length) {
+    const idx = line.indexOf('->', searchFrom);
+    if (idx === -1) break;
+
+    // TD-9: absorb the full arrow run leftward from idx, but not past the
+    // scanFloor (which is right after the previous arrow).
+    let runStart = idx;
+    while (runStart > scanFloor && line[runStart - 1] === '-') runStart--;
+    const arrowEnd = idx + 2; // position after `>`
+
+    // Look for an opening dash run before the arrow. The opening is the
+    // LEFTMOST `-` in the region `[scanFloor, runStart)` that is preceded by
+    // whitespace or start-of-line. Any dashes to its right up to the first
+    // non-dash character are part of the opening run; content after that is
+    // the label; the full arrow token runs from opening through `>`.
+    let arrowStart: number;
+    let label: string | undefined;
+
+    let openingStart = -1;
+    for (let i = scanFloor; i < runStart; i++) {
+      if (line[i] !== '-') continue;
+      const prevIsWsOrFloor =
+        i === 0 || i === scanFloor || /\s/.test(line.charAt(i - 1));
+      if (prevIsWsOrFloor) {
+        openingStart = i;
+        break;
+      }
+    }
+
+    if (openingStart !== -1) {
+      // End of opening run: consume consecutive dashes after openingStart.
+      let openingEnd = openingStart;
+      while (openingEnd < runStart && line[openingEnd] === '-') openingEnd++;
+
+      // Label content = everything between opening run and the arrow run.
+      // Edges have no color slot (§1.7); parens stay literal.
+      const labelPart = line.substring(openingEnd, runStart).trim();
+      if (labelPart) label = labelPart;
+      arrowStart = openingStart;
+    } else {
+      // No opening dash run found. All absorbed leftward dashes belong to
+      // the arrow token itself (e.g. `A --> B` → arrow is `-->`, no label).
+      arrowStart = runStart;
+    }
+
+    arrowPositions.push({
+      start: arrowStart,
+      end: arrowEnd,
+      ...(label !== undefined && { label }),
+    });
+    searchFrom = arrowEnd;
+    scanFloor = arrowEnd;
+  }
+
+  if (arrowPositions.length === 0) {
+    return [line];
+  }
+
+  // Build segments.
+  //
+  // NOTE: the synthesized arrow token is always the short form (`->` or
+  // `-label->`). The actual dash run-length (`-->`, `--->`, `---->`) seen
+  // in the source is collapsed here.
+  let lastIndex = 0;
+  for (let i = 0; i < arrowPositions.length; i++) {
+    // In-bounds by loop guard.
+    const arrow = arrowPositions[i]!;
+    const beforeText = line.substring(lastIndex, arrow.start).trim();
+    if (beforeText || i === 0) {
+      segments.push(beforeText);
+    }
+    const arrowToken = arrow.label ? `-${arrow.label}->` : '->';
+    segments.push(arrowToken);
+    lastIndex = arrow.end;
+  }
+  // Remaining text after last arrow
+  const remaining = line.substring(lastIndex).trim();
+  if (remaining) {
+    segments.push(remaining);
+  }
+
+  return segments;
+}

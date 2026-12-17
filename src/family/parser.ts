@@ -34,7 +34,6 @@ import {
   parseFirstLine,
   splitNameAndMeta,
   cutUnionMetadata,
-  extractColor,
   peelTrailingColorName,
   tokenizeQuoteAware,
   stripQuotes,
@@ -51,9 +50,9 @@ import { normalizeName, displayName } from '../utils/name-normalize';
 import { resolveColor, nord } from '../colors';
 import {
   matchTagBlockHeading,
-  stripDefaultModifier,
+  addInlineTagValues,
+  addTagEntryLine,
   finalizeAutoTagColors,
-  AUTO_TAG_COLOR_SENTINEL,
   tagAttrKey,
   activeTagNoMatchMessage,
   type TagGroup,
@@ -202,44 +201,19 @@ export function parseFamily(
         aliasKeys.add(normKey(tagMatch.alias));
       }
       if (tagMatch.inlineValues) {
-        for (const rawVal of tagMatch.inlineValues) {
-          const { text, isDefault } = stripDefaultModifier(rawVal);
-          const { label, color } = extractColor(
-            text,
-            palette,
-            diagnostics,
-            lineNum
-          );
-          newGroup.entries.push({
-            value: label,
-            color: color ?? AUTO_TAG_COLOR_SENTINEL,
-            lineNumber: lineNum,
-          });
-          if (isDefault) newGroup.defaultValue = label;
-        }
-        if (!newGroup.defaultValue && newGroup.entries.length > 0) {
-          newGroup.defaultValue = newGroup.entries[0]!.value;
-        }
+        addInlineTagValues(
+          newGroup,
+          tagMatch.inlineValues,
+          palette,
+          diagnostics,
+          lineNum
+        );
       }
       tagGroups.push(newGroup);
       continue;
     }
     if (currentTagGroup && indent > 0 && !sawContent) {
-      const { text, isDefault } = stripDefaultModifier(trimmed);
-      const { label, color } = extractColor(
-        text,
-        palette,
-        diagnostics,
-        lineNum
-      );
-      currentTagGroup.entries.push({
-        value: label,
-        color: color ?? AUTO_TAG_COLOR_SENTINEL,
-        lineNumber: lineNum,
-      });
-      if (isDefault || currentTagGroup.entries.length === 1) {
-        currentTagGroup.defaultValue = label;
-      }
+      addTagEntryLine(currentTagGroup, trimmed, palette, diagnostics, lineNum);
       continue;
     }
     if (indent === 0) currentTagGroup = null;

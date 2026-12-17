@@ -16,6 +16,7 @@
 
 import type { ParsedBoxesAndLines } from './types';
 import { NODE_WIDTH, NODE_HEIGHT } from './node-metrics';
+import { createRankOrdering } from './rank-ordering';
 import { clipEndpointsToNodes, type ClipRect } from './edge-clip';
 import type { BLLayoutResult, BLLayoutEdge, BLLayoutNode } from './layout';
 
@@ -256,31 +257,6 @@ export function layeredCandidates(
     for (const id of node.keys()) orderOf.set(id, ord.get(id)!);
   };
 
-  // Crossings between ranks r and r+1 given current orderOf (quadratic in the
-  // segment count of that gap — graphs here are tiny).
-  const gapCrossings = (r: number): number => {
-    const lower = ranks[r + 1];
-    if (!lower) return 0;
-    const es: { p: number; q: number }[] = [];
-    for (const a of ranks[r]!) {
-      const pa = orderOf.get(a)!;
-      for (const b of down.get(a)!) es.push({ p: pa, q: orderOf.get(b)! });
-    }
-    let c = 0;
-    for (let i = 0; i < es.length; i++)
-      for (let j = i + 1; j < es.length; j++) {
-        const A = es[i]!,
-          B = es[j]!;
-        if ((A.p - B.p) * (A.q - B.q) < 0) c++;
-      }
-    return c;
-  };
-  const totalCrossings = (): number => {
-    let c = 0;
-    for (let r = 0; r < maxRank; r++) c += gapCrossings(r);
-    return c;
-  };
-
   const median = (vals: number[]): number => {
     if (vals.length === 0) return -1;
     vals.sort((x, y) => x - y);
@@ -294,63 +270,14 @@ export function layeredCandidates(
       : (vals[m - 1]! * right + vals[m]! * left) / (left + right);
   };
 
-  // One median sweep over a rank using the neighbour rank's current order.
-  // No-neighbour nodes (median = -1) stay pinned at their current slot; the rest
-  // are sorted by median and fill the remaining slots in order.
-  const wmedianRank = (r: number, useUp: boolean): void => {
-    const ids = ranks[r]!;
-    const neigh = useUp ? up : down;
-    const med = new Map<string, number>();
-    for (const id of ids)
-      med.set(id, median(neigh.get(id)!.map((x) => orderOf.get(x)!)));
-    const movable = ids
-      .filter((id) => med.get(id)! >= 0)
-      .sort((a, b) => med.get(a)! - med.get(b)!);
-    const out = new Array<string | null>(ids.length).fill(null);
-    for (const id of ids) if (med.get(id)! < 0) out[orderOf.get(id)!] = id;
-    let mi = 0;
-    for (let slot = 0; slot < out.length; slot++)
-      if (out[slot] === null) out[slot] = movable[mi++]!;
-    const final = out as string[];
-    final.forEach((id, i) => orderOf.set(id, i));
-    ranks[r] = final;
-  };
-
-  // Greedy adjacent-swap transpose until no rank pair improves.
-  const transpose = (): void => {
-    let improved = true;
-    let guard = 0;
-    while (improved && guard++ < 12) {
-      improved = false;
-      for (let r = 0; r <= maxRank; r++) {
-        const ids = ranks[r]!;
-        for (let i = 0; i < ids.length - 1; i++) {
-          const before =
-            (r > 0 ? gapCrossings(r - 1) : 0) +
-            (r < maxRank ? gapCrossings(r) : 0);
-          // swap i, i+1
-          const a = ids[i]!,
-            b = ids[i + 1]!;
-          ids[i] = b;
-          ids[i + 1] = a;
-          orderOf.set(b, i);
-          orderOf.set(a, i + 1);
-          const after =
-            (r > 0 ? gapCrossings(r - 1) : 0) +
-            (r < maxRank ? gapCrossings(r) : 0);
-          if (after < before) {
-            improved = true;
-          } else {
-            // revert
-            ids[i] = a;
-            ids[i + 1] = b;
-            orderOf.set(a, i);
-            orderOf.set(b, i + 1);
-          }
-        }
-      }
-    }
-  };
+  const { totalCrossings, wmedianRank, transpose } = createRankOrdering({
+    ranks,
+    up,
+    down,
+    orderOf,
+    maxRank,
+    median,
+  });
 
   const initOrder = (seed: number): void => {
     const r = seed === 0 ? null : rng(seed);

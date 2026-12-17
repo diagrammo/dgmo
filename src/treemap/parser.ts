@@ -32,16 +32,14 @@ import {
   matchTagBlockHeading,
   validateTagValues,
   validateTagGroupNames,
-  stripDefaultModifier,
+  openTagGroup,
+  addTagEntryLine,
   finalizeAutoTagColors,
   cascadeTagMetadata,
-  AUTO_TAG_COLOR_SENTINEL,
-  tagAttrKey,
   activeTagNoMatchMessage,
 } from '../utils/tag-groups';
 import {
   measureIndent,
-  extractColor,
   parseFirstLine,
   peelRampColors,
   stripQuotes,
@@ -208,27 +206,12 @@ function parseTreemapRaw(
         );
         continue;
       }
-      currentTagGroup = {
-        name: tagBlockMatch.name,
-        ...(tagBlockMatch.alias !== undefined && {
-          alias: tagBlockMatch.alias,
-        }),
-        entries: [],
+      currentTagGroup = openTagGroup(
+        tagBlockMatch,
         lineNumber,
-      };
-      // Register BOTH the alias and the canonical tag name in the alias map so
-      // `t:` and `Team:` both dispatch as the same tag metadata key.
-      if (tagBlockMatch.alias) {
-        aliasMap.set(
-          tagBlockMatch.alias.toLowerCase(),
-          tagAttrKey(tagBlockMatch.name)
-        );
-      }
-      aliasMap.set(
-        tagAttrKey(tagBlockMatch.name),
-        tagAttrKey(tagBlockMatch.name)
+        aliasMap,
+        result.tagGroups
       );
-      result.tagGroups.push(currentTagGroup);
       continue;
     }
 
@@ -236,23 +219,13 @@ function parseTreemapRaw(
     if (currentTagGroup && !contentStarted) {
       const indent = measureIndent(line);
       if (indent > 0) {
-        const { text: cleanEntry, isDefault } = stripDefaultModifier(trimmed);
-        const { label, color } = extractColor(
-          cleanEntry,
+        addTagEntryLine(
+          currentTagGroup,
+          trimmed,
           palette,
           result.diagnostics,
           lineNumber
         );
-        if (isDefault) {
-          currentTagGroup.defaultValue = label;
-        } else if (currentTagGroup.entries.length === 0) {
-          currentTagGroup.defaultValue = label;
-        }
-        currentTagGroup.entries.push({
-          value: label,
-          color: color ?? AUTO_TAG_COLOR_SENTINEL,
-          lineNumber,
-        });
         continue;
       }
       currentTagGroup = null;

@@ -16,17 +16,15 @@ import {
   matchTagBlockHeading,
   validateTagValues,
   validateTagGroupNames,
-  stripDefaultModifier,
+  openTagGroup,
+  addTagEntryLine,
   finalizeAutoTagColors,
   cascadeTagMetadata,
-  AUTO_TAG_COLOR_SENTINEL,
-  tagAttrKey,
   activeTagNoMatchMessage,
 } from '../utils/tag-groups';
 import {
   measureIndent,
   peelTrailingCollapsedFlag,
-  extractColor,
   parseFirstLine,
   OPTION_NOCOLON_RE,
   splitNameAndMeta,
@@ -334,25 +332,12 @@ export function parseMindmap(
         pushError(lineNumber, 'Tag groups must appear before mindmap content');
         continue;
       }
-      currentTagGroup = {
-        name: tagBlockMatch.name,
-        ...(tagBlockMatch.alias !== undefined && {
-          alias: tagBlockMatch.alias,
-        }),
-        entries: [],
+      currentTagGroup = openTagGroup(
+        tagBlockMatch,
         lineNumber,
-      };
-      if (tagBlockMatch.alias) {
-        aliasMap.set(
-          tagBlockMatch.alias.toLowerCase(),
-          tagAttrKey(tagBlockMatch.name)
-        );
-      }
-      aliasMap.set(
-        tagAttrKey(tagBlockMatch.name),
-        tagAttrKey(tagBlockMatch.name)
+        aliasMap,
+        result.tagGroups
       );
-      result.tagGroups.push(currentTagGroup);
       continue;
     }
 
@@ -366,24 +351,13 @@ export function parseMindmap(
     if (currentTagGroup && !contentStarted) {
       const indent = measureIndent(line);
       if (indent > 0) {
-        const { text: cleanEntry, isDefault } = stripDefaultModifier(trimmed);
-        const { label, color } = extractColor(
-          cleanEntry,
+        addTagEntryLine(
+          currentTagGroup,
+          trimmed,
           palette,
           result.diagnostics,
           lineNumber
         );
-        // Bare value (no explicit color) → keep it; finalized below.
-        if (isDefault) {
-          currentTagGroup.defaultValue = label;
-        } else if (currentTagGroup.entries.length === 0) {
-          currentTagGroup.defaultValue = label;
-        }
-        currentTagGroup.entries.push({
-          value: label,
-          color: color ?? AUTO_TAG_COLOR_SENTINEL,
-          lineNumber,
-        });
         continue;
       }
       currentTagGroup = null;

@@ -2,7 +2,12 @@
 // Shared tag-group types, regexes, and matchers
 // ============================================================
 
-import { peelQuotedName, stripQuotes, tokenizeQuoteAware } from './parsing';
+import {
+  extractColor,
+  peelQuotedName,
+  stripQuotes,
+  tokenizeQuoteAware,
+} from './parsing';
 import {
   CATEGORICAL_COLOR_ORDER,
   RECOGNIZED_COLOR_NAMES,
@@ -173,6 +178,77 @@ export function stripDefaultModifier(text: string): {
  * and so `TagEntry.color` stays a plain `string`.
  */
 export const AUTO_TAG_COLOR_SENTINEL = '';
+
+/**
+ * Add the values written on a tag group's heading line (`tag Env: a, b`) as
+ * entries. The first one is the default unless one carries the default marker.
+ */
+export function addInlineTagValues(
+  group: Writable<TagGroup>,
+  inlineValues: readonly string[],
+  palette: PaletteColors | undefined,
+  diagnostics: DgmoError[],
+  lineNum: number
+): void {
+  for (const rawVal of inlineValues) {
+    const { text, isDefault } = stripDefaultModifier(rawVal);
+    const { label, color } = extractColor(text, palette, diagnostics, lineNum);
+    group.entries.push({
+      value: label,
+      color: color ?? AUTO_TAG_COLOR_SENTINEL,
+      lineNumber: lineNum,
+    });
+    if (isDefault) group.defaultValue = label;
+  }
+  if (!group.defaultValue && group.entries.length > 0) {
+    group.defaultValue = group.entries[0]!.value;
+  }
+}
+
+/**
+ * Open a tag group from its heading: register both the alias and the
+ * canonical name so `t:` and `Team:` dispatch as the same metadata key, and
+ * add the empty group to `tagGroups`.
+ */
+export function openTagGroup(
+  heading: NonNullable<ReturnType<typeof matchTagBlockHeading>>,
+  lineNumber: number,
+  aliasMap: Map<string, string>,
+  tagGroups: TagGroup[]
+): Writable<TagGroup> {
+  const group: Writable<TagGroup> = {
+    name: heading.name,
+    ...(heading.alias !== undefined && { alias: heading.alias }),
+    entries: [],
+    lineNumber,
+  };
+  if (heading.alias) {
+    aliasMap.set(heading.alias.toLowerCase(), tagAttrKey(heading.name));
+  }
+  aliasMap.set(tagAttrKey(heading.name), tagAttrKey(heading.name));
+  tagGroups.push(group);
+  return group;
+}
+
+/** Add one indented entry line under a tag group heading. */
+export function addTagEntryLine(
+  group: Writable<TagGroup>,
+  trimmed: string,
+  palette: PaletteColors | undefined,
+  diagnostics: DgmoError[],
+  lineNum: number
+): void {
+  const { text, isDefault } = stripDefaultModifier(trimmed);
+  const { label, color } = extractColor(text, palette, diagnostics, lineNum);
+  group.entries.push({
+    value: label,
+    color: color ?? AUTO_TAG_COLOR_SENTINEL,
+    lineNumber: lineNum,
+  });
+  if (isDefault || group.entries.length === 1) {
+    group.defaultValue = label;
+  }
+}
 
 /**
  * The categorical name cycle used to auto-assign colors to bare tag values,

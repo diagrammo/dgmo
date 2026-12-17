@@ -11,7 +11,7 @@ import {
   emit,
   UNRECOGNIZED_LINE_DX,
 } from '../diagnostics';
-import { parseInArrowLabel } from '../utils/arrows';
+import { parseInArrowLabel, splitArrows } from '../utils/arrows';
 import {
   measureIndent,
   parseFirstLine,
@@ -81,89 +81,6 @@ export const FINAL_PSEUDOSTATE_ID = 'pseudostate:[*]:final';
 // group 4 is the raw legacy value (absent for the bare flag).
 const GROUP_BRACKET_RE =
   /^\[([^\]]+)\](?:\s+(red|orange|yellow|green|blue|purple|teal|cyan|gray|black|white))?(?:,?\s+(collapsed)(?::\s*(\S+))?)?\s*$/;
-
-// ============================================================
-// Arrow splitter
-// ============================================================
-
-/**
- * Split a line on `->` arrows, returning alternating segments:
- * [nodeText, arrowToken, nodeText, ...]
- *
- * Arrows: `->`, `-label->`. Edges have no color slot (spec §1.7).
- */
-function splitArrows(line: string): string[] {
-  // Mirrors flowchart-parser.ts splitArrows. TD-9 longest-match: arrow token
-  // is the maximal run of `-+>`. See that file for the full algorithm rationale.
-  const segments: string[] = [];
-  const arrowPositions: {
-    start: number;
-    end: number;
-    label?: string;
-  }[] = [];
-
-  let searchFrom = 0;
-  let scanFloor = 0;
-  while (searchFrom < line.length) {
-    const idx = line.indexOf('->', searchFrom);
-    if (idx === -1) break;
-
-    let runStart = idx;
-    while (runStart > scanFloor && line[runStart - 1] === '-') runStart--;
-    const arrowEnd = idx + 2;
-
-    let arrowStart: number;
-    let label: string | undefined;
-
-    let openingStart = -1;
-    for (let i = scanFloor; i < runStart; i++) {
-      if (line[i] !== '-') continue;
-      const prevIsWsOrFloor =
-        i === 0 || i === scanFloor || /\s/.test(line.charAt(i - 1));
-      if (prevIsWsOrFloor) {
-        openingStart = i;
-        break;
-      }
-    }
-
-    if (openingStart !== -1) {
-      let openingEnd = openingStart;
-      while (openingEnd < runStart && line[openingEnd] === '-') openingEnd++;
-
-      const labelPart = line.substring(openingEnd, runStart).trim();
-      if (labelPart) label = labelPart;
-      arrowStart = openingStart;
-    } else {
-      arrowStart = runStart;
-    }
-
-    arrowPositions.push({
-      start: arrowStart,
-      end: arrowEnd,
-      ...(label !== undefined && { label }),
-    });
-    searchFrom = arrowEnd;
-    scanFloor = arrowEnd;
-  }
-
-  if (arrowPositions.length === 0) return [line];
-
-  let lastIndex = 0;
-  for (let i = 0; i < arrowPositions.length; i++) {
-    // In-bounds by loop guard.
-    const arrow = arrowPositions[i]!;
-    const beforeText = line.substring(lastIndex, arrow.start).trim();
-    if (beforeText || i === 0) segments.push(beforeText);
-
-    const arrowToken = arrow.label ? `-${arrow.label}->` : '->';
-    segments.push(arrowToken);
-    lastIndex = arrow.end;
-  }
-  const remaining = line.substring(lastIndex).trim();
-  if (remaining) segments.push(remaining);
-
-  return segments;
-}
 
 interface ArrowInfo {
   label?: string;
