@@ -9,6 +9,218 @@ Unreleased changes are not written here. Each change adds one file to
 `changelog.d/` (see its README), and the release folds them in under the new
 version.
 
+## [0.106.0] - 2026-12-17
+
+### Added
+
+- Comparison: hovering a column header dims the other columns.
+
+- Comparison: `no-auto-color`, a bare line, draws every mark in the text colour: no preset or `colored` ramp. Colours written on values, and status colour words, still draw (diagrammo/diagrammo#2874).
+- Comparison: `W_COMPARISON_NOT_A_STATUS` warns on a `status` cell that is no palette colour and points at `tag … marks dots` (diagrammo/diagrammo#2872).
+
+- Comparison: a criteria group folds. `[People] purple collapsed` (or `collapsed: true`) draws the group as its band alone, with the collapse bar and the number of criteria it hides; under `direction-tb` it keeps one empty column under its band. The band is the fold toggle (`data-group-toggle`, the group's name), `foldAtLine` writes the marker back to the header line, a share link's `viewState.cs` folds a group by its header line, and `renderComparison` takes a `collapsedGroups` set for a host's runtime state (diagrammo/diagrammo#2875).
+
+- Comparison: hovering a scale legend entry dims every cell that does not show its value; hovering a glyph dims the other legend entries.
+
+- Comparison: hovering a row dims the scale legend entries that row never shows.
+
+- Sequence: the top label of an `if` / `loop` / `parallel` block that holds a message is now a fold toggle (`data-block-toggle`), and so is a folded block's band label. At rest it draws as before. While the label is hovered, focused or armed by a first tap (`data-hover-armed`), a chevron shows before it, the frame turns solid in the accent colour and the label underlines. `data-hover-item` carries the tooltip text, for example "Fold this block — 2 branches, 5 messages". The chevron and outline carry `data-export-ignore`, and `interactiveFolds: false` removes them. A block with no message gets no toggle. Block labels are drawn after the section bands, so a host's Tab order reaches them after the sections (#2959).
+- Share links: a new view-state key `cb` holds the folded sequence blocks by line. When present it is the whole set, so a link can carry a block the reader opened that the source folds (#2959).
+
+- Sequence: a trailing `collapsed` on an `if`, `loop` or `parallel` line folds the whole block (diagrammo/diagrammo#2959). It draws as one band where the frame would be: the block's line with what it hides (`if score below 0.8 (2 branches, 5 messages)`), one mark per lifeline (filled = sent, ring = only received, tick = took no part) and the collapse bar. Nested blocks, sections inside and notes inside are hidden with it; a bar that runs into the fold stops at the band; autonumber keeps every number. A label that really ends in the word capitalizes it or quotes the label. `SequenceRenderOptions.collapsedBlocks` sets the folds at runtime, keyed by block line.
+
+- Sequence: one branch of an `if` folds on its own. A trailing `collapsed` on an `else` or `else if` line (`else collapsed`, `else if stock out collapsed`) folds only that branch: the frame stays and the branch becomes a strip inside it, labelled `else (2 messages)`, with the per-lifeline marks and the collapse bar of a folded block. An open branch's label is a fold toggle with the same hover control as the block's (`data-block-toggle`, `data-fold-key`). `foldAtLine` writes and removes the flag on those lines (#2960).
+- Sequence: the `if` arm, which has no label line, folds with the negative of its block's line in `collapsedBlocks` and `cb`; the block's top toggle names it in `data-if-arm-key`, for Alt-click. When every branch that holds a message is folded, the block draws as the one whole-block band (`data-fold-arm-keys` lists the branch keys a host clears to open it) (#2960).
+- Share links: `cb` carries branches too: a whole block by its line, an `else` / `else if` branch by the line of its label, the `if` arm by the negative of its block's line (#2960).
+- Step-through: a folded branch is a step of its own and opens on the next (#2960).
+
+- Sequence: a reader can pick one branch of an `if` with more than one branch. A target icon follows a branch label while it is hovered or focused; a click picks. The picked branch stays open under a filled target (a state mark, drawn at rest and kept by an export); every other branch folds to a strip at lower contrast, and neighbouring strips merge into one that names them (`rate_limited, timeout, else (6 messages)`). The pick has no source form: `pickedBranches` and `openedBranches` render options, and the share link's `pb` and `po` (branch keys as `cb` keys them; `po` is the branches a reader opened from a strip, so the pick stays on the others). `pickBranch`, `unpickBranch`, `setPickedBlockBranchOpen`, `pruneBranchPicks` and `foldsWithPicks` in `@diagrammo/dgmo/advanced` keep that state (#2961).
+- Hover controls: `appendBranchPickControl`, the target icon with its 22-unit click target as a tab stop (`data-pick-toggle`, `data-pick-key`); `stripFoldAffordance` drops it where a click does nothing (#2961).
+
+- Sequence: a reader can hide every message carrying a tag value from the legend (#2962). `SequenceRenderOptions.onVisibilityToggle` receives the whole hidden set in the share link's `htv` shape. When it is given, outside an export:
+  - hovering or focusing a value shows its eye after the label, with one hint line under the legend (`PII · 3 messages. Click the eye to hide them.`);
+  - a hidden value keeps a closed eye, a hollow swatch and a muted label; the eye has its own room in the legend, clear of the next value;
+  - `Show all · N hidden` appears at the end of the legend, or on a row under it when the legend leaves no room;
+  - a strip lists what it holds on hover and shows its values again on a click;
+  - on touch, the first tap shows the eye with a 28 px target and the second tap acts;
+  - Tab reaches each value and then its eye, which is a button with `aria-pressed`.
+- Every control carries `data-export-ignore`. An export still draws a hidden value hollow and muted.
+
+- One legend rule across charts (#2963): hover lights a tag value, a click pins it lit (a second click lets go), and where a chart has something to put away its eye hides the value. A pin comes from `LegendConfig.pin` (`hintNoun`, `hint`); the legend draws the hint under it (`High · 2 tasks. Click to keep them lit.`), sets `data-legend-pinned` on the entry and fires the bubbling `dgmo-legend-pin` event, exported as `LEGEND_PIN_EVENT` from `@diagrammo/dgmo/advanced`. Pinning is on in sequence, event-line, calendar (every layout, not only `layout month`), gantt, timeline, journey-map, ownership, org, c4, sitemap, infra, er, boxes-and-lines, family, body, map, treemap (and icicle, sunburst), pert, cycle, swot, comparison, bracket and block. `legendPinCss` (advanced) makes the baked hover rules fire for the pinned entry too, for a host that draws live. Kanban pins in the app's own legend. Left out: state (no legend hover in the app), whiteboard (a swatch click places a colour) and mindmap (a click on a value opens its name field).
+- Alt-click on an eye, or Alt+Enter on it, hides every other value of that group (sequence and event-line); again shows them.
+- Event-line: `getEventLineHidden`, `setEventLineHidden` and `EVENT_LINE_HIDDEN_EVENT` hold the hidden set in the share link's `htv` shape, and an export draws the `htv` it is given.
+
+- Sequence: a tag value can carry drawing treatments — `bold`, `faded`, `struck` — as lowercase words just before its colour (`Removed struck faded red`), so a diff reads without colour. `bold` thickens the arrow (a reply keeps its dashes) and bolds the label, `faded` draws the arrow, label and activation bar at 45% opacity, `struck` draws a line through the label, and the legend entry wears the same treatments. A treatment draws only while its group is active. `dashed` is refused in sequence with a warning, since dashes already mean a reply or an async message. A treatment with no colour keeps the automatic colour (diagrammo/diagrammo#2964).
+
+- Tag treatments (`bold`, `faded`, `struck`, `dashed`) now draw on boxes-and-lines, infra, C4, kanban, gantt, timeline, org, ER and state, only while their tag group is active, and the legend entry wears them. Infra and C4 refuse `dashed` (a dashed border already marks an open circuit breaker or an external element) and org refuses it (a dashed card is a team); the parser warns and keeps the value's other treatments (diagrammo/diagrammo#2965).
+
+- Sequence: a `view` block names a bundle of reader actions (`collapse`, `expand`, `fold`, `pick`, `hide`, `only`, `tag`). The `view` render option (and a link's `vw`) opens on one; a chip above the diagram reads "Overview · Show all", then "Overview, changed · Reset", and says when the view is gone. `resolveSequenceView`, `sequenceStateAsWritten`, `sequenceViewChanged` and `sequenceViewCompletion` are exported from `@diagrammo/dgmo/advanced`. Typing `view` offers the verbs, and each name completes from the diagram. (#2966)
+
+- The embed block (`@diagrammo/dgmo/block`) takes `anchorId`: a sequence diagram with `autonumber` gets one HTML anchor per drawn message, `<anchorId>-<n>` from the number `autonumber` draws, so a page link such as `#checkout-9` scrolls to message 9 with no script, in light and dark alike. The anchors sit outside the SVG, so an exported picture is unchanged (diagrammo/diagrammo#2968).
+
+- Sequence: the fit-to-width chip and the reader's controls (diagrammo/diagrammo#2969). `SequenceRenderOptions.onFitChange` reports the reader's new fit state (`{ keepOpen, showAll }`); given with `fitToWidth`, and not in an export, a chip above the diagram reads "N folded to fit · Show all" while fit folds a group, or "Full width · Fit again" under `fitToWidth: { showAll: true }`, which draws the diagram at full size with nothing folded. A tap on a group fit folded opens it and adds it to `keepOpen`. The chip takes a row above the drawing by growing the viewBox upward, so nothing drawn moves, and it carries `data-export-ignore`.
+
+- Sequence: `SequenceRenderOptions.fitToWidth` (diagrammo/diagrammo#2969). When a sequence cannot fit its container at a readable text size, participant groups fold, cheapest first — the group that hides the fewest messages per column it saves; equal cost folds the bigger saving first, then the group written first — until it fits or no group is left. Sections, blocks and tags never fold to fit, a group of one never folds, and an export never fits. `{ keepOpen }` names groups the reader opened, which fit never folds. The SVG's `data-fit-folded` lists the folded groups' lines in fold order.
+
+- Sequence step-through, the library half (diagrammo/diagrammo#2970): a
+  `step` render option draws a sequence diagram at one step — every later
+  message absent, nothing already drawn moved — and `sequenceSteps()` lists
+  the steps (one per message the author wrote; a folded section or block is
+  one step more and opens on the next; a message hidden by tag is none). A
+  share link's view state carries the step as `st`, the source line of the
+  last message shown, and an export draws that step.
+
+- Sequence: `no-notes` hides every note with its leader and reserved space; `no-note-tint` draws notes as neutral cards; `collapse-notes` starts every note collapsed (diagrammo/diagrammo#2981).
+- Sequence: any note can collapse, one-line notes included (`note right of DB Retries on timeout collapsed`). A collapsed note draws as a grey `...` chip on a leader, in exports too (diagrammo/diagrammo#2981).
+
+- `foldAtLine` folds and unfolds a sequence `if`, `loop` or `parallel` block from its own line, writing the bare trailing `collapsed` the block line reads. A host that calls it for a `data-block-toggle` no longer needs its own writer. A `parallel` with no label returns null, because `parallel collapsed` names the block "collapsed" (#3022).
+
+- **qr** (beta): a QR code on a card. `qr <Title>`, then one kind — `link`, `wifi`, `contact`, `event`, `place` or `payload` — with its fields indented below. dgmo writes the code's contents, prints the details under the code (`no-details` leaves them off) and takes `subtitle`, `footnote`, `direction-lr`, the fill family, `no-title` and `aspect`. Dark palettes draw the code on a light plate, and an embedded palette too pale to scan warns (`W_QR_LOW_CONTRAST`). The encoder loads only when a `qr` chart is drawn (diagrammo/diagrammo#3055, diagrammo/diagrammo#3056).
+
+### Changed
+
+- Comparison: a built-in scale (stars, status, score, trend, check, halves, harvey, pugh) draws no legend line; a scale you declare keeps its legend.
+- Comparison: the table is drawn at its own size; the app preview scales it down to fit and centres it.
+- Comparison: a cell-colour tag colours the glyph itself, or puts a dot before text, numbers and already-coloured glyphs. The tint behind the cell is gone.
+
+- **comparison**: hovering anywhere in a cell now draws a cross-hair — its row and its column stay, everything else dims, in the same dim the row hover uses. Hovering a column header still keeps that column; hovering a row's label still keeps that row. Each cell and row label is hoverable across its whole area, not only where it draws something (diagrammo/diagrammo#2863).
+
+- `@dagrejs/dagre` moves from 3.1.1 to 3.1.2, which pairs each parallel-edge
+  dummy once instead of dropping one from its rank. When boxes-and-lines still
+  leaves a label on a box after the label-reserving relayout, it now lays out
+  each of the search's top configurations on its own and keeps the first that
+  places the most labels, so all thirteen labels in the OAuth example are still
+  placed (diagrammo/diagrammo#2871).
+
+- `@dagrejs/dagre` moves from 3.1.2 to 3.1.4, which also sorts the last rank
+  when it orders nodes. Class and ER diagrams now vary only the order of their
+  relationships when they search for a layout with fewer crossings, and keep
+  their classes and tables in source order, because a shuffled node order
+  mostly turned an edge of a cycle backward. The search also tries four losing
+  seeds in a row before it stops, up from two. The class and ER gallery
+  fixtures draw with no crossing again (diagrammo/diagrammo#2871).
+
+- Comparison: the verdict presets colour by default. `check`, `stars`, `score`, `trend` and `pugh` draw their worst value red through to their best green, with the no-change middle of `trend` (`flat`) and `pugh` (`same`) in gray, and each gets a legend line. `harvey` and `halves` measure an amount and stay in the text colour (diagrammo/diagrammo#2874, #2873).
+- Comparison: `lower-better` on a criterion now also turns its row's mark colours end for end, so more support tickets going `up` is red (diagrammo/diagrammo#2874).
+- Comparison: the `status` preset takes every palette colour as a cell value (`orange`, `purple`, …) and keeps `amber` (diagrammo/diagrammo#2872).
+
+- Comparison: a criteria group is now a band in its colour across the whole table, with a rail of the same colour down its rows, instead of a small pill, so the rows read as inside their group. Under `direction-tb` the band tops the group's columns and the rail runs along its foot. A long group name no longer widens the label column (diagrammo/diagrammo#2875).
+
+- Comparison: the highlighted option is now marked by a `highlight [colour]` line indented under it, as on the data charts, instead of a trailing word on its name. The colour is any palette colour word; with none, the column stays yellow. An option name ending in "highlight" is now read whole. A word after `highlight` that is not a colour warns (`W_COMPARISON_HIGHLIGHT_ARG`) (diagrammo/diagrammo#2876).
+
+- Comparison charts: a declared scale named like a built-in one, on its set, now extends it instead of replacing it. `tag Status marks` with `Blocked purple` keeps every status colour and adds `Blocked`; a listed value overrides its own mark or colour. A bare `marks` takes the built-in's set; a scale named on another set still replaces it (diagrammo/diagrammo#2917).
+- Comparison charts: a cell-colour tag on a verdict preset's glyph (`check`, `stars`, `score`, `trend`, `pugh`) recolours the glyph again, as on an uncoloured one, instead of drawing a dot beside it. A mark with a written or status colour, or on the author's own `dots` or `colored` ramp, keeps the dot (diagrammo/diagrammo#2917).
+
+- `dgmo put --folder <path>` help now says that folders missing from the path are created. Diagrammo Cloud creates them now (diagrammo/diagrammo#2920). A path deeper than the folder-depth limit, or one needing more folders than the space has left, is refused and creates none of them. The error names the limit.
+
+- `@diagrammo/dgmo/chart-meta` no longer carries the sequence parser. Chart-type detection asked `looksLikeSequence`, which sat in the parser, so importing `parseDgmoChartType` pulled the whole parser into an app's first load; the predicate now lives in its own module. Nothing an importer calls changes, and `looksLikeSequence` is still exported from `@diagrammo/dgmo/advanced` (diagrammo/diagrammo#2941).
+
+- Sequence: `else if` and `else <label>` read a quoted label without its quotes (`else if "stock collapsed"`), as an `if` line does (#2960).
+
+- Sequence: an untagged message is drawn in its tag group's default value colour (the first value, spec §1.3), and carries that value for legend hover. A reply with no tag of its own takes its call's colour. This is the rule hiding already follows.
+- Sequence: a hidden-messages strip no longer carries an SVG `<title>`, which is a native tooltip. What it holds is in `data-hidden-holds`.
+
+- Event-line: a plain click on a legend value no longer mutes it. It pins the value; the eye on the value folds its cards to dots. A hidden value draws a hollow swatch, a muted label and a closed eye, with no strike-through (that is the author's `struck`). `Show all · N hidden` appears while any value is hidden.
+- Sequence: the hint line reads `PII · 3 messages. Click to keep them lit, click the eye to put them away.`
+- In the charts that pin, a click on a legend value no longer toggles its group; the pill does.
+
+- A folded section or block band whose messages are partly hidden counts them honestly: `Place order (4 of 7 messages)`.
+
+- Sequence: under `fitToWidth`, a one-line message label wider than its arrow (a self-call's included) wraps onto two lines, at whole words, before any group folds. Fit never folds a group that holds one in `keepOpen`. A diagram that fits as it is draws exactly as without fit.
+
+- Sequence notes are yellow sticky notes, tinted from the palette's yellow, tied to their lifeline by a hairline leader with a dot. Each note fills one column per lane, 14px clear of the lifelines or activation-bar edges; lanes never widen for a note, text wraps, and a narrow lane shrinks the note to 80px (diagrammo/diagrammo#2978).
+- Every sequence note group now carries `data-note-toggle`, `data-note-state` (`open` | `collapsed`) and `data-note-participant`. A collapsed note no longer draws the collapse bar (diagrammo/diagrammo#2981).
+
+- Whiteboard: an arrow or line with either end on a sticky note is drawn as the
+  note's leader — thinner, in a faint shade of the text colour, with no
+  arrowhead. A written `color:` or `heads:` on it is ignored, and its colour no
+  longer counts toward the colour legend (diagrammo/diagrammo#2982).
+
+- Sequence: a collapsed group's per-tag-value member dot (past the dot cap) now names the members it stands for in `data-member-ids`, so a selection can light it (diagrammo/diagrammo#2985).
+
+- `dgmo put`, `get` and `ls`: when the Cloud refuses a `dgmo` that is too old (426), the command prints the Cloud's own message, which names both versions and the update command. With no message from the Cloud, it names its own version and `npm install -g @diagrammo/dgmo-cli` (diagrammo/diagrammo#3036).
+
+- `dgmo share` calls its output a Snapshot link (a frozen copy). On a terminal it prints
+  `Snapshot link: <url>` and a pointer to the live link; piped output stays a bare URL.
+  Docs and help say "live link" for the shown-on-the-web kind (diagrammo/diagrammo#3098).
+
+- Sequence: an actor's figure and name together take the height of a participant box, so the name no longer crosses the bottom border of its group. The figure is smaller, the actor's lifeline starts level with the others, and the diagram is shorter (#3110)
+
+- The seven copied blocks in the C4 layout and renderer are now one function
+  each. Nothing C4 draws or computes changes. `check:duplication` also fails
+  when the count of 30-line clones in `src/` rises above the number recorded in
+  `scripts/check-clones.mjs` (diagrammo/diagrammo#3135).
+
+- Internal: the lint rules `no-unsafe-assignment` and `no-unsafe-member-access`
+  are now errors for `src/`. The diagnostics files stay exempt for good, and a
+  shrink-only list holds the files not yet typed. The C4, boxes-and-lines,
+  flowchart/state and class layouts read dagre positions through typed graphs;
+  rendered output is unchanged (diagrammo/diagrammo#3136).
+
+- The ten remaining copied blocks of 30+ lines in `src/` are now one function
+  each, in the timeline, clock, tech-radar, infra, flowchart, state, mindmap,
+  treemap, family, swimlane and boxes-and-lines code. Nothing any chart draws
+  or reports changes. The clone limit in `scripts/check-clones.mjs` is now 0
+  (diagrammo/diagrammo#3162).
+
+- Internal: two `.reduce` calls in the box layouts are written so that both
+  prettier versions in use format them the same way. Nothing any chart draws
+  changes.
+
+### Removed
+
+- The unreachable vertical timeline renderer. No DGMO source could select it
+  (`orientation` is `vertical` only for arc diagrams), so horizontal timelines
+  are unchanged.
+
+- `isFoldableSequenceNote` from `@diagrammo/dgmo/advanced`: every note is foldable now (diagrammo/diagrammo#2981).
+
+### Fixed
+
+- Comparison: every glyph in a row sits on one line, level with the row label; notes hang beneath it instead of lifting the glyph.
+
+- Comparison: a `tag` line with a long run of whitespace no longer takes
+  quadratic time to parse. The `marks` match now enters a whitespace run only
+  at its start (diagrammo/diagrammo#2878).
+- Tags: the check for a `Value(colour)` tag entry no longer takes quadratic
+  time on an entry with a long run of whitespace (diagrammo/diagrammo#2878).
+
+- Tags: a tag value written with its colour in brackets (`Exists(green)`) now warns and shows the right form (`Exists green`). Before, the chart drew with no tag colours and no warning.
+- Tags: an unknown tag value is no longer excused as half-typed when the declared value goes on with punctuation, so `Exists` against `Exists(green)` now warns.
+
+- Sequence: a collapsed section no longer leaks a self-call or an activation
+  bar. An unlabeled message between two members of one collapsed group is now
+  hidden with its section, and a bar opened and closed inside a collapsed
+  section is dropped (diagrammo/diagrammo#2911).
+
+- Sequence: a block branch that holds only a note, or opens with one, gets its own height. Its label no longer lands on the next branch's, its note sits between its own divider and the next one, and a block holding only notes draws its frame around them (diagrammo/diagrammo#2957).
+
+- Share links: a sequence `cs` now replaces the source's section folds instead of adding to them, so a link can carry a section the reader opened. `cs: []` opens every section (#2959).
+
+- Sequence: every note is drawn, in a space of its own. A note after a block no longer lands on the note that ends the block. A note before the first message sits above it, on the first participant. A note naming a participant that a later message brings in goes on that participant. A note naming one that no other line uses gives it a column and warns. These notes used to be dropped without a word.
+
+- Sequence: a long message label no longer runs across the whole canvas and
+  shrinks the diagram. It wraps to its arrow's width (at least about 45
+  characters), the row grows to hold the lines, and past three lines it ends in
+  `…` with the full text on hover and in the SVG `<title>`. `\n` in a label
+  breaks the line where the author types it (diagrammo/diagrammo#2977).
+
+- Sequence: a note written after a block (`loop`, `if`, …) is drawn below the block's frame instead of on its bottom edge (diagrammo/diagrammo#2997).
+
+- PERT: editing a diagram no longer re-runs the 10,000-trial Monte Carlo
+  simulation on every keystroke. The analysis reuses the last result while the
+  schedule it simulates (activities, estimates, edges, trials, seed) is
+  unchanged, so typing a comment, label or tag costs about 1 ms instead of
+  about 30 ms a key. Results are identical to an uncached run.
+
+- A mounted data chart (`mountD3DataChart`) no longer reads the container's size on every redraw. It keeps the size its `ResizeObserver` last reported, so an edit at an unchanged size forces no layout; only a resize, or a host with no `ResizeObserver`, measures again (diagrammo/diagrammo#3050).
+
+- In a mindmap, a leaf's line no longer crosses the line to a labelled branch
+  beside it. A leaf is drawn in toward its parent only when every sibling
+  further out on its side is also a leaf (diagrammo/diagrammo#3090).
+
+- Scatter and funnel: hovering a name beside its dot or stage lights it again. Text inside a shape still ignores the mouse.
+
 ## [0.105.0] - 2026-12-10
 
 ### Added

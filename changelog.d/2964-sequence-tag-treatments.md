@@ -1,3 +1,0 @@
-### Added
-
-- Sequence: a tag value can carry drawing treatments — `bold`, `faded`, `struck` — as lowercase words just before its colour (`Removed struck faded red`), so a diff reads without colour. `bold` thickens the arrow (a reply keeps its dashes) and bolds the label, `faded` draws the arrow, label and activation bar at 45% opacity, `struck` draws a line through the label, and the legend entry wears the same treatments. A treatment draws only while its group is active. `dashed` is refused in sequence with a warning, since dashes already mean a reply or an async message. A treatment with no colour keeps the automatic colour (diagrammo/diagrammo#2964).
