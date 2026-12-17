@@ -1199,6 +1199,21 @@ export function hoverCssFor(
   return buildHoverCss(eff, derived, emphasis);
 }
 
+/**
+ * `css` with every legend-entry hover rule also firing for the entry a click
+ * pinned (#2963: `data-legend-pinned`, set by the legend), for a host that
+ * draws live and can hear the click. A pin yields to a hover: while any entry
+ * is hovered, only the hovered one's rule applies, so the two never dim the
+ * whole chart between them. Rules keyed off a mark are left as they are.
+ */
+export function legendPinCss(css: string): string {
+  return css.replace(
+    /svg:has\(\[data-legend-entry="((?:[^"\\]|\\.)*)"\]:hover\)/g,
+    (_m, v: string) =>
+      `svg:is(:has([data-legend-entry="${v}"]:hover),:has([data-legend-entry="${v}"][data-legend-pinned]):not(:has([data-legend-entry]:hover)))`
+  );
+}
+
 export function injectHoverStyles(
   svg: string,
   chartType: string | null | undefined,

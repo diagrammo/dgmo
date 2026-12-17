@@ -622,8 +622,6 @@ export function renderMindmap(
       },
     };
     renderIntegratedLegend(legendG, {
-      pin: true,
-      hintNoun: 'node',
       frame: parsed.frame,
       ...legendConfig,
       palette: legendPalette,

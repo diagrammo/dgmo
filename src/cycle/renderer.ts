@@ -270,6 +270,8 @@ export function renderCycle(
       .append('g')
       .attr('transform', `translate(0, ${titleOffsetForLegend + 4})`);
     renderIntegratedLegend(legendG, {
+      pin: true,
+      hintNoun: 'step',
       ...legendBase,
       callbacks: legendCallbacks,
       palette,

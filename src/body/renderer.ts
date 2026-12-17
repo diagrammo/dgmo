@@ -543,6 +543,8 @@ export function renderBody(
       parsed.parts.map((part) => part.metadata)
     );
     const handle = renderIntegratedLegend(legendG, {
+      pin: true,
+      hintNoun: 'part',
       frame: parsed.frame,
       groups,
       palette,

@@ -113,6 +113,12 @@ export function renderLegendD3(
   function render() {
     currentLayout = computeLegendLayout(config, currentState, width);
     legendG.selectAll('*').remove();
+    // A redraw draws its own hint line.
+    legendG.each(function () {
+      this.parentElement
+        ?.querySelectorAll(':scope > .dgmo-legend-hint')
+        .forEach((el: Element) => el.remove());
+    });
 
     if (currentLayout.height === 0) return;
 
@@ -154,7 +160,9 @@ export function renderLegendD3(
         config.keyStyle,
         config.pin
           ? {
-              legendG,
+              // Beside the legend, not in it: a hidden line of text inside
+              // `.dgmo-legend` would count in whatever measures the legend.
+              legendG: container,
               hintX: currentLayout.activeCapsule.x,
               hintY: currentLayout.height + CHIP_H / 2 + 4,
               noun: config.hintNoun ?? 'item',

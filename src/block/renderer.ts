@@ -245,6 +245,8 @@ export function renderBlock(
           : `translate(0, ${titleH})`
       );
     renderIntegratedLegend(legendG, {
+      pin: true,
+      hintNoun: 'block',
       frame: parsed.frame,
       groups: legend.groups,
       palette: {

@@ -1189,6 +1189,8 @@ export function renderComparison(
         `translate(${left},${legendTop + scaleLegendH + (scaleLegendH ? 6 : 0)})`
       );
     renderIntegratedLegend(lg, {
+      pin: true,
+      hintNoun: 'row',
       frame: parsed.frame,
       groups: legendGroups,
       palette,

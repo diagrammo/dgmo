@@ -1557,6 +1557,8 @@ export function renderBoxesAndLines(
           : `translate(0,${titleOffset + 4})`
       );
     renderIntegratedLegend(legendG, {
+      pin: true,
+      hintNoun: 'node',
       frame: parsed.frame,
       groups: legendGroups,
       activeGroup,

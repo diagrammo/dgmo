@@ -312,6 +312,8 @@ export function renderFamilyForExport(
           : `translate(0, ${titleReserve})`
       );
     renderIntegratedLegend(legendParent, {
+      pin: true,
+      hintNoun: 'person',
       frame: parsed.frame,
       ...legendConfig,
       // Inline → left-origin so the wrapper's right-flush translate lands the

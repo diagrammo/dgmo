@@ -735,7 +735,7 @@ export { renderPyramid, renderPyramidForExport } from './pyramid/renderer';
 export type { ParsedPyramid, PyramidLayer } from './pyramid/types';
 
 export { parseSwot } from './swot/parser';
-export { hoverCssFor } from './utils/hover-styles';
+export { hoverCssFor, legendPinCss } from './utils/hover-styles';
 export { renderSwot } from './swot/renderer';
 export type { SwotRenderOptions } from './swot/renderer';
 export type {
@@ -755,7 +755,11 @@ export {
   setEventLineHidden,
   EVENT_LINE_HIDDEN_EVENT,
 } from './event-line/renderer';
-export { LEGEND_PIN_EVENT, LEGEND_PINNED_ATTR } from './utils/legend-pin';
+export {
+  LEGEND_PIN_EVENT,
+  LEGEND_PINNED_ATTR,
+  pinHint,
+} from './utils/legend-pin';
 export type { LegendPinDetail } from './utils/legend-pin';
 export type { EventLineFocus, EventLineHidden } from './event-line/renderer';
 

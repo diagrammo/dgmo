@@ -582,6 +582,8 @@ export function renderTreemap(
           : `translate(0, ${titleH})`
       );
     renderIntegratedLegend(legendG, {
+      pin: true,
+      hintNoun: 'cell',
       frame: parsed.frame,
       groups: legend.groups,
       palette: {

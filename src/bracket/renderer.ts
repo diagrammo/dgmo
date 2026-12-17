@@ -354,6 +354,8 @@ export function renderBracket(
           : `translate(0, ${titleH})`
       );
     renderIntegratedLegend(legendG, {
+      pin: true,
+      hintNoun: 'entry',
       frame: parsed.frame,
       groups: legendGroups,
       palette: {
