@@ -236,7 +236,9 @@ function renderInto(
  * Text drawn over a mark (value labels, overlay labels, radar ticks, sankey
  * node values) must not catch the pointer: the mark's hover, CSS `:hover` and
  * the app's `closest('.dgmo-datum')` lookup, ends the moment the cursor is on
- * the text (#2086). Clicks fall through to the mark, which carries the line
+ * the text (#2086). A name drawn beside its mark (`.dgmo-ptlabel`: scatter
+ * point names, funnel stage names) is the opposite: hovering it lights the
+ * mark, so it keeps its hit target (#3129). Clicks fall through to the mark, which carries the line
  * number. The clickable axis labels, the chart title and legend entries keep
  * their own hit targets, and so do a waffle's band labels, which sit beside
  * the grid rather than over it (#2104).
@@ -245,7 +247,7 @@ function passivePlotText(svg: SVGSVGElement | null): void {
   svg?.querySelectorAll('text').forEach((t) => {
     if (
       t.closest(
-        '.dgmo-axis-label, .chart-title, [data-legend-entry], .dgmo-band-label'
+        '.dgmo-axis-label, .chart-title, [data-legend-entry], .dgmo-band-label, .dgmo-ptlabel'
       )
     )
       return;
