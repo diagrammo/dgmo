@@ -49,7 +49,9 @@ import {
   collapsedGroupId,
   collapsedSequenceBlockLinesFromSource,
   collapsedSequenceNoteLinesFromSource,
+  foldsWithPicks,
   isCollapsibleGroup,
+  pickedSequenceArm,
   sequenceBlockArms,
 } from './collapse';
 import type { CollapsedView, SequenceBlockArm } from './collapse';
@@ -72,6 +74,7 @@ import {
 } from '../utils/visual-conventions';
 import { collapseBarHeight, renderCollapseBar } from '../utils/card';
 import {
+  appendBranchPickControl,
   appendHoverChevron,
   appendHoverOutline,
   HOVER_ITEM_ATTR,
@@ -547,6 +550,20 @@ export interface SequenceRenderOptions {
    * whatever the source says. Absent, the source's `collapsed` markers decide.
    */
   collapsedBlocks?: Set<number>;
+  /**
+   * The branch picked in each `if` (#2961), by branch key as `cb` keys them
+   * (an `else` / `else if` label's line, the `if` arm the negative of its
+   * block's line) — the share link's `pb`. A picked branch stays open under a
+   * filled target; every other branch of its block folds to a faded strip,
+   * neighbours merged into one. View state with no source form: a block with
+   * one branch ignores it, and a block with two picks keeps the first.
+   */
+  pickedBranches?: ReadonlySet<number>;
+  /**
+   * Branches of a picked block the reader opened from their strip, so the
+   * pick stays on the others (#2961) — the share link's `po`.
+   */
+  openedBranches?: ReadonlySet<number>;
   /**
    * Tag values the reader hid (#2962), keyed by tag group name, values by
    * tag value, both case-insensitive — the share link's `htv`. Every message
@@ -1339,7 +1356,22 @@ interface BlockFold {
   readonly msgElements: readonly SequenceElement[];
   /** Notes inside it that would be drawn. */
   readonly notes: number;
+  /**
+   * A strip standing for several neighbouring branches of a picked block
+   * (#2961), in source order; `arm` is the first. The others own no band: the
+   * fold is registered under each key.
+   */
+  readonly merged?: readonly SequenceBlockArm[];
+  /** A strip of a block with a pick: drawn at lower contrast (#2961). */
+  readonly faded?: boolean;
+  /** The picked branch, folded by the reader: its strip keeps the mark (#2961). */
+  readonly picked?: boolean;
 }
+
+/** A faded strip's contrast: the strips a pick leaves, over the ground (#2961). */
+const FADED_STRIP_OPACITY = 0.45;
+/** From a label's end to a pick control's target. */
+const PICK_LABEL_GAP = 6;
 
 /** A band's height: label row, marks row and the collapse bar. */
 const FOLD_BAND_HEIGHT = 40;
@@ -1446,6 +1478,45 @@ function armFoldOf(
 }
 
 /**
+ * The strip a pick leaves for a run of neighbouring unpicked branches
+ * (#2961): one fold holding every message in them, faded. A run of one is the
+ * branch's own strip. Null when the run holds no message.
+ */
+function pickRunFold(
+  block: SequenceBlock,
+  run: readonly SequenceBlockArm[],
+  messages: readonly SequenceMessage[]
+): BlockFold | null {
+  const first = run[0]!;
+  const inner = foldContents(
+    run.map((a) => a.children),
+    first.openLine,
+    messages
+  );
+  if (inner.msgIndices.length === 0) return null;
+  return {
+    block,
+    key: first.key,
+    arm: first,
+    msgIndices: inner.msgIndices,
+    msgElements: inner.elements,
+    notes: inner.notes,
+    faded: true,
+    ...(run.length > 1 && { merged: run }),
+  };
+}
+
+/** A fold under every branch key it covers: a merged strip owns several. */
+function foldsByKey(folds: readonly BlockFold[]): Map<number, BlockFold> {
+  const out = new Map<number, BlockFold>();
+  for (const f of folds) {
+    out.set(f.key, f);
+    for (const a of f.merged ?? []) out.set(a.key, f);
+  }
+  return out;
+}
+
+/**
  * Whether a block reads as folded whole (#2960): its own line is in `folded`,
  * or every branch that holds a message is. State is per branch; folding the
  * last open one is what a reader means by folding the block, so it draws as
@@ -1454,9 +1525,14 @@ function armFoldOf(
 function isBlockFoldedWhole(
   block: SequenceBlock,
   folded: ReadonlySet<number>,
-  messages: readonly SequenceMessage[]
+  messages: readonly SequenceMessage[],
+  picked: ReadonlySet<number>
 ): boolean {
   if (folded.has(block.lineNumber)) return true;
+  // A pick keeps its branch on show, even a branch with nothing in it (its
+  // messages hidden by tag): the block is a frame of strips, never one band.
+  const pick = pickedSequenceArm(block, picked);
+  if (pick && !folded.has(pick.key)) return false;
   const withMessages = sequenceBlockArms(block).filter(
     (a) => armFoldOf(block, a, messages) !== null
   );
@@ -1476,14 +1552,15 @@ function findBlockFolds(
   elements: readonly SequenceElement[],
   messages: readonly SequenceMessage[],
   folded: ReadonlySet<number>,
-  collapsedSections: ReadonlySet<number> | undefined
+  collapsedSections: ReadonlySet<number> | undefined,
+  picked: ReadonlySet<number>
 ): BlockFold[] {
   if (folded.size === 0) return [];
   const folds: BlockFold[] = [];
   const visit = (els: readonly SequenceElement[]): void => {
     for (const el of els) {
       if (!isSequenceBlock(el)) continue;
-      if (isBlockFoldedWhole(el, folded, messages)) {
+      if (isBlockFoldedWhole(el, folded, messages, picked)) {
         const fold = wholeFoldOf(el, messages);
         if (fold) {
           folds.push(fold);
@@ -1495,9 +1572,29 @@ function findBlockFolds(
         for (const branch of blockBranches(el)) visit(branch);
         continue;
       }
-      for (const arm of arms) {
+      const pick = pickedSequenceArm(el, picked);
+      for (let i = 0; i < arms.length; i++) {
+        const arm = arms[i]!;
+        if (pick && arm.key !== pick.key && folded.has(arm.key)) {
+          // Neighbouring branches a pick left folded are one strip (#2961).
+          let end = i;
+          while (
+            end + 1 < arms.length &&
+            arms[end + 1]!.key !== pick.key &&
+            folded.has(arms[end + 1]!.key)
+          ) {
+            end++;
+          }
+          const run = arms.slice(i, end + 1);
+          const fold = pickRunFold(el, run, messages);
+          if (fold) folds.push(fold);
+          else for (const a of run) visit(a.children);
+          i = end;
+          continue;
+        }
         const fold = folded.has(arm.key) ? armFoldOf(el, arm, messages) : null;
-        if (fold) folds.push(fold);
+        if (fold)
+          folds.push(pick?.key === arm.key ? { ...fold, picked: true } : fold);
         else visit(arm.children);
       }
     }
@@ -1544,11 +1641,16 @@ function stripBlockFolds(
     }
     // A folded branch keeps its frame; the branch holds only its flat
     // messages, which one proxy step stands for (#2960).
+    // A branch a merged strip absorbed holds nothing: the strip's first
+    // branch holds every message in it (#2961).
     const branch = (
       key: number,
       children: readonly SequenceElement[]
-    ): readonly SequenceElement[] =>
-      foldByKey.get(key)?.msgElements ?? stripBlockFolds(children, foldByKey);
+    ): readonly SequenceElement[] => {
+      const fold = foldByKey.get(key);
+      if (!fold) return stripBlockFolds(children, foldByKey);
+      return fold.key === key ? fold.msgElements : [];
+    };
     return {
       ...el,
       children: branch(-el.lineNumber, el.children),
@@ -1577,7 +1679,16 @@ function blockFoldLabel(fold: BlockFold): string {
 
 /** What a fold's label and accessible name start with. */
 function blockFoldHead(fold: BlockFold): string {
+  if (fold.merged)
+    return fold.merged.map((a) => armName(fold.block, a)).join(', ');
   return fold.arm ? fold.arm.head : blockHead(fold.block);
+}
+
+/** A branch as a merged strip names it: its condition, or `else` (#2961). */
+function armName(block: SequenceBlock, arm: SequenceBlockArm): string {
+  if (arm.kind === 'else') return 'else';
+  if (arm.kind === 'elseif') return arm.head.replace(/^else if /, '');
+  return block.label || 'if';
 }
 
 /** A block's own line as drawn: `if score below 0.8`. */
@@ -2070,6 +2181,15 @@ interface FrameLabel {
 }
 
 /** The line opening an `else if` or `else` branch inside a block frame. */
+/** A branch's pick control: the target icon, filled once picked (#2961). */
+interface BranchPick {
+  /** The branch's key, as `pb` keys it. */
+  key: number;
+  picked: boolean;
+  /** The block's other branches: what a pick folds. */
+  others: number;
+}
+
 interface BlockDivider {
   x1: number;
   x2: number;
@@ -2078,7 +2198,13 @@ interface BlockDivider {
   /** Source line of the branch, when it has one. */
   lineNumber?: number;
   /** The branch's toggle: its fold-set key, what folding it hides, its area (#2960). */
-  fold?: { key: number; counts: string; y: number; height: number };
+  fold?: {
+    key: number;
+    counts: string;
+    y: number;
+    height: number;
+    pick?: BranchPick;
+  };
 }
 
 /** An `if` / `loop` / … block's frame, in the order they are drawn. */
@@ -2093,7 +2219,7 @@ interface BlockFrame {
   /** What folding it would hide; absent when it holds no message (#2959). */
   foldCounts?: string;
   /** The `if` arm's own fold, for Alt-click on the top label (#2960). */
-  ifArm?: { key: number; counts: string };
+  ifArm?: { key: number; counts: string; pick?: BranchPick };
   /** Cut by a step-through (#2970): top and sides only, to the cut. */
   openBottom?: boolean;
 }
@@ -2138,6 +2264,10 @@ interface FoldBand {
   foldCounts: string;
   /** The block's own line, for the toggle's accessible name. */
   head: string;
+  /** A strip of a block with a pick: drawn at lower contrast (#2961). */
+  faded?: true;
+  /** The picked branch folded by the reader: the strip keeps its mark. */
+  pick?: BranchPick;
   /** One mark per lifeline the band spans, in column order. */
   marks: SectionMark[];
   markY: number;
@@ -2276,10 +2406,21 @@ export function layoutSequence(
     return layoutFitted(parsed, containerWidth, options);
   // Step-through (#2970): laid out under the step's folds, then cut.
   const at = stepThrough(parsed, options, options.step);
+  // A fold a step opened stays open under a pick (#2961): the pick folds
+  // every branch it does not list as opened.
+  const stepOpened = [...blocksFolded(parsed, options)].filter(
+    (k) => !at.collapsedBlocks.has(k)
+  );
   const layout = layoutFitted(parsed, containerWidth, {
     ...options,
     collapsedSections: at.collapsedSections,
     collapsedBlocks: at.collapsedBlocks,
+    ...(stepOpened.length > 0 && {
+      openedBranches: new Set([
+        ...(options.openedBranches ?? []),
+        ...stepOpened,
+      ]),
+    }),
   });
   return layout && { ...layout, stepCut: stepCutOf(layout, at) };
 }
@@ -2369,11 +2510,28 @@ function stepFolds(
   }
   return {
     collapsedSections: options?.collapsedSections,
-    collapsedBlocks:
-      options?.collapsedBlocks ?? collapsedSequenceBlockLinesFromSource(parsed),
+    collapsedBlocks: blocksFolded(parsed, options),
     hiddenLines,
   };
 }
+
+/**
+ * The fold set a render draws under: the host's `collapsedBlocks` (or the
+ * source's markers), plus what a pick folds (#2961).
+ */
+function blocksFolded(
+  parsed: ParsedSequenceDgmo,
+  options: SequenceRenderOptions | undefined
+): Set<number> {
+  return foldsWithPicks(
+    parsed,
+    options?.collapsedBlocks ?? collapsedSequenceBlockLinesFromSource(parsed),
+    options?.pickedBranches ?? EMPTY_KEYS,
+    options?.openedBranches ?? EMPTY_KEYS
+  );
+}
+
+const EMPTY_KEYS: ReadonlySet<number> = new Set();
 
 /**
  * The steps of a step-through (#2970), in order, under the same folds and
@@ -2852,14 +3010,17 @@ function layoutSequencePass(
   // Folded blocks (#2959): their messages are hidden like a collapsed
   // section's, and one proxy step stands where the block would be drawn, so
   // frames, notes and spacing around it lay out as for a one-message block.
+  const pickedSet = options?.pickedBranches ?? EMPTY_KEYS;
   const blockFolds = findBlockFolds(
     treeElements,
     messages,
-    options?.collapsedBlocks ?? collapsedSequenceBlockLinesFromSource(parsed),
-    collapsedSections
+    blocksFolded(parsed, options),
+    collapsedSections,
+    pickedSet
   );
-  // By fold-set key: a whole block's line, or a folded branch's key (#2960).
-  const foldByKey = new Map(blockFolds.map((f) => [f.key, f]));
+  // By fold-set key: a whole block's line, or a folded branch's key (#2960);
+  // a merged strip is under each of its branches' keys (#2961).
+  const foldByKey = foldsByKey(blockFolds);
   const foldOfMsg = new Map<number, BlockFold>();
   for (const fold of blockFolds) {
     for (const mi of fold.msgIndices) {
@@ -3218,7 +3379,9 @@ function layoutSequencePass(
   // A folded branch's strip is a band, taller than the divider it replaces:
   // the extra room puts its top where the divider's line would have been (#2960).
   const foldedBranchRoom = (key: number): number =>
-    foldByKey.has(key) ? FRAME_PADDING_TOP - BLOCK_HEADER_SPACE : 0;
+    foldByKey.get(key)?.key === key
+      ? FRAME_PADDING_TOP - BLOCK_HEADER_SPACE
+      : 0;
 
   const markBlockSpacing = (els: readonly SequenceElement[]): void => {
     for (let i = 0; i < els.length; i++) {
@@ -4799,6 +4962,16 @@ function layoutSequencePass(
       head: blockFoldHead(fold),
       ...(fold.arm && { branch: true as const }),
       ...(!fold.arm && armKeys.length > 1 && { armKeys }),
+      ...(fold.merged && { armKeys: fold.merged.map((a) => a.key) }),
+      ...(fold.faded && { faded: true as const }),
+      ...(fold.picked &&
+        fold.arm && {
+          pick: {
+            key: fold.arm.key,
+            picked: true,
+            others: sequenceBlockArms(fold.block).length - 1,
+          },
+        }),
       marks,
       markY: top + FOLD_BAND_MARK_OFFSET,
       reach:
@@ -5052,9 +5225,21 @@ function layoutSequencePass(
       // strip inside this frame in place of its divider; an open one's divider
       // label is the toggle that folds it, over the branch's own area.
       const arms = sequenceBlockArms(el);
+      const pickedArm = pickedSequenceArm(el, pickedSet);
+      const pickOf = (arm: SequenceBlockArm): BranchPick => ({
+        key: arm.key,
+        picked: arm.key === pickedArm?.key,
+        others: arms.length - 1,
+      });
       let ifArm: BlockFrame['ifArm'];
       for (const [i, arm] of arms.entries()) {
         const armFold = foldByKey.get(arm.key);
+        // A branch a merged strip absorbed has no strip of its own (#2961).
+        if (armFold?.arm && armFold.key !== arm.key) {
+          const at = dividers.findIndex((d) => d.lineNumber === arm.key);
+          if (at >= 0) dividers.splice(at, 1);
+          continue;
+        }
         const armAt = armFold?.arm ? foldStepOf.get(armFold) : undefined;
         if (armFold && armAt !== undefined) {
           foldBands.push(
@@ -5072,7 +5257,7 @@ function layoutSequencePass(
         const counts = foldCountsByLine.get(arm.key);
         if (counts === undefined || arms.length < 2) continue;
         if (arm.kind === 'if') {
-          ifArm = { key: arm.key, counts };
+          ifArm = { key: arm.key, counts, pick: pickOf(arm) };
           continue;
         }
         const dv = dividers.find((d) => d.lineNumber === arm.key);
@@ -5083,6 +5268,7 @@ function layoutSequencePass(
             counts,
             y: dv.y,
             height: bottom - dv.y,
+            pick: pickOf(arm),
           };
         }
       }
@@ -6365,7 +6551,11 @@ export function renderSequenceDiagram(
       .attr('class', 'block-fold')
       .attr('data-block-line', String(band.lineNumber))
       .attr('data-block-fold', '');
-    if (receded) bandG.attr('opacity', 0.45);
+    if (receded || band.faded)
+      bandG.attr(
+        'opacity',
+        (receded ? 0.45 : 1) * (band.faded ? FADED_STRIP_OPACITY : 1)
+      );
     bandG
       .append('rect')
       .attr('x', band.x)
@@ -6802,7 +6992,12 @@ export function renderSequenceDiagram(
     // The fold set's key for this toggle: the block's line, or a branch's
     // (#2960). A host adds or drops it from `collapsedBlocks`.
     key: number = lineNumber,
-    extra: { ifArmKey?: number; armKeys?: number[]; what?: string } = {}
+    extra: {
+      ifArmKey?: number;
+      armKeys?: number[];
+      what?: string;
+      these?: boolean;
+    } = {}
   ): D3Sel => {
     const what = extra.what ?? 'block';
     const g = svg
@@ -6817,7 +7012,7 @@ export function renderSequenceDiagram(
       )
       .attr(
         HOVER_ITEM_ATTR,
-        `${folded ? 'Unfold' : 'Fold'} this ${what} \u2014 ${counts}`
+        `${folded ? 'Unfold' : 'Fold'} ${extra.these ? 'these' : 'this'} ${what} \u2014 ${counts}`
       );
     // The `if` arm's strip shares its block's line, which names the block's
     // own toggle: it is told apart by its key alone.
@@ -6849,6 +7044,22 @@ export function renderSequenceDiagram(
     return t;
   };
   const hoverLabel = `${HOVER_UNDERLINE_CLASS} ${HOVER_SHIFT_CLASS}`;
+  /** A branch's pick control, after its label (#2961). */
+  const drawPickControl = (
+    g: D3Sel,
+    label: FrameLabel,
+    pick: BranchPick
+  ): void =>
+    appendBranchPickControl(g, {
+      x: label.x + measureText(label.text.trim(), 11) + PICK_LABEL_GAP,
+      cy: label.y - 3.5,
+      key: pick.key,
+      picked: pick.picked,
+      others: pick.others,
+      color: labelFill,
+      accent,
+      ground: palette.bg,
+    });
   const drawFoldBandLabel = (band: FoldBand): void => {
     const g = appendBlockToggle(
       band.lineNumber,
@@ -6858,11 +7069,16 @@ export function renderSequenceDiagram(
       band,
       band.key,
       {
-        what: band.branch ? 'branch' : 'block',
+        what: band.branch
+          ? band.armKeys !== undefined
+            ? 'branches'
+            : 'branch'
+          : 'block',
+        ...(band.branch && band.armKeys !== undefined && { these: true }),
         ...(band.armKeys !== undefined && { armKeys: band.armKeys }),
       }
     );
-    appendBlockLabel(
+    const text = appendBlockLabel(
       g,
       band.label.x,
       band.label.y,
@@ -6870,6 +7086,10 @@ export function renderSequenceDiagram(
       band.lineNumber,
       `block-label block-fold-label ${hoverLabel}`
     );
+    if (band.faded) text.attr('opacity', FADED_STRIP_OPACITY);
+    // The picked branch folded by the reader keeps its mark: the click on it
+    // lifts the pick.
+    if (band.pick) drawPickControl(g, band.label, band.pick);
     appendHoverChevron(g, {
       x: band.label.x,
       cy: band.label.y - 3.5,
@@ -6913,6 +7133,8 @@ export function renderSequenceDiagram(
         direction: 'down',
         color: labelFill,
       });
+      // The `if` arm's pick control, after the block's own label (#2961).
+      if (frame.ifArm?.pick) drawPickControl(g, frame.label, frame.ifArm.pick);
       // The fold contract's preview: the collapse bar a click would draw,
       // faded in along the frame's bottom while the label is hovered (#1741).
       renderCollapseBar(g, {
@@ -6971,6 +7193,7 @@ export function renderSequenceDiagram(
         direction: 'down',
         color: labelFill,
       });
+      if (d.fold.pick) drawPickControl(g, d.label, d.fold.pick);
       renderCollapseBar(g, {
         expanded: true,
         x: box.x,

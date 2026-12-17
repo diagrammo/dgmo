@@ -57,6 +57,10 @@ export async function exportVisualization(ctx: ExportContext): Promise<string> {
     lineSet(viewState?.cs) ??
     collapsedSequenceSectionLinesFromSource(seqParsed);
   const collapsedBlocks = lineSet(viewState?.cb);
+  // Picked `if` branches (#2961): an export draws the pick, filled mark
+  // included, and none of the control that sets it.
+  const pickedBranches = lineSet(viewState?.pb);
+  const openedBranches = lineSet(viewState?.po);
   const collapsedGroups = viewState?.cg
     ? new Set(viewState.cg.map(Number).filter((n) => Number.isFinite(n)))
     : undefined;
@@ -105,6 +109,8 @@ export async function exportVisualization(ctx: ExportContext): Promise<string> {
       ...(collapsedSections.size > 0 && { collapsedSections }),
       ...(collapsedGroups !== undefined && { collapsedGroups }),
       ...(collapsedBlocks !== undefined && { collapsedBlocks }),
+      ...(pickedBranches !== undefined && { pickedBranches }),
+      ...(openedBranches !== undefined && { openedBranches }),
       ...(hiddenTagValues !== undefined && { hiddenTagValues }),
       ...(step !== undefined && { step }),
       collapsedNotes,

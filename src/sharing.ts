@@ -31,6 +31,19 @@ export interface CompactViewState {
    * folded whole.
    */
   cb?: number[];
+  /**
+   * Picked `if` branches of a sequence (#2961), one key per block as `cb`
+   * keys a branch: an `else` / `else if` label's line, the `if` arm the
+   * negative of its block's line. The picked branch stays open under a filled
+   * target; the block's other branches fold to faded strips. Has no source
+   * form, so it rides the link alone.
+   */
+  pb?: number[];
+  /**
+   * Branches of a picked block the reader opened from their faded strip
+   * (#2961): the pick stays on the others. Same keys as `pb`.
+   */
+  po?: number[];
   cg?: string[]; // collapsed groups/nodes (IDs or names)
   /**
    * Sequence step-through (#2970): the SOURCE LINE of the last step shown,

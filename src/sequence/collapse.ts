@@ -392,3 +392,161 @@ export function collapsedSequenceBlockLinesFromSource(
   walk(parsed.elements);
   return out;
 }
+
+// ── Picking one branch of an `if` (#2961) ─────────────────
+
+/**
+ * A reader's pick in an `if`: show this branch, fold the others, drawn faded.
+ * The pick has no source form (it is view state: the share link's `pb` and
+ * `po`), so a named view (#2966) sets the same two sets.
+ *
+ * `picked` holds branch keys as {@link SequenceBlockArm} keys them, one per
+ * block (the first in source order wins when a block has two). `opened`
+ * holds the branches of a picked block the reader opened again from their
+ * strip: the pick stays on the others.
+ */
+export interface BranchPickState {
+  readonly picked: ReadonlySet<number>;
+  readonly opened: ReadonlySet<number>;
+}
+
+/** The `if` blocks of an element tree, nested ones included, in source order. */
+function ifBlocks(
+  els: readonly SequenceElement[],
+  out: SequenceBlock[] = []
+): SequenceBlock[] {
+  for (const el of els) {
+    if (!isSequenceBlock(el)) continue;
+    if (el.type === 'if' && sequenceBlockArms(el).length > 1) out.push(el);
+    ifBlocks(el.children, out);
+    for (const b of el.elseIfBranches ?? []) ifBlocks(b.children, out);
+    ifBlocks(el.elseChildren, out);
+  }
+  return out;
+}
+
+/**
+ * The branch of `block` the reader picked, if any: the first of its branches
+ * (source order) whose key is in `picked`. A block with one branch has
+ * nothing to pick between.
+ */
+export function pickedSequenceArm(
+  block: SequenceBlock,
+  picked: ReadonlySet<number>
+): SequenceBlockArm | undefined {
+  if (picked.size === 0) return undefined;
+  const arms = sequenceBlockArms(block);
+  return arms.length > 1 ? arms.find((a) => picked.has(a.key)) : undefined;
+}
+
+/**
+ * The fold set a render draws under a pick: `folded` plus, for every picked
+ * block, each branch but the picked one, less the ones the reader `opened`.
+ * Branches that hold no message fold to nothing, so listing them is harmless.
+ */
+export function foldsWithPicks(
+  parsed: ParsedSequenceDgmo,
+  folded: ReadonlySet<number>,
+  picked: ReadonlySet<number>,
+  opened: ReadonlySet<number>
+): Set<number> {
+  const out = new Set(folded);
+  if (picked.size === 0) return out;
+  for (const block of ifBlocks(parsed.elements)) {
+    const pick = pickedSequenceArm(block, picked);
+    if (!pick) continue;
+    for (const arm of sequenceBlockArms(block)) {
+      if (arm.key !== pick.key && !opened.has(arm.key)) out.add(arm.key);
+    }
+  }
+  return out;
+}
+
+/** The block a branch key belongs to, with its branches. */
+function blockOfArmKey(
+  parsed: ParsedSequenceDgmo,
+  key: number
+): { block: SequenceBlock; arms: readonly SequenceBlockArm[] } | undefined {
+  for (const block of ifBlocks(parsed.elements)) {
+    const arms = sequenceBlockArms(block);
+    if (arms.some((a) => a.key === key)) return { block, arms };
+  }
+  return undefined;
+}
+
+/**
+ * Pick the branch `key`: its block shows only it, every other branch folds.
+ * A pick already on the block moves; branches the reader opened from strips
+ * fold again. A key that is no branch of an `if` changes nothing.
+ */
+export function pickBranch(
+  parsed: ParsedSequenceDgmo,
+  state: BranchPickState,
+  key: number
+): BranchPickState {
+  const at = blockOfArmKey(parsed, key);
+  if (!at) return state;
+  const own = new Set(at.arms.map((a) => a.key));
+  return {
+    picked: new Set([...state.picked].filter((k) => !own.has(k)).concat(key)),
+    opened: new Set([...state.opened].filter((k) => !own.has(k))),
+  };
+}
+
+/** Lift the pick from the block `key` belongs to: every branch opens again. */
+export function unpickBranch(
+  parsed: ParsedSequenceDgmo,
+  state: BranchPickState,
+  key: number
+): BranchPickState {
+  const at = blockOfArmKey(parsed, key);
+  if (!at) return state;
+  const own = new Set(at.arms.map((a) => a.key));
+  return {
+    picked: new Set([...state.picked].filter((k) => !own.has(k))),
+    opened: new Set([...state.opened].filter((k) => !own.has(k))),
+  };
+}
+
+/**
+ * A click on the branch `key` of a picked block: a faded strip opens that
+ * branch and keeps the pick on the others, an opened one folds back.
+ * `null` when the pick does not own the fold: the block has no pick, or `key`
+ * is the picked branch itself. The caller then folds it as it would without
+ * one.
+ */
+export function setPickedBlockBranchOpen(
+  parsed: ParsedSequenceDgmo,
+  state: BranchPickState,
+  keys: readonly number[],
+  open: boolean
+): BranchPickState | null {
+  const first = keys[0];
+  if (first === undefined) return null;
+  const at = blockOfArmKey(parsed, first);
+  if (!at) return null;
+  const pick = pickedSequenceArm(at.block, state.picked);
+  if (!pick || keys.some((k) => k === pick.key)) return null;
+  const opened = new Set(state.opened);
+  for (const k of keys) {
+    if (open) opened.add(k);
+    else opened.delete(k);
+  }
+  return { picked: state.picked, opened };
+}
+
+/** The pick with every key that is no branch of an `if` dropped. */
+export function pruneBranchPicks(
+  parsed: ParsedSequenceDgmo,
+  state: BranchPickState
+): BranchPickState {
+  if (state.picked.size === 0 && state.opened.size === 0) return state;
+  const keys = new Set(
+    ifBlocks(parsed.elements).flatMap((b) =>
+      sequenceBlockArms(b).map((a) => a.key)
+    )
+  );
+  const keep = (set: ReadonlySet<number>): Set<number> =>
+    new Set([...set].filter((k) => keys.has(k)));
+  return { picked: keep(state.picked), opened: keep(state.opened) };
+}

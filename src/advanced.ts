@@ -1178,10 +1178,20 @@ export {
   collapsedSequenceBlockLinesFromSource,
   collapsedSequenceNoteLinesFromSource,
   collapsedSequenceSectionLinesFromSource,
+  foldsWithPicks,
+  pickBranch,
+  pickedSequenceArm,
+  pruneBranchPicks,
   sequenceBlockArms,
+  setPickedBlockBranchOpen,
   unionCollapsedSequenceNotes,
+  unpickBranch,
 } from './sequence/collapse';
-export type { CollapsedView, SequenceBlockArm } from './sequence/collapse';
+export type {
+  BranchPickState,
+  CollapsedView,
+  SequenceBlockArm,
+} from './sequence/collapse';
 
 // ============================================================
 // Colors & Palettes

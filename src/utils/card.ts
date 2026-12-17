@@ -452,6 +452,10 @@ export function toggleCueCss(theme: string = 'light'): string {
     // Per-item hover controls (#2959): the chevron and outline a toggle draws
     // hidden, shown while it is hovered, focused or armed by a first tap.
     hoverControlCss(scope) +
+    // A branch's pick control (#2961): the hand, and a faint tint on its
+    // 22-unit click target while the pointer is on it.
+    `${scope}[data-pick-toggle]{cursor:pointer}` +
+    `${scope}[data-pick-toggle]:hover>rect{fill:${cue === 'dark' ? '#fff' : '#000'};fill-opacity:${cue === 'dark' ? 0.1 : 0.07}}` +
     `@media (prefers-reduced-motion:reduce){${scope}.dgmo-collapse-bar-preview{transition:none}}`
   );
 }
@@ -488,6 +492,9 @@ const HOVER_ONLY = new RegExp(
   `<(path|rect)\\b[^>]*\\bclass="(?:${HOVER_ONLY_CLASSES.join('|')})"[^>]*?(?:/>|></\\1>)`,
   'g'
 );
+// A pick control is a `g` of its own (#2961): a static host drops the whole.
+const PICK_CONTROL =
+  /<g\b[^>]*\bdata-pick-toggle\b[^>]*>(?:(?!<\/g>)[\s\S])*<\/g>/g;
 const PREVIEW_BAR =
   /<rect\b[^>]*\bdgmo-collapse-bar-preview\b[^>]*>(?:<\/rect>)?/g;
 
@@ -506,11 +513,14 @@ export function stripFoldAffordance(svg: string): string {
   if (!TOGGLE_ATTRS.some((a) => svg.includes(`${a}=`))) return svg;
   const clipIds = new Set<string>();
   // A hover control promises a click (#2959): it goes with the button.
-  let out = svg.replace(HOVER_ONLY, '').replace(PREVIEW_BAR, (rect) => {
-    const id = /clip-path="url\(#([^)"]+)\)"/.exec(rect)?.[1];
-    if (id) clipIds.add(id);
-    return '';
-  });
+  let out = svg
+    .replace(PICK_CONTROL, '')
+    .replace(HOVER_ONLY, '')
+    .replace(PREVIEW_BAR, (rect) => {
+      const id = /clip-path="url\(#([^)"]+)\)"/.exec(rect)?.[1];
+      if (id) clipIds.add(id);
+      return '';
+    });
   for (const id of clipIds) {
     if (out.includes(`url(#${id})`)) continue;
     const esc = id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

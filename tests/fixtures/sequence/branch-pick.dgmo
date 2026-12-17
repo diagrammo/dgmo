@@ -1,0 +1,21 @@
+sequence Branch picks
+// Nested ifs, an if inside a loop, and a long else-if chain: what a pick draws (#2961).
+Orders -place order-> Payments
+if score below 0.8
+  Payments -create intent-> Stripe
+  if card on file
+    Stripe -charge-> Payments
+  else
+    Stripe -ask for card-> Payments
+else if rate_limited
+  Payments -hold-> Inventory
+else if timeout
+  Payments -retry-> Stripe
+else
+  Payments -declined-> Orders
+loop each backorder
+  if in stock
+    Inventory -ship-> Orders
+  else
+    Inventory -wait-> Orders
+Orders -done-> Payments

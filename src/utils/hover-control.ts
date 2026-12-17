@@ -40,6 +40,12 @@ export const HOVER_CHEVRON_GUTTER = 11;
  * while the item is on: what the click does and what it costs.
  */
 export const HOVER_ITEM_ATTR = 'data-hover-item';
+/** Class on a pick control's hit rect: inert until its item is on (#2961). */
+export const HOVER_PICK_HIT_CLASS = 'dgmo-pick-hit';
+/** Class on the filled mark a picked branch keeps at rest (#2961). */
+export const PICK_MARK_CLASS = 'dgmo-pick-mark';
+/** Side of a pick control's hit area, as kanban's icon is (#2961). */
+export const PICK_HIT_SIZE = 22;
 /** Set by a touch host on its first tap: the item shows as if hovered. */
 export const HOVER_ARMED_ATTR = 'data-hover-armed';
 
@@ -116,6 +122,125 @@ export function appendHoverOutline(
     .attr('class', HOVER_OUTLINE_CLASS);
 }
 
+export interface BranchPickControlOptions {
+  /** Left edge of the target's box. */
+  x: number;
+  /** Vertical centre (the label's middle). */
+  cy: number;
+  /** The branch's key, as the share link's `pb` keys it. */
+  key: number;
+  /** Already picked: the target is a filled state mark, drawn at rest. */
+  picked: boolean;
+  /** The block's other branches, for the tooltip's second line. */
+  others: number;
+  /** Ink of the unpicked target. */
+  color: string;
+  /** The filled mark's colour. */
+  accent: string;
+  /** The ground the mark's ring is cut out of. */
+  ground: string;
+  /** Opens a tab stop and a click target: false for a folded strip's mark. */
+  interactive?: boolean;
+}
+
+const PICK_RADIUS = 5;
+
+/** A ring and a dot, as paths (a static host strips `path` and `rect` only). */
+function targetPaths(
+  item: D3Sel,
+  cx: number,
+  cy: number,
+  color: string
+): D3Sel[] {
+  const r = PICK_RADIUS - 0.75;
+  const ring = `M${cx - r},${cy}a${r},${r} 0 1,0 ${2 * r},0a${r},${r} 0 1,0 ${-2 * r},0Z`;
+  const dot = `M${cx - 1.8},${cy}a1.8,1.8 0 1,0 3.6,0a1.8,1.8 0 1,0 -3.6,0Z`;
+  return [
+    item
+      .append('path')
+      .attr('d', ring)
+      .attr('fill', 'none')
+      .attr('stroke', color)
+      .attr('stroke-width', 1.5),
+    item.append('path').attr('d', dot).attr('fill', color),
+  ];
+}
+
+/**
+ * Draw a branch's pick control into `item` (the branch's label toggle): the
+ * target icon (◎) after the label, hidden until the label is on, and a click
+ * target 22 units square around it, itself a button and a tab stop so the
+ * keyboard picks with Enter (#2961). Picked, the target is a filled blue mark
+ * drawn at rest — a state, not a control — and the click target takes the
+ * pick back. The mark is kept by an export; the control is not.
+ */
+export function appendBranchPickControl(
+  item: D3Sel,
+  opts: BranchPickControlOptions
+): void {
+  const { x, cy, picked } = opts;
+  const cx = x + PICK_RADIUS;
+  if (picked) {
+    const mark = item
+      .append('g')
+      .attr('class', `${PICK_MARK_CLASS} ${HOVER_SHIFT_CLASS}`)
+      .attr('pointer-events', 'none')
+      .attr('aria-hidden', 'true');
+    const r = PICK_RADIUS;
+    mark
+      .append('path')
+      .attr(
+        'd',
+        `M${cx - r},${cy}a${r},${r} 0 1,0 ${2 * r},0a${r},${r} 0 1,0 ${-2 * r},0Z`
+      )
+      .attr('fill', opts.accent);
+    // The disc with a ring and a dot cut out of it: a filled target.
+    targetPaths(mark, cx, cy, opts.ground);
+  }
+  if (opts.interactive === false) return;
+  const plural = opts.others > 1;
+  const control = item
+    .append('g')
+    .attr('data-pick-toggle', '')
+    .attr('data-pick-key', String(opts.key))
+    .attr('role', 'button')
+    .attr('aria-pressed', String(picked))
+    .attr(
+      'aria-label',
+      picked
+        ? plural
+          ? 'Show all branches'
+          : 'Show both branches'
+        : 'Show only this branch'
+    )
+    .attr(
+      HOVER_ITEM_ATTR,
+      picked
+        ? `Show ${plural ? 'all branches' : 'both branches'}\nThe faded ${plural ? 'strips open' : 'strip opens'}`
+        : `Show only this branch\nThe other ${plural ? 'branches are' : 'branch is'} folded and faded`
+    )
+    .attr('data-export-ignore', '');
+  control
+    .append('rect')
+    .attr('x', cx - PICK_HIT_SIZE / 2)
+    .attr('y', cy - PICK_HIT_SIZE / 2)
+    .attr('width', PICK_HIT_SIZE)
+    .attr('height', PICK_HIT_SIZE)
+    .attr('rx', 4)
+    .attr('ry', 4)
+    .attr('fill', 'transparent')
+    .attr('pointer-events', picked ? 'all' : 'none')
+    .attr('class', `${HOVER_PICK_HIT_CLASS} ${HOVER_SHIFT_CLASS}`);
+  if (picked) return;
+  for (const part of targetPaths(control, cx, cy, opts.color)) {
+    part
+      .attr('class', `${HOVER_CONTROL_CLASS} ${HOVER_SHIFT_CLASS}`)
+      .attr('opacity', 0)
+      .attr('pointer-events', 'none')
+      .attr('aria-hidden', 'true');
+  }
+}
+
 /**
  * The rules that reveal an item's hover controls, each behind `scope` (the
  * toggle cue's per-SVG theme scope). On: hovered, keyboard-focused, or armed
@@ -129,6 +254,8 @@ export function hoverControlCss(scope: string): string {
       .join(',');
   return (
     `${on(HOVER_CONTROL_CLASS)},${on(HOVER_OUTLINE_CLASS)}{opacity:1}` +
+    // A pick control's click target takes the pointer only while its item is on.
+    `${on(HOVER_PICK_HIT_CLASS)}{pointer-events:all}` +
     `${on(HOVER_UNDERLINE_CLASS)}{text-decoration:underline}` +
     `${on(HOVER_SHIFT_CLASS)}{transform:translateX(${HOVER_CHEVRON_GUTTER}px)}`
   );
@@ -138,4 +265,5 @@ export function hoverControlCss(scope: string): string {
 export const HOVER_ONLY_CLASSES = [
   HOVER_CONTROL_CLASS,
   HOVER_OUTLINE_CLASS,
+  HOVER_PICK_HIT_CLASS,
 ] as const;
