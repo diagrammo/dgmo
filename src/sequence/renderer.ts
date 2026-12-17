@@ -95,6 +95,8 @@ import {
   type HiddenSet,
 } from './legend-hide';
 import { decorateFit } from './fit-chip';
+import { decorateView } from './view-chip';
+import { resolveSequenceView, sequenceViewChanged } from './views';
 import type { ResolvedTagMap } from './tag-resolution';
 import type { TagGroup, TagTreatment } from '../utils/tag-groups';
 import { resolveActiveTagGroup } from '../utils/tag-groups';
@@ -601,6 +603,26 @@ export interface SequenceRenderOptions {
    * The caller re-renders with the new `fitToWidth`.
    */
   onFitChange?: (fit: { keepOpen: Set<number>; showAll: boolean }) => void;
+  /**
+   * The named view to open on (#2966), by its `view` block's name. Every part
+   * of the reader state the host leaves out (`collapsedGroups`,
+   * `collapsedSections`, `collapsedBlocks`, `pickedBranches`,
+   * `openedBranches`, `hiddenTagValues`, `activeTagGroup`) takes the view's;
+   * a part the host gives is the reader's and stays. A name no `view`
+   * block carries draws the diagram as written. The Picture draws the view,
+   * so an export passes it and gets no chip.
+   */
+  view?: string;
+  /**
+   * Called when the reader presses the view chip's action (#2966): `show-all`
+   * draws the diagram as written, `reset` goes back to the view. Given, with
+   * `view`, and not an export, the chip above the diagram reads "Overview ·
+   * Show all" on the view, "Overview, changed · Reset" once the reader's
+   * state differs from it, and `"Overview" not found · all shown` for a name
+   * no `view` block carries. The caller redraws with the state it holds for
+   * the action, from `resolveSequenceView` / `sequenceStateAsWritten`.
+   */
+  onViewAction?: (action: 'show-all' | 'reset') => void;
   exportWidth?: number; // Explicit width for CLI/export rendering (bypasses getBoundingClientRect)
   activeTagGroup?: string | null; // Active tag group name for tag-driven recoloring; null = explicitly none
   /**
@@ -1673,8 +1695,11 @@ function stripBlockFolds(
  * `if score below 0.8 (2 branches, 5 messages)`. Branches only when there is
  * more than one; notes only when there are some; nested blocks never.
  */
-function blockFoldLabel(fold: BlockFold): string {
-  return `${blockFoldHead(fold)} (${blockFoldCounts(fold)})`;
+function blockFoldLabel(
+  fold: BlockFold,
+  hidden?: ReadonlyMap<number, unknown>
+): string {
+  return `${blockFoldHead(fold)} (${blockFoldCounts(fold, hidden)})`;
 }
 
 /** What a fold's label and accessible name start with. */
@@ -1697,7 +1722,10 @@ function blockHead(block: SequenceBlock): string {
 }
 
 /** What a fold hides — `2 branches, 5 messages` (see {@link blockFoldLabel}). */
-function blockFoldCounts(fold: BlockFold): string {
+function blockFoldCounts(
+  fold: BlockFold,
+  hidden?: ReadonlyMap<number, unknown>
+): string {
   const { block } = fold;
   const plural = (n: number, one: string): string =>
     `${n} ${one}${n === 1 ? '' : 's'}`;
@@ -1711,7 +1739,17 @@ function blockFoldCounts(fold: BlockFold): string {
       : 1;
   const parts: string[] = [];
   if (branches > 1) parts.push(`${branches} branches`);
-  parts.push(plural(fold.msgIndices.length, 'message'));
+  // A view or the legend may hide some of the messages: count honestly,
+  // `4 of 7 messages`, never `4 messages` (#2966).
+  const total = fold.msgIndices.length;
+  const shown = hidden
+    ? fold.msgIndices.filter((mi) => !hidden.has(mi)).length
+    : total;
+  parts.push(
+    shown < total
+      ? `${String(shown)} of ${plural(total, 'message')}`
+      : plural(total, 'message')
+  );
   if (fold.notes > 0) parts.push(plural(fold.notes, 'note'));
   return parts.join(', ');
 }
@@ -2400,8 +2438,9 @@ interface SequenceLayout {
 export function layoutSequence(
   parsed: ParsedSequenceDgmo,
   containerWidth: number,
-  options?: SequenceRenderOptions
+  callerOptions?: SequenceRenderOptions
 ): SequenceLayout | null {
+  const options = withView(parsed, callerOptions);
   if (options?.step === undefined)
     return layoutFitted(parsed, containerWidth, options);
   // Step-through (#2970): laid out under the step's folds, then cut.
@@ -2534,6 +2573,31 @@ function blocksFolded(
 const EMPTY_KEYS: ReadonlySet<number> = new Set();
 
 /**
+ * The options with the chosen view's state under every part the host left
+ * out (#2966). The host's own parts are the reader's and stay. Idempotent.
+ */
+function withView(
+  parsed: ParsedSequenceDgmo,
+  options: SequenceRenderOptions | undefined
+): SequenceRenderOptions | undefined {
+  if (!options?.view) return options;
+  const view = resolveSequenceView(parsed, options.view);
+  if (!view.found) return options;
+  const s = view.state;
+  return {
+    ...options,
+    collapsedGroups: options.collapsedGroups ?? s.collapsedGroups,
+    collapsedSections: options.collapsedSections ?? s.collapsedSections,
+    collapsedBlocks: options.collapsedBlocks ?? s.collapsedBlocks,
+    pickedBranches: options.pickedBranches ?? s.pickedBranches,
+    openedBranches: options.openedBranches ?? s.openedBranches,
+    hiddenTagValues: options.hiddenTagValues ?? s.hiddenTagValues,
+    ...(options.activeTagGroup === undefined &&
+      s.activeTagGroup !== undefined && { activeTagGroup: s.activeTagGroup }),
+  };
+}
+
+/**
  * The steps of a step-through (#2970), in order, under the same folds and
  * hidden tags a render with these options draws: one per message the author
  * wrote, a message hidden by tag excepted, and one per folded section or
@@ -2544,7 +2608,10 @@ export function sequenceSteps(
   parsed: ParsedSequenceDgmo,
   options?: SequenceRenderOptions
 ): SequenceStep[] {
-  return collectSequenceSteps(parsed, stepFolds(parsed, options));
+  return collectSequenceSteps(
+    parsed,
+    stepFolds(parsed, withView(parsed, options))
+  );
 }
 
 interface StepAt {
@@ -4956,9 +5023,9 @@ function layoutSequencePass(
       label: {
         x: x + 6,
         y: top + FOLD_BAND_LABEL_BASELINE,
-        text: blockFoldLabel(fold),
+        text: blockFoldLabel(fold, hiddenValuesOf),
       },
-      foldCounts: blockFoldCounts(fold),
+      foldCounts: blockFoldCounts(fold, hiddenValuesOf),
       head: blockFoldHead(fold),
       ...(fold.arm && { branch: true as const }),
       ...(!fold.arm && armKeys.length > 1 && { armKeys }),
@@ -5314,11 +5381,14 @@ function layoutSequencePass(
     if (secY === undefined) continue;
     const isCollapsed = isSectionCollapsed(sec, collapsedSections);
     const count = sectionMsgCounts.get(sec.lineNumber) ?? 0;
+    const shown = region.msgIndices.filter(
+      (mi) => !hiddenValuesOf.has(mi)
+    ).length;
     // Centred in both states — the lifelines are cut around it (see
     // `lifelines`) rather than the label moving aside, and on a collapsed
     // band the marks have their own row below it.
     const labelText = isCollapsed
-      ? `${sec.label} (${count} ${count === 1 ? 'message' : 'messages'})`
+      ? `${sec.label} (${shown < count ? `${String(shown)} of ` : ''}${count} ${count === 1 ? 'message' : 'messages'})`
       : sec.label;
     // Taller when collapsed, to carry the mark row.
     const height = isCollapsed
@@ -5800,8 +5870,9 @@ export function renderSequenceDiagram(
   palette: PaletteColors,
   isDark: boolean,
   _onNavigateToLine?: (line: number) => void,
-  options?: SequenceRenderOptions
+  callerOptions?: SequenceRenderOptions
 ): void {
+  const options = withView(parsed, callerOptions);
   // Clear previous content
   d3Selection.select(container).selectAll('*').remove();
 
@@ -7785,6 +7856,47 @@ export function renderSequenceDiagram(
   growChartFrame(svg.node(), parsed.frame, palette, { size: 'grow' });
   // Fit to width (#2969): the chip above the drawing and the taps that open
   // a group fit folded — after the frame, so the viewBox it grows is final.
+  // The view chip (#2966) is the first part of the one chip row: it draws
+  // before fit's, so fit's appends after it.
+  const onViewAction = options?.exportWidth
+    ? undefined
+    : callerOptions?.onViewAction;
+  if (callerOptions?.view && onViewAction) {
+    const resolved = resolveSequenceView(parsed, callerOptions.view);
+    decorateView({
+      svg,
+      name: resolved.found ? resolved.name : callerOptions.view,
+      state: !resolved.found
+        ? 'missing'
+        : sequenceViewChanged(resolved, {
+              ...(callerOptions.collapsedGroups && {
+                collapsedGroups: callerOptions.collapsedGroups,
+              }),
+              ...(callerOptions.collapsedSections && {
+                collapsedSections: callerOptions.collapsedSections,
+              }),
+              ...(callerOptions.collapsedBlocks && {
+                collapsedBlocks: callerOptions.collapsedBlocks,
+              }),
+              ...(callerOptions.pickedBranches && {
+                pickedBranches: callerOptions.pickedBranches,
+              }),
+              ...(callerOptions.openedBranches && {
+                openedBranches: callerOptions.openedBranches,
+              }),
+              ...(callerOptions.hiddenTagValues && {
+                hiddenTagValues: callerOptions.hiddenTagValues,
+              }),
+              ...(callerOptions.activeTagGroup !== undefined && {
+                activeTagGroup: callerOptions.activeTagGroup,
+              }),
+            })
+          ? 'changed'
+          : 'view',
+      palette,
+      onAction: onViewAction,
+    });
+  }
   const fit = options?.fitToWidth;
   const onFitChange = options?.exportWidth ? undefined : options?.onFitChange;
   if (fit && onFitChange) {
@@ -7799,7 +7911,8 @@ export function renderSequenceDiagram(
     });
   }
   // Last: the frame re-parents the legend, which drops focus (#2962).
-  if (onVisibilityToggle || onFitChange) restoreHideFocus(svg.node()!);
+  if (onVisibilityToggle || onFitChange || onViewAction)
+    restoreHideFocus(svg.node()!);
 }
 
 /**

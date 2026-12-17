@@ -61,6 +61,8 @@ export async function exportVisualization(ctx: ExportContext): Promise<string> {
   // included, and none of the control that sets it.
   const pickedBranches = lineSet(viewState?.pb);
   const openedBranches = lineSet(viewState?.po);
+  // The named view (#2966): every part the link leaves out is the view's.
+  const view = typeof viewState?.vw === 'string' ? viewState.vw : undefined;
   const collapsedGroups = viewState?.cg
     ? new Set(viewState.cg.map(Number).filter((n) => Number.isFinite(n)))
     : undefined;
@@ -112,6 +114,7 @@ export async function exportVisualization(ctx: ExportContext): Promise<string> {
       ...(pickedBranches !== undefined && { pickedBranches }),
       ...(openedBranches !== undefined && { openedBranches }),
       ...(hiddenTagValues !== undefined && { hiddenTagValues }),
+      ...(view !== undefined && { view }),
       ...(step !== undefined && { step }),
       collapsedNotes,
     }

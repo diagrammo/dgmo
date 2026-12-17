@@ -16,7 +16,11 @@ import type {
   SequenceNote,
   SequenceParticipant,
 } from './parser';
-import { isSequenceBlock, isSequenceNote, isSequenceSection } from './parser';
+import {
+  isSequenceBlock,
+  isSequenceNote,
+  isSequenceSection,
+} from './element-guards';
 
 export interface CollapsedView {
   participants: readonly SequenceParticipant[];

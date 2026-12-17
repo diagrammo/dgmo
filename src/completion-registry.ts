@@ -1637,7 +1637,7 @@ export const ENTITY_TYPES = new Map<string, string[]>([
  * Chart types not listed here have no structural keywords (most data charts).
  */
 export const STRUCTURAL_KEYWORDS = new Map<string, string[]>([
-  ['sequence', ['if', 'else', 'loop', 'parallel', 'note', 'tag']],
+  ['sequence', ['if', 'else', 'loop', 'parallel', 'note', 'tag', 'view']],
   ['gantt', ['era', 'marker', 'holiday', 'workweek', 'parallel', 'tag']],
   ['c4', ['containers', 'components', 'deployment', 'tag']],
   ['timeline', ['era', 'marker', 'tag']],

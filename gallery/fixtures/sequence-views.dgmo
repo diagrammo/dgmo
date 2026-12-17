@@ -1,0 +1,45 @@
+sequence Provisioning the Fleet
+
+tag Crew as c
+  Officers blue
+  Deckhands green
+  Cook orange
+
+Captain is an actor
+
+[Quarterdeck]
+  Quartermaster
+  Bosun
+
+[Galley]
+  Cook
+  Pantry is a database
+
+[Hold]
+  Cargo
+  Ledger is a database
+
+== Take on supplies ==
+Captain -Order stores-> Quartermaster c: Officers
+Quartermaster -Count barrels-> Cargo c: Officers
+Cargo -Forty casks-> Quartermaster c: Deckhands
+Quartermaster -Record the haul-> Ledger c: Officers
+
+== Feed the crew ==
+Bosun -Hungry hands-> Cook c: Deckhands
+if the pantry is full
+  Cook -Draw rations-> Pantry c: Cook
+  Pantry -Salt pork-> Cook c: Cook
+else
+  Cook -Ask for more-> Quartermaster c: Cook
+  Quartermaster -Open the hold-> Cargo c: Officers
+Cook -Dinner is served-> Bosun c: Deckhands
+
+view Overview
+  collapse Quarterdeck, Galley, Hold
+  fold Take on supplies
+  hide c: Deckhands
+
+view Lean larder
+  pick if the pantry is full: else
+  only c: Officers, Cook

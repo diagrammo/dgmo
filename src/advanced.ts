@@ -1193,6 +1193,28 @@ export type {
   SequenceBlockArm,
 } from './sequence/collapse';
 
+export {
+  findSequenceView,
+  resolveSequenceView,
+  sequenceStateAsWritten,
+  insideSequenceView,
+  SEQUENCE_VIEW_VERBS,
+  sequenceViewChanged,
+  sequenceViewCompletion,
+} from './sequence/views';
+export type {
+  ResolvedSequenceView,
+  SequenceViewCompletion,
+  SequenceViewHeld,
+  SequenceViewState,
+  SequenceViewWarning,
+} from './sequence/views';
+export type {
+  SequenceView,
+  SequenceViewAction,
+  SequenceViewVerb,
+} from './sequence/parser';
+
 // ============================================================
 // Colors & Palettes
 // ============================================================

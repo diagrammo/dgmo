@@ -12,6 +12,7 @@ export const SEQUENCE_DIAGNOSTIC_CODES = {
   EMPTY_BLOCK: 'W_SEQ_EMPTY_BLOCK',
   MIXED_INDENT: 'W_SEQ_MIXED_INDENT',
   POSITION_OUT_OF_RANGE: 'W_SEQ_POSITION_OUT_OF_RANGE',
+  VIEW_NAME: 'W_SEQ_VIEW_NAME',
 } as const;
 
 /**
@@ -101,5 +102,14 @@ export const SEQUENCE_DIAGNOSTICS: DiagnosticSpec[] = [
     message: positionOutOfRangeMessage,
     hint: 'Use a position inside the participant count, or -1 for the rightmost.',
     example: 'sequence\nA position: 99\nA -> B',
+  },
+  {
+    code: SEQUENCE_DIAGNOSTIC_CODES.VIEW_NAME,
+    severity: 'warning',
+    chartType: 'sequence',
+    title: 'View names something that is not there',
+    message: (p) => String(p.text ?? 'view names something that is not there'),
+    hint: 'Check the name against the group, section, block or tag value it should match. The rest of the view still applies.',
+    example: 'sequence\nA -> B\nview Overview\n  collapse Money',
   },
 ];

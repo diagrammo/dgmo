@@ -44,6 +44,12 @@ export interface CompactViewState {
    * (#2961): the pick stays on the others. Same keys as `pb`.
    */
   po?: number[];
+  /**
+   * The named view a sequence opens on (#2966): the `view` block's name.
+   * The reader's own state rides beside it; a name no block carries draws
+   * the diagram as written.
+   */
+  vw?: string;
   cg?: string[]; // collapsed groups/nodes (IDs or names)
   /**
    * Sequence step-through (#2970): the SOURCE LINE of the last step shown,

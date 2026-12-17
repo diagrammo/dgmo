@@ -8,7 +8,7 @@ import type {
   SequenceBlock,
   SequenceElement,
 } from './parser';
-import { isSequenceBlock, isSequenceSection } from './parser';
+import { isSequenceBlock, isSequenceSection } from './element-guards';
 import { sequenceBlockArms } from './collapse';
 
 /**

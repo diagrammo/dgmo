@@ -6,7 +6,7 @@ import { FRAME_DIRECTIVES } from './_frame';
 // the fill family via FILL_FAMILY_CAPABLE.
 export const fixture: ConformanceFixture = {
   chartType: 'sequence',
-  structuralKeywords: ['if', 'else', 'loop', 'parallel', 'note', 'tag'],
+  structuralKeywords: ['if', 'else', 'loop', 'parallel', 'note', 'tag', 'view'],
   specSection: '3',
   firstLineKeyword: 'sequence',
   directives: [

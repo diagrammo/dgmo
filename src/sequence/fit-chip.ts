@@ -15,9 +15,8 @@
 // drawing by moving the viewBox's top up, so nothing already drawn moves.
 
 import type { PaletteColors } from '../palettes';
-import { FONT_FAMILY } from '../fonts';
 import type { D3Sel } from '../utils/legend-types';
-import { measureLegendText } from '../utils/legend-constants';
+import { chipAdvance, chipRow, drawPill } from './view-chip';
 import { asButton } from './legend-hide';
 
 /** The reader's fit state, as `onFitChange` reports it. */
@@ -25,14 +24,6 @@ interface FitState {
   keepOpen: Set<number>;
   showAll: boolean;
 }
-
-/** The row the chip takes above the drawing, and the pill inside it. */
-const FIT_CHIP_ROW = 30;
-const PILL_H = 22;
-const PILL_PAD_X = 10;
-const PILL_INSET_X = 8;
-const FONT_SIZE = 12;
-const SEPARATOR = ' · ';
 
 interface FitChipOptions {
   svg: D3Sel;
@@ -84,54 +75,20 @@ export function decorateFit(opts: FitChipOptions): void {
 
   const text = fitChipText(folded.length, showAll);
   if (!text) return;
-  const node = svg.node() as SVGSVGElement | null;
-  if (!node) return;
-  const vb = (node.getAttribute('viewBox') ?? '')
-    .trim()
-    .split(/[\s,]+/)
-    .map(Number);
-  if (vb.length !== 4 || vb.some((n) => !Number.isFinite(n))) return;
-  const [x, y, w, h] = vb as [number, number, number, number];
-  const top = y - FIT_CHIP_ROW;
-  node.setAttribute('viewBox', `${x} ${top} ${w} ${h + FIT_CHIP_ROW}`);
-  const height = Number(node.getAttribute('height'));
-  if (Number.isFinite(height) && height > 0)
-    node.setAttribute('height', String(height + FIT_CHIP_ROW));
-
-  const stateW = measureLegendText(text.state, FONT_SIZE);
-  const sepW = measureLegendText(SEPARATOR, FONT_SIZE);
-  const actionW = measureLegendText(text.action, FONT_SIZE);
-  const left = x + PILL_INSET_X;
-  const cy = top + FIT_CHIP_ROW / 2;
-  const chip = svg
-    .append('g')
-    .attr('class', 'sequence-fit-chip')
-    .attr('data-export-ignore', 'true')
-    .attr('data-fit-chip', showAll ? 'full-width' : 'folded');
+  const row = chipRow(svg);
+  if (!row) return;
+  const { g: chip, width } = drawPill(
+    svg,
+    row,
+    { state: text.state, action: text.action },
+    'sequence-fit-chip',
+    palette
+  );
+  chip.attr('data-fit-chip', showAll ? 'full-width' : 'folded');
+  chipAdvance(svg, width);
   chip
-    .append('rect')
-    .attr('x', left)
-    .attr('y', cy - PILL_H / 2)
-    .attr('width', stateW + sepW + actionW + PILL_PAD_X * 2)
-    .attr('height', PILL_H)
-    .attr('rx', PILL_H / 2)
-    .attr('fill', palette.bg)
-    .attr('stroke', palette.border)
-    .attr('stroke-width', 1);
-  const t = chip
-    .append('text')
-    .attr('x', left + PILL_PAD_X)
-    .attr('y', cy)
-    .attr('dominant-baseline', 'central')
-    .attr('font-size', FONT_SIZE)
-    .attr('font-family', FONT_FAMILY)
-    .attr('pointer-events', 'none');
-  t.append('tspan').attr('fill', palette.text).text(text.state);
-  t.append('tspan').attr('fill', palette.textMuted).text(SEPARATOR);
-  t.append('tspan')
-    .attr('class', 'sequence-fit-chip-action')
-    .attr('fill', palette.primary)
-    .text(text.action);
+    .select('.sequence-chip-action')
+    .attr('class', 'sequence-fit-chip-action');
   asButton(chip, `${text.state}. ${text.action}`, 'fit-chip', () =>
     onFitChange({ keepOpen: keep(), showAll: !showAll })
   );

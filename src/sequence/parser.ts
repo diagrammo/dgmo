@@ -7,6 +7,12 @@ import {
   parseChartFrameLine,
   takeFootnoteBlock,
 } from '../utils/chart-frame-parse';
+import { resolveSequenceView, SEQUENCE_VIEW_VERBS } from './views';
+import {
+  isSequenceBlock,
+  isSequenceNote,
+  isSequenceSection,
+} from './element-guards';
 import { inferParticipantType } from './participant-inference';
 import { ARROW_PATTERN } from './detect';
 import type { Brand, Writable } from '../utils/brand';
@@ -223,17 +229,7 @@ export interface SequenceNote {
 export type SequenceElement =
   SequenceMessage | SequenceBlock | SequenceSection | SequenceNote;
 
-export function isSequenceBlock(el: SequenceElement): el is SequenceBlock {
-  return el.kind === 'block';
-}
-
-export function isSequenceSection(el: SequenceElement): el is SequenceSection {
-  return el.kind === 'section';
-}
-
-export function isSequenceNote(el: SequenceElement): el is SequenceNote {
-  return el.kind === 'note';
-}
+export { isSequenceBlock, isSequenceSection, isSequenceNote };
 
 /**
  * A named group of participants rendered as a labeled box.
@@ -262,6 +258,22 @@ export interface SequenceGroup {
 /**
  * Parsed result from a .dgmo sequence diagram.
  */
+export type SequenceViewVerb = (typeof SEQUENCE_VIEW_VERBS)[number];
+
+/** One line of a `view` block: the verb and what follows it, as written. */
+export interface SequenceViewAction {
+  readonly verb: SequenceViewVerb;
+  readonly arg: string;
+  readonly lineNumber: number;
+}
+
+/** A named bundle of reader actions (#2966); resolved by `resolveSequenceView`. */
+export interface SequenceView {
+  readonly name: string;
+  readonly lineNumber: number;
+  readonly actions: readonly SequenceViewAction[];
+}
+
 export interface ParsedSequenceDgmo {
   readonly title: string | null;
   readonly titleLineNumber: number | null;
@@ -271,6 +283,8 @@ export interface ParsedSequenceDgmo {
   readonly groups: readonly SequenceGroup[];
   readonly sections: readonly SequenceSection[];
   readonly tagGroups: readonly TagGroup[];
+  /** `view` blocks (#2966), in source order. */
+  readonly views: readonly SequenceView[];
   readonly options: Readonly<Record<string, string>>;
   readonly diagnostics: readonly DgmoError[];
   /** `subtitle`, `source`, `footnote`, `byline` (#1827). */
@@ -702,6 +716,7 @@ export function parseSequenceDgmo(
     groups: [],
     sections: [],
     tagGroups: [],
+    views: [],
     options: optionsAccumulator,
     diagnostics: [],
     error: null,
@@ -1084,6 +1099,54 @@ export function parseSequenceDgmo(
         result.emphasis = emphasis;
         continue;
       }
+    }
+
+    // `view Name` block (#2966): a name, then indented `verb names` lines.
+    // Closes every open block and group, like any line at column 0.
+    if (/^view\s+\S/.test(raw) && !/[-~]>|<[-~]/.test(trimmed)) {
+      blockStack.length = 0;
+      closeGroupsTo(0);
+      currentTagGroup = null;
+      const actions: SequenceViewAction[] = [];
+      while (
+        i + 1 < lines.length &&
+        lines[i + 1]!.trim() &&
+        /^\s/.test(lines[i + 1]!)
+      ) {
+        i++;
+        const t = lines[i]!.trim();
+        if (t.startsWith('//')) continue;
+        const m = /^(\S+?)(?:\s+(.*))?$/.exec(t);
+        const verb = m![1]!.toLowerCase();
+        if (!(SEQUENCE_VIEW_VERBS as readonly string[]).includes(verb)) {
+          pushWarning(
+            i + 1,
+            `'${m![1]!}' is not a view verb — use ${SEQUENCE_VIEW_VERBS.join(', ')}`,
+            SEQUENCE_DIAGNOSTIC_CODES.VIEW_NAME
+          );
+          continue;
+        }
+        const arg = (m![2] ?? '').trim();
+        if (!arg) {
+          pushWarning(
+            i + 1,
+            `'${verb}' needs a name after it`,
+            SEQUENCE_DIAGNOSTIC_CODES.VIEW_NAME
+          );
+          continue;
+        }
+        actions.push({
+          verb: verb as SequenceViewVerb,
+          arg,
+          lineNumber: i + 1,
+        });
+      }
+      result.views.push({
+        name: trimmed.slice(4).trim(),
+        lineNumber,
+        actions,
+      });
+      continue;
     }
 
     // Parse group heading — [Group Name] or [Group Name] | k: v
@@ -2261,6 +2324,12 @@ export function parseSequenceDgmo(
   // Alias namespace rules (§2A.2) — decidable only once the whole
   // source has been read.
   result.diagnostics.push(...nameAliasMap.finish());
+
+  // A view's names resolve against the whole diagram, so it is checked last.
+  for (const view of result.views) {
+    for (const w of resolveSequenceView(result, view.name).warnings)
+      pushWarning(w.line, w.message, SEQUENCE_DIAGNOSTIC_CODES.VIEW_NAME);
+  }
 
   if (result.emphasis) {
     for (const msg of highlightPathWarnings(
