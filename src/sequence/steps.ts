@@ -9,6 +9,7 @@ import type {
   SequenceElement,
 } from './parser';
 import { isSequenceBlock, isSequenceSection } from './parser';
+import { sequenceBlockArms } from './collapse';
 
 /**
  * One step of a step-through (#2970): a message the author wrote, or a folded
@@ -21,6 +22,11 @@ export interface SequenceStep {
    */
   readonly line: number;
   readonly kind: 'message' | 'fold';
+  /**
+   * The fold set's key when it is not the line: a folded `if` branch (#2960),
+   * keyed as `sequenceBlockArms` describes. Absent = the line.
+   */
+  readonly key?: number;
   /** The message's label, or the folded section's or block's. */
   readonly label: string;
   /** A message's sender and receiver, by participant label. */
@@ -80,10 +86,21 @@ export function collectSequenceSteps(
             ...(section !== undefined && { section }),
           });
         }
-        walk(el.children, false);
-        for (const branch of el.elseIfBranches ?? [])
-          walk(branch.children, false);
-        walk(el.elseChildren, false);
+        const arms = sequenceBlockArms(el);
+        if (arms.length === 0) walk(el.children, false);
+        // A folded branch is a step of its own, then the steps inside it.
+        for (const arm of arms) {
+          if (folds.collapsedBlocks.has(arm.key)) {
+            steps.push({
+              line: arm.openLine,
+              kind: 'fold',
+              key: arm.key,
+              label: `${blockLabel(el)} \u2014 ${arm.head}`,
+              ...(section !== undefined && { section }),
+            });
+          }
+          walk(arm.children, false);
+        }
       } else if (el.kind === 'message') {
         if (folds.hiddenLines.has(el.lineNumber)) continue;
         steps.push({
@@ -135,7 +152,7 @@ export function foldsAtStep(
   for (let i = 0; i < k - 1 && i < steps.length; i++) {
     // In-bounds by loop guard.
     const step = steps[i]!;
-    if (step.kind === 'fold') opened.add(step.line);
+    if (step.kind === 'fold') opened.add(step.key ?? step.line);
   }
   return {
     collapsedSections: new Set(

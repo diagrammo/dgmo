@@ -1,0 +1,18 @@
+sequence Checkout with folded branches
+// A branch folds on its own line: the frame stays and the branch becomes a strip inside it, with its marks and the collapse bar.
+autonumber on
+
+Orders -place order-> Payments
+if score below 0.8
+  Payments -PaymentIntent.create-> Stripe
+  Stripe -succeeded-> Payments
+  Payments -paid-> Orders
+else if items out of stock collapsed
+  Payments -hold stock-> Inventory
+  Inventory -partial reserve-> Payments
+  loop each missing line
+    Payments -backorder-> Inventory
+else collapsed
+  Payments -declined (fraud)-> Orders
+  Orders -release hold-> Inventory
+Orders -confirm-> Inventory

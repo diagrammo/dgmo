@@ -163,6 +163,8 @@ export interface ElseIfBranch {
   readonly label: string;
   readonly children: readonly SequenceElement[];
   readonly lineNumber: number;
+  /** Folded by source: `else if <label> collapsed` (#2960). */
+  readonly collapsed?: boolean;
 }
 
 export interface SequenceBlock {
@@ -173,6 +175,8 @@ export interface SequenceBlock {
   readonly elseChildren: readonly SequenceElement[];
   readonly elseIfBranches?: readonly ElseIfBranch[];
   readonly elseLineNumber?: number;
+  /** Folded by source: `else collapsed` on the bare `else` line (#2960). */
+  readonly elseCollapsed?: boolean;
   readonly lineNumber: number;
   /**
    * Folded by source — the bare trailing `collapsed` flag on the block's own
@@ -1776,7 +1780,11 @@ export function parseSequenceDgmo(
 
     // Parse 'else if <label>', and 'else <label>', which means the same (#1131).
     // Must come before bare 'else'.
-    const elseIfMatch = trimmed.match(/^else\s+(if\s+)?(.+)$/i);
+    // `else collapsed` is a bare `else` folded (#2960), handled below.
+    const elseFoldOnly = /^[Ee][Ll][Ss][Ee]\s+collapsed$/.test(trimmed);
+    const elseIfMatch = elseFoldOnly
+      ? null
+      : trimmed.match(/^else\s+(if\s+)?(.+)$/i);
     if (elseIfMatch) {
       if (
         blockStack.length > 0 &&
@@ -1801,9 +1809,11 @@ export function parseSequenceDgmo(
               SEQUENCE_DIAGNOSTIC_CODES.ELSE_IF_AFTER_ELSE
             );
           }
+          // A trailing `collapsed` folds this branch only (#2960); quoting
+          // the label is the escape, as on the block's own line.
           const branch: Writable<ElseIfBranch> = {
             // Capture group 2 guaranteed present after successful match.
-            label: elseIfMatch[2]!.trim(),
+            ...peeledBlock(elseIfMatch[2]!),
             children: [],
             lineNumber,
           };
@@ -1831,7 +1841,7 @@ export function parseSequenceDgmo(
     }
 
     // Parse 'else' keyword (only applies to 'if' blocks)
-    if (trimmed.toLowerCase() === 'else') {
+    if (trimmed.toLowerCase() === 'else' || elseFoldOnly) {
       if (
         blockStack.length > 0 &&
         // In-bounds by the length check above.
@@ -1851,6 +1861,7 @@ export function parseSequenceDgmo(
           top.inElse = true;
           delete top.activeElseIfBranch;
           top.block.elseLineNumber = lineNumber;
+          if (elseFoldOnly) top.block.elseCollapsed = true;
         }
       } else {
         pushError(

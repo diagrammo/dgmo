@@ -89,8 +89,10 @@ const toggles = (root: ParentNode): Element[] => [
 describe('#2959 the block label is a fold toggle', () => {
   it('an open block: one toggle on its line, named with what a click hides', () => {
     const svg = renderToSvg(IF_ELSE);
+    // The block's own, then its `else` branch's (#2960).
     const [t, ...rest] = toggles(svg);
-    expect(rest).toHaveLength(0);
+    expect(rest).toHaveLength(1);
+    expect(rest[0]!.getAttribute('data-line-number')).toBe('7');
     expect(t!.getAttribute('data-line-number')).toBe('3');
     expect(t!.getAttribute('role')).toBe('button');
     expect(t!.getAttribute('aria-expanded')).toBe('true');
@@ -108,7 +110,8 @@ describe('#2959 the block label is a fold toggle', () => {
     const elseLabel = [...svg.querySelectorAll('text.block-label')].find(
       (el) => el.textContent === 'else'
     )!;
-    expect(elseLabel.closest('[data-block-toggle]')).toBeNull();
+    // The `else` label folds its own branch only, never the block.
+    expect(elseLabel.closest('[data-block-toggle]')).toBe(rest[0]);
   });
 
   it('draws nothing extra at rest: the chevron and outline are hidden, the label is where it was', () => {

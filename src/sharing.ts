@@ -22,9 +22,13 @@ export interface CompactViewState {
    */
   cs?: number[];
   /**
-   * Folded sequence blocks (`if` / `loop` / `parallel` …), by the block's
-   * line. Like `cs`, the whole set when present: it carries a block the
-   * reader opened that the source folds (#2959).
+   * Folded sequence blocks (`if` / `loop` / `parallel` …) and `if` branches.
+   * A whole block is its line; a folded `else` / `else if` branch is the line
+   * of its label; the `if` arm, which has no label line, is the NEGATIVE of
+   * its block's line (#2960). Like `cs`, the whole set when present: it
+   * carries a block or branch the reader opened that the source folds (#2959).
+   * When every branch that holds a message is in the set, the block draws as
+   * folded whole.
    */
   cb?: number[];
   cg?: string[]; // collapsed groups/nodes (IDs or names)

@@ -402,11 +402,19 @@ describe('foldAtLine on a sequence block line (#3022)', () => {
     );
   });
 
-  it('refuses branch lines and note text that starts with a block word', () => {
-    const branches =
+  it('folds one branch on its own line, and opens it again (#2960)', () => {
+    const src =
       'sequence Flow\nif a\n  A -one-> B\nelse if b\n  A -two-> B\nelse\n  A -three-> B';
-    expect(foldAtLine(branches, 4, true)).toBeNull();
-    expect(foldAtLine(branches, 6, true)).toBeNull();
+    const elseIf = foldAtLine(src, 4, true);
+    expect(elseIf).toBe(src.replace('else if b', 'else if b collapsed'));
+    expect(foldAtLine(elseIf!, 4, false)).toBe(src);
+    const bare = foldAtLine(src, 6, true);
+    expect(bare).toBe(src.replace('\nelse\n', '\nelse collapsed\n'));
+    expect(foldAtLine(bare!, 6, false)).toBe(src);
+    expect(foldAtLine(bare!, 6, true)).toBeNull();
+  });
+
+  it('refuses a bodiless branch fold and note text that starts with a block word', () => {
     const note =
       'sequence Flow\nA -one-> B\nnote right of B\n  if it fails, retry\n  loop until done';
     expect(foldAtLine(note, 4, true)).toBeNull();

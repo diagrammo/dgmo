@@ -14,9 +14,9 @@ import { parseOrg } from '../org/parser';
 import {
   isSequenceBlock,
   parseSequenceDgmo,
-  type SequenceBlock,
   type SequenceElement,
 } from '../sequence/parser';
+import { sequenceBlockArms } from '../sequence/collapse';
 import { parseSitemap } from '../sitemap/parser';
 import {
   applyCollapsedMarkerAtLine,
@@ -90,33 +90,47 @@ function foldSection(
   return applyCollapsedMarkerAtLine(source, line, label, collapse);
 }
 
-/** The `if`, `loop` or `parallel` block that opens on `line`, at any depth. */
-function blockAtLine(
+/**
+ * What opens on `line` and folds there, at any depth: an `if`, `loop` or
+ * `parallel` block, or one `else if` / `else` branch of an `if` (#2960).
+ * `collapsed` is its current source state; `bare` is a block with no label.
+ */
+function foldTargetAtLine(
   elements: readonly SequenceElement[],
   line: number
-): SequenceBlock | null {
+): { collapsed: boolean; bare: boolean } | null {
   for (const el of elements) {
     if (!isSequenceBlock(el)) continue;
-    if (el.lineNumber === line) return el;
+    if (el.lineNumber === line) {
+      return { collapsed: el.collapsed === true, bare: el.label === '' };
+    }
+    for (const arm of sequenceBlockArms(el)) {
+      if (arm.kind !== 'if' && arm.openLine === line) {
+        return { collapsed: arm.collapsed, bare: false };
+      }
+    }
     const inner =
-      blockAtLine(el.children, line) ??
-      (el.elseIfBranches ?? []).reduce<SequenceBlock | null>(
-        (found, branch) => found ?? blockAtLine(branch.children, line),
+      foldTargetAtLine(el.children, line) ??
+      (el.elseIfBranches ?? []).reduce<ReturnType<
+        typeof foldTargetAtLine
+      > | null>(
+        (found, branch) => found ?? foldTargetAtLine(branch.children, line),
         null
       ) ??
-      blockAtLine(el.elseChildren, line);
+      foldTargetAtLine(el.elseChildren, line);
     if (inner !== null) return inner;
   }
   return null;
 }
 
 /**
- * A sequence `if`, `loop` or `parallel` line (#3022). It folds with the bare
- * trailing `collapsed` only: `collapsed: true` there is label text, so the
- * shared marker writer would rename the block. The parser says which lines are
- * blocks, because note text can start with the same words.
+ * A sequence `if`, `loop` or `parallel` line (#3022), or an `else if` / `else`
+ * line (#2960). It folds with the bare trailing `collapsed` only:
+ * `collapsed: true` there is label text, so the shared marker writer would
+ * rename the block. The parser says which lines fold, because note text can
+ * start with the same words.
  *
- * Null when the line opens no block, already has that state, or is a
+ * Null when the line folds nothing, already has that state, or is a
  * `parallel` with no label: `parallel collapsed` is a block named "collapsed".
  */
 function foldBlock(
@@ -125,9 +139,9 @@ function foldBlock(
   text: string,
   collapse: boolean
 ): string | null {
-  const block = blockAtLine(parseSequenceDgmo(source).elements, line);
-  if (block === null || (block.collapsed === true) === collapse) return null;
-  if (collapse && block.label === '') return null;
+  const target = foldTargetAtLine(parseSequenceDgmo(source).elements, line);
+  if (target === null || target.collapsed === collapse) return null;
+  if (collapse && target.bare) return null;
   const lines = source.split('\n');
   lines[line - 1] = collapse
     ? `${text.trimEnd()} collapsed`

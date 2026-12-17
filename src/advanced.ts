@@ -1175,11 +1175,13 @@ export type {
 
 export {
   applyCollapseProjection,
+  collapsedSequenceBlockLinesFromSource,
   collapsedSequenceNoteLinesFromSource,
   collapsedSequenceSectionLinesFromSource,
+  sequenceBlockArms,
   unionCollapsedSequenceNotes,
 } from './sequence/collapse';
-export type { CollapsedView } from './sequence/collapse';
+export type { CollapsedView, SequenceBlockArm } from './sequence/collapse';
 
 // ============================================================
 // Colors & Palettes

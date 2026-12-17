@@ -9,6 +9,7 @@
 import type {
   ParsedSequenceDgmo,
   ParticipantId,
+  SequenceBlock,
   SequenceElement,
   SequenceGroup,
   SequenceMessage,
@@ -311,9 +312,67 @@ export function collapsedSequenceSectionLinesFromSource(
 }
 
 /**
- * The `if`, `loop` and `parallel` lines whose source carries the `collapsed`
- * marker (#2959). The static render folds these; the app seeds its runtime
- * block set from them.
+ * One branch of an `if` block (#2960): the `if` arm, each `else if`, and the
+ * `else`. A branch folds on its own; its key in the folded-block set (the
+ * share link's `cb`) is the line of its label, and the `if` arm — which has no
+ * label line of its own — is the NEGATIVE of the block's line, so a number is
+ * never both a block and an arm.
+ */
+export interface SequenceBlockArm {
+  readonly key: number;
+  readonly kind: 'if' | 'elseif' | 'else';
+  /** The branch as written: `if`, `else if items out of stock`, `else`. */
+  readonly head: string;
+  readonly children: readonly SequenceElement[];
+  /** The line the branch opens on (the block's own for the `if` arm). */
+  readonly openLine: number;
+  /** Folded by source marker. The `if` arm has none: `collapsed` there folds the block. */
+  readonly collapsed: boolean;
+}
+
+/** The foldable branches of an `if`; none for a `loop` or `parallel`. */
+export function sequenceBlockArms(
+  block: SequenceBlock
+): readonly SequenceBlockArm[] {
+  if (block.type !== 'if') return [];
+  const arms: SequenceBlockArm[] = [
+    {
+      key: -block.lineNumber,
+      kind: 'if',
+      head: 'if',
+      children: block.children,
+      openLine: block.lineNumber,
+      collapsed: false,
+    },
+  ];
+  for (const b of block.elseIfBranches ?? []) {
+    arms.push({
+      key: b.lineNumber,
+      kind: 'elseif',
+      head: `else if ${b.label}`,
+      children: b.children,
+      openLine: b.lineNumber,
+      collapsed: b.collapsed === true,
+    });
+  }
+  if (block.elseLineNumber !== undefined) {
+    arms.push({
+      key: block.elseLineNumber,
+      kind: 'else',
+      head: 'else',
+      children: block.elseChildren,
+      openLine: block.elseLineNumber,
+      collapsed: block.elseCollapsed === true,
+    });
+  }
+  return arms;
+}
+
+/**
+ * The folded `if`, `loop` and `parallel` blocks and `else` / `else if`
+ * branches whose source carries the `collapsed` marker (#2959, #2960), by the
+ * keys {@link SequenceBlockArm} describes. The static render folds these; the
+ * app seeds its runtime block set from them.
  */
 export function collapsedSequenceBlockLinesFromSource(
   parsed: ParsedSequenceDgmo
@@ -323,9 +382,11 @@ export function collapsedSequenceBlockLinesFromSource(
     for (const el of els) {
       if (!isSequenceBlock(el)) continue;
       if (el.collapsed === true) out.add(el.lineNumber);
-      walk(el.children);
-      for (const branch of el.elseIfBranches ?? []) walk(branch.children);
-      walk(el.elseChildren);
+      for (const arm of sequenceBlockArms(el)) {
+        if (arm.collapsed) out.add(arm.key);
+        walk(arm.children);
+      }
+      if (el.type !== 'if') walk(el.children);
     }
   };
   walk(parsed.elements);
