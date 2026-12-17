@@ -1839,7 +1839,7 @@ export function renderC4Containers(
 
 /**
  * Draw an already laid-out C4 view in a detached container with the container
- * renderer and serialise the SVG; empty when nothing was drawn.
+ * renderer and serialize the SVG; empty when nothing was drawn.
  */
 function serializeC4Containers(
   parsed: ParsedC4,
