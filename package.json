@@ -117,7 +117,7 @@
     "format:check": "prettier --check .",
     "check:api": "node --test scripts/check-api.test.mjs && pnpm build && bash scripts/check-api.sh check",
     "check:api:update": "pnpm build && bash scripts/check-api.sh update",
-    "check:duplication": "jscpd ./src",
+    "check:duplication": "node --test scripts/check-clones.test.mjs && jscpd ./src && node scripts/check-clones.mjs",
     "check:deadcode": "knip",
     "check:spelling": "cspell \"src/**/*.ts\" \"tests/**/*.ts\"",
     "check:all": "pnpm check:node-modules && pnpm check:install-lock && pnpm check:deadcode && pnpm check:spelling && pnpm check:duplication && pnpm check:circular && pnpm check:deps && pnpm check:dep-ranges && pnpm check:security && node --test scripts/check-api.test.mjs && node --test scripts/affected-tests.test.mjs && node --test scripts/gallery-select.test.mjs && node --test scripts/prepack-sourcemaps.test.mjs && pnpm build && bash scripts/check-api.sh check && pnpm check:publish && pnpm check:types",

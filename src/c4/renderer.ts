@@ -41,7 +41,7 @@ import {
   type C4EdgeLabelBox,
 } from './label-fit';
 import type { ParsedC4 } from './types';
-import type { C4LayoutResult, C4LayoutEdge } from './layout';
+import type { C4LayoutResult, C4LayoutEdge, C4LayoutNode } from './layout';
 import { parseC4 } from './parser';
 import {
   layoutC4Context,
@@ -387,22 +387,38 @@ function drawC4EdgeLabel(
   }
 }
 
-export function renderC4Context(
+const C4_LAYOUT_MARGIN = 40;
+
+/** The sized SVG, its scaled content group and the numbers later drawing needs. */
+interface C4Canvas {
+  svg: d3Selection.Selection<SVGSVGElement, unknown, null, undefined>;
+  contentG: GSelection;
+  width: number;
+  titleHeight: number;
+  bodyTop: number | null;
+  hasLegend: boolean;
+  fixedLegend: boolean;
+  legendH: number;
+}
+
+/**
+ * Clear `container`, size and scale the SVG to the layout, add the arrowhead
+ * markers and the title, and open the scaled content group. Null when the
+ * container has no area to draw in.
+ */
+function beginC4Canvas(
   container: HTMLDivElement,
   parsed: ParsedC4,
   layout: C4LayoutResult,
   palette: PaletteColors,
-  isDark: boolean,
-  onClickItem?: (lineNumber: number) => void,
-  exportDims?: { width?: number; height?: number },
-  activeTagGroup?: string | null,
-  exportMode?: boolean
-): void {
+  onClickItem: ((lineNumber: number) => void) | undefined,
+  exportDims: { width?: number; height?: number } | undefined
+): C4Canvas | null {
   d3Selection.select(container).selectAll(':not([data-d3-tooltip])').remove();
 
   const width = exportDims?.width ?? container.clientWidth;
   const height = exportDims?.height ?? container.clientHeight;
-  if (width <= 0 || height <= 0) return;
+  if (width <= 0 || height <= 0) return null;
 
   const titleHeight = c4TitleBand(parsed, width);
   const titleExtra = titleHeight === 0 ? 0 : titleHeight - TITLE_HEIGHT - 10;
@@ -410,7 +426,6 @@ export function renderC4Context(
   const hasLegend = layout.legend.length > 0;
   // In app mode, legend is a fixed overlay outside the scaled group.
   // C4 layout adds MARGIN(40) + LEGEND_HEIGHT below content — remove that from diagramH.
-  const C4_LAYOUT_MARGIN = 40;
   const LEGEND_FIXED_GAP = 8;
   const fixedLegend = !exportDims && hasLegend;
   const legendLayoutSpace = C4_LAYOUT_MARGIN + LEGEND_HEIGHT;
@@ -480,47 +495,194 @@ export function renderC4Context(
     .append('g')
     .attr('transform', `translate(${offsetX}, ${offsetY}) scale(${scale})`);
 
+  return {
+    svg,
+    contentG,
+    width,
+    titleHeight,
+    bodyTop,
+    hasLegend,
+    fixedLegend,
+    legendH,
+  };
+}
+
+/** Draw the legend, then the chart frame (subtitle and footer). */
+function drawC4LegendAndFrame(
+  canvas: C4Canvas,
+  parsed: ParsedC4,
+  layout: C4LayoutResult,
+  palette: PaletteColors,
+  isDark: boolean,
+  activeTagGroup: string | null | undefined,
+  exportMode: boolean | undefined,
+  exportDims: { width?: number; height?: number } | undefined
+): void {
+  const {
+    svg,
+    contentG,
+    width,
+    titleHeight,
+    bodyTop,
+    hasLegend,
+    fixedLegend,
+    legendH,
+  } = canvas;
+  // ── Legend ──
+  if (hasLegend) {
+    // App mode: fixed overlay at SVG top so it's always readable regardless of scale.
+    // Export mode: render inside scaled contentG at layout coordinates.
+    const legendParent = fixedLegend
+      ? svg
+          .append('g')
+          .attr('class', 'c4-legend-fixed')
+          .attr('transform', `translate(0, ${DIAGRAM_PADDING + titleHeight})`)
+      : contentG
+          .append('g')
+          .attr('class', 'c4-legend')
+          // Titled: the legend sits under the title, one body gap above the
+          // drawing, which starts C4_LAYOUT_MARGIN down in the content (#1838).
+          .attr(
+            'transform',
+            `translate(0, ${bodyTop === null ? 0 : C4_LAYOUT_MARGIN - legendInkBottom(legendH) - LEGEND_BODY_GAP})`
+          );
+    if (activeTagGroup) {
+      legendParent.attr('data-legend-active', tagAttrKey(activeTagGroup));
+    }
+    renderLegend(
+      legendParent,
+      layout,
+      palette,
+      isDark,
+      activeTagGroup,
+      fixedLegend ? width : null,
+      exportMode,
+      parsed.frame
+    );
+  }
+
+  // Chart frame (#1827): subtitle under the title, footer under the chart.
+  growChartFrame(svg.node(), parsed.frame, palette, {
+    size: exportDims ? 'grow' : 'fit',
+  });
+}
+
+/** The solid bar along the bottom of a drillable card, clipped to its rounded corners. */
+function drawC4DrillBar(
+  nodeG: GSelection,
+  node: C4LayoutNode,
+  fillMode: ReturnType<typeof fillModeFromOptions>,
+  onFillText: string,
+  stroke: string
+): void {
+  const w = node.width;
+  const h = node.height;
+  const clipId = `clip-drill-${node.id.replace(/\s+/g, '-')}`;
+  nodeG
+    .append('clipPath')
+    .attr('id', clipId)
+    .append('rect')
+    .attr('x', -w / 2)
+    .attr('y', -h / 2)
+    .attr('width', w)
+    .attr('height', h)
+    .attr('rx', CARD_RADIUS);
+  nodeG
+    .append('rect')
+    .attr('x', -w / 2)
+    .attr('y', h / 2 - C4_DRILL_BAR_HEIGHT)
+    .attr('width', w)
+    .attr('height', C4_DRILL_BAR_HEIGHT)
+    // In solid mode, `stroke` matches the fill — drill-bar disappears.
+    // Use the contrast text color so the indicator stays visible.
+    .attr('fill', fillMode === 'solid' ? onFillText : stroke)
+    .attr('clip-path', `url(#${clipId})`)
+    .attr('class', 'c4-drill-bar');
+}
+
+/**
+ * Draw one edge's group and path, and hand back the group and colour so the
+ * caller can place the label its own way.
+ */
+function drawC4EdgePath(
+  contentG: GSelection,
+  edge: C4LayoutEdge,
+  palette: PaletteColors,
+  onClickItem: ((lineNumber: number) => void) | undefined
+): { edgeG: GSelection; edgeColor: string } {
+  const edgeG = contentG
+    .append('g')
+    .attr('class', 'c4-edge-group')
+    .attr('data-line-number', String(edge.lineNumber))
+    // Endpoint node ids for baked-CSS connection-highlight (hover-styles.ts).
+    .attr('data-source', edge.source)
+    .attr('data-target', edge.target);
+
+  if (onClickItem) {
+    edgeG.style('cursor', 'pointer').on('click', () => {
+      onClickItem(edge.lineNumber);
+    });
+  }
+
+  const edgeColor = palette.textMuted;
+  const dashed = isDashedEdge(edge.arrowType);
+  const bidir = hasBidirectionalMarkers(edge.arrowType);
+
+  const pathD = lineGenerator(edge.points);
+  if (pathD) {
+    const pathEl = edgeG
+      .append('path')
+      .attr('d', pathD)
+      .attr('fill', 'none')
+      .attr('stroke', edgeColor)
+      .attr('stroke-width', EDGE_STROKE_WIDTH)
+      .attr('class', 'c4-edge')
+      .attr('marker-end', 'url(#c4-arrow)');
+
+    if (dashed) {
+      pathEl.attr('stroke-dasharray', EDGE_DASH);
+    }
+
+    if (bidir) {
+      pathEl.attr('marker-start', 'url(#c4-arrow-start)');
+    }
+  }
+
+  return { edgeG, edgeColor };
+}
+
+export function renderC4Context(
+  container: HTMLDivElement,
+  parsed: ParsedC4,
+  layout: C4LayoutResult,
+  palette: PaletteColors,
+  isDark: boolean,
+  onClickItem?: (lineNumber: number) => void,
+  exportDims?: { width?: number; height?: number },
+  activeTagGroup?: string | null,
+  exportMode?: boolean
+): void {
+  const canvas = beginC4Canvas(
+    container,
+    parsed,
+    layout,
+    palette,
+    onClickItem,
+    exportDims
+  );
+  if (!canvas) return;
+  const { contentG } = canvas;
+
   // ── Edges (behind nodes) ──
   for (const edge of layout.edges) {
     if (edge.points.length < 2) continue;
 
-    const edgeG = contentG
-      .append('g')
-      .attr('class', 'c4-edge-group')
-      .attr('data-line-number', String(edge.lineNumber))
-      // Endpoint node ids for baked-CSS connection-highlight (hover-styles.ts).
-      .attr('data-source', edge.source)
-      .attr('data-target', edge.target);
-
-    if (onClickItem) {
-      edgeG.style('cursor', 'pointer').on('click', () => {
-        onClickItem(edge.lineNumber);
-      });
-    }
-
-    const edgeColor = palette.textMuted;
-    const dashed = isDashedEdge(edge.arrowType);
-    const bidir = hasBidirectionalMarkers(edge.arrowType);
-
-    const pathD = lineGenerator(edge.points);
-    if (pathD) {
-      const pathEl = edgeG
-        .append('path')
-        .attr('d', pathD)
-        .attr('fill', 'none')
-        .attr('stroke', edgeColor)
-        .attr('stroke-width', EDGE_STROKE_WIDTH)
-        .attr('class', 'c4-edge')
-        .attr('marker-end', 'url(#c4-arrow)');
-
-      if (dashed) {
-        pathEl.attr('stroke-dasharray', EDGE_DASH);
-      }
-
-      if (bidir) {
-        pathEl.attr('marker-start', 'url(#c4-arrow-start)');
-      }
-    }
+    const { edgeG, edgeColor } = drawC4EdgePath(
+      contentG,
+      edge,
+      palette,
+      onClickItem
+    );
 
     // Label at midpoint
     if (edge.label || edge.technology) {
@@ -680,69 +842,21 @@ export function renderC4Context(
       }
     }
 
-    // Drillable accent bar — solid bar at bottom of card, clipped to rounded corners
     if (node.drillable) {
-      const clipId = `clip-drill-${node.id.replace(/\s+/g, '-')}`;
-      nodeG
-        .append('clipPath')
-        .attr('id', clipId)
-        .append('rect')
-        .attr('x', -w / 2)
-        .attr('y', -h / 2)
-        .attr('width', w)
-        .attr('height', h)
-        .attr('rx', CARD_RADIUS);
-      nodeG
-        .append('rect')
-        .attr('x', -w / 2)
-        .attr('y', h / 2 - C4_DRILL_BAR_HEIGHT)
-        .attr('width', w)
-        .attr('height', C4_DRILL_BAR_HEIGHT)
-        // In solid mode, `stroke` matches the fill — drill-bar disappears.
-        // Use the contrast text color so the indicator stays visible.
-        .attr('fill', fillMode === 'solid' ? onFillText : stroke)
-        .attr('clip-path', `url(#${clipId})`)
-        .attr('class', 'c4-drill-bar');
+      drawC4DrillBar(nodeG, node, fillMode, onFillText, stroke);
     }
   }
 
-  // ── Legend ──
-  if (hasLegend) {
-    // App mode: fixed overlay at SVG top so it's always readable regardless of scale.
-    // Export mode: render inside scaled contentG at layout coordinates.
-    const legendParent = fixedLegend
-      ? svg
-          .append('g')
-          .attr('class', 'c4-legend-fixed')
-          .attr('transform', `translate(0, ${DIAGRAM_PADDING + titleHeight})`)
-      : contentG
-          .append('g')
-          .attr('class', 'c4-legend')
-          // Titled: the legend sits under the title, one body gap above the
-          // drawing, which starts C4_LAYOUT_MARGIN down in the content (#1838).
-          .attr(
-            'transform',
-            `translate(0, ${bodyTop === null ? 0 : C4_LAYOUT_MARGIN - legendInkBottom(legendH) - LEGEND_BODY_GAP})`
-          );
-    if (activeTagGroup) {
-      legendParent.attr('data-legend-active', tagAttrKey(activeTagGroup));
-    }
-    renderLegend(
-      legendParent,
-      layout,
-      palette,
-      isDark,
-      activeTagGroup,
-      fixedLegend ? width : null,
-      exportMode,
-      parsed.frame
-    );
-  }
-
-  // Chart frame (#1827): subtitle under the title, footer under the chart.
-  growChartFrame(svg.node(), parsed.frame, palette, {
-    size: exportDims ? 'grow' : 'fit',
-  });
+  drawC4LegendAndFrame(
+    canvas,
+    parsed,
+    layout,
+    palette,
+    isDark,
+    activeTagGroup,
+    exportMode,
+    exportDims
+  );
 }
 
 // ============================================================
@@ -851,43 +965,12 @@ function renderEdges(
   for (const edge of edges) {
     if (edge.points.length < 2) continue;
 
-    const edgeG = contentG
-      .append('g')
-      .attr('class', 'c4-edge-group')
-      .attr('data-line-number', String(edge.lineNumber))
-      // Endpoint node ids for baked-CSS connection-highlight (hover-styles.ts).
-      .attr('data-source', edge.source)
-      .attr('data-target', edge.target);
-
-    if (onClickItem) {
-      edgeG.style('cursor', 'pointer').on('click', () => {
-        onClickItem(edge.lineNumber);
-      });
-    }
-
-    const edgeColor = palette.textMuted;
-    const dashed = isDashedEdge(edge.arrowType);
-    const bidir = hasBidirectionalMarkers(edge.arrowType);
-
-    const pathD = lineGenerator(edge.points);
-    if (pathD) {
-      const pathEl = edgeG
-        .append('path')
-        .attr('d', pathD)
-        .attr('fill', 'none')
-        .attr('stroke', edgeColor)
-        .attr('stroke-width', EDGE_STROKE_WIDTH)
-        .attr('class', 'c4-edge')
-        .attr('marker-end', 'url(#c4-arrow)');
-
-      if (dashed) {
-        pathEl.attr('stroke-dasharray', EDGE_DASH);
-      }
-
-      if (bidir) {
-        pathEl.attr('marker-start', 'url(#c4-arrow-start)');
-      }
-    }
+    const { edgeG, edgeColor } = drawC4EdgePath(
+      contentG,
+      edge,
+      palette,
+      onClickItem
+    );
 
     // Collect label info for deferred placement
     if (edge.label || edge.technology) {
@@ -1348,87 +1431,16 @@ export function renderC4Containers(
   activeTagGroup?: string | null,
   exportMode?: boolean
 ): void {
-  d3Selection.select(container).selectAll(':not([data-d3-tooltip])').remove();
-
-  const width = exportDims?.width ?? container.clientWidth;
-  const height = exportDims?.height ?? container.clientHeight;
-  if (width <= 0 || height <= 0) return;
-
-  const titleHeight = c4TitleBand(parsed, width);
-  const titleExtra = titleHeight === 0 ? 0 : titleHeight - TITLE_HEIGHT - 10;
-  const diagramW = layout.width;
-  const hasLegend = layout.legend.length > 0;
-  // In app mode, legend is a fixed overlay outside the scaled group.
-  // C4 layout adds MARGIN(40) + LEGEND_HEIGHT below content — remove that from diagramH.
-  const C4_LAYOUT_MARGIN = 40;
-  const LEGEND_FIXED_GAP = 8;
-  const fixedLegend = !exportDims && hasLegend;
-  const legendLayoutSpace = C4_LAYOUT_MARGIN + LEGEND_HEIGHT;
-  // The fixed legend wraps at the pane width; reserve every row it can take.
-  const legendH = fixedLegend
-    ? c4LegendHeight(layout, width, parsed.frame)
-    : LEGEND_HEIGHT;
-  const legendReserveH = fixedLegend ? legendH + LEGEND_FIXED_GAP : 0;
-  const diagramH = fixedLegend
-    ? layout.height - legendLayoutSpace
-    : layout.height;
-  // With a title the first thing drawn starts at a fixed line (#1838): the
-  // shared body top, or the fixed legend's bottom plus the shared gap. The
-  // layout's own top margin scales with the content, so it is cut from there.
-  const bodyTop =
-    titleHeight === 0
-      ? null
-      : hasLegend
-        ? DIAGRAM_PADDING +
-          titleHeight +
-          legendInkBottom(legendH) +
-          LEGEND_BODY_GAP
-        : FRAME_BODY_TOP + titleExtra;
-  const availH = height - titleHeight - legendReserveH;
-  const scaleX = (width - DIAGRAM_PADDING * 2) / diagramW;
-  const scaleY =
-    bodyTop === null
-      ? (availH - DIAGRAM_PADDING * 2) / diagramH
-      : (height - bodyTop - DIAGRAM_PADDING) / (diagramH - C4_LAYOUT_MARGIN);
-  const scale = Math.min(MAX_SCALE, scaleX, scaleY);
-
-  const scaledW = diagramW * scale;
-  const offsetX = (width - scaledW) / 2;
-  const offsetY =
-    bodyTop === null
-      ? titleHeight + DIAGRAM_PADDING + legendReserveH
-      : bodyTop - C4_LAYOUT_MARGIN * scale;
-
-  const svg = d3Selection
-    .select(container)
-    .append('svg')
-    .attr('width', width)
-    .attr('height', height)
-    .attr('viewBox', `0 0 ${width} ${height}`)
-    .attr('preserveAspectRatio', 'xMidYMid meet')
-    .style('font-family', FONT_FAMILY);
-
-  // ── Marker defs ──
-  const defs = svg.append('defs');
-  const markerOpts = {
-    idPrefix: 'c4',
-    width: ARROWHEAD_WIDTH,
-    height: ARROWHEAD_HEIGHT,
-    baseFill: palette.textMuted,
-  };
-  appendArrowheadMarkers(defs, markerOpts);
-  appendReverseArrowheadMarkers(defs, {
-    ...markerOpts,
-    reverseSuffix: 'arrow-start',
-  });
-
-  // ── Title ──
-  drawC4Title(svg, parsed, width, palette, onClickItem);
-
-  // ── Content group ──
-  const contentG = svg
-    .append('g')
-    .attr('transform', `translate(${offsetX}, ${offsetY}) scale(${scale})`);
+  const canvas = beginC4Canvas(
+    container,
+    parsed,
+    layout,
+    palette,
+    onClickItem,
+    exportDims
+  );
+  if (!canvas) return;
+  const { contentG } = canvas;
 
   // ── Boundary box (background layer) ──
   if (layout.boundary) {
@@ -1808,87 +1820,33 @@ export function renderC4Containers(
       }
     }
 
-    // Drillable accent bar — solid bar at bottom of card, clipped to rounded corners
     if (node.drillable) {
-      const clipId = `clip-drill-${node.id.replace(/\s+/g, '-')}`;
-      nodeG
-        .append('clipPath')
-        .attr('id', clipId)
-        .append('rect')
-        .attr('x', -w / 2)
-        .attr('y', -h / 2)
-        .attr('width', w)
-        .attr('height', h)
-        .attr('rx', CARD_RADIUS);
-      nodeG
-        .append('rect')
-        .attr('x', -w / 2)
-        .attr('y', h / 2 - C4_DRILL_BAR_HEIGHT)
-        .attr('width', w)
-        .attr('height', C4_DRILL_BAR_HEIGHT)
-        // In solid mode, `stroke` matches the fill — drill-bar disappears.
-        // Use the contrast text color so the indicator stays visible.
-        .attr('fill', fillMode === 'solid' ? onFillText : stroke)
-        .attr('clip-path', `url(#${clipId})`)
-        .attr('class', 'c4-drill-bar');
+      drawC4DrillBar(nodeG, node, fillMode, onFillText, stroke);
     }
   }
 
-  // ── Legend ──
-  if (hasLegend) {
-    // App mode: fixed overlay at SVG top so it's always readable regardless of scale.
-    // Export mode: render inside scaled contentG at layout coordinates.
-    const legendParent = fixedLegend
-      ? svg
-          .append('g')
-          .attr('class', 'c4-legend-fixed')
-          .attr('transform', `translate(0, ${DIAGRAM_PADDING + titleHeight})`)
-      : contentG
-          .append('g')
-          .attr('class', 'c4-legend')
-          // Titled: the legend sits under the title, one body gap above the
-          // drawing, which starts C4_LAYOUT_MARGIN down in the content (#1838).
-          .attr(
-            'transform',
-            `translate(0, ${bodyTop === null ? 0 : C4_LAYOUT_MARGIN - legendInkBottom(legendH) - LEGEND_BODY_GAP})`
-          );
-    if (activeTagGroup) {
-      legendParent.attr('data-legend-active', tagAttrKey(activeTagGroup));
-    }
-    renderLegend(
-      legendParent,
-      layout,
-      palette,
-      isDark,
-      activeTagGroup,
-      fixedLegend ? width : null,
-      exportMode,
-      parsed.frame
-    );
-  }
-
-  // Chart frame (#1827): subtitle under the title, footer under the chart.
-  growChartFrame(svg.node(), parsed.frame, palette, {
-    size: exportDims ? 'grow' : 'fit',
-  });
+  drawC4LegendAndFrame(
+    canvas,
+    parsed,
+    layout,
+    palette,
+    isDark,
+    activeTagGroup,
+    exportMode,
+    exportDims
+  );
 }
 
-// ============================================================
-// Container Export convenience function
-// ============================================================
-
-export function renderC4ContainersForExport(
-  content: string,
-  systemName: string,
+/**
+ * Draw an already laid-out C4 view in a detached container with the container
+ * renderer and serialise the SVG; empty when nothing was drawn.
+ */
+function serializeC4Containers(
+  parsed: ParsedC4,
+  layout: C4LayoutResult,
   theme: 'light' | 'dark' | 'transparent',
   palette: PaletteColors
 ): string {
-  const parsed = parseC4(content, palette);
-  if (parsed.error || parsed.elements.length === 0) return '';
-
-  const layout = layoutC4Containers(parsed, systemName);
-  if (layout.nodes.length === 0) return '';
-
   const isDark = theme === 'dark';
 
   const el = document.createElement('div');
@@ -1922,6 +1880,25 @@ export function renderC4ContainersForExport(
   } finally {
     document.body.removeChild(el);
   }
+}
+
+// ============================================================
+// Container Export convenience function
+// ============================================================
+
+export function renderC4ContainersForExport(
+  content: string,
+  systemName: string,
+  theme: 'light' | 'dark' | 'transparent',
+  palette: PaletteColors
+): string {
+  const parsed = parseC4(content, palette);
+  if (parsed.error || parsed.elements.length === 0) return '';
+
+  const layout = layoutC4Containers(parsed, systemName);
+  if (layout.nodes.length === 0) return '';
+
+  return serializeC4Containers(parsed, layout, theme, palette);
 }
 
 // ============================================================
@@ -1941,40 +1918,7 @@ export function renderC4ComponentsForExport(
   const layout = layoutC4Components(parsed, systemName, containerName);
   if (layout.nodes.length === 0) return '';
 
-  const isDark = theme === 'dark';
-
-  const el = document.createElement('div');
-  const exportWidth = layout.width + DIAGRAM_PADDING * 2;
-  const titleOffset = c4TitleBand(parsed, exportWidth);
-  const exportHeight = layout.height + DIAGRAM_PADDING * 2 + titleOffset;
-
-  el.style.width = `${exportWidth}px`;
-  el.style.height = `${exportHeight}px`;
-  el.style.position = 'absolute';
-  el.style.left = '-9999px';
-  document.body.appendChild(el);
-
-  try {
-    // Reuse the container renderer — it handles all node types generically
-    renderC4Containers(el, parsed, layout, palette, isDark, undefined, {
-      width: exportWidth,
-      height: exportHeight,
-    });
-
-    const svgEl = el.querySelector('svg');
-    if (!svgEl) return '';
-
-    if (theme === 'transparent') {
-      svgEl.style.background = 'none';
-    }
-
-    svgEl.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-    svgEl.style.fontFamily = FONT_FAMILY;
-
-    return serializeSvg(svgEl);
-  } finally {
-    document.body.removeChild(el);
-  }
+  return serializeC4Containers(parsed, layout, theme, palette);
 }
 
 // ============================================================
@@ -2024,37 +1968,5 @@ export function renderC4DeploymentForExport(
   const layout = layoutC4Deployment(parsed);
   if (layout.nodes.length === 0) return '';
 
-  const isDark = theme === 'dark';
-
-  const el = document.createElement('div');
-  const exportWidth = layout.width + DIAGRAM_PADDING * 2;
-  const titleOffset = c4TitleBand(parsed, exportWidth);
-  const exportHeight = layout.height + DIAGRAM_PADDING * 2 + titleOffset;
-
-  el.style.width = `${exportWidth}px`;
-  el.style.height = `${exportHeight}px`;
-  el.style.position = 'absolute';
-  el.style.left = '-9999px';
-  document.body.appendChild(el);
-
-  try {
-    renderC4Containers(el, parsed, layout, palette, isDark, undefined, {
-      width: exportWidth,
-      height: exportHeight,
-    });
-
-    const svgEl = el.querySelector('svg');
-    if (!svgEl) return '';
-
-    if (theme === 'transparent') {
-      svgEl.style.background = 'none';
-    }
-
-    svgEl.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-    svgEl.style.fontFamily = FONT_FAMILY;
-
-    return serializeSvg(svgEl);
-  } finally {
-    document.body.removeChild(el);
-  }
+  return serializeC4Containers(parsed, layout, theme, palette);
 }

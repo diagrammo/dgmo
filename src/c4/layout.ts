@@ -1114,6 +1114,256 @@ export function layoutC4Context(
   };
 }
 
+/** A relationship between two elements of a bounded (container / component) view. */
+interface BoundedRel {
+  sourceName: string;
+  targetName: string;
+  label?: string;
+  technology?: string;
+  arrowType: C4ArrowType;
+  lineNumber: number;
+}
+
+/** What `layoutC4Containers` and `layoutC4Components` differ in. */
+interface BoundedLayoutInput {
+  parsed: ParsedC4;
+  activeTagGroup: string | null | undefined;
+  /** The dagre graph, already laid out. */
+  g: DagreGraph;
+  /** Elements drawn inside the boundary. */
+  owned: readonly C4Element[];
+  /** Node type of every owned element. */
+  ownedType: 'container' | 'component';
+  /** Elements outside the boundary that relate to the owned ones. */
+  externals: readonly C4Element[];
+  /** Tag inheritance ancestors of the owned elements, nearest first. */
+  ancestors?: readonly C4Element[];
+  nameToElement: ReadonlyMap<string, C4Element>;
+  rels: readonly BoundedRel[];
+  /** The element the boundary box is drawn around. */
+  boundaryOwner: C4Element;
+  boundaryTypeLabel: 'system' | 'container';
+  hasGroups: boolean;
+  elementToGroup: ReadonlyMap<
+    string,
+    {
+      name: string;
+      lineNumber: number;
+      metadata?: Readonly<Record<string, string>>;
+    }
+  >;
+}
+
+/**
+ * Read the laid-out graph into nodes, edges, boundary, group boundaries and
+ * legend: everything after dagre has run, shared by the container and
+ * component views.
+ */
+function assembleBoundedLayout(input: BoundedLayoutInput): C4LayoutResult {
+  const {
+    parsed,
+    activeTagGroup,
+    g,
+    owned,
+    ownedType,
+    externals,
+    ancestors,
+    nameToElement,
+    rels,
+    boundaryOwner,
+    boundaryTypeLabel,
+    hasGroups,
+    elementToGroup,
+  } = input;
+
+  // Extract positioned nodes
+  const nodes: Writable<C4LayoutNode>[] = [];
+  for (const el of owned) {
+    const pos = gNode(g, el.name);
+    const color = resolveNodeColor(
+      el,
+      parsed.tagGroups,
+      activeTagGroup ?? null,
+      ancestors
+    );
+    const tech = el.metadata['tech'] ?? el.metadata['technology'];
+    const hasComponents =
+      el.children.some((c) => c.type === 'component') ||
+      el.groups.some((grp) => grp.children.some((c) => c.type === 'component'));
+    const description = el.description?.join('\n');
+    const drillable = hasComponents || el.importPath ? true : undefined;
+    nodes.push({
+      id: el.name,
+      name: el.name,
+      type: ownedType,
+      ...(description !== undefined && { description }),
+      metadata: el.metadata,
+      lineNumber: el.lineNumber,
+      ...(color !== undefined && { color }),
+      shape: el.shape,
+      ...(tech !== undefined && { technology: tech }),
+      ...(drillable !== undefined && { drillable }),
+      ...(el.importPath !== undefined && { importPath: el.importPath }),
+      x: pos.x,
+      y: pos.y,
+      width: pos.width,
+      height: pos.height,
+    });
+  }
+
+  for (const el of externals) {
+    const pos = gNode(g, el.name);
+    const color = resolveNodeColor(
+      el,
+      parsed.tagGroups,
+      activeTagGroup ?? null
+    );
+    const description = el.description?.join('\n');
+    nodes.push({
+      id: el.name,
+      name: el.name,
+      type: el.type,
+      ...(description !== undefined && { description }),
+      metadata: el.metadata,
+      lineNumber: el.lineNumber,
+      ...(color !== undefined && { color }),
+      x: pos.x,
+      y: pos.y,
+      width: pos.width,
+      height: pos.height,
+    });
+  }
+
+  // Extract edges
+  const edges: MutableC4LayoutEdge[] = rels
+    .filter(
+      (rel) =>
+        nameToElement.has(rel.sourceName) && nameToElement.has(rel.targetName)
+    )
+    .map((rel): MutableC4LayoutEdge => {
+      const edgeData = g.edge(rel.sourceName, rel.targetName);
+      return {
+        source: rel.sourceName,
+        target: rel.targetName,
+        arrowType: rel.arrowType,
+        ...(rel.label !== undefined && { label: rel.label }),
+        ...(rel.technology !== undefined && { technology: rel.technology }),
+        lineNumber: rel.lineNumber,
+        points: copyEdgePoints(edgeData),
+      };
+    });
+
+  // Compute boundary box from the owned nodes only
+  const ownedNodes = nodes.filter((n) => n.type === ownedType);
+  const bBounds = new Bounds();
+  for (const n of ownedNodes) {
+    bBounds.addCentred(n);
+  }
+
+  const boundary: Writable<C4LayoutBoundary> = {
+    label: boundaryOwner.name,
+    typeLabel: boundaryTypeLabel,
+    lineNumber: boundaryOwner.lineNumber,
+    ...bBounds.padded(BOUNDARY_PAD),
+  };
+
+  // Compute group boundaries from member node positions
+  const groupBoundaries: Writable<C4LayoutBoundary>[] = [];
+  if (hasGroups) {
+    const nodeMap = new Map(ownedNodes.map((n) => [n.name, n]));
+    const seenGroups = new Map<
+      string,
+      {
+        lineNumber: number;
+        members: Writable<C4LayoutNode>[];
+        metadata?: Readonly<Record<string, string>>;
+      }
+    >();
+    for (const [elName, grp] of elementToGroup) {
+      const node = nodeMap.get(elName);
+      if (!node) continue;
+      if (!seenGroups.has(grp.name)) {
+        seenGroups.set(grp.name, {
+          lineNumber: grp.lineNumber,
+          members: [],
+          ...(grp.metadata && { metadata: grp.metadata }),
+        });
+      }
+      seenGroups.get(grp.name)!.members.push(node);
+    }
+    for (const [groupName, { lineNumber, members, metadata }] of seenGroups) {
+      if (members.length === 0) continue;
+      const gBounds = new Bounds();
+      for (const m of members) {
+        gBounds.addCentred(m);
+      }
+      groupBoundaries.push({
+        label: groupName,
+        typeLabel: 'group',
+        lineNumber,
+        ...gBounds.padded(GROUP_BOUNDARY_PAD),
+        ...(metadata && { metadata }),
+      });
+    }
+  }
+
+  // Compute bounding box of all content (nodes + boundary + group boundaries + edge points)
+  const bb = new Bounds();
+  for (const node of nodes) {
+    bb.addCentred(node);
+  }
+  bb.addRect(boundary);
+  for (const gb of groupBoundaries) {
+    bb.addRect(gb);
+  }
+  for (const edge of edges) {
+    bb.addPoints(edge.points);
+  }
+
+  // Shift everything so content starts at (MARGIN, MARGIN)
+  const shiftX = MARGIN - bb.minX;
+  const shiftY = MARGIN - bb.minY;
+  translateInPlace(nodes, shiftX, shiftY);
+  translateInPlace([boundary], shiftX, shiftY);
+  translateInPlace(groupBoundaries, shiftX, shiftY);
+  for (const edge of edges) {
+    translateInPlace(edge.points, shiftX, shiftY);
+  }
+
+  let totalWidth = bb.maxX - bb.minX + MARGIN * 2;
+  let totalHeight = bb.maxY - bb.minY + MARGIN * 2;
+
+  const legendGroups = computeLegendGroups(
+    legendSuppressed(parsed.options) ? [] : parsed.tagGroups,
+    parsed
+  );
+
+  // Position legend below diagram
+  if (legendGroups.length > 0) {
+    const legendY = totalHeight + MARGIN;
+    let legendX = MARGIN;
+    for (const lg of legendGroups) {
+      lg.x = legendX;
+      lg.y = legendY;
+      legendX += lg.width + 12;
+    }
+    const legendRight = legendX;
+    const legendBottom = legendY + LEGEND_HEIGHT;
+    if (legendRight > totalWidth) totalWidth = legendRight;
+    if (legendBottom > totalHeight) totalHeight = legendBottom;
+  }
+
+  return {
+    nodes,
+    edges,
+    legend: legendGroups,
+    boundary,
+    groupBoundaries,
+    width: totalWidth,
+    height: totalHeight,
+  };
+}
+
 // ============================================================
 // Container-Level Layout
 // ============================================================
@@ -1362,191 +1612,20 @@ export function layoutC4Containers(
     nodeGroupMap
   );
 
-  // Extract positioned nodes
-  const nodes: Writable<C4LayoutNode>[] = [];
-  for (const el of containers) {
-    const pos = g.node(el.name);
-    const color = resolveNodeColor(
-      el,
-      parsed.tagGroups,
-      activeTagGroup ?? null
-    );
-    const tech = el.metadata['tech'] ?? el.metadata['technology'];
-    const hasComponents =
-      el.children.some((c) => c.type === 'component') ||
-      el.groups.some((grp) => grp.children.some((c) => c.type === 'component'));
-    const description = el.description?.join('\n');
-    const drillable = hasComponents || el.importPath ? true : undefined;
-    nodes.push({
-      id: el.name,
-      name: el.name,
-      type: 'container',
-      ...(description !== undefined && { description }),
-      metadata: el.metadata,
-      lineNumber: el.lineNumber,
-      ...(color !== undefined && { color }),
-      shape: el.shape,
-      ...(tech !== undefined && { technology: tech }),
-      ...(drillable !== undefined && { drillable }),
-      ...(el.importPath !== undefined && { importPath: el.importPath }),
-      x: pos.x,
-      y: pos.y,
-      width: pos.width,
-      height: pos.height,
-    });
-  }
-
-  for (const el of externals) {
-    const pos = g.node(el.name);
-    const color = resolveNodeColor(
-      el,
-      parsed.tagGroups,
-      activeTagGroup ?? null
-    );
-    const description = el.description?.join('\n');
-    nodes.push({
-      id: el.name,
-      name: el.name,
-      type: el.type,
-      ...(description !== undefined && { description }),
-      metadata: el.metadata,
-      lineNumber: el.lineNumber,
-      ...(color !== undefined && { color }),
-      x: pos.x,
-      y: pos.y,
-      width: pos.width,
-      height: pos.height,
-    });
-  }
-
-  // Extract edges
-  const edges: MutableC4LayoutEdge[] = containerRels
-    .filter(
-      (rel) =>
-        nameToElement.has(rel.sourceName) && nameToElement.has(rel.targetName)
-    )
-    .map((rel): MutableC4LayoutEdge => {
-      const edgeData = g.edge(rel.sourceName, rel.targetName);
-      return {
-        source: rel.sourceName,
-        target: rel.targetName,
-        arrowType: rel.arrowType,
-        ...(rel.label !== undefined && { label: rel.label }),
-        ...(rel.technology !== undefined && { technology: rel.technology }),
-        lineNumber: rel.lineNumber,
-        points: copyEdgePoints(edgeData),
-      };
-    });
-
-  // Compute boundary box from container nodes only
-  const containerNodes = nodes.filter((n) => n.type === 'container');
-  const bBounds = new Bounds();
-  for (const n of containerNodes) {
-    bBounds.addCentred(n);
-  }
-
-  const boundary: Writable<C4LayoutBoundary> = {
-    label: system.name,
-    typeLabel: 'system',
-    lineNumber: system.lineNumber,
-    ...bBounds.padded(BOUNDARY_PAD),
-  };
-
-  // Compute group boundaries from member node positions
-  const groupBoundaries: Writable<C4LayoutBoundary>[] = [];
-  if (hasGroups) {
-    const nodeMap = new Map(containerNodes.map((n) => [n.name, n]));
-    const seenGroups = new Map<
-      string,
-      {
-        lineNumber: number;
-        members: Writable<C4LayoutNode>[];
-        metadata?: Readonly<Record<string, string>>;
-      }
-    >();
-    for (const [elName, grp] of elementToGroup) {
-      const node = nodeMap.get(elName);
-      if (!node) continue;
-      if (!seenGroups.has(grp.name)) {
-        seenGroups.set(grp.name, {
-          lineNumber: grp.lineNumber,
-          members: [],
-          ...(grp.metadata && { metadata: grp.metadata }),
-        });
-      }
-      seenGroups.get(grp.name)!.members.push(node);
-    }
-    for (const [groupName, { lineNumber, members, metadata }] of seenGroups) {
-      if (members.length === 0) continue;
-      const gBounds = new Bounds();
-      for (const m of members) {
-        gBounds.addCentred(m);
-      }
-      groupBoundaries.push({
-        label: groupName,
-        typeLabel: 'group',
-        lineNumber,
-        ...gBounds.padded(GROUP_BOUNDARY_PAD),
-        ...(metadata && { metadata }),
-      });
-    }
-  }
-
-  // Compute bounding box of all content (nodes + boundary + group boundaries + edge points)
-  const bb = new Bounds();
-  for (const node of nodes) {
-    bb.addCentred(node);
-  }
-  bb.addRect(boundary);
-  for (const gb of groupBoundaries) {
-    bb.addRect(gb);
-  }
-  for (const edge of edges) {
-    bb.addPoints(edge.points);
-  }
-
-  // Shift everything so content starts at (MARGIN, MARGIN)
-  const shiftX = MARGIN - bb.minX;
-  const shiftY = MARGIN - bb.minY;
-  translateInPlace(nodes, shiftX, shiftY);
-  translateInPlace([boundary], shiftX, shiftY);
-  translateInPlace(groupBoundaries, shiftX, shiftY);
-  for (const edge of edges) {
-    translateInPlace(edge.points, shiftX, shiftY);
-  }
-
-  let totalWidth = bb.maxX - bb.minX + MARGIN * 2;
-  let totalHeight = bb.maxY - bb.minY + MARGIN * 2;
-
-  const legendGroups = computeLegendGroups(
-    legendSuppressed(parsed.options) ? [] : parsed.tagGroups,
-    parsed
-  );
-
-  // Position legend below diagram
-  if (legendGroups.length > 0) {
-    const legendY = totalHeight + MARGIN;
-    let legendX = MARGIN;
-    for (const lg of legendGroups) {
-      lg.x = legendX;
-      lg.y = legendY;
-      legendX += lg.width + 12;
-    }
-    const legendRight = legendX;
-    const legendBottom = legendY + LEGEND_HEIGHT;
-    if (legendRight > totalWidth) totalWidth = legendRight;
-    if (legendBottom > totalHeight) totalHeight = legendBottom;
-  }
-
-  return {
-    nodes,
-    edges,
-    legend: legendGroups,
-    boundary,
-    groupBoundaries,
-    width: totalWidth,
-    height: totalHeight,
-  };
+  return assembleBoundedLayout({
+    parsed,
+    activeTagGroup,
+    g,
+    owned: containers,
+    ownedType: 'container',
+    externals,
+    nameToElement,
+    rels: containerRels,
+    boundaryOwner: system,
+    boundaryTypeLabel: 'system',
+    hasGroups,
+    elementToGroup,
+  });
 }
 
 // ============================================================
@@ -1875,192 +1954,21 @@ export function layoutC4Components(
   // Tag inheritance ancestors: container → system
   const ancestors = [targetContainer, system];
 
-  // Extract positioned nodes
-  const nodes: Writable<C4LayoutNode>[] = [];
-  for (const el of components) {
-    const pos = g.node(el.name);
-    const color = resolveNodeColor(
-      el,
-      parsed.tagGroups,
-      activeTagGroup ?? null,
-      ancestors
-    );
-    const tech = el.metadata['tech'] ?? el.metadata['technology'];
-    const hasComponents =
-      el.children.some((c) => c.type === 'component') ||
-      el.groups.some((grp) => grp.children.some((c) => c.type === 'component'));
-    const description = el.description?.join('\n');
-    const drillable = hasComponents || el.importPath ? true : undefined;
-    nodes.push({
-      id: el.name,
-      name: el.name,
-      type: 'component',
-      ...(description !== undefined && { description }),
-      metadata: el.metadata,
-      lineNumber: el.lineNumber,
-      ...(color !== undefined && { color }),
-      shape: el.shape,
-      ...(tech !== undefined && { technology: tech }),
-      ...(drillable !== undefined && { drillable }),
-      ...(el.importPath !== undefined && { importPath: el.importPath }),
-      x: pos.x,
-      y: pos.y,
-      width: pos.width,
-      height: pos.height,
-    });
-  }
-
-  for (const el of externals) {
-    const pos = g.node(el.name);
-    const color = resolveNodeColor(
-      el,
-      parsed.tagGroups,
-      activeTagGroup ?? null
-    );
-    const description = el.description?.join('\n');
-    nodes.push({
-      id: el.name,
-      name: el.name,
-      type: el.type,
-      ...(description !== undefined && { description }),
-      metadata: el.metadata,
-      lineNumber: el.lineNumber,
-      ...(color !== undefined && { color }),
-      x: pos.x,
-      y: pos.y,
-      width: pos.width,
-      height: pos.height,
-    });
-  }
-
-  // Extract edges
-  const edges: MutableC4LayoutEdge[] = componentRels
-    .filter(
-      (rel) =>
-        nameToElement.has(rel.sourceName) && nameToElement.has(rel.targetName)
-    )
-    .map((rel): MutableC4LayoutEdge => {
-      const edgeData = g.edge(rel.sourceName, rel.targetName);
-      return {
-        source: rel.sourceName,
-        target: rel.targetName,
-        arrowType: rel.arrowType,
-        ...(rel.label !== undefined && { label: rel.label }),
-        ...(rel.technology !== undefined && { technology: rel.technology }),
-        lineNumber: rel.lineNumber,
-        points: copyEdgePoints(edgeData),
-      };
-    });
-
-  // Compute boundary box from component nodes only
-  const componentNodes = nodes.filter((n) => n.type === 'component');
-  const bBounds = new Bounds();
-  for (const n of componentNodes) {
-    bBounds.addCentred(n);
-  }
-
-  const boundary: Writable<C4LayoutBoundary> = {
-    label: targetContainer.name,
-    typeLabel: 'container',
-    lineNumber: targetContainer.lineNumber,
-    ...bBounds.padded(BOUNDARY_PAD),
-  };
-
-  // Compute group boundaries from member node positions
-  const groupBoundaries: Writable<C4LayoutBoundary>[] = [];
-  if (hasGroups) {
-    const nodeMap = new Map(componentNodes.map((n) => [n.name, n]));
-    const seenGroups = new Map<
-      string,
-      {
-        lineNumber: number;
-        members: Writable<C4LayoutNode>[];
-        metadata?: Readonly<Record<string, string>>;
-      }
-    >();
-    for (const [elName, grp] of elementToGroup) {
-      const node = nodeMap.get(elName);
-      if (!node) continue;
-      if (!seenGroups.has(grp.name)) {
-        seenGroups.set(grp.name, {
-          lineNumber: grp.lineNumber,
-          members: [],
-          ...(grp.metadata && { metadata: grp.metadata }),
-        });
-      }
-      seenGroups.get(grp.name)!.members.push(node);
-    }
-    for (const [groupName, { lineNumber, members, metadata }] of seenGroups) {
-      if (members.length === 0) continue;
-      const gBounds = new Bounds();
-      for (const m of members) {
-        gBounds.addCentred(m);
-      }
-      groupBoundaries.push({
-        label: groupName,
-        typeLabel: 'group',
-        lineNumber,
-        ...gBounds.padded(GROUP_BOUNDARY_PAD),
-        ...(metadata && { metadata }),
-      });
-    }
-  }
-
-  // Compute bounding box of all content (nodes + boundary + group boundaries + edge points)
-  const bb = new Bounds();
-  for (const node of nodes) {
-    bb.addCentred(node);
-  }
-  bb.addRect(boundary);
-  for (const gb of groupBoundaries) {
-    bb.addRect(gb);
-  }
-  for (const edge of edges) {
-    bb.addPoints(edge.points);
-  }
-
-  // Shift everything so content starts at (MARGIN, MARGIN)
-  const shiftX = MARGIN - bb.minX;
-  const shiftY = MARGIN - bb.minY;
-  translateInPlace(nodes, shiftX, shiftY);
-  translateInPlace([boundary], shiftX, shiftY);
-  translateInPlace(groupBoundaries, shiftX, shiftY);
-  for (const edge of edges) {
-    translateInPlace(edge.points, shiftX, shiftY);
-  }
-
-  let totalWidth = bb.maxX - bb.minX + MARGIN * 2;
-  let totalHeight = bb.maxY - bb.minY + MARGIN * 2;
-
-  const legendGroups = computeLegendGroups(
-    legendSuppressed(parsed.options) ? [] : parsed.tagGroups,
-    parsed
-  );
-
-  // Position legend below diagram
-  if (legendGroups.length > 0) {
-    const legendY = totalHeight + MARGIN;
-    let legendX = MARGIN;
-    for (const lg of legendGroups) {
-      lg.x = legendX;
-      lg.y = legendY;
-      legendX += lg.width + 12;
-    }
-    const legendRight = legendX;
-    const legendBottom = legendY + LEGEND_HEIGHT;
-    if (legendRight > totalWidth) totalWidth = legendRight;
-    if (legendBottom > totalHeight) totalHeight = legendBottom;
-  }
-
-  return {
-    nodes,
-    edges,
-    legend: legendGroups,
-    boundary,
-    groupBoundaries,
-    width: totalWidth,
-    height: totalHeight,
-  };
+  return assembleBoundedLayout({
+    parsed,
+    activeTagGroup,
+    g,
+    owned: components,
+    ownedType: 'component',
+    externals,
+    ancestors,
+    nameToElement,
+    rels: componentRels,
+    boundaryOwner: targetContainer,
+    boundaryTypeLabel: 'container',
+    hasGroups,
+    elementToGroup,
+  });
 }
 
 // ============================================================
