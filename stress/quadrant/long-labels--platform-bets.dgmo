@@ -1,0 +1,19 @@
+quadrant Platform Investment Bets for the Next Two Planning Cycles
+// stress: long-labels — point names of 45–80 characters and quadrant names of 25–40 characters
+
+x-axis Cheap to build and operate, Expensive to build and operate
+y-axis Little effect on customer retention, Large effect on customer retention
+
+top-left Do these first: small cost for a large effect
+top-right Fund deliberately: large cost for a large effect
+bottom-left Squeeze in when someone has spare time
+bottom-right Decline politely and write down why
+
+Single sign-on for every customer-facing admin console 0.20 0.82
+Self-service export of the full audit log to the customer's bucket 0.30 0.70
+Replace the nightly batch reconciliation with a streaming pipeline 0.85 0.78
+Multi-region active-active failover for the billing database 0.92 0.60
+Rewrite the legacy report designer in the new component system 0.78 0.30
+Redesign the account settings page to match the new brand colours 0.25 0.22
+Add keyboard shortcuts to every table in the reporting module 0.35 0.15
+Build an in-house feature flag service instead of the vendor one 0.70 0.12

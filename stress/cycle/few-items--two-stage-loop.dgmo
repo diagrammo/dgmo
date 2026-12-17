@@ -1,0 +1,8 @@
+cycle Release and Learn
+// stress: few-items — a cycle with only two stages and a short centre label
+
+center Ship
+Build it
+  -Put it in front of users-> color: blue
+Measure it
+  -Decide what to build next-> color: green
