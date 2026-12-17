@@ -1152,7 +1152,8 @@ export function applyPositionOverrides(
   positioned.sort((a, b) => a.index - b.index);
 
   // Place positioned participants, resolving conflicts by finding nearest free slot
-  const result: (SequenceParticipant | null)[] = new Array(total).fill(null);
+  const result: (SequenceParticipant | null)[] =
+    new Array<SequenceParticipant | null>(total).fill(null);
   const usedIndices = new Set<number>();
 
   for (const { participant, index } of positioned) {
@@ -3139,7 +3140,7 @@ function layoutSequencePass(
   // allRenderSteps index → laid-out (renderSteps) index. A dropped step maps to
   // the next surviving step, so an activation whose closing return was dropped
   // still extends to the following event rather than collapsing to zero height.
-  const allToFiltered: number[] = new Array(allRenderSteps.length);
+  const allToFiltered: number[] = new Array<number>(allRenderSteps.length);
   // A folded block's steps all map to its proxy, laid out at its first.
   const foldStepOf = new Map<BlockFold, number>();
   // A strip's steps all map to its proxy, laid out at its first.
@@ -4039,7 +4040,7 @@ function layoutSequencePass(
   // Only where the legend's controls are drawn (`decorateLegendForHiding`).
   const eyesFor: HiddenSet =
     options?.exportWidth || !options?.onVisibilityToggle
-      ? new Map()
+      ? new Map<string, Set<string>>()
       : canonicalHidden(parsed.tagGroups, options.hiddenTagValues);
   const pillAddons = pillHiddenAddons(eyesFor);
   const legendConfig: LegendConfig = {
@@ -4157,7 +4158,9 @@ function layoutSequencePass(
   // (tracker #972). The room goes between the bar's end and the row: the bar
   // keeps ending where it did, and the row moves down far enough for its
   // label to clear it.
-  const labelRoomBefore: number[] = new Array(renderSteps.length).fill(0);
+  const labelRoomBefore: number[] = new Array<number>(renderSteps.length).fill(
+    0
+  );
   // Column centres relative to the first lifeline: only differences matter.
   const relX = new Map<string, number>();
   {

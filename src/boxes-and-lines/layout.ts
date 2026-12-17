@@ -956,11 +956,11 @@ function applyParallelEdgeOffsets(layout: BLLayoutResult): BLLayoutResult {
   for (const g of layout.groups)
     if (g.collapsed) centre.set('__group_' + g.label, { x: g.x, y: g.y });
 
-  const yOffset = new Array(layout.edges.length).fill(0);
-  const count = new Array(layout.edges.length).fill(1);
-  const normal: ({ x: number; y: number } | undefined)[] = new Array(
-    layout.edges.length
-  ).fill(undefined);
+  const yOffset = new Array<number>(layout.edges.length).fill(0);
+  const count = new Array<number>(layout.edges.length).fill(1);
+  const normal: ({ x: number; y: number } | undefined)[] = new Array<
+    { x: number; y: number } | undefined
+  >(layout.edges.length).fill(undefined);
   for (const [key, idxs] of groups) {
     const kept = idxs.slice(0, MAX_PARALLEL_EDGES);
     for (const drop of idxs.slice(MAX_PARALLEL_EDGES)) count[drop] = 0;

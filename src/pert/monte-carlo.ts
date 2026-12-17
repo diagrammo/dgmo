@@ -140,7 +140,7 @@ function simulate(
   const expById = new Map<string, ExpandedActivity>();
   for (const e of expanded) expById.set(e.id, e);
 
-  const completionTimes: number[] = new Array(opts.trials);
+  const completionTimes: number[] = new Array<number>(opts.trials);
   const criticalityCount = new Map<string, number>();
   for (const id of topo) criticalityCount.set(id, 0);
 

@@ -60,8 +60,8 @@ export default tseslint.config(
       '@typescript-eslint/restrict-template-expressions': 'error',
       // Every site removed by its autofix (#1393); now an error so none return.
       '@typescript-eslint/no-unnecessary-type-assertion': 'error',
-      // Errors since #3136. Two overrides below turn them off: the diagnostics
-      // files for good, and a shrink-only list of files not yet typed.
+      // Errors since #3136. One override below turns them off: the diagnostics
+      // files, for good.
       '@typescript-eslint/no-unsafe-assignment': 'error',
       '@typescript-eslint/no-unsafe-member-access': 'error',
       // Every site typed (#1530); now an error so none return.
@@ -90,57 +90,6 @@ export default tseslint.config(
       'src/**/diagnostics.ts',
       'src/**/*-diagnostics.ts',
       'src/diagnostics-registry.ts',
-    ],
-    rules: {
-      '@typescript-eslint/no-unsafe-assignment': 'off',
-      '@typescript-eslint/no-unsafe-member-access': 'off',
-    },
-  },
-  // Shrink-only (#3136): files not yet typed. Type the value where it enters,
-  // then delete the file from this list. Never add a file. The list must name
-  // exactly the files that still report, no extra and no missing.
-  {
-    files: [
-      'src/annotations/note-ticks.ts',
-      'src/annotations/notes.ts',
-      'src/boxes-and-lines/layout.ts',
-      'src/charts-d3/alluvial-parse.ts',
-      'src/charts-d3/bar-limits.ts',
-      'src/charts-d3/boxplot-parse.ts',
-      'src/charts-d3/date-axis.ts',
-      'src/charts-d3/function-limits.ts',
-      'src/charts-d3/funnel-limits.ts',
-      'src/charts-d3/heatmap-limits.ts',
-      'src/charts-d3/histogram-parse.ts',
-      'src/charts-d3/pie-limits.ts',
-      'src/charts-d3/polar-limits.ts',
-      'src/charts-d3/sankey-limits.ts',
-      'src/charts-d3/sankey.ts',
-      'src/cli.ts',
-      'src/cycle/limits.ts',
-      'src/event-line/parser.ts',
-      'src/gantt/limits.ts',
-      'src/goal/limits.ts',
-      'src/infra/layout.ts',
-      'src/infra/limits.ts',
-      'src/journey-map/limits.ts',
-      'src/mindmap/limits.ts',
-      'src/org/layout.ts',
-      'src/org/limits.ts',
-      'src/overlays/parse.ts',
-      'src/pert/monte-carlo.ts',
-      'src/sequence/renderer.ts',
-      'src/sharing.ts',
-      'src/slope/limits.ts',
-      'src/swimlane/layout.ts',
-      'src/tech-radar/limits.ts',
-      'src/utils/axis-format.ts',
-      'src/utils/axis-spec.ts',
-      'src/utils/borrowed-arrows.ts',
-      'src/utils/now-marker.ts',
-      'src/utils/number-format.ts',
-      'src/wireframe/layout.ts',
-      'src/wireframe/limits.ts',
     ],
     rules: {
       '@typescript-eslint/no-unsafe-assignment': 'off',

@@ -394,8 +394,10 @@ function placeInOrder(
         .map((n) => ({ cx: n.x, cy: n.y, r: n.r + RING_GAP + 2 })),
     ],
   });
-  const boxes: LabelRect[] = new Array(notes.length);
-  const blocks: ReturnType<typeof noteBlock>[] = new Array(notes.length);
+  const boxes: LabelRect[] = new Array<LabelRect>(notes.length);
+  const blocks: ReturnType<typeof noteBlock>[] = new Array<
+    ReturnType<typeof noteBlock>
+  >(notes.length);
   const beyond0 = (n: PlacedNoteDatum) => n.beyond !== undefined;
   // The line from each bar's end out to the canvas edge is that bar's own:
   // its caption and leader rise along it, so a neighbour's text placed

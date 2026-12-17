@@ -615,7 +615,9 @@ function resolveFutureEvents(events: Writable<EventLineEvent>[]): void {
     prevReal.push(carry);
     if (!e.future && e.dateValue !== null) carry = e.dateValue;
   }
-  const nextReal: (number | null)[] = new Array(events.length).fill(null);
+  const nextReal: (number | null)[] = new Array<number | null>(
+    events.length
+  ).fill(null);
   carry = null;
   for (let i = events.length - 1; i >= 0; i--) {
     nextReal[i] = carry;
@@ -750,8 +752,12 @@ function validateEraDateOrder(
   const n = eras.length;
   // prefixMax[k] = the latest-dated event across eras with index < k.
   // suffixMin[k] = the earliest-dated event across eras with index > k.
-  const prefixMax: (EventLineEvent | null)[] = new Array(n).fill(null);
-  const suffixMin: (EventLineEvent | null)[] = new Array(n).fill(null);
+  const prefixMax: (EventLineEvent | null)[] = new Array<EventLineEvent | null>(
+    n
+  ).fill(null);
+  const suffixMin: (EventLineEvent | null)[] = new Array<EventLineEvent | null>(
+    n
+  ).fill(null);
   for (let k = 1; k < n; k++) {
     const prev = perEra.get(k - 1)?.max ?? null;
     const carried = prefixMax[k - 1] ?? null;

@@ -743,8 +743,12 @@ function renderAlluvial(
   );
 
   // Node totals, and the first row naming each node (click-to-source).
-  const total: Map<string, number>[] = periods.map(() => new Map());
-  const nodeLine: Map<string, number>[] = periods.map(() => new Map());
+  const total: Map<string, number>[] = periods.map(
+    () => new Map<string, number>()
+  );
+  const nodeLine: Map<string, number>[] = periods.map(
+    () => new Map<string, number>()
+  );
   for (const p of paths) {
     p.steps.forEach((c, j) => {
       total[j]!.set(c, (total[j]!.get(c) ?? 0) + p.value);

@@ -323,7 +323,7 @@ function centerHeavyChildren(node: TreeNode): void {
     .map((unit) => ({ child: unit, weight: unit.weight }))
     .sort((a, b) => b.weight - a.weight);
 
-  const result: Unit[] = new Array(weighted.length);
+  const result: Unit[] = new Array<Unit>(weighted.length);
   const mid = Math.floor((weighted.length - 1) / 2);
   let left = mid;
   let right = mid;

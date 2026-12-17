@@ -192,7 +192,7 @@ Render options:
 function printVersion(): void {
   const pkg = JSON.parse(
     readFileSync(resolve(__dirname, '..', 'package.json'), 'utf-8')
-  );
+  ) as { version: string };
   console.log(pkg.version);
 }
 
@@ -886,7 +886,7 @@ function upsertJsonMcp(
     const raw = readFileSync(path, 'utf-8');
     if (raw.trim().length > 0) {
       try {
-        cfg = JSON.parse(raw);
+        cfg = JSON.parse(raw) as Record<string, unknown>;
       } catch {
         console.error(
           `Error: ${path} is not valid JSON — fix it and re-run (skipping it for now).`

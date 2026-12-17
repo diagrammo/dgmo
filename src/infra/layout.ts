@@ -6,6 +6,7 @@
 // post-layout bounding box wrappers around their children.
 
 import dagre from '@dagrejs/dagre';
+import { layoutInPlace, type DagreInput } from '../utils/dagre-laid-out';
 import type { Writable } from '../utils/brand';
 import type { EmphasisDirective } from '../utils/emphasis';
 import type { ChartFrame } from '../utils/chart-frame-parse';
@@ -649,7 +650,7 @@ export function layoutInfra(
   }
 
   const isLR = computed.direction !== 'TB';
-  const g = new dagre.graphlib.Graph();
+  const g: DagreInput = new dagre.graphlib.Graph();
   g.setGraph({
     rankdir: computed.direction === 'TB' ? 'TB' : 'LR',
     nodesep: isLR ? 70 : 60,
@@ -723,7 +724,7 @@ export function layoutInfra(
   // crossings 615 → 497 on 150 seeded random diagrams, left the drawn crossings
   // on the gallery's infra-full unchanged, and raised them on 23 of the random
   // diagrams (diagrammo/diagrammo#1269).
-  dagre.layout(g);
+  layoutInPlace(g);
 
   // Extract positioned nodes
   const layoutNodes: Writable<InfraLayoutNode>[] = computed.nodes.map(

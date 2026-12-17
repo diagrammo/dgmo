@@ -651,7 +651,7 @@ export function layoutSwimlane(parsed: ParsedSwimlane): SwimlaneLayoutResult {
   // fanning out of one source keep one trunk). Downward edges from a higher
   // source take tracks nearer the target, so their runs do not cross.
   const CHANNEL_GAP = 16;
-  const bendFlow: number[] = new Array(parsed.edges.length).fill(NaN);
+  const bendFlow: number[] = new Array<number>(parsed.edges.length).fill(NaN);
   {
     const byGap = new Map<number, number[]>();
     parsed.edges.forEach((e, i) => {

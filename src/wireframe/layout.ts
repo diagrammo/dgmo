@@ -274,7 +274,7 @@ function allocateHorizontalWidths(
   const totalGaps = (elements.length - 1) * gap;
   const available = totalWidth - totalGaps;
 
-  const widths: number[] = new Array(elements.length).fill(0);
+  const widths: number[] = new Array<number>(elements.length).fill(0);
   let allocated = 0;
   let fillCount = 0;
 

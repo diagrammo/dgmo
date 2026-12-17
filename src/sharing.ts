@@ -138,10 +138,10 @@ export function decodeViewState(encoded: string): CompactViewState {
   try {
     const json = decompressFromEncodedURIComponent(encoded);
     if (!json) return {};
-    const parsed = JSON.parse(json);
+    const parsed: unknown = JSON.parse(json);
     if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed))
       return {};
-    return parsed as CompactViewState;
+    return parsed;
   } catch {
     return {};
   }
