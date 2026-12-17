@@ -12,6 +12,8 @@
 // Sync (dagre) — no ELK, no async.
 
 import dagre from '@dagrejs/dagre';
+import type { EdgeLabel, GraphLabel } from '@dagrejs/dagre';
+import { layoutInPlace, type DagreInput } from '../utils/dagre-laid-out';
 import { line as d3line, curveBasis } from 'd3-shape';
 import type { ParsedBoxesAndLines, BLGroup } from './types';
 import { NODE_WIDTH, NODE_HEIGHT } from './node-metrics';
@@ -1679,7 +1681,7 @@ function edgeLength(layout: BLLayoutResult): number {
  *  family with `reserveEdgeLabels` instead of regenerating the whole seed
  *  pool (the label reservation is the only thing that changed). */
 export interface BLSearchConfig {
-  ranker: string;
+  ranker: NonNullable<GraphLabel['ranker']>;
   nodesep: number;
   ranksep: number;
   seed?: number;
@@ -2504,7 +2506,10 @@ export async function layoutBoxesAndLinesSearch(
   ): BLLayoutResult {
     const r = cfg.seed === undefined ? null : rng(cfg.seed + 1);
     const ord = <T>(a: readonly T[]): T[] => (r ? shuffle(a, r) : a.slice());
-    const g = new dagre.graphlib.Graph({ compound: true, multigraph: true });
+    const g: DagreInput = new dagre.graphlib.Graph({
+      compound: true,
+      multigraph: true,
+    });
     g.setGraph({
       rankdir,
       // A `same-rank` hint replaces dagre's ranker with ours (#1840); dagre
@@ -2517,7 +2522,7 @@ export async function layoutBoxesAndLinesSearch(
                 lg,
                 sameRank,
                 cfg.ranker !== 'longest-path'
-              )) as unknown as string)
+              )) as unknown as BLSearchConfig['ranker'])
           : cfg.ranker,
       nodesep: cfg.nodesep,
       ranksep: cfg.ranksep,
@@ -2557,7 +2562,7 @@ export async function layoutBoxesAndLinesSearch(
       if (s !== t && g.hasNode(s) && g.hasNode(t)) {
         // Last-resort label legibility: reserve a virtual label node on the edge
         // so dagre widens the rank gap to fit the (wrapped) label.
-        let edgeLabel: object = {};
+        let edgeLabel: EdgeLabel = {};
         if (reserve && e.label) {
           const m = measureEdgeLabel(e.label, EDGE_LABEL_FONT_SIZE);
           edgeLabel = { width: m.width, height: m.height, labelpos: 'c' };
@@ -2577,7 +2582,7 @@ export async function layoutBoxesAndLinesSearch(
         g.setEdge(s, t, {}, `__invisible_${ii}`);
     }
     if (plan || rankOrder.length > 0)
-      dagre.layout(g, {
+      layoutInPlace(g, {
         customOrder: (lg, order) => {
           order(lg, {});
           // `order` hints (#1840) before the plan, so a captured plan records
@@ -2587,7 +2592,7 @@ export async function layoutBoxesAndLinesSearch(
           applyRankOrder(lg, rankOrder);
         },
       });
-    else dagre.layout(g);
+    else layoutInPlace(g);
 
     const nodes = parsed.nodes.map((n) => {
       const p = g.node(n.label);
@@ -2755,7 +2760,11 @@ export async function layoutBoxesAndLinesSearch(
   if (opts?.configs) {
     configs.push(...opts.configs);
   } else {
-    const RANKERS = ['network-simplex', 'tight-tree', 'longest-path'];
+    const RANKERS: BLSearchConfig['ranker'][] = [
+      'network-simplex',
+      'tight-tree',
+      'longest-path',
+    ];
     const SPACINGS = [
       { nodesep: 50, ranksep: 60 },
       { nodesep: 34, ranksep: 46 },

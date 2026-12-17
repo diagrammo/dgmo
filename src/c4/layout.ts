@@ -1015,7 +1015,7 @@ export function layoutC4Context(
   // Extract positioned nodes
   const nodes: Writable<C4LayoutNode>[] = contextElements.map(
     (el): Writable<C4LayoutNode> => {
-      const pos = g.node(el.name);
+      const pos = gNode(g, el.name);
       const color = resolveNodeColor(
         el,
         parsed.tagGroups,
@@ -1047,7 +1047,7 @@ export function layoutC4Context(
   // Extract edges with waypoints
   const edges: MutableC4LayoutEdge[] = validRels.map(
     (rel): MutableC4LayoutEdge => {
-      const edgeData = g.edge(rel.sourceName, rel.targetName);
+      const edgeData = gEdge(g, rel.sourceName, rel.targetName);
       return {
         source: rel.sourceName,
         target: rel.targetName,
@@ -2334,7 +2334,7 @@ export function layoutC4Deployment(
   // Extract positioned nodes
   const nodes: Writable<C4LayoutNode>[] = [];
   for (const r of refEntries) {
-    const pos = g.node(r.element.name);
+    const pos = gNode(g, r.element.name);
     const color = resolveNodeColor(
       r.element,
       parsed.tagGroups,
@@ -2366,7 +2366,7 @@ export function layoutC4Deployment(
         nameToElement.has(rel.sourceName) && nameToElement.has(rel.targetName)
     )
     .map((rel): MutableC4LayoutEdge => {
-      const edgeData = g.edge(rel.sourceName, rel.targetName);
+      const edgeData = gEdge(g, rel.sourceName, rel.targetName);
       return {
         source: rel.sourceName,
         target: rel.targetName,

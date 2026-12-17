@@ -1,4 +1,10 @@
 import dagre from '@dagrejs/dagre';
+import type { GraphLabel } from '@dagrejs/dagre';
+import {
+  layoutInPlace,
+  type DagreInput,
+  type DagreLaidOut,
+} from '../utils/dagre-laid-out';
 import { Bounds, shiftLayout } from '../utils/bounds';
 import type {
   ParsedGraph,
@@ -180,8 +186,9 @@ function computeNodeHeight(lineCount: number, shape: GraphShape): number {
   return shape === 'decision' ? 60 + extra * 2 : 50 + extra;
 }
 
-const newDagreGraph = () => new dagre.graphlib.Graph({ compound: true });
-type DagreGraph = ReturnType<typeof newDagreGraph>;
+const newDagreGraph = (): DagreInput =>
+  new dagre.graphlib.Graph({ compound: true });
+type DagreGraph = DagreLaidOut;
 
 // What the renderers draw around an edge label (flowchart- and
 // state-renderer): `LABEL_PAD` beside the text, `LABEL_H` tall, its centre
@@ -372,7 +379,10 @@ export function layoutGraph(
   // One dagre placement. `shuffle` (a seeded search candidate) varies the
   // insertion order of nodes and edges, which is what dagre's within-rank
   // ordering starts from; without it the order is the source-order bias above.
-  const place = (ranker: string, shuffle?: Shuffle): DagreGraph => {
+  const place = (
+    ranker: NonNullable<GraphLabel['ranker']>,
+    shuffle?: Shuffle
+  ): DagreGraph => {
     const ord = shuffle ?? sourceOrder;
     const g = newDagreGraph();
     g.setGraph({
@@ -415,7 +425,7 @@ export function layoutGraph(
       });
     }
 
-    dagre.layout(g);
+    layoutInPlace(g);
     return g;
   };
 
@@ -478,8 +488,7 @@ export function layoutGraph(
   const unbundled = unbundleEdges(
     graph.edges,
     graph.edges.map(
-      (e, i) =>
-        (edgePoints?.[i] ?? g.edge(e.source, e.target)?.points ?? []) as Pt[]
+      (e, i) => edgePoints?.[i] ?? g.edge(e.source, e.target)?.points ?? []
     ),
     new Map(
       basePositioned.map((p) => [p.node.id, { ...p, shape: p.node.shape }])

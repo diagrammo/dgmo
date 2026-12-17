@@ -1,4 +1,5 @@
 import dagre from '@dagrejs/dagre';
+import type { GraphLabel } from '@dagrejs/dagre';
 import { Bounds, shiftLayout } from '../utils/bounds';
 import {
   dagreScored,
@@ -7,6 +8,11 @@ import {
   type Shuffle,
 } from '../utils/placement-search';
 import { measureText } from '../utils/text-measure';
+import {
+  layoutInPlace,
+  type DagreInput,
+  type DagreLaidOut,
+} from '../utils/dagre-laid-out';
 import {
   resolveNotes,
   buildPlacedNotes,
@@ -165,8 +171,8 @@ function computeNodeDimensions(node: ClassNode): {
 // Layout engine
 // ============================================================
 
-const newDagreGraph = () => new dagre.graphlib.Graph();
-type DagreGraph = ReturnType<typeof newDagreGraph>;
+const newDagreGraph = (): DagreInput => new dagre.graphlib.Graph();
+type DagreGraph = DagreLaidOut;
 
 export function layoutClassDiagram(
   parsed: ParsedClassDiagram,
@@ -196,7 +202,10 @@ export function layoutClassDiagram(
   // ordering starts from. Classes keep their source order: dagre breaks a
   // cycle in node order, so a shuffled class list mostly turns an edge
   // backward, and the search refuses that candidate (#2871).
-  const place = (ranker: string, shuffle?: Shuffle): DagreGraph => {
+  const place = (
+    ranker: NonNullable<GraphLabel['ranker']>,
+    shuffle?: Shuffle
+  ): DagreGraph => {
     const ord = shuffle ?? sourceOrder;
     const g = newDagreGraph();
     g.setGraph({
@@ -218,7 +227,7 @@ export function layoutClassDiagram(
     for (const rel of ord(parsed.relationships)) {
       g.setEdge(rel.source, rel.target, { label: rel.label ?? '' });
     }
-    dagre.layout(g);
+    layoutInPlace(g);
     return g;
   };
 
