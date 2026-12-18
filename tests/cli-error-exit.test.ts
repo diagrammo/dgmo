@@ -116,3 +116,66 @@ describe('CLI exit code on warnings', () => {
     expect(r.stderr.match(/"Kingston" is ambiguous/g)).toHaveLength(1);
   });
 });
+
+// diagrammo/diagrammo#3209 — `dgmo validate <file...>` checks without
+// rendering, with render's exit codes.
+describe('dgmo validate', () => {
+  const validate = (files: Record<string, string>, extra: string[] = []) => {
+    const paths = Object.entries(files).map(([name, source]) => {
+      const p = join(dir, `${name}.dgmo`);
+      writeFileSync(p, source);
+      return p;
+    });
+    return spawnSync(process.execPath, [cli, 'validate', ...paths, ...extra], {
+      cwd: dir,
+      encoding: 'utf-8',
+    });
+  };
+
+  it('a clean file exits 0 and writes nothing', () => {
+    const r = validate({ 'v-clean': 'bar\nA 1\nB 2\n' });
+    expect(r.status).toBe(0);
+    expect(r.stderr).toMatch(/Checked 1 file: 0 errors, 0 warnings/);
+    expect(existsSync(join(dir, 'v-clean.png'))).toBe(false);
+  });
+
+  it('warnings only: exits 2, each line names its file', () => {
+    const r = validate({ 'v-warn': 'bar\nA 1\nB 2\nthis is junk line\n' });
+    expect(r.status).toBe(2);
+    expect(r.stderr).toMatch(/v-warn\.dgmo: ⚠ Line 4: Unexpected line/);
+  });
+
+  it('any error among several files exits 1; an unreadable file is an error', () => {
+    const r = validate({ 'v-ok': 'bar\nA 1\n', 'v-err': 'cycle\n' }, [
+      join(dir, 'missing.dgmo'),
+    ]);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toMatch(/v-err\.dgmo: ✖ Line 1:/);
+    expect(r.stderr).toMatch(/missing\.dgmo: ✖ Cannot read/);
+    expect(r.stderr).toMatch(/Checked 3 files: 2 errors, 0 warnings/);
+  });
+
+  it('resolves map places, as the app does', () => {
+    const r = validate({
+      'v-map': 'map Caribbean\n\nroute Miami\n  ~> Kingston\n',
+    });
+    expect(r.status).toBe(2);
+    expect(r.stderr).toMatch(/"Kingston" is ambiguous/);
+  });
+
+  it('--json reports per file and in total', () => {
+    const r = validate(
+      { 'v-j1': 'cycle\n', 'v-j2': 'bar\nA 1\nB 2\nthis is junk line\n' },
+      ['--json']
+    );
+    expect(r.status).toBe(1);
+    const out = JSON.parse(r.stdout) as {
+      files: { chartType: string; errors: string[]; warnings: string[] }[];
+      errors: number;
+      warnings: number;
+    };
+    expect(out.errors).toBe(1);
+    expect(out.warnings).toBe(1);
+    expect(out.files.map((f) => f.chartType)).toEqual(['cycle', 'bar']);
+  });
+});

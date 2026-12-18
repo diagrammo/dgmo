@@ -22,8 +22,9 @@ import {
   isBetaChartType,
   withoutInternalChartTypes,
 } from './utils/offered-types';
-import { formatDgmoError } from './diagnostics';
+import { formatDgmoError, type DgmoError } from './diagnostics';
 import { renderErrorCard } from './error-card';
+import { validateDiagram } from './validate-diagram';
 import { listDiagnosticCodes } from './diagnostics-registry';
 import { getPalette, getAvailablePalettes } from './palettes';
 import { choosePalette, extractPaletteDirective } from './palettes/directive';
@@ -130,6 +131,8 @@ function printHelp(): void {
 
 Commands:
   dgmo share <input>       Print a Snapshot link (a frozen copy) and copy it to the clipboard
+  dgmo validate <file...>  Check diagrams without rendering; exit codes as below.
+                           Reads stdin with no file. --json for a report
   dgmo types               List all supported chart types
   dgmo diagnostics         List every error/warning code (add --json for full catalog)
   dgmo install [target]    Set up AI assistants (auto-detects all if no target).
@@ -188,7 +191,7 @@ Render options:
   --help               Show this help
   --version            Show version
 
-Exit codes (render):
+Exit codes (render and validate):
   0  rendered with no diagnostics
   1  an error: the image written is the error card, or nothing was written
   2  rendered, but with warnings (printed as ⚠ on stderr, and listed under
@@ -571,6 +574,100 @@ function runTypesCommand(args: string[]): void {
 // canonical message, fix hint, and a triggering example. Plain mode
 // prints one line per code; `--json` emits the full catalog (consumed by
 // the console error-review surface, MCP, and the language-spec docs).
+/** Render and validate exit code: drawn, but with warnings (#3209). See `--help`. */
+const EXIT_WARNINGS = 2;
+
+/** One file's result from `dgmo validate`. */
+interface ValidateReport {
+  file: string;
+  chartType: string | null;
+  errors: string[];
+  warnings: string[];
+}
+
+// `dgmo validate <file...>` — every diagnostic the render would raise, without
+// drawing anything, so CI and a pre-commit hook can check a repo of diagrams
+// with one command (diagrammo/diagrammo#3209). Maps are resolved against the
+// bundled place data, so an unknown or ambiguous place is caught here as it is
+// in the app. Exit codes match render: 0 clean, 1 any error, 2 warnings only.
+async function runValidateCommand(args: string[]): Promise<number> {
+  const json = args.includes('--json');
+  const files = args.filter((a) => a !== '--json');
+  const unknown = files.find((a) => a.startsWith('-') && a !== '-');
+  if (unknown) {
+    console.error(`Error: Unknown option "${unknown}" for validate.`);
+    console.error('Usage: dgmo validate <file...> [--json]');
+    return 1;
+  }
+  if (files.length === 0) {
+    if (process.stdin.isTTY) {
+      console.error('Usage: dgmo validate <file...> [--json]');
+      console.error('       cat diagram.dgmo | dgmo validate');
+      return 1;
+    }
+    files.push('-');
+  }
+
+  let mapData: Awaited<ReturnType<typeof loadMapData>> | undefined;
+  const reports: ValidateReport[] = [];
+  for (const file of files) {
+    const name = file === '-' ? '<stdin>' : file;
+    let content: string;
+    try {
+      content = readFileSync(file === '-' ? 0 : resolve(file), 'utf-8');
+    } catch {
+      reports.push({
+        file: name,
+        chartType: null,
+        errors: [`Cannot read ${name}`],
+        warnings: [],
+      });
+      continue;
+    }
+    // eslint-disable-next-line no-control-regex
+    content = content.replace(/\x1b\[[0-9;]*m/g, '');
+    const extra: DgmoError[] = [];
+    if (file !== '-' && parseDgmoChartType(content) === 'org') {
+      const path = resolve(file);
+      const read = containedReader(dirname(path));
+      const resolved = await resolveOrgImports(content, path, (p) =>
+        read(p).toString('utf-8')
+      );
+      extra.push(...resolved.diagnostics);
+      content = resolved.content;
+    }
+    if (parseDgmoChartType(content) === 'map') mapData ??= await loadMapData();
+    const v = validateDiagram(content, mapData ? { mapData } : {});
+    // Split on severity, as render's exit code does. validateDiagram also
+    // blocks on an invalid colour; render draws it and warns, and so do we.
+    const all = [...extra, ...v.errors, ...v.warnings];
+    reports.push({
+      file: name,
+      chartType: v.chartType,
+      errors: all.filter((d) => d.severity === 'error').map(formatDgmoError),
+      warnings: all.filter((d) => d.severity !== 'error').map(formatDgmoError),
+    });
+  }
+
+  const errors = reports.reduce((n, r) => n + r.errors.length, 0);
+  const warnings = reports.reduce((n, r) => n + r.warnings.length, 0);
+  if (json) {
+    process.stdout.write(
+      JSON.stringify({ files: reports, errors, warnings }, null, 2) + '\n'
+    );
+  } else {
+    for (const r of reports) {
+      for (const e of r.errors) console.error(`${r.file}: ✖ ${e}`);
+      for (const w of r.warnings) console.error(`${r.file}: ⚠ ${w}`);
+    }
+    const n = reports.length;
+    console.error(
+      `Checked ${n} file${n === 1 ? '' : 's'}: ${errors} error${errors === 1 ? '' : 's'}, ${warnings} warning${warnings === 1 ? '' : 's'}.`
+    );
+  }
+  return errors > 0 ? 1 : warnings > 0 ? EXIT_WARNINGS : 0;
+}
+
 function runDiagnosticsCommand(args: string[]): void {
   const json = args.includes('--json');
   const specs = listDiagnosticCodes();
@@ -1386,9 +1483,6 @@ function installOpencodeSkill(opts: InstallOpts): void {
 // After each line it prints `batch-done <index> <exit code>`. A line that calls
 // `process.exit()` ends the batch there: the caller re-runs every line it got
 // no `batch-done 0` for on its own, which is also how it reads that line's error.
-/** Render exit code: drawn, but with warnings (#3209). See `--help`. */
-const EXIT_WARNINGS = 2;
-
 async function runBatch(manifestPath: string | undefined): Promise<void> {
   if (!manifestPath) throw new Error('__batch needs a manifest path');
   const [node = 'node', script = 'dgmo'] = process.argv;
@@ -1425,6 +1519,10 @@ async function main(): Promise<void> {
   }
   if (sub === 'share') {
     runShareCommand(process.argv.slice(3));
+    return;
+  }
+  if (sub === 'validate') {
+    process.exitCode = await runValidateCommand(process.argv.slice(3));
     return;
   }
   if (sub === 'types') {

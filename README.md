@@ -66,7 +66,10 @@ dgmo diagram.dgmo                      # → diagram.png
 dgmo diagram.dgmo -o out.svg           # → SVG (format from extension)
 cat diagram.dgmo | dgmo > out.png      # pipe in, PNG to stdout
 dgmo diagram.dgmo --theme dark --palette catppuccin
+dgmo validate *.dgmo                   # check without rendering, for CI
 ```
+
+Exit codes: `0` clean, `1` an error, `2` drawn with warnings. `dgmo validate` uses the same three.
 
 | Flag                  | Values                                               | Default       |
 | --------------------- | ---------------------------------------------------- | ------------- |
