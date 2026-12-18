@@ -1165,6 +1165,25 @@ function drawMap(
     growChartFrame(svg.node(), footerOnly(resolved.frame), palette, {
       title: null,
     });
+    // The water rect was stretched over the footer band; a footnote sits on the
+    // chart's own background, as on every other chart type (#3207).
+    const node = svg.node();
+    const vb = node?.viewBox.baseVal;
+    const grown = vb ? vb.y + vb.height : height;
+    const footer = node?.querySelector('g.chart-frame');
+    if (node && footer && grown > height) {
+      const band = node.ownerDocument.createElementNS(
+        'http://www.w3.org/2000/svg',
+        'rect'
+      );
+      band.setAttribute('class', 'dgmo-map-footer-bg');
+      band.setAttribute('x', String(vb!.x));
+      band.setAttribute('y', String(height));
+      band.setAttribute('width', String(vb!.width));
+      band.setAttribute('height', String(grown - height));
+      band.setAttribute('fill', palette.bg);
+      node.insertBefore(band, footer);
+    }
   }
 }
 

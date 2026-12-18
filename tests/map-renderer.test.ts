@@ -276,6 +276,19 @@ describe('renderer — SVG output (AC1, AC16, AC17, AC21, AC22, AC24)', () => {
     ).toEqual(['A note', 'Source: ACME']);
   });
 
+  it('paints the footer band in the chart background, not the water (#3207)', () => {
+    const svg = render('map My Title\nfootnote A note\npoi Tokyo');
+    const band = svg.querySelector('.dgmo-map-footer-bg');
+    expect(band).toBeTruthy();
+    expect(band!.getAttribute('fill')).toBe(P.bg);
+    const water = svg.querySelector('svg > rect');
+    expect(band!.getAttribute('fill')).not.toBe(water!.getAttribute('fill'));
+    // The band starts where the map ends and the footnote sits inside it.
+    const top = Number(band!.getAttribute('y'));
+    const text = svg.querySelector('.chart-footnote')!;
+    expect(Number(text.getAttribute('y'))).toBeGreaterThan(top);
+  });
+
   it('relief default-on (dataless world); no-relief removes it (AC8)', () => {
     expect(render('map').querySelector('.dgmo-map-relief')).toBeTruthy();
     expect(
