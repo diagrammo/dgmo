@@ -160,7 +160,9 @@ function renderOne(fixturePath, outputPath) {
         env: { ...process.env, TZ: 'UTC' },
       },
       (err, _stdout, stderr) => {
-        if (err) {
+        // Exit 2 is drawn-with-warnings (src/cli.ts EXIT_WARNINGS, #3209):
+        // the image is real, and several fixtures warn on purpose.
+        if (err && err.code !== 2) {
           res({ ok: false, error: stderr || err.message });
         } else {
           stripEmbeddedFonts(outputPath);
@@ -219,7 +221,8 @@ function runBatch(jobs, index) {
       (_err, stdout) => {
         rmSync(manifest, { force: true });
         const clean = new Set();
-        for (const m of String(stdout).matchAll(/^batch-done (\d+) 0$/gm))
+        // 0 is clean, 2 is drawn with warnings; both wrote the image.
+        for (const m of String(stdout).matchAll(/^batch-done (\d+) [02]$/gm))
           clean.add(Number(m[1]));
         res(jobs.filter((_, i) => clean.has(i)));
       }

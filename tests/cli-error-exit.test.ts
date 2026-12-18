@@ -1,5 +1,11 @@
 // @vitest-environment node
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -25,6 +31,9 @@ beforeAll(async () => {
     external: ['@resvg/resvg-js', 'jsdom'],
     logLevel: 'silent',
   });
+  // The bundle looks for map data at `./data` beside itself
+  // (src/map/load-data.ts CANDIDATE_DIRS); the map case below needs it.
+  symlinkSync(join(REPO, 'src', 'map', 'data'), join(dir, 'data'));
 });
 
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -67,4 +76,43 @@ describe('CLI exit code on an error card', () => {
       expect(r.stderr.match(/Line 1: No /g)).toHaveLength(1);
     }
   );
+});
+
+// diagrammo/diagrammo#3209 — a file with warnings rendered and exited 0, so CI
+// read a typo as a clean diagram. Warnings now exit 2; the image is still written.
+describe('CLI exit code on warnings', () => {
+  it('a stray line: prints the warning, writes the image, exits 2', () => {
+    const r = run('stray-line', 'bar\nA 1\nB 2\nthis is junk line\n');
+    expect(r.status).toBe(2);
+    expect(r.stderr).toMatch(/⚠ Line 4: Unexpected line/);
+    expect(existsSync(r.output)).toBe(true);
+  });
+
+  it('--json lists the warnings and still exits 2', () => {
+    const input = join(dir, 'stray-json.dgmo');
+    writeFileSync(input, 'bar\nA 1\nB 2\nthis is junk line\n');
+    const r = spawnSync(
+      process.execPath,
+      [cli, input, '--json', '-o', join(dir, 'stray-json.svg')],
+      { cwd: dir, encoding: 'utf-8' }
+    );
+    expect(r.status).toBe(2);
+    const out = JSON.parse(r.stdout) as {
+      success: boolean;
+      warnings: string[];
+    };
+    expect(out.success).toBe(true);
+    expect(out.warnings).toEqual([
+      "Line 4: Unexpected line: 'this is junk line'.",
+    ]);
+  });
+
+  it('a render-pass warning (an ambiguous place) is printed once and exits 2', () => {
+    const r = run(
+      'ambiguous-place',
+      'map Caribbean\n\nroute Miami\n  ~> Kingston\n'
+    );
+    expect(r.status).toBe(2);
+    expect(r.stderr.match(/"Kingston" is ambiguous/g)).toHaveLength(1);
+  });
 });

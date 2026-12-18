@@ -186,7 +186,13 @@ Render options:
                        e.g. 2026-01-15T09:00:00Z
   --json               Output structured JSON to stdout
   --help               Show this help
-  --version            Show version`);
+  --version            Show version
+
+Exit codes (render):
+  0  rendered with no diagnostics
+  1  an error: the image written is the error card, or nothing was written
+  2  rendered, but with warnings (printed as ⚠ on stderr, and listed under
+     "warnings" with --json). CI that must catch typos fails on any non-zero`);
 }
 
 function printVersion(): void {
@@ -1380,6 +1386,9 @@ function installOpencodeSkill(opts: InstallOpts): void {
 // After each line it prints `batch-done <index> <exit code>`. A line that calls
 // `process.exit()` ends the batch there: the caller re-runs every line it got
 // no `batch-done 0` for on its own, which is also how it reads that line's error.
+/** Render exit code: drawn, but with warnings (#3209). See `--help`. */
+const EXIT_WARNINGS = 2;
+
 async function runBatch(manifestPath: string | undefined): Promise<void> {
   if (!manifestPath) throw new Error('__batch needs a manifest path');
   const [node = 'node', script = 'dgmo'] = process.argv;
@@ -1593,6 +1602,22 @@ async function main(): Promise<void> {
   let svg = rendered.svg;
   const renderDiagnostics = rendered.diagnostics;
 
+  // The render pass reports what the parse pass cannot see — a place name
+  // that will not resolve, an alias that never peeled — and those used to be
+  // dropped on a successful render, so a file could exit clean and still show
+  // red in the app (diagrammo/diagrammo#3209). Print the ones the parse pass
+  // did not already print, and count them toward the exit code.
+  const warningLines = warnings.map(formatDgmoError);
+  if (errors.length === 0) {
+    for (const d of renderDiagnostics) {
+      if (d.severity !== 'warning') continue;
+      const line = formatDgmoError(d);
+      if (warningLines.includes(line)) continue;
+      warningLines.push(line);
+      if (!opts.json) console.error(`⚠ ${line}`);
+    }
+  }
+
   // Error-severity diagnostics ⇒ the error card, never a partial chart — the
   // same contract as the library `render()` (index.ts) that embeds use. A
   // misleading half-diagram in a PNG is worse than a clear "here's what broke".
@@ -1706,6 +1731,7 @@ async function main(): Promise<void> {
         {
           success: true,
           ...(outputPath ? { output: outputPath } : {}),
+          ...(warningLines.length > 0 && { warnings: warningLines }),
           ...(chartType ? { chartType } : {}),
         },
         null,
@@ -1733,8 +1759,12 @@ async function main(): Promise<void> {
   // An error card is still written, but it is a failure a script must see,
   // for every error alike: empty diagram (#2505), cycle, mirror (#2506).
   // `exitCode`, not `exit()`, so a PNG going to stdout finishes flushing first.
+  // Warnings render, but a script must be able to tell (#3209): a stray line
+  // is almost always a typo, and exit 0 told CI the file was clean.
   if (errors.length > 0) {
     process.exitCode = 1;
+  } else if (warningLines.length > 0) {
+    process.exitCode = EXIT_WARNINGS;
   }
 }
 
