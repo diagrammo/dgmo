@@ -205,7 +205,10 @@ function parseStateRaw(content: string, palette?: PaletteColors): ParsedGraph {
    * registry is empty, the cut never fires, and the line is returned
    * untouched — pre-#48 behavior is byte-identical.
    */
-  function peelStateMeta(text: string): {
+  function peelStateMeta(
+    text: string,
+    lineNumber: number
+  ): {
     text: string;
     meta: Record<string, string>;
   } {
@@ -214,7 +217,12 @@ function parseStateRaw(content: string, palette?: PaletteColors): ParsedGraph {
     if (cut === -1) return { text, meta: {} };
     return {
       text: text.substring(0, cut).trimEnd(),
-      meta: parseMetadataRegion(text.substring(cut), metaAliasMap),
+      meta: parseMetadataRegion(
+        text.substring(cut),
+        metaAliasMap,
+        result.diagnostics,
+        lineNumber
+      ),
     };
   }
 
@@ -448,7 +456,7 @@ function parseStateRaw(content: string, palette?: PaletteColors): ParsedGraph {
     // only diagnostic was `State "[Backend]" is not connected to any other
     // state` — which names neither the cause nor the line's real intent.
     const groupPeeled = trimmed.startsWith('[')
-      ? peelStateMeta(trimmed)
+      ? peelStateMeta(trimmed, lineNumber)
       : { text: trimmed, meta: {} as Record<string, string> };
     const groupMatch = groupPeeled.text.match(GROUP_BRACKET_RE);
     // Regex capture group 1 is mandatory in GROUP_BRACKET_RE.
@@ -575,7 +583,7 @@ function parseStateRaw(content: string, palette?: PaletteColors): ParsedGraph {
       // §1.4 tag metadata attaches here and on any state segment of a chain
       // below (tags describe STATES, not transitions).
       // In-bounds by length check above.
-      const withMeta = peelStateMeta(segments[0]!);
+      const withMeta = peelStateMeta(segments[0]!, lineNumber);
       const peeled = peelAlias(withMeta.text);
       const ref = parseStateNodeRef(peeled.seg);
       if (ref) {
@@ -616,7 +624,7 @@ function parseStateRaw(content: string, palette?: PaletteColors): ParsedGraph {
 
       // Same-line tag metadata may ride on any state segment, declaration
       // or reference (flowchart rule, #2498): peel it before the alias.
-      const withMeta = peelStateMeta(seg);
+      const withMeta = peelStateMeta(seg, lineNumber);
       const peeled = peelAlias(withMeta.text);
       let ref = parseStateNodeRef(peeled.seg);
       if (!ref) {

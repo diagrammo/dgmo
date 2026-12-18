@@ -579,3 +579,15 @@ describe('looksLikeState', () => {
     expect(looksLikeState('hello world')).toBe(false);
   });
 });
+
+describe('parseState — a second tag written without a comma (#3179)', () => {
+  it('warns that the tag value holds the other key', () => {
+    const r = parseState(
+      'state Ships\n\ntag Phase as ph\n  Docked\n  Sailing\n\ntag Risk as r\n  Low\n  High\n\nHarbor ph: Docked r: Low\nOpen Sea ph: Sailing\nHarbor -> Open Sea\n'
+    );
+    const w = r.diagnostics.filter((d) => d.code === 'W_METADATA_KEY_IN_VALUE');
+    expect(w).toHaveLength(1);
+    expect(w[0]!.line).toBe(11);
+    expect(w[0]!.message).toContain('Insert a comma: ph: Docked, r: Low');
+  });
+});

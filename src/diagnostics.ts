@@ -381,6 +381,12 @@ export const METADATA_DIAGNOSTIC_CODES = {
    * after it still parse.
    */
   UNKEYED_METADATA_SEGMENT: 'W_UNKEYED_METADATA_SEGMENT',
+  /**
+   * Warning: an unquoted metadata value holds another key of the line
+   * (`label: Port Canaveral s: Home Port`, `s` a tag alias) — a missing
+   * comma, so the second pair was read as text (#3179).
+   */
+  METADATA_KEY_IN_VALUE: 'W_METADATA_KEY_IN_VALUE',
 } as const;
 
 /**
@@ -409,6 +415,24 @@ export function unkeyedMetadataMessage(
       ? `If it belongs to '${prevKey}:', quote the value: ${prevKey}: "${prevValue}, ${dropped}".`
       : 'Give it a key, or quote the value it belongs to.';
   return `Metadata "${dropped}" has no key and is dropped — commas separate metadata pairs. ${fix}`;
+}
+
+/**
+ * Canonical message for `W_METADATA_KEY_IN_VALUE`. `before` is the value up
+ * to the inner key, `after` what follows that key's colon.
+ */
+export function metadataKeyInValueMessage(
+  key: string,
+  innerKey: string,
+  before: string,
+  after: string
+): string {
+  const value = `${before} ${innerKey}: ${after}`.trim();
+  return (
+    `'${key}:' reads "${value}", which holds the key '${innerKey}:' — ` +
+    `commas separate metadata pairs. Insert a comma: ${key}: ${before}, ${innerKey}: ${after}. ` +
+    `To keep it as text, quote the value: ${key}: "${value}".`
+  );
 }
 
 // ============================================================

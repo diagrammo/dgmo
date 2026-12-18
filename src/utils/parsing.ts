@@ -13,6 +13,7 @@ import {
 import {
   emptyMetadataValueMessage,
   unkeyedMetadataMessage,
+  metadataKeyInValueMessage,
   makeDgmoError,
   METADATA_DIAGNOSTIC_CODES,
   suggest,
@@ -1027,20 +1028,54 @@ function findMetadataCutOffset(
 }
 
 /**
+ * The first `<key>:` inside an unquoted metadata value whose key is one of
+ * `keys` (case-insensitive, after a word and whitespace), split around it;
+ * null when there is none.
+ */
+function keyInValue(
+  value: string,
+  keys: ReadonlySet<string>
+): { key: string; before: string; after: string } | null {
+  if (keys.size === 0) return null;
+  const re = /\s([A-Za-z][\w-]*)\s*:/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(value)) !== null) {
+    const key = m[1]!.toLowerCase();
+    if (!keys.has(key)) continue;
+    return {
+      key,
+      before: value.substring(0, m.index).trim(),
+      after: value.substring(m.index + m[0].length).trim(),
+    };
+  }
+  return null;
+}
+
+/**
  * Parse the metadata region (substring starting at the metadata cut
  * token through end-of-line) into a key/value record. Handles
  * quoted values (`"with, commas"`) for comma escape, whitespace
  * tolerance around `:`, empty-value diagnostics, and tag-alias
  * resolution via the supplied aliasMap (callers responsible for
  * converting `tag Concern as c` declarations into `c → concern`).
+ *
+ * An unquoted value that holds a key of the line — a tag alias or group
+ * from `aliasMap`, or one of `knownKeys` — warns (#3179): the comma before
+ * it is missing, so the pair was read as text.
  */
 export function parseMetadataRegion(
   region: string,
   aliasMap: Map<string, string>,
   diagnostics?: DgmoError[],
-  line?: number
+  line?: number,
+  knownKeys?: ReadonlySet<string>
 ): Record<string, string> {
   const meta: Record<string, string> = {};
+  const keysOfLine = new Set<string>([
+    ...aliasMap.keys(),
+    ...aliasMap.values(),
+    ...(knownKeys ?? []),
+  ]);
   let lastKey: string | undefined;
   let i = 0;
   while (i < region.length) {
@@ -1098,6 +1133,24 @@ export function parseMetadataRegion(
       const vStart = i;
       while (i < region.length && region[i] !== ',') i++;
       value = region.substring(vStart, i).trim();
+      if (diagnostics && line !== undefined) {
+        const inner = keyInValue(value, keysOfLine);
+        if (inner) {
+          diagnostics.push(
+            makeDgmoError(
+              line,
+              metadataKeyInValueMessage(
+                rawKey,
+                inner.key,
+                inner.before,
+                inner.after
+              ),
+              'warning',
+              METADATA_DIAGNOSTIC_CODES.METADATA_KEY_IN_VALUE
+            )
+          );
+        }
+      }
     }
     const key = aliasMap.get(rawKey) ?? rawKey;
     if (!value) {
@@ -1219,7 +1272,13 @@ export function splitNameAndMeta(
 
   const meta =
     metaRegion.length > 0
-      ? parseMetadataRegion(metaRegion, aliasMap, diagnostics, lineNumber)
+      ? parseMetadataRegion(
+          metaRegion,
+          aliasMap,
+          diagnostics,
+          lineNumber,
+          new Set([...registry.keys, ...registry.tagAliases])
+        )
       : {};
 
   // Mark palette/diagnostics as intentionally unused for the

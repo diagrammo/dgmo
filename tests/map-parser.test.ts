@@ -726,3 +726,54 @@ describe('parseMap — an unquoted comma in a poi label: (#2384)', () => {
     ).toBe(false);
   });
 });
+
+describe('parseMap — a tag written after label: without a comma (#3179)', () => {
+  const head = 'map Florida\n\ntag Stop as s\n  Home Port\n  Waypoint\n\n';
+  const keyInValue = (r: ReturnType<typeof parseMap>) =>
+    r.diagnostics.filter((d) => d.code === 'W_METADATA_KEY_IN_VALUE');
+
+  it('warns on the line and names the comma that fixes it', () => {
+    const r = parseMap(
+      head +
+        'poi 28.41 -80.62 as canaveral label: Port Canaveral s: Home Port\n'
+    );
+    const w = keyInValue(r);
+    expect(w).toHaveLength(1);
+    expect(w[0]!.severity).toBe('warning');
+    expect(w[0]!.line).toBe(7);
+    expect(w[0]!.message).toContain(
+      'Insert a comma: label: Port Canaveral, s: Home Port'
+    );
+  });
+
+  it('warns when the swallowed key is a reserved key, not only a tag alias', () => {
+    const r = parseMap(head + 'poi Austin label: West HQ size: 5\n');
+    const w = keyInValue(r);
+    expect(w).toHaveLength(1);
+    expect(w[0]!.message).toContain("'size:'");
+  });
+
+  it('the comma form applies the tag with no warning', () => {
+    const r = parseMap(
+      head +
+        'poi 28.41 -80.62 as canaveral label: Port Canaveral, s: Home Port\n'
+    );
+    expect(r.pois[0]!.label).toBe('Port Canaveral');
+    expect(r.pois[0]!.tags['stop']).toBe('Home Port');
+    expect(keyInValue(r)).toHaveLength(0);
+  });
+
+  it('a quoted label keeps the text with no warning', () => {
+    const r = parseMap(
+      head + 'poi Austin label: "Port Canaveral s: Home Port"\n'
+    );
+    expect(r.pois[0]!.label).toBe('Port Canaveral s: Home Port');
+    expect(keyInValue(r)).toHaveLength(0);
+  });
+
+  it('a colon word that is no key of the line does not warn', () => {
+    const r = parseMap(head + 'poi Austin label: West HQ note: big\n');
+    expect(r.pois[0]!.label).toBe('West HQ note: big');
+    expect(keyInValue(r)).toHaveLength(0);
+  });
+});

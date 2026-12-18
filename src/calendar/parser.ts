@@ -799,7 +799,8 @@ function parseCalendarRaw(content: string): ParsedCalendar {
         text.slice(cut),
         metaAliasMap,
         diagnostics,
-        lineNumber
+        lineNumber,
+        new Set([...registry.keys, ...registry.tagAliases])
       ),
     };
   };

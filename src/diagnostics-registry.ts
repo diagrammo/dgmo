@@ -22,6 +22,7 @@ import {
   nameMergedMessage,
   emptyMetadataValueMessage,
   unkeyedMetadataMessage,
+  metadataKeyInValueMessage,
   MISTYPED_CHART_TYPE_DX,
   UNKNOWN_DIRECTIVE_DX,
   DIRECTIVE_AFTER_CONTENT_DX,
@@ -170,6 +171,22 @@ export const UNIVERSAL_DIAGNOSTICS: DiagnosticSpec[] = [
       ),
     hint: 'Commas separate metadata pairs — quote a value that holds a comma.',
     example: 'map Europe\n\npoi Paris label: Paris, France, size: 5\n',
+  },
+  {
+    code: 'W_METADATA_KEY_IN_VALUE',
+    severity: 'warning',
+    chartType: null,
+    title: 'Metadata key inside a value',
+    message: (p) =>
+      metadataKeyInValueMessage(
+        p.key === undefined ? 'label' : String(p.key),
+        p.innerKey === undefined ? 's' : String(p.innerKey),
+        p.before === undefined ? 'Port Canaveral' : String(p.before),
+        p.after === undefined ? 'Home Port' : String(p.after)
+      ),
+    hint: 'Commas separate metadata pairs — insert a comma before the second key, or quote the value.',
+    example:
+      'map Florida\n\ntag Stop as s\n  Home Port\n\npoi 28.41 -80.62 as canaveral label: Port Canaveral s: Home Port\n',
   },
   {
     code: 'W_LEGEND_INLINE_UNSUPPORTED',
