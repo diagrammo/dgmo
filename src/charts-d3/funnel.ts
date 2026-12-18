@@ -13,13 +13,35 @@ import type * as d3Selection from 'd3-selection';
 import type { ParsedFunnel } from '../data-chart-parser';
 import type { PaletteColors } from '../palettes';
 import { FONT_FAMILY } from '../fonts';
-import { contrastText, shapeFill } from '../palettes/color-utils';
+import {
+  contrastRatio,
+  contrastText,
+  mix,
+  shapeFill,
+} from '../palettes/color-utils';
 import { type Svg, chartFormatter, tagDatum } from './shared';
 import { tabularText } from '../utils/tabular-figures';
 import { measureText } from '../utils/text-measure';
 import { capLabelColumn } from '../utils/label-column';
 import { fitLabel } from '../utils/fit-label';
 import { FULL_TEXT_ATTR } from '../utils/full-text';
+
+/** Text on the page reads at least this well (WCAG AA for normal text). */
+const TEXT_MIN_CONTRAST = 4.5;
+
+/**
+ * A stage's colour for text drawn on the page: the colour itself when it already
+ * reaches 4.5 : 1 against the page, else the smallest 5% step toward the palette
+ * text that does. The bar, its stroke and the leader lines keep the exact colour.
+ */
+function readableOnPage(color: string, palette: PaletteColors): string {
+  if (contrastRatio(color, palette.bg) >= TEXT_MIN_CONTRAST) return color;
+  for (let toward = 5; toward < 100; toward += 5) {
+    const c = mix(palette.text, color, toward);
+    if (contrastRatio(c, palette.bg) >= TEXT_MIN_CONTRAST) return c;
+  }
+  return palette.text;
+}
 
 const PAD = 12;
 const MARGIN = 8;
@@ -309,6 +331,7 @@ export function renderFunnel(
   sorted.forEach((d, i) => {
     const stroke = d.color ?? colors[chart.data.indexOf(d) % colors.length]!;
     const fill = shapeFill(palette, stroke, isDark, { mode: fillMode });
+    const ink = readableOnPage(stroke, palette);
     const { topW, botW } = bandWidthsAt(plotW, i);
     const y0 = top + i * bandH;
     const y1 = y0 + bandH;
@@ -355,7 +378,7 @@ export function renderFunnel(
             .attr('x', x)
             .attr('y', lineY(name, j))
             .attr('text-anchor', 'end')
-            .attr('fill', stroke)
+            .attr('fill', ink)
             .attr('font-size', labelFont)
             .attr('font-weight', 'bold')
             .attr('font-family', FONT_FAMILY),
@@ -371,7 +394,7 @@ export function renderFunnel(
       const valueFill =
         fillMode === 'solid'
           ? contrastText(fill, palette.textOnFillLight, palette.textOnFillDark)
-          : stroke;
+          : ink;
       svg
         .append('text')
         .attr('x', cx)
@@ -396,7 +419,7 @@ export function renderFunnel(
           .attr('font-size', labelFont)
           .attr('font-weight', 'bold')
           .attr('font-family', FONT_FAMILY);
-        pair(text.attr('fill', stroke), i).call(
+        pair(text.attr('fill', ink), i).call(
           tabularText(line, labelFont, { bold: true })
         );
         if (j === 0 && right.full) text.attr(FULL_TEXT_ATTR, right.full);
