@@ -6610,8 +6610,9 @@ export function renderSequenceDiagram(
   // Folded blocks (#2959): a band where the frame's head would be, one mark
   // per lifeline it spans — the folded section's grammar — and the
   // cross-chart collapse bar along its bottom, since a block is a card.
-  // Drawn under the activations: a bar passing through the fold stays on top.
-  // The label is drawn with the block labels, after the activations.
+  // Raised over the activations after they are drawn (#3233): a bar meets the
+  // band's edge and its marks stay visible. The label is drawn with the block
+  // labels, after the activations.
   for (const band of foldBands) {
     const lineColor = ground ? ground.groundStroke : palette.textMuted;
     // Spotlit: the band stays lit when the spotlit participant sent or
@@ -6847,6 +6848,8 @@ export function renderSequenceDiagram(
   // A strip's marks sit on lifelines a bar may cover: lift the strips over
   // the bars (#2962). A bar meets a strip's edge, never crosses it.
   svg.selectAll<SVGGElement, unknown>('.hidden-strip').raise();
+  // Likewise a folded block's band: its marks sit on lifelines (#3233).
+  svg.selectAll<SVGGElement, unknown>('.block-fold').raise();
 
   // Render block dividers (on top of activations)
   for (const divider of blockFrames.flatMap((frame) => frame.dividers)) {

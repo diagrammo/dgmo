@@ -425,6 +425,28 @@ describe('#2959 nesting and other folds', () => {
       bars.filter((r) => r.getAttribute('data-participant-id') === 'C')
     ).toHaveLength(1);
   });
+
+  it('draws the marks over a bar that runs through the fold (#3233)', () => {
+    const src = [
+      'sequence X',
+      'A -call-> B',
+      'loop poll collapsed',
+      '  B -ask-> C',
+      '  C -answer-> B',
+      'B -reply-> A',
+    ].join('\n');
+    const svg = renderToSvg(src);
+    const bar = [...svg.querySelectorAll('.activation')].find(
+      (r) => r.getAttribute('data-participant-id') === 'B'
+    )!;
+    const mark = svg.querySelector(
+      '.block-fold-mark[data-participant-id="B"]'
+    )!;
+    const band = svg.querySelector('.block-fold-band')!;
+    // The band and its marks are drawn over the bar.
+    expect(bar.compareDocumentPosition(band) & 4).toBeTruthy();
+    expect(bar.compareDocumentPosition(mark) & 4).toBeTruthy();
+  });
 });
 
 describe('#2959 static render', () => {
