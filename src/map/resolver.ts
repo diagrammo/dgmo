@@ -74,7 +74,7 @@ const WORLD_LAT_NORTH = 78;
 const POI_ZOOM_FLOOR_DEG = 7;
 // A TIGHT non-US POI-only cluster frames on the cluster itself, not its
 // containing countries (#3207, owner 2026-12-18). Under the container framing a
-// cluster of a degree or so (ship attacks off Fujairah and Khasab) got ~7.5° of
+// cluster of a degree or so (ship attacks off the UAE and Oman) got ~7.5° of
 // container on each side and filled 6% of the frame's width. When the cluster's
 // longer axis is under TIGHT_POI_CLUSTER_DEG, the frame is the cluster's bbox plus
 // TIGHT_POI_CLUSTER_PAD_DEG on every side, centred on the cluster, and the
