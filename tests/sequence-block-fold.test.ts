@@ -16,6 +16,7 @@ import type { SequenceRenderOptions } from '../src/sequence/renderer';
 import { getPalette } from '../src/palettes';
 import { render } from '../src/render';
 import { COLLAPSE_BAR_HEIGHT } from '../src/utils/visual-conventions';
+import { mix, themeBaseBg } from '../src/palettes/color-utils';
 
 let win: JSDOM['window'];
 let doc: Document;
@@ -424,6 +425,16 @@ describe('#2959 nesting and other folds', () => {
     expect(
       bars.filter((r) => r.getAttribute('data-participant-id') === 'C')
     ).toHaveLength(1);
+  });
+
+  it('mixes the collapse bar into the ground, never full-strength muted ink (#3235)', () => {
+    const svg = renderToSvg(
+      ['sequence X', 'loop poll collapsed', '  A -ask-> B'].join('\n')
+    );
+    const bar = svg.querySelector('.block-fold .dgmo-collapse-bar')!;
+    expect(bar.getAttribute('fill')).toBe(
+      mix(palette.textMuted, themeBaseBg(palette, false), 35)
+    );
   });
 
   it('draws the marks over a bar that runs through the fold (#3233)', () => {

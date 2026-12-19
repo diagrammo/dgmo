@@ -6613,6 +6613,12 @@ export function renderSequenceDiagram(
   // Raised over the activations after they are drawn (#3233): a bar meets the
   // band's edge and its marks stay visible. The label is drawn with the block
   // labels, after the activations.
+  // The fold bar (#3235): textMuted at full strength was the heaviest ink on
+  // the canvas, so it is mixed into the ground — a real colour in both
+  // themes, never an opacity. Lighter than a folded group's 55 (#447).
+  const foldBarColor = ground
+    ? ground.groundStroke
+    : mix(palette.textMuted, themeBaseBg(palette, isDark), 35);
   for (const band of foldBands) {
     const lineColor = ground ? ground.groundStroke : palette.textMuted;
     // Spotlit: the band stays lit when the spotlit participant sent or
@@ -6697,7 +6703,7 @@ export function renderSequenceDiagram(
       width: band.width,
       height: band.height,
       rx: 3,
-      fill: lineColor,
+      fill: foldBarColor,
       clipId: `clip-block-fold-${band.key}`,
       prefix: 'sequence',
       scale: ctx,
@@ -7059,7 +7065,6 @@ export function renderSequenceDiagram(
   // the label underlines.
   const accent = palette.colors.blue;
   const labelFill = ground ? ground.groundText : palette.text;
-  const blockLineColor = ground ? ground.groundStroke : palette.textMuted;
   const appendBlockToggle = (
     lineNumber: number,
     folded: boolean,
@@ -7221,7 +7226,7 @@ export function renderSequenceDiagram(
         width: frame.width,
         height: frame.height,
         rx: 3,
-        fill: blockLineColor,
+        fill: foldBarColor,
         clipId: `clip-block-preview-${frame.lineNumber}`,
         prefix: 'sequence',
         scale: ctx,
@@ -7278,7 +7283,7 @@ export function renderSequenceDiagram(
         width: box.width,
         height: box.height,
         rx: 3,
-        fill: blockLineColor,
+        fill: foldBarColor,
         clipId: `clip-branch-preview-${d.fold.key}`,
         prefix: 'sequence',
         scale: ctx,
