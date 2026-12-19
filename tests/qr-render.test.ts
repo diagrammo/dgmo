@@ -212,10 +212,10 @@ describe('qr card — layout', () => {
 
   it('stacks by default and goes side by side with direction-lr', async () => {
     const [w, h] = canvas(await draw(base));
-    expect(w).toBe(420);
+    expect(w).toBe(370);
     expect(h).toBeGreaterThan(w);
     const [lw, lh] = canvas(await draw(`${base}direction-lr`));
-    expect(lw).toBe(660);
+    expect(lw).toBe(628);
     expect(lh).toBeLessThan(lw);
   });
 
@@ -231,6 +231,27 @@ describe('qr card — layout', () => {
     const outline = await at('fill-outline');
     expect(tag(outline, 'qr-band')).toBeUndefined();
     expect(tag(outline, 'qr-frame')).toContain(`stroke="${primary}"`);
+  });
+
+  it('direction-lr with no details lays out like the stacked card', async () => {
+    const stacked = await draw(`${base}no-details`);
+    const lr = await draw(`${base}no-details\ndirection-lr`);
+    expect(canvas(lr)).toEqual(canvas(stacked));
+    expect(tag(lr, 'qr-plate')).toBe(tag(stacked, 'qr-plate'));
+  });
+
+  it('draws the band as wide as the code, with round corners', async () => {
+    // A dark theme puts the code on a light plate.
+    const svg = await draw(`${base}no-details`, { theme: 'dark' });
+    const num = (t: string, k: string) =>
+      Number(new RegExp(` ${k}="([\\d.]+)"`).exec(t)![1]);
+    const band = tag(svg, 'qr-band')!;
+    const plate = tag(svg, 'qr-plate')!;
+    expect(num(band, 'x')).toBe(num(plate, 'x'));
+    expect(num(band, 'width')).toBe(num(plate, 'width'));
+    expect(band).toContain('rx="6"');
+    const outline = await draw(`${base}fill-outline`);
+    expect(tag(outline, 'qr-frame')).toContain('rx="6"');
   });
 
   it('no-title drops the band and the title, and keeps the subtitle', async () => {

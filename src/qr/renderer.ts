@@ -25,8 +25,6 @@ const QUIET = 4;
 /** A square is never drawn under 2 units (4 px at the natural size). */
 const MIN_MODULE = 2;
 
-const STACKED_WIDTH = 210;
-const SIDE_WIDTH = 330;
 /** The code's side to aim for; a long text goes past it, and the card grows. */
 const STACKED_CODE = 166;
 const SIDE_CODE = 138;
@@ -37,7 +35,12 @@ const TITLE_STEP = 17.5;
 const SMALL_SIZE = 11;
 const SMALL_STEP = 15;
 const PLATE_PAD = 7;
-const PLATE_RADIUS = 6;
+/** One corner radius for the band, the code's plate and the outline frame. */
+const RADIUS = 6;
+/** Between the band's edge and its text. */
+const BAND_INSET = 8;
+/** Between the band and the code below it. */
+const BAND_GAP = 6;
 const FRAME_WIDTH = 2;
 /** Between the code's column and the text beside it. */
 const COLUMN_GAP = 12;
@@ -99,24 +102,22 @@ export function renderQr(
   d3Selection.select(container).selectAll('svg').remove();
 
   const squares = qrSquares(palette);
-  const side = parsed.options.direction === 'lr';
+  const details = qrDetails(parsed);
+  // With nothing to print beside the code, lr would only leave a blank column.
+  const side = parsed.options.direction === 'lr' && details.length > 0;
   const code = codeBox(matrix.length, squares, side);
-  const textWidth = detailsWidth(qrDetails(parsed));
+  const textWidth = detailsWidth(details);
+  // The card hugs its content.
   const natural = layoutCard(
     parsed,
     code,
+    side,
     side
-      ? Math.max(
-          SIDE_WIDTH,
-          PAD * 2 +
-            code.outer +
-            COLUMN_GAP +
-            Math.max(TEXT_COLUMN_MIN, textWidth)
-        )
-      : Math.max(STACKED_WIDTH, PAD * 2 + Math.max(code.outer, textWidth))
+      ? PAD * 2 + code.outer + COLUMN_GAP + Math.max(TEXT_COLUMN_MIN, textWidth)
+      : PAD * 2 + Math.max(code.outer, textWidth)
   );
   const { card, cardHeight, width, height } = fitCanvas(natural, dims, (w) =>
-    layoutCard(parsed, code, w)
+    layoutCard(parsed, code, side, w)
   );
 
   const svg = d3Selection
@@ -175,6 +176,7 @@ export function renderQr(
       .attr('y', FRAME_WIDTH / 2)
       .attr('width', card.width - FRAME_WIDTH)
       .attr('height', cardHeight - FRAME_WIDTH)
+      .attr('rx', RADIUS)
       .attr('fill', 'none')
       .attr('stroke', palette.primary)
       .attr('stroke-width', FRAME_WIDTH);
@@ -236,9 +238,9 @@ function codeBox(modules: number, squares: QrSquares, side: boolean): CodeBox {
 function layoutCard(
   parsed: ParsedQr,
   code: CodeBox,
+  side: boolean,
   width: number
 ): CardLayout {
-  const side = parsed.options.direction === 'lr';
   const header = layoutHeader(parsed, width - PAD * 2);
   const textWidth = side
     ? width - PAD * 2 - code.outer - COLUMN_GAP
@@ -262,7 +264,10 @@ function layoutCard(
   return { width, height, header, rows, footnote, textWidth, textHeight };
 }
 
-function layoutHeader(parsed: ParsedQr, maxWidth: number): Header {
+function layoutHeader(parsed: ParsedQr, contentWidth: number): Header {
+  // A title sits in a band as wide as the content; its text is inset.
+  const band = !parsed.options.noTitle && !!parsed.title;
+  const maxWidth = band ? contentWidth - BAND_INSET * 2 : contentWidth;
   const wrap = (
     text: string | null | undefined,
     size: number,
@@ -277,16 +282,23 @@ function layoutHeader(parsed: ParsedQr, maxWidth: number): Header {
     true
   );
   const subtitle = wrap(parsed.frame?.subtitle, SMALL_SIZE, false);
-  const band = title.length > 0;
   const text = title.length * TITLE_STEP + subtitle.length * SMALL_STEP;
   return {
     title,
     subtitle,
     band,
-    // The band has room below its text; a lone subtitle leans on the code's.
-    height: text === 0 ? 0 : PAD + text + (band ? 8 : 0),
+    // The body adds PAD above the code, so a banded header gives some back to
+    // leave BAND_GAP between band and code. A lone subtitle leans on the PAD.
+    height:
+      text === 0
+        ? 0
+        : band
+          ? PAD + bandHeight(text) + BAND_GAP - PAD
+          : PAD + text,
   };
 }
+
+const bandHeight = (text: number): number => BAND_INSET * 2 + text;
 
 /** The width that keeps every detail on one line, within reason. */
 function detailsWidth(details: readonly QrDetail[]): number {
@@ -344,6 +356,8 @@ function drawHeader(
   side: boolean
 ): void {
   const { header, width } = card;
+  const textHeight =
+    header.title.length * TITLE_STEP + header.subtitle.length * SMALL_STEP;
   const fill = parsed.options.fillMode;
   let titleFill = palette.text;
   let subtitleFill = palette.textMuted;
@@ -360,10 +374,15 @@ function drawHeader(
     }
     g.append('rect')
       .attr('class', 'qr-band')
-      .attr('width', width)
-      .attr('height', header.height)
+      .attr('x', PAD)
+      .attr('y', PAD)
+      .attr('width', width - PAD * 2)
+      .attr('height', bandHeight(textHeight))
+      .attr('rx', RADIUS)
       .attr('fill', bandFill);
   }
+  const inset = header.band ? BAND_INSET : 0;
+  const textTop = PAD + inset;
 
   const draw = (
     lines: readonly string[],
@@ -379,7 +398,7 @@ function drawHeader(
       const text = g
         .append('text')
         .attr('class', cls)
-        .attr('x', anchorX(edge, PAD, width - PAD * 2))
+        .attr('x', anchorX(edge, PAD + inset, width - (PAD + inset) * 2))
         .attr('y', top + i * step + baseline(step, size))
         .attr('text-anchor', ANCHOR[edge])
         .attr('font-size', size)
@@ -393,7 +412,7 @@ function drawHeader(
   draw(
     header.title,
     'chart-title',
-    PAD,
+    textTop,
     TITLE_STEP,
     TITLE_SIZE,
     edge,
@@ -403,7 +422,7 @@ function drawHeader(
   draw(
     header.subtitle,
     'chart-subtitle',
-    PAD + header.title.length * TITLE_STEP,
+    textTop + header.title.length * TITLE_STEP,
     SMALL_STEP,
     SMALL_SIZE,
     parsed.frame?.align?.subtitle ?? edge,
@@ -435,7 +454,7 @@ function drawCode(
       .attr('y', y)
       .attr('width', code.outer)
       .attr('height', code.outer)
-      .attr('rx', PLATE_RADIUS)
+      .attr('rx', RADIUS)
       .attr('fill', squares.light);
 
   const inset = (code.outer - code.side) / 2;
