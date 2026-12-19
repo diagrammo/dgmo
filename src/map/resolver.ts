@@ -72,6 +72,16 @@ const WORLD_LAT_NORTH = 78;
 // the dots. A tight cluster (e.g. Bay Area cities) therefore frames as ≈ its
 // home state + neighbours rather than the whole nation. Tunable.
 const POI_ZOOM_FLOOR_DEG = 7;
+// A TIGHT non-US POI-only cluster frames on the cluster itself, not its
+// containing countries (#3207, owner 2026-12-18). Under the container framing a
+// cluster of a degree or so (ship attacks off Fujairah and Khasab) got ~7.5° of
+// container on each side and filled 6% of the frame's width. When the cluster's
+// longer axis is under TIGHT_POI_CLUSTER_DEG, the frame is the cluster's bbox plus
+// TIGHT_POI_CLUSTER_PAD_DEG on every side, centred on the cluster, and the
+// POI_ZOOM_FLOOR_DEG floor does not apply. A single POI (no span) and US-oriented
+// maps (the albers-usa gate is calibrated to their framing) keep the old path.
+const TIGHT_POI_CLUSTER_DEG = 3;
+const TIGHT_POI_CLUSTER_PAD_DEG = 0.5;
 // POI-only container framing reveals the region(s) that CONTAIN the dots, but a
 // single POI near the edge of a tall/wide country (e.g. Cartagena at the north
 // tip of Colombia) would otherwise drag the frame to that country's far edge —
@@ -1001,6 +1011,7 @@ export function resolveMap(parsed: ParsedMap, data: MapData): ResolvedMap {
   // still applies as a *minimum* so a tiny container (e.g. Rhode Island) keeps
   // breathing room.
   const containerRegionIds: string[] = []; // 'US-CA' (state) or 'FR' (country)
+  let tightPoiCluster = false; // framed on the cluster itself (#3207)
   if (isPoiOnly) {
     const countries = decodeFeatures(data.worldDetail);
     const states = decodeFeatures(data.usStates);
@@ -1035,6 +1046,28 @@ export function resolveMap(parsed: ParsedMap, data: MapData): ResolvedMap {
         clampContainerToCluster(containerUnion, points, usOriented),
         PAD_FRACTION
       );
+    // A tight non-US cluster frames on itself (see TIGHT_POI_CLUSTER_DEG). The
+    // containers are still recorded above, for labelling.
+    const cluster = usOriented ? null : unionExtent([], points);
+    if (cluster) {
+      const clusterSpan = Math.max(
+        cluster[1][0] - cluster[0][0],
+        cluster[1][1] - cluster[0][1]
+      );
+      if (clusterSpan > 0 && clusterSpan < TIGHT_POI_CLUSTER_DEG) {
+        extent = [
+          [
+            cluster[0][0] - TIGHT_POI_CLUSTER_PAD_DEG,
+            cluster[0][1] - TIGHT_POI_CLUSTER_PAD_DEG,
+          ],
+          [
+            cluster[1][0] + TIGHT_POI_CLUSTER_PAD_DEG,
+            cluster[1][1] + TIGHT_POI_CLUSTER_PAD_DEG,
+          ],
+        ];
+        tightPoiCluster = true;
+      }
+    }
   }
 
   // POI-only fit-to-cluster zoom floor. With region framing above, the extent is
@@ -1050,7 +1083,8 @@ export function resolveMap(parsed: ParsedMap, data: MapData): ResolvedMap {
   // Gated on `usOriented` — `usSubNational` is a pure area-vs-CONUS ratio, true
   // for ANY small bbox, so without this guard a compact non-US region (e.g. a
   // single small European country) would be floored too, regressing AC10.
-  if (isPoiOnly || (usSubNational && usOriented)) {
+  // A tight non-US POI cluster (#3207) is framed on purpose below the floor.
+  if (!tightPoiCluster && (isPoiOnly || (usSubNational && usOriented))) {
     const cx = (extent[0][0] + extent[1][0]) / 2;
     const cy = (extent[0][1] + extent[1][1]) / 2;
     const lon = extent[1][0] - extent[0][0];

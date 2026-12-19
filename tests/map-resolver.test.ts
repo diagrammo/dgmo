@@ -579,11 +579,20 @@ describe('resolver — POI-only fit-to-cluster zoom floor (#poi-fit)', () => {
     expect(r.projection).toBe('albers-usa');
   });
 
-  it('floor applies to non-US POI-only clusters too (no zoom into emptiness)', () => {
-    // London pair (~0.01° span): conic equal-area (non-US), and the floor still
-    // expands the extent so the dots aren’t framed on a near-empty box.
+  it('a tight non-US POI cluster frames on itself, below the floor (#3207)', () => {
+    // London pair (~0.01° span): conic equal-area (non-US). A cluster under
+    // TIGHT_POI_CLUSTER_DEG (3°) frames as its bbox + 0.5° on every side, centred
+    // on the cluster, and the 7° floor does not apply (owner, 2026-12-18).
     const r = resolve('map\npoi 51.50 -0.12 as a\npoi 51.51 -0.13 as b');
     expect(r.projection).toBe('conic-equal-area');
+    expect(r.extent[0][0]).toBeCloseTo(-0.63, 5);
+    expect(r.extent[1][0]).toBeCloseTo(0.38, 5);
+    expect(r.extent[0][1]).toBeCloseTo(51.0, 5);
+    expect(r.extent[1][1]).toBeCloseTo(52.01, 5);
+  });
+
+  it('a single non-US POI still floors (a point is not a cluster)', () => {
+    const r = resolve('map\npoi 51.50 -0.12 as a');
     expect(longerAxis(r)).toBeCloseTo(7, 5);
   });
 
@@ -857,6 +866,36 @@ describe('POI-only region framing — real geometry (#poi-region)', () => {
       data
     );
     expect(r.poiFrameContainers).toContain('FR');
+  });
+
+  it('a tight Gulf cluster frames on the dots, not on the UAE and Oman (#3207)', async () => {
+    const data = await loadMapData();
+    // The reporter's shape: attacks off Fujairah, Dibba and Khasab, 25.12–26.63°N
+    // and 56.05–56.69°E. Container framing gave ~7.5° of land each side; a cluster
+    // under 3° now frames as its bbox + 0.5° per side, centred on it.
+    const r = resolveMap(
+      parseMap(
+        'map\npoi 25.12 56.53 as a\npoi 26.63 56.47 as b\npoi 26.18 56.05 as c\npoi 25.12 56.69 as d\npoi 25.59 56.55 as e'
+      ),
+      data
+    );
+    expect(r.extent[0][0]).toBeCloseTo(55.55, 5);
+    expect(r.extent[1][0]).toBeCloseTo(57.19, 5);
+    expect(r.extent[0][1]).toBeCloseTo(24.62, 5);
+    expect(r.extent[1][1]).toBeCloseTo(27.13, 5);
+    expect(r.projection).toBe('conic-equal-area');
+  });
+
+  it('a non-US cluster of 3° or more keeps container framing (#3207)', async () => {
+    const data = await loadMapData();
+    // Paris–Lyon spans 3.09° of latitude: not tight, so the frame is still France
+    // (clamped to the cluster ± overshoot), far wider than the cluster + 0.5°.
+    const r = resolveMap(
+      parseMap('map\npoi 48.85 2.35 as paris\npoi 45.76 4.83 as lyon'),
+      data
+    );
+    expect(r.extent[0][0]).toBeLessThan(2.35 - 1);
+    expect(r.extent[0][1]).toBeLessThan(45.76 - 1);
   });
 
   it('a LARGE non-US cluster in a huge container frames tight (overshoot decay)', async () => {
