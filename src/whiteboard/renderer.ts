@@ -447,6 +447,84 @@ function grownBox(b: TextBox, by: number): TextBox {
   return { x0: b.x0 - by, y0: b.y0 - by, x1: b.x1 + by, y1: b.y1 + by };
 }
 
+/** Side of a {@link BoxGrid} cell, px — about one edge label with its reach. */
+const BOX_GRID_CELL = 96;
+/** An item covering more cells than this is kept aside and offered to every query. */
+const BOX_GRID_MAX_CELLS = 1024;
+/** Cell indices are packed into one number; past this they are kept aside too. */
+const BOX_GRID_MAX_INDEX = 1 << 20;
+
+/**
+ * A uniform grid over boxes (#3248). `near(box)` returns, once each, every
+ * item added under a box that touches `box` — two closed boxes that meet
+ * share a cell — plus some that do not, so a caller still runs its exact
+ * test on each. Label placement asks it instead of walking every stroke,
+ * body and label on the board for every candidate, which made placement
+ * grow with the square of the labelled connectors.
+ */
+class BoxGrid<T> {
+  private readonly cells = new Map<number, T[]>();
+  /** Items too big, or too far out, for the grid: offered to every query. */
+  private readonly aside: T[] = [];
+  private readonly items = new Set<T>();
+
+  add(item: T, b: TextBox): void {
+    this.items.add(item);
+    const r = this.range(b);
+    if (!r) {
+      this.aside.push(item);
+      return;
+    }
+    for (let i = r.i0; i <= r.i1; i++) {
+      for (let j = r.j0; j <= r.j1; j++) {
+        const key = i * 2 * BOX_GRID_MAX_INDEX + j;
+        const cell = this.cells.get(key);
+        if (cell) {
+          if (cell[cell.length - 1] !== item) cell.push(item);
+        } else this.cells.set(key, [item]);
+      }
+    }
+  }
+
+  near(b: TextBox): Iterable<T> {
+    const r = this.range(b);
+    if (!r) return this.items;
+    const out = new Set<T>(this.aside);
+    for (let i = r.i0; i <= r.i1; i++) {
+      for (let j = r.j0; j <= r.j1; j++) {
+        const cell = this.cells.get(i * 2 * BOX_GRID_MAX_INDEX + j);
+        if (cell) for (const item of cell) out.add(item);
+      }
+    }
+    return out;
+  }
+
+  /** The cells `b` covers, or null when it is too big or not finite. */
+  private range(
+    b: TextBox
+  ): { i0: number; i1: number; j0: number; j1: number } | null {
+    const i0 = Math.floor(Math.min(b.x0, b.x1) / BOX_GRID_CELL);
+    const i1 = Math.floor(Math.max(b.x0, b.x1) / BOX_GRID_CELL);
+    const j0 = Math.floor(Math.min(b.y0, b.y1) / BOX_GRID_CELL);
+    const j1 = Math.floor(Math.max(b.y0, b.y1) / BOX_GRID_CELL);
+    const inRange = (v: number): boolean =>
+      Number.isFinite(v) && Math.abs(v) < BOX_GRID_MAX_INDEX;
+    if (![i0, i1, j0, j1].every(inRange)) return null;
+    if ((i1 - i0 + 1) * (j1 - j0 + 1) > BOX_GRID_MAX_CELLS) return null;
+    return { i0, i1, j0, j1 };
+  }
+}
+
+/** The box a drawn segment a→b spans. */
+function spanBox(a: WhiteboardPoint, b: WhiteboardPoint): TextBox {
+  return {
+    x0: Math.min(a.x, b.x),
+    y0: Math.min(a.y, b.y),
+    x1: Math.max(a.x, b.x),
+    y1: Math.max(a.y, b.y),
+  };
+}
+
 /** Whether the segment a→b passes through `box` (Liang–Barsky clip). */
 function segmentMeetsBox(
   a: WhiteboardPoint,
@@ -560,9 +638,33 @@ function bodyBoxes(
   all: readonly WhiteboardElement[]
 ): { el: WhiteboardElement; box: TextBox }[] {
   const out: { el: WhiteboardElement; box: TextBox }[] = [];
+  // What a shape could enclose lies inside its box: ask only the elements
+  // near it, not the whole board for every shape (#3248).
+  const enclosable = new BoxGrid<WhiteboardElement>();
+  for (const el of all) {
+    if (el.kind !== 'shape' && el.kind !== 'note' && el.kind !== 'image')
+      continue;
+    enclosable.add(el, {
+      x0: el.x,
+      y0: el.y,
+      x1: el.x + el.width,
+      y1: el.y + el.height,
+    });
+  }
   for (const el of elements) {
     if (el.kind !== 'shape' && el.kind !== 'image') continue;
-    if (el.kind === 'shape' && whiteboardEnclosesAny(el, all)) continue;
+    if (
+      el.kind === 'shape' &&
+      whiteboardEnclosesAny(el, [
+        ...enclosable.near({
+          x0: el.x,
+          y0: el.y,
+          x1: el.x + el.width,
+          y1: el.y + el.height,
+        }),
+      ])
+    )
+      continue;
     out.push({
       el,
       box: { x0: el.x, y0: el.y, x1: el.x + el.width, y1: el.y + el.height },
@@ -621,15 +723,24 @@ function placeLabels(
   all: readonly WhiteboardElement[]
 ): Map<WhiteboardElement, WhiteboardPoint> {
   const placed = new Map<WhiteboardElement, WhiteboardPoint>();
-  const taken = authoredTextBoxes(elements, all);
-  const bodies = bodyBoxes(elements, all);
-  const strokes: { el: WhiteboardElement; pts: WhiteboardPoint[] }[] = [];
+  // Each candidate is scored only against what lies near it (#3248).
+  const taken = new BoxGrid<TextBox>();
+  for (const t of authoredTextBoxes(elements, all)) taken.add(t, t);
+  const bodies = new BoxGrid<{ el: WhiteboardElement; box: TextBox }>();
+  for (const b of bodyBoxes(elements, all)) bodies.add(b, b.box);
+  const strokes = new BoxGrid<{
+    el: WhiteboardElement;
+    pts: WhiteboardPoint[];
+  }>();
   const segments = new Map<WhiteboardElement, WhiteboardSegment>();
   for (const el of elements) {
     if (el.kind !== 'arrow' && el.kind !== 'line') continue;
     const s = clipWhiteboardConnector(el, elements);
     segments.set(el, s);
-    strokes.push({ el, pts: segmentPolyline(s) });
+    const stroke = { el, pts: segmentPolyline(s) };
+    for (let k = 1; k < stroke.pts.length; k++) {
+      strokes.add(stroke, spanBox(stroke.pts[k - 1]!, stroke.pts[k]!));
+    }
   }
   for (const el of elements) {
     if ((el.kind !== 'arrow' && el.kind !== 'line') || !el.label) continue;
@@ -638,18 +749,25 @@ function placeLabels(
     const own = connectorLabelBox(lines, 0, 0);
     const hw = own.x1;
     const hh = own.y1;
-    const mine = bodies.filter(
-      (b) => !(boxHolds(b.box, el.x1, el.y1) && boxHolds(b.box, el.x2, el.y2))
-    );
-    const others = strokes.filter((o) => o.el !== el);
     const hits = (box: TextBox): number => {
       let n = 0;
-      for (const t of taken) if (boxesOverlap(box, t)) n++;
-      for (const b of mine) if (boxesOverlap(box, b.box)) n++;
+      for (const t of taken.near(box)) if (boxesOverlap(box, t)) n++;
+      // A body holding both of this connector's ends is not in its way.
+      for (const b of bodies.near(box))
+        if (
+          boxesOverlap(box, b.box) &&
+          !(boxHolds(b.box, el.x1, el.y1) && boxHolds(b.box, el.x2, el.y2))
+        )
+          n++;
       // A stroke that ENDS in the box points at this label: it is attached
       // to it, not crossing it, so the label stays put (#2688).
-      for (const o of others)
-        if (polylineMeetsBox(o.pts, box) && !endsInBox(o.pts, box)) n++;
+      for (const o of strokes.near(box))
+        if (
+          o.el !== el &&
+          polylineMeetsBox(o.pts, box) &&
+          !endsInBox(o.pts, box)
+        )
+          n++;
       return n;
     };
     let best: WhiteboardPoint = whiteboardSegmentMidpoint(s);
@@ -691,7 +809,8 @@ function placeLabels(
       }
     }
     placed.set(el, best);
-    taken.push(connectorLabelBox(lines, best.x, best.y));
+    const label = connectorLabelBox(lines, best.x, best.y);
+    taken.add(label, label);
   }
   return placed;
 }
@@ -845,6 +964,19 @@ export function whiteboardHopStops(
   if (len <= 2 * r) return [];
   const found: number[] = [];
   for (const o of earlier) {
+    // A stroke lies inside the box of its ends and control point, so one
+    // whose box misses this stroke's cannot cross it: skip it before
+    // tracing — the trace samples a curve, and every connector is checked
+    // against every one before it (#3248).
+    const curved = o.cx !== undefined && o.cy !== undefined;
+    if (
+      Math.max(o.x1, o.x2, curved ? o.cx : o.x1) < me.x0 ||
+      Math.min(o.x1, o.x2, curved ? o.cx : o.x1) > me.x1 ||
+      Math.max(o.y1, o.y2, curved ? o.cy : o.y1) < me.y0 ||
+      Math.min(o.y1, o.y2, curved ? o.cy : o.y1) > me.y1
+    ) {
+      continue;
+    }
     const other = hopTrace(o);
     if (
       other.x1 < me.x0 ||

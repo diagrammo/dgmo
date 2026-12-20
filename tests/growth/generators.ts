@@ -83,6 +83,36 @@ export const GENERATORS: Record<string, Generator> = {
       return lines.join('\n');
     },
   },
+  // Not a chart type: the whiteboard with EVERY connector labelled, which the
+  // board above never is, so its sweep could not see label placement grow
+  // with the square of the labels (#3248). A grid of boxes, each joined to its
+  // right and lower neighbour by a labelled pair — two arrows on one pair of
+  // boxes fan out as curves, as a request and its reply do.
+  'whiteboard-labels': {
+    gen: (n) => {
+      const cols = Math.max(2, Math.ceil(Math.sqrt(n)));
+      const lines = ['whiteboard Labelled growth board'];
+      const pair = (
+        name: string,
+        x1: number,
+        y1: number,
+        x2: number,
+        y2: number
+      ) => {
+        lines.push(`arrow ${name} from: ${x1} ${y1}, to: ${x2} ${y2}`);
+        lines.push(`arrow ${name} back from: ${x1} ${y1}, to: ${x2} ${y2}`);
+      };
+      for (const i of range(n)) {
+        const x = (i % cols) * 300;
+        const y = Math.floor(i / cols) * 200;
+        lines.push(`rectangle Box ${i} at: ${x} ${y}, size: 120 60`);
+        if ((i + 1) % cols !== 0 && i + 1 < n)
+          pair(`Next ${i}`, x + 60, y + 30, x + 360, y + 30);
+        if (i + cols < n) pair(`Down ${i}`, x + 60, y + 30, x + 60, y + 230);
+      }
+      return lines.join('\n');
+    },
+  },
 };
 
 export const NOT_SCALABLE: Record<string, string> = {
