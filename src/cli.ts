@@ -4,8 +4,10 @@ import {
   existsSync,
   mkdirSync,
   readdirSync,
+  globSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
 import { execSync, spawnSync } from 'node:child_process';
@@ -127,6 +129,8 @@ For architecture diagrams, sequence diagrams, flowcharts, and charts, use the \`
 function printHelp(): void {
   console.log(renderBanner());
   console.log(`Usage: dgmo <input> [options]          Render a .dgmo file to PNG (default) or SVG
+       dgmo <file...> [options]         Render several files; a quoted glob
+                                        ('docs/**/*.dgmo') is expanded by dgmo
        cat input.dgmo | dgmo [options]  Render from stdin
 
 Commands:
@@ -157,6 +161,11 @@ Render options:
                        Format inferred from extension: .svg → SVG,
                        .pdf → PDF (one page, the canvas size), else PNG
                        With stdin and no -o, PNG is written to stdout
+                       With several files: a directory (created if missing);
+                       each file is written there as <basename>.<ext>.
+                       Without -o, each is written beside its input
+  --format <fmt>       svg, png or pdf, where -o names no extension, and for
+                       several files (default: png)
   --theme <theme>      Theme: ${THEMES.join(', ')} (default: light)
   --palette <name>     Palette: ${PALETTES.join(', ')} — beats the file's own palette line (default: the file's, else slate)
   --highlight <names>  Story view for this export: replaces the file's own
@@ -187,7 +196,8 @@ Render options:
                        draw the current instant (clock, countdown), so their
                        output is reproducible. Any Date-parseable string,
                        e.g. 2026-01-15T09:00:00Z
-  --json               Output structured JSON to stdout
+  --json               Output structured JSON to stdout. With several files:
+                       an array of {input, output, exit, diagnostics}
   --help               Show this help
   --version            Show version
 
@@ -195,7 +205,10 @@ Exit codes (render and validate):
   0  rendered with no diagnostics
   1  an error: the image written is the error card, or nothing was written
   2  rendered, but with warnings (printed as ⚠ on stderr, and listed under
-     "warnings" with --json). CI that must catch typos fails on any non-zero`);
+     "warnings" with --json). CI that must catch typos fails on any non-zero
+  With several files every file is attempted and the exit is the worst one:
+  1 if any failed, else 2 if any warned, else 0. Two files that would write
+  the same output are refused before anything renders`);
 }
 
 function printVersion(): void {
@@ -205,9 +218,17 @@ function printVersion(): void {
   console.log(pkg.version);
 }
 
+type OutputFormat = 'svg' | 'png' | 'pdf';
+const FORMATS: readonly OutputFormat[] = ['svg', 'png', 'pdf'];
+
 function parseArgs(argv: string[]): {
+  /** The first input; the whole render when there is only one (today's path). */
   input: string | undefined;
+  /** Every positional, in order — several, or a glob, render as a batch (#3273). */
+  inputs: string[];
   output: string | undefined;
+  /** `--format`: the output format when `-o` does not name one by its extension. */
+  format: OutputFormat | undefined;
   theme: (typeof THEMES)[number];
   /** Only when `--palette` was given: it then beats the file's own line. */
   palette: string | undefined;
@@ -223,7 +244,9 @@ function parseArgs(argv: string[]): {
 } {
   const result = {
     input: undefined as string | undefined,
+    inputs: [] as string[],
     output: undefined as string | undefined,
+    format: undefined as OutputFormat | undefined,
     theme: 'light' as (typeof THEMES)[number],
     palette: undefined as string | undefined,
     highlight: undefined as string | undefined,
@@ -254,6 +277,16 @@ function parseArgs(argv: string[]): {
       i++;
     } else if (arg === '-o') {
       result.output = args[++i];
+      i++;
+    } else if (arg === '--format') {
+      const val = args[++i];
+      if (!FORMATS.includes(val as OutputFormat)) {
+        console.error(
+          `Error: --format needs one of ${FORMATS.join(', ')}, got "${val ?? ''}".`
+        );
+        process.exit(1);
+      }
+      result.format = val as OutputFormat;
       i++;
     } else if (arg === '--theme') {
       const val = args[++i];
@@ -330,11 +363,23 @@ function parseArgs(argv: string[]): {
     } else if (arg === '--json') {
       result.json = true;
       i++;
-    } else if (!result.input) {
-      result.input = arg;
-      i++;
+    } else if (arg !== undefined && arg.startsWith('-') && arg !== '-') {
+      console.error(`Error: Unknown option "${arg}". Run dgmo --help.`);
+      process.exit(1);
     } else {
-      console.error(`Error: Unexpected argument "${arg}"`);
+      if (arg !== undefined) result.inputs.push(arg);
+      result.input ??= arg;
+      i++;
+    }
+  }
+
+  // `-o out.svg --format png` contradicts itself; say so rather than pick one.
+  if (result.format && result.output && result.inputs.length <= 1) {
+    const ext = extname(result.output).toLowerCase().slice(1);
+    if (FORMATS.includes(ext as OutputFormat) && ext !== result.format) {
+      console.error(
+        `Error: -o ${result.output} names .${ext} but --format is ${result.format}.`
+      );
       process.exit(1);
     }
   }
@@ -1564,6 +1609,185 @@ async function main(): Promise<void> {
     return;
   }
 
+  if (opts.inputs.length > 1 || opts.inputs.some(isGlobPattern)) {
+    process.exitCode = await renderMany(opts);
+    return;
+  }
+
+  // One file: `--format` with no `-o` names `<basename>.<format>` in the
+  // working directory, where the default PNG goes.
+  if (opts.format && !opts.output && opts.input) {
+    const name = basename(opts.input);
+    const ext = extname(name);
+    opts.output = `${ext ? name.slice(0, -ext.length) : name}.${opts.format}`;
+  }
+  await renderOne(opts, null);
+}
+
+type RenderOpts = ReturnType<typeof parseArgs>;
+
+/** One file's entry in a batch's `--json` array (#3273). */
+interface BatchResult {
+  input: string;
+  /** Absolute path written, or null when nothing was. */
+  output: string | null;
+  exit: number;
+  diagnostics: { severity: 'error' | 'warning'; message: string }[];
+}
+
+/** Ends one file of a batch where the lone render would have exited. */
+class BatchStop extends Error {
+  constructor(readonly code: number) {
+    super(`exit ${code}`);
+  }
+}
+
+const GLOB_SKIP = ['node_modules', '.git'];
+
+/** A glob character, in an argument that is not itself an existing file. */
+function isGlobPattern(arg: string): boolean {
+  return /[*?[\]{}]/.test(arg) && !existsSync(arg);
+}
+
+const worstExit = (a: number, b: number): number =>
+  a === 1 || b === 1 ? 1 : a === EXIT_WARNINGS || b === EXIT_WARNINGS ? 2 : 0;
+
+// Several inputs, or a glob, in one process (diagrammo/diagrammo#3273). Each
+// `a/b.dgmo` writes `a/b.<ext>` beside itself, or `<dir>/b.<ext>` under
+// `-o <dir>`. Everything that can be refused is refused before the first
+// render; after that every file is attempted and the exit is the worst one.
+async function renderMany(opts: RenderOpts): Promise<number> {
+  const inputs: string[] = [];
+  const seen = new Set<string>();
+  for (const arg of opts.inputs) {
+    let matches = [arg];
+    if (isGlobPattern(arg)) {
+      // `**` would otherwise descend into installed packages and git's own
+      // store; a pattern that names one of them still reaches it.
+      const skip = GLOB_SKIP.filter((d) => !arg.split(/[\\/]/).includes(d));
+      matches = globSync(arg, {
+        exclude: (p: string) => skip.includes(basename(p)),
+      })
+        .filter((m) => statSync(m, { throwIfNoEntry: false })?.isFile())
+        .sort();
+      if (matches.length === 0) {
+        console.error(`Error: No files match "${arg}".`);
+        return 1;
+      }
+    }
+    for (const m of matches) {
+      if (seen.has(resolve(m))) continue;
+      seen.add(resolve(m));
+      inputs.push(m);
+    }
+  }
+
+  const ext = opts.format ?? 'png';
+  let outDir: string | undefined;
+  if (opts.output !== undefined) {
+    outDir = resolve(opts.output);
+    if (statSync(outDir, { throwIfNoEntry: false })?.isDirectory() === false) {
+      console.error(
+        `Error: -o must be a directory when rendering several files; ${opts.output} is a file.`
+      );
+      return 1;
+    }
+  }
+  const stem = (p: string) => {
+    const name = basename(p);
+    const e = extname(name);
+    return e ? name.slice(0, -e.length) : name;
+  };
+  const jobs = inputs.map((input) => ({
+    input,
+    output: join(outDir ?? dirname(resolve(input)), `${stem(input)}.${ext}`),
+  }));
+
+  const byOutput = new Map<string, string[]>();
+  for (const j of jobs) {
+    byOutput.set(j.output, [...(byOutput.get(j.output) ?? []), j.input]);
+  }
+  const clashes = [...byOutput].filter(([, ins]) => ins.length > 1);
+  const overwrite = jobs.filter((j) => j.output === resolve(j.input));
+  if (clashes.length > 0 || overwrite.length > 0) {
+    for (const [out, ins] of clashes) {
+      console.error(
+        `Error: ${ins.join(' and ')} would ${ins.length === 2 ? 'both' : 'all'} write ${out}. Rename one, or render them in separate runs.`
+      );
+    }
+    for (const j of overwrite) {
+      console.error(
+        `Error: ${j.input} would be overwritten by its own render.`
+      );
+    }
+    console.error('Nothing was rendered.');
+    return 1;
+  }
+  if (outDir !== undefined) {
+    try {
+      mkdirSync(outDir, { recursive: true });
+    } catch (e) {
+      console.error(`Error: Cannot create ${outDir}: ${(e as Error).message}`);
+      return 1;
+    }
+  }
+
+  const results: BatchResult[] = [];
+  for (const job of jobs) {
+    const result: BatchResult = {
+      input: job.input,
+      output: null,
+      exit: 0,
+      diagnostics: [],
+    };
+    try {
+      result.exit = await renderOne(
+        { ...opts, input: job.input, inputs: [job.input], output: job.output },
+        result
+      );
+    } catch (e) {
+      result.exit = e instanceof BatchStop ? e.code : 1;
+      if (!(e instanceof BatchStop)) {
+        const message = `Error: ${(e as Error).message}`;
+        result.diagnostics.push({ severity: 'error', message });
+        if (!opts.json) console.error(`${job.input}: ✖ ${message}`);
+      }
+    }
+    results.push(result);
+  }
+
+  if (opts.json) {
+    process.stdout.write(JSON.stringify(results, null, 2) + '\n');
+  } else {
+    const failed = results.filter((r) => r.exit === 1).length;
+    const warned = results.filter((r) => r.exit === EXIT_WARNINGS).length;
+    const n = results.length;
+    console.error(
+      `Rendered ${n} file${n === 1 ? '' : 's'}: ${failed} failed, ${warned} with warnings.`
+    );
+  }
+  return results.reduce((w, r) => worstExit(w, r.exit), 0);
+}
+
+/**
+ * Render one diagram. `batch` null is the lone `dgmo <file>` run, which exits
+ * and prints exactly as it always has. In a batch, an exit becomes a thrown
+ * `BatchStop`, stderr lines carry the input's name, and the result is filled
+ * in instead of printed. Returns the exit code.
+ */
+async function renderOne(
+  opts: RenderOpts,
+  batch: BatchResult | null
+): Promise<number> {
+  const fail = (code: number): never => {
+    if (batch) throw new BatchStop(code);
+    process.exit(code);
+  };
+  const say = (line: string) =>
+    console.error(batch ? `${batch.input}: ${line}` : line);
+  const note = (severity: 'error' | 'warning', message: string) =>
+    batch?.diagnostics.push({ severity, message });
+
   // Determine input source
   let content: string;
   let inputBasename: string | undefined;
@@ -1575,8 +1799,10 @@ async function main(): Promise<void> {
     try {
       content = readFileSync(inputPath, 'utf-8');
     } catch {
-      console.error(`Error: Cannot read file "${inputPath}"`);
-      process.exit(1);
+      const message = `Error: Cannot read file "${inputPath}"`;
+      note('error', message);
+      if (!opts.json || !batch) say(message);
+      return fail(1);
     }
     // Strip extension for default output name
     const name = basename(opts.input);
@@ -1606,7 +1832,7 @@ async function main(): Promise<void> {
       read(p).toString('utf-8')
     );
     for (const diag of resolved.diagnostics) {
-      console.error(formatDgmoError(diag));
+      say(formatDgmoError(diag));
     }
     content = resolved.content;
   }
@@ -1620,15 +1846,20 @@ async function main(): Promise<void> {
   if (opts.output === 'url') {
     console.error('Error: `-o url` was replaced by `dgmo share <input>`.');
     console.error(`Try: dgmo share ${opts.input ?? '<input>'}`);
-    process.exit(1);
+    fail(1);
   }
 
-  const format = inferFormat(opts.output);
+  const format = opts.format ?? inferFormat(opts.output);
 
   const chartType = parseDgmoChartType(content);
 
   // Helper for JSON error output
   function exitWithJsonError(error: string, line?: number): never {
+    if (batch) {
+      note('error', error);
+      if (!opts.json) say(error);
+      return fail(1);
+    }
     if (opts.json) {
       process.stdout.write(
         JSON.stringify(
@@ -1645,7 +1876,7 @@ async function main(): Promise<void> {
     } else {
       console.error(error);
     }
-    process.exit(1);
+    return fail(1);
   }
 
   // An explicit `--palette` is a per-embed override and beats the file's own
@@ -1665,20 +1896,22 @@ async function main(): Promise<void> {
   const warnings = diagnostics.filter((d) => d.severity === 'warning');
 
   // Print warnings even if rendering succeeds
+  for (const w of warnings) note('warning', formatDgmoError(w));
   if (!opts.json) {
     for (const w of warnings) {
-      console.error(`⚠ ${formatDgmoError(w)}`);
+      say(`⚠ ${formatDgmoError(w)}`);
     }
   }
 
   // Print errors and exit
-  if (errors.length > 0) {
-    if (opts.json) {
+  for (const e of errors) note('error', formatDgmoError(e));
+  if (errors.length > 0 && !(batch && opts.json)) {
+    if (opts.json && !batch) {
       const firstError = errors[0]!; // In-bounds by length > 0 check above.
       exitWithJsonError(formatDgmoError(firstError), firstError.line);
     }
     for (const e of errors) {
-      console.error(`✖ ${formatDgmoError(e)}`);
+      say(`✖ ${formatDgmoError(e)}`);
     }
   }
 
@@ -1712,7 +1945,8 @@ async function main(): Promise<void> {
       const line = formatDgmoError(d);
       if (warningLines.includes(line)) continue;
       warningLines.push(line);
-      if (!opts.json) console.error(`⚠ ${line}`);
+      note('warning', line);
+      if (!opts.json) say(`⚠ ${line}`);
     }
   }
 
@@ -1743,17 +1977,17 @@ async function main(): Promise<void> {
       if (why.length > 0) {
         const first = why[0]!; // In-bounds by length > 0 check above.
         if (opts.json) exitWithJsonError(formatDgmoError(first), first.line);
-        for (const d of why) console.error(`✖ ${formatDgmoError(d)}`);
-        process.exit(1);
+        for (const d of why) say(`✖ ${formatDgmoError(d)}`);
+        fail(1);
       }
       // Parse-pass warnings were already printed above and are the reason;
       // the guess below is only for a run that reported nothing at all.
-      if (diagnostics.length > 0 && !opts.json) process.exit(1);
+      if (diagnostics.length > 0 && !opts.json) fail(1);
       exitWithJsonError(
         'Error: Failed to render diagram, and nothing reported why. The input may be empty or use an unsupported chart type.'
       );
     }
-    process.exit(1);
+    return fail(1);
   }
 
   // Countdown is the only dynamic chart type — a rendered file is a snapshot
@@ -1761,7 +1995,7 @@ async function main(): Promise<void> {
   // JSON mode to keep stdout clean.
   if (chartType === 'countdown' && !opts.json) {
     const asof = new Date().toISOString().slice(0, 10);
-    console.error(
+    say(
       `⚠ countdown is dynamic — this file is a snapshot as of ${asof}. Use a live link to keep it ticking.`
     );
   }
@@ -1777,19 +2011,19 @@ async function main(): Promise<void> {
       : paletteColors.bg;
   const pngScale = opts.scale ?? DEFAULT_PNG_SCALE;
   if (opts.scale !== undefined && format === 'svg') {
-    console.error(
+    say(
       'Warning: --scale applies to PNG and PDF output only; the SVG is written at its canvas size.'
     );
   }
   // A PDF page has no transparency: a transparent theme is drawn on the
   // palette's light background, as the app's PDF export does.
   if (format === 'pdf' && chosen.theme === 'transparent') {
-    console.error(
+    say(
       'Warning: PDF has no transparent background; the diagram is drawn on the light background.'
     );
   }
   if (opts.outlineText && format !== 'svg') {
-    console.error(
+    say(
       'Warning: --outline-text applies to SVG output only; PNG and PDF already draw text as pixels.'
     );
   }
@@ -1810,7 +2044,16 @@ async function main(): Promise<void> {
         : svgToPng(svg, pngBg, pngScale)
     );
 
-  if (opts.json) {
+  if (batch) {
+    const outputPath = resolve(opts.output ?? '');
+    if (format === 'svg') {
+      writeFileSync(outputPath, svg, 'utf-8');
+    } else {
+      writeRaster(outputPath);
+    }
+    batch.output = outputPath;
+    if (!opts.json) say(`Wrote ${outputPath}`);
+  } else if (opts.json) {
     // JSON mode: write file as normal but output JSON result to stdout
     let outputPath: string | undefined;
     if (opts.output) {
@@ -1850,6 +2093,11 @@ async function main(): Promise<void> {
     const outputPath = resolve(`${inputBasename}.png`);
     writeFileSync(outputPath, svgToPng(svg, pngBg, pngScale));
     console.error(`Wrote ${outputPath}`);
+  } else if (format === 'svg') {
+    // Stdin input, no -o, --format svg → write the SVG to stdout
+    process.stdout.write(svg);
+  } else if (format === 'pdf') {
+    process.stdout.write(svgToPdf(svg, paletteColors.bg, pngScale));
   } else {
     // Stdin input, no -o → write PNG to stdout
     process.stdout.write(svgToPng(svg, pngBg, pngScale));
@@ -1859,11 +2107,10 @@ async function main(): Promise<void> {
   // `exitCode`, not `exit()`, so a PNG going to stdout finishes flushing first.
   // Warnings render, but a script must be able to tell (#3209): a stray line
   // is almost always a typo, and exit 0 told CI the file was clean.
-  if (errors.length > 0) {
-    process.exitCode = 1;
-  } else if (warningLines.length > 0) {
-    process.exitCode = EXIT_WARNINGS;
-  }
+  const code =
+    errors.length > 0 ? 1 : warningLines.length > 0 ? EXIT_WARNINGS : 0;
+  if (!batch && code !== 0) process.exitCode = code;
+  return code;
 }
 
 main().catch((err: Error) => {
