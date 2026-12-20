@@ -246,14 +246,12 @@ function layoutCard(
     ? width - PAD * 2 - code.outer - COLUMN_GAP
     : width - PAD * 2;
 
-  const rows = qrDetails(parsed).map(
-    (d): DetailRow => ({
-      label: d.label.toUpperCase(),
-      value: wrapValue(d.value, textWidth, !!d.secret),
-      lineNumber: d.lineNumber,
-      mono: !!d.secret,
-    })
-  );
+  const rows = qrDetails(parsed).map((d): DetailRow => ({
+    label: d.label.toUpperCase(),
+    value: wrapValue(d.value, textWidth, !!d.secret),
+    lineNumber: d.lineNumber,
+    mono: !!d.secret,
+  }));
   const footnote = layoutFooter(parsed, textWidth, rows.length > 0);
 
   const textHeight =
