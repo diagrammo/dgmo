@@ -1561,6 +1561,33 @@ function parseGanttRaw(content: string, palette?: PaletteColors): ParsedGantt {
     );
   }
 
+  // ── Undated chart: calendar-bound items have no axis to sit on ──
+  // With no `start-date` the axis counts Week N / Month N / Quarter N, so a
+  // dated now-marker, holiday or marker has nowhere to land: warn and drop.
+  if (!result.options.start) {
+    const dropped = (line: number, what: string): void =>
+      warn(
+        line,
+        `${what} needs a calendar, and this chart has no start-date — it is ignored. Add a start-date to use it.`
+      );
+    if (result.options.nowMarker) {
+      dropped(result.options.nowMarker.lineNumber, 'now-marker');
+      result.options.nowMarker = null;
+    }
+    for (const h of [...holidays.dates, ...holidays.ranges]) {
+      dropped(h.lineNumber, `Holiday "${h.label}"`);
+    }
+    holidays.dates = [];
+    holidays.ranges = [];
+    const dated = result.markers.filter((m) => m.date !== '');
+    for (const m of dated) dropped(m.lineNumber, `Marker "${m.label}"`);
+    if (dated.length > 0) {
+      const keep = result.markers.filter((m) => m.date === '');
+      result.markers.length = 0;
+      result.markers.push(...keep);
+    }
+  }
+
   // ── Sprint mode detection ──────────────────────────────
   const hasSprintOption =
     result.options.sprintLength !== null ||

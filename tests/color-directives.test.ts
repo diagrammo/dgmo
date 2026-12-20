@@ -111,7 +111,8 @@ const FIXTURES: Record<string, Fixture> = {
     bare: { line: 'marker 2026-03-27 orange', label: 'orange' },
     plain: { line: 'marker 2026-03-27 Board Review', label: 'Board Review' },
     read: (line) => {
-      const m = parseGantt(`gantt P\n\n${line}\nA 3d\n`).markers[0];
+      const m = parseGantt(`gantt P\nstart-date 2026-01-05\n${line}\nA 3d\n`)
+        .markers[0];
       return { colors: truthy(m?.color), label: m?.label ?? null };
     },
   },

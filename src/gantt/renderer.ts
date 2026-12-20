@@ -41,6 +41,7 @@ import {
 import { resolveTagColor, resolveActiveTagGroup } from '../utils/tag-groups';
 import { ScaleContext } from '../utils/scaling';
 import { renderCollapseBar } from '../utils/card';
+import { relativeAxisTicks } from './relative-axis';
 import {
   computeTimeTicks,
   EXACT_FRACTIONAL_YEAR,
@@ -854,9 +855,19 @@ function drawGantt(
     .range([0, innerWidth]);
 
   // Render time scale ticks (bottom only)
-  renderTimeScaleHorizontal(g, xScale, innerWidth, sInnerHeight, palette.text);
+  renderTimeScaleHorizontal(
+    g,
+    xScale,
+    innerWidth,
+    sInnerHeight,
+    palette.text,
+    resolved.options.start ? null : resolved
+  );
 
-  renderWeekendBands(g, resolved, xScale, sInnerHeight, palette, isDark);
+  // No start-date: the axis is relative, so there are no weekends to shade.
+  if (resolved.options.start) {
+    renderWeekendBands(g, resolved, xScale, sInnerHeight, palette, isDark);
+  }
   renderHolidayBands(
     g,
     svg,
@@ -3603,29 +3614,40 @@ function resolveTaskColor(
   return palette.accent || (seriesColors[0] ?? '#4a90d9');
 }
 
+/** Room one `Quarter 12` label needs at the 10px tick font, plus a gap. */
+const TICK_LABEL_MIN_GAP_PX = 72;
+
 function renderTimeScaleHorizontal(
   g: d3Selection.Selection<SVGGElement, unknown, null, undefined>,
   scale: d3Scale.ScaleLinear<number, number>,
   _innerWidth: number,
   innerHeight: number,
-  textColor: string
+  textColor: string,
+  relative: ResolvedSchedule | null = null
 ): void {
   const domain = scale.domain();
   // In-bounds: d3 ScaleLinear.domain() returns at least 2 elements.
   const domainMin = domain[0]!;
   const domainMax = domain[1]!;
-  const ticks = computeTimeTicks(
-    domainMin,
-    domainMax,
-    scale,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    EXACT_FRACTIONAL_YEAR
-  );
-  if (ticks.length < 2) return;
+  const ticks = relative
+    ? relativeAxisTicks(
+        relative.startDate,
+        relative.endDate,
+        (d) => scale(dateToFractionalYear(d)),
+        TICK_LABEL_MIN_GAP_PX
+      )
+    : computeTimeTicks(
+        domainMin,
+        domainMax,
+        scale,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        EXACT_FRACTIONAL_YEAR
+      );
+  if (ticks.length < 1) return;
 
   const tickLen = 6;
   const opacity = 0.4;

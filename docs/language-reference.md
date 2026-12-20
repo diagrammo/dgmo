@@ -2109,6 +2109,8 @@ lane-by Team            # swimlane axis (canonical); equivalent to `sort tag:Tea
 sort tag:Team          # back-compat spelling of lane-by
 ```
 
+`start-date` is optional. Without it the axis reads `Week N` / `Month N` / `Quarter N` (unit chosen from the span), weekends are not shaded, and `now-marker`, dated `holiday` and dated `marker` warn and are dropped.
+
 **Color by workstream / status** — declare a `tag <Name> as <alias>` group (§1.3), then assign each task `<alias>: <Value>` in its same-line metadata:
 
 ```

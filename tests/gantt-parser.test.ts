@@ -57,7 +57,7 @@ describe('gantt parser', () => {
 
     it('parses now-marker with a date, caption and color', () => {
       const result = parseGantt(
-        'gantt\nnow-marker 2024-03-15 Launch teal\nTask duration: 10d',
+        'gantt\nstart-date 2026-01-05\nnow-marker 2024-03-15 Launch teal\nTask duration: 10d',
         palette
       );
       expect(result.options.nowMarker).toMatchObject({
@@ -69,7 +69,7 @@ describe('gantt parser', () => {
 
     it('parses now-marker now', () => {
       const result = parseGantt(
-        'gantt\nnow-marker now\nTask duration: 10d',
+        'gantt\nstart-date 2026-01-05\nnow-marker now\nTask duration: 10d',
         palette
       );
       expect(result.options.nowMarker?.value).toEqual({ kind: 'now' });
@@ -553,7 +553,7 @@ describe('gantt parser', () => {
   describe('holiday block', () => {
     it('parses holiday dates', () => {
       const input =
-        'gantt\nholiday\n  2024-01-01 New Year\n  2024-12-25 Christmas\nTask duration: 10d';
+        'gantt\nstart-date 2026-01-05\nholiday\n  2024-01-01 New Year\n  2024-12-25 Christmas\nTask duration: 10d';
       const result = parseGantt(input, palette);
       expect(result.holidays.dates).toHaveLength(2);
       expect(result.holidays.dates[0].date).toBe('2024-01-01');
@@ -562,7 +562,7 @@ describe('gantt parser', () => {
 
     it('parses holiday ranges', () => {
       const input =
-        'gantt\nholiday\n  2024-12-24 -> 2024-12-31 Winter Break\nTask duration: 10d';
+        'gantt\nstart-date 2026-01-05\nholiday\n  2024-12-24 -> 2024-12-31 Winter Break\nTask duration: 10d';
       const result = parseGantt(input, palette);
       expect(result.holidays.ranges).toHaveLength(1);
       expect(result.holidays.ranges[0].startDate).toBe('2024-12-24');
@@ -593,7 +593,8 @@ describe('gantt parser', () => {
     });
 
     it('parses single-line holiday', () => {
-      const input = 'gantt\nholiday 2024-12-25 Christmas\nTask duration: 10d';
+      const input =
+        'gantt\nstart-date 2026-01-05\nholiday 2024-12-25 Christmas\nTask duration: 10d';
       const result = parseGantt(input, palette);
       expect(result.holidays.dates).toHaveLength(1);
       expect(result.holidays.dates[0].date).toBe('2024-12-25');
@@ -623,7 +624,8 @@ describe('gantt parser', () => {
     });
 
     it('parses marker', () => {
-      const input = 'gantt\nmarker 2024-03-01 Kickoff\nTask duration: 10d';
+      const input =
+        'gantt\nstart-date 2026-01-05\nmarker 2024-03-01 Kickoff\nTask duration: 10d';
       const result = parseGantt(input, palette);
       expect(result.markers).toHaveLength(1);
       expect(result.markers[0].date).toBe('2024-03-01');
@@ -756,6 +758,7 @@ describe('gantt parser', () => {
     it('parses bare marker keyword with indented entries', () => {
       const input = [
         'gantt',
+        'start-date 2026-01-05',
         'marker',
         '  2024-03-01 Kickoff',
         '  2024-06-15 Release',
@@ -771,7 +774,7 @@ describe('gantt parser', () => {
 
     it('parses marker block entry with color', () => {
       const input =
-        'gantt\nmarker\n  2024-03-01 Launch green\nTask duration: 10d';
+        'gantt\nstart-date 2026-01-05\nmarker\n  2024-03-01 Launch green\nTask duration: 10d';
       const result = parseGantt(input, palette);
       expect(result.markers).toHaveLength(1);
       expect(result.markers[0].label).toBe('Launch');
@@ -781,6 +784,7 @@ describe('gantt parser', () => {
     it('inline marker still works alongside block form', () => {
       const input = [
         'gantt',
+        'start-date 2026-01-05',
         'marker 2024-03-01 Kickoff',
         'marker',
         '  2024-06-15 Release',
@@ -890,7 +894,7 @@ describe('gantt parser', () => {
 
     it('parses now-marker with a datetime', () => {
       const result = parseGantt(
-        'gantt\nnow-marker 2024-06-15 14:00\nTask duration: 2h',
+        'gantt\nstart-date 2026-01-05\nnow-marker 2024-06-15 14:00\nTask duration: 2h',
         palette
       );
       expect(result.options.nowMarker?.value).toEqual({
@@ -915,7 +919,7 @@ describe('gantt parser', () => {
 
     it('parses marker with datetime', () => {
       const result = parseGantt(
-        'gantt\nmarker 2024-06-15 10:30 Coffee Break\nTask duration: 2h',
+        'gantt\nstart-date 2026-01-05\nmarker 2024-06-15 10:30 Coffee Break\nTask duration: 2h',
         palette
       );
       expect(result.markers).toHaveLength(1);
@@ -1790,7 +1794,7 @@ describe('gantt parser', () => {
 
     it('now-marker accepts a liberal date', () => {
       const result = parseGantt(
-        'gantt\nyear 2026\nnow-marker Jul 4\nTask 5d',
+        'gantt\nstart-date 2026-01-05\nyear 2026\nnow-marker Jul 4\nTask 5d',
         palette
       );
       expect(result.options.nowMarker?.value).toEqual({
@@ -1803,7 +1807,7 @@ describe('gantt parser', () => {
 
     it('inline holiday accepts a month-name date', () => {
       const result = parseGantt(
-        'gantt\nyear 2026\nholiday Dec 25 Christmas\nTask 5d',
+        'gantt\nstart-date 2026-01-05\nyear 2026\nholiday Dec 25 Christmas\nTask 5d',
         palette
       );
       expect(result.holidays.dates).toHaveLength(1);
@@ -1815,7 +1819,7 @@ describe('gantt parser', () => {
 
     it('holiday block accepts slash date and range', () => {
       const result = parseGantt(
-        'gantt\nyear 2026\nholidays\n  12/25 Christmas\n  12/24 -> 12/26 Break\nTask 5d',
+        'gantt\nstart-date 2026-01-05\nyear 2026\nholidays\n  12/25 Christmas\n  12/24 -> 12/26 Break\nTask 5d',
         palette
       );
       expect(result.holidays.dates).toContainEqual(
@@ -1832,7 +1836,7 @@ describe('gantt parser', () => {
 
     it('inline marker accepts a slash date', () => {
       const result = parseGantt(
-        'gantt\nyear 2026\nmarker 6/15 Release\nTask 5d',
+        'gantt\nstart-date 2026-01-05\nyear 2026\nmarker 6/15 Release\nTask 5d',
         palette
       );
       expect(result.markers).toContainEqual(
@@ -1915,7 +1919,7 @@ describe('gantt parser', () => {
 
     it('strips the quotes from a marker label', () => {
       const result = parseGantt(
-        'gantt\nmarker 2026-03-27 "Board | Review"\nDesign 5d',
+        'gantt\nstart-date 2026-01-05\nmarker 2026-03-27 "Board | Review"\nDesign 5d',
         palette
       );
       expect(result.markers).toContainEqual(

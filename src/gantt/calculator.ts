@@ -1115,15 +1115,12 @@ function generateSprintBands(
   const sprintLength = options.sprintLength!;
   const sprintNumber = options.sprintNumber ?? 1;
 
-  // Determine anchor date: sprint-start or chart start or today
+  // Determine anchor date: sprint-start, else the chart start (dated or relative)
   let anchorDate: Date;
   if (options.sprintStart) {
     anchorDate = new Date(options.sprintStart + 'T00:00:00');
-  } else if (options.start) {
-    anchorDate = new Date(projectStart);
   } else {
-    const now = new Date();
-    anchorDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    anchorDate = new Date(projectStart);
   }
   anchorDate.setHours(0, 0, 0, 0);
 
