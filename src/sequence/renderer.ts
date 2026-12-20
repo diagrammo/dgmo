@@ -6457,12 +6457,27 @@ export function renderSequenceDiagram(
             tagMap?.participants.get(id)
           )
         : [];
-      const dotLift = memberDots.length > 0 ? ctx.aesthetic(6) : 0;
+      // Label and dot row are one block centred on `nameY`, with half the
+      // label's size between the label's bottom and the row's top, so the
+      // dots never read as part of the text (#3238).
+      const dotR = ctx.aesthetic(COLLAPSED_DOT_RADIUS);
+      const countSize = ctx.aesthetic(9);
+      const dotRowH = Math.max(
+        dotR * 2,
+        memberDots.some((d) => d.count !== undefined) ? countSize : 0
+      );
+      const labelDotGap = sLabelFontSize / 2;
+      const blockH =
+        memberDots.length > 0
+          ? sLabelFontSize + labelDotGap + dotRowH
+          : sLabelFontSize;
+      const labelY = nameY - blockH / 2 + sLabelFontSize / 2;
+      const dotY = nameY + blockH / 2 - dotRowH / 2;
 
       participantG
         .append('text')
         .attr('x', 0)
-        .attr('y', nameY - dotLift)
+        .attr('y', labelY)
         .attr('text-anchor', 'middle')
         .attr('dominant-baseline', 'central')
         // The participant label's own type and colour: a collapsed group is a
@@ -6481,9 +6496,7 @@ export function renderSequenceDiagram(
         .text(truncateText(participant.label, sLabelFontSize, sLabelTextWidth));
 
       if (memberDots.length > 0 && tagKey) {
-        const r = ctx.aesthetic(COLLAPSED_DOT_RADIUS);
-        const countSize = ctx.aesthetic(9);
-        const dotY = nameY + ctx.aesthetic(9);
+        const r = dotR;
         // Each slot is a dot, plus its count when the row folds to one dot per
         // tag. Measured, so the row centres under the name.
         const slots = memberDots.map((d) => {

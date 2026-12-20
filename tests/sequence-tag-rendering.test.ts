@@ -473,6 +473,50 @@ describe('collapsed group member dots', () => {
     ).not.toBeNull();
   });
 
+  // A gap of half the label's size between label and dots, the pair centred
+  // in the box above the bar, for a nested and a top-level group (#3238).
+  it('keeps a gap between the label and the dots, centred in the box', () => {
+    const src = [
+      'sequence',
+      '',
+      'tag Z',
+      '  Core blue',
+      '  Vendor green',
+      '',
+      'User is a actor',
+      '[Core]',
+      '  Api is a service | z: Core',
+      '  [Orders] collapsed: true',
+      '    OrderSvc z: Core',
+      '    CartSvc z: Core',
+      '[Vendors] collapsed: true',
+      '  Stripe z: Vendor',
+      '  Shipper z: Vendor',
+      'User -go-> Api',
+    ].join('\n');
+    const svg = renderToSvg(src, { activeTagGroup: 'z' });
+    const boxes = svg!.querySelectorAll('.collapsed-group-box');
+    expect(boxes.length).toBe(2);
+    for (const box of Array.from(boxes)) {
+      const g = box.closest('.participant')!;
+      const label = g.querySelector('.collapsed-group-label')!;
+      const dot = g.querySelector('.collapsed-member-dot')!;
+      const fs = Number(label.getAttribute('font-size'));
+      const labelY = Number(label.getAttribute('y'));
+      const dotY = Number(dot.getAttribute('cy'));
+      const r = Number(dot.getAttribute('r'));
+      const gap = dotY - r - (labelY + fs / 2);
+      expect(gap).toBeGreaterThanOrEqual(fs / 2 - 0.01);
+      // Pair centre sits in the box's upper half-plus, never above its middle
+      // by more than the bar it leaves room for.
+      const top = Number(box.getAttribute('y'));
+      const h = Number(box.getAttribute('height'));
+      const pairMid = (labelY - fs / 2 + dotY + r) / 2;
+      expect(pairMid).toBeLessThanOrEqual(top + h / 2);
+      expect(pairMid).toBeGreaterThan(top + h / 2 - fs);
+    }
+  });
+
   it('draws no dots without an active tag group', () => {
     const svg = renderToSvg(grouped, { activeTagGroup: null });
     expect(svg!.querySelectorAll('.collapsed-member-dot').length).toBe(0);
