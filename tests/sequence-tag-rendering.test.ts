@@ -473,7 +473,7 @@ describe('collapsed group member dots', () => {
     ).not.toBeNull();
   });
 
-  // A gap of half the label's size between label and dots, the pair centred
+  // A gap of a full label size between label and dots, the pair centred
   // in the box above the bar, for a nested and a top-level group (#3238).
   it('keeps a gap between the label and the dots, centred in the box', () => {
     const src = [
@@ -506,7 +506,7 @@ describe('collapsed group member dots', () => {
       const dotY = Number(dot.getAttribute('cy'));
       const r = Number(dot.getAttribute('r'));
       const gap = dotY - r - (labelY + fs / 2);
-      expect(gap).toBeGreaterThanOrEqual(fs / 2 - 0.01);
+      expect(gap).toBeGreaterThanOrEqual(fs - 0.01);
       // Pair centre sits in the box's upper half-plus, never above its middle
       // by more than the bar it leaves room for.
       const top = Number(box.getAttribute('y'));

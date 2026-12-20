@@ -6457,16 +6457,18 @@ export function renderSequenceDiagram(
             tagMap?.participants.get(id)
           )
         : [];
-      // Label and dot row are one block centred on `nameY`, with half the
-      // label's size between the label's bottom and the row's top, so the
-      // dots never read as part of the text (#3238).
+      // Label and dot row are one block centred on `nameY`, so the dots never
+      // read as part of the text (#3238). The gap is a full label size from
+      // the label's em box: the glyphs stop well short of that box, so this
+      // leaves about half the label's size below the baseline. Half the size
+      // from the em box looked unchanged from the old 5.5px.
       const dotR = ctx.aesthetic(COLLAPSED_DOT_RADIUS);
       const countSize = ctx.aesthetic(9);
       const dotRowH = Math.max(
         dotR * 2,
         memberDots.some((d) => d.count !== undefined) ? countSize : 0
       );
-      const labelDotGap = sLabelFontSize / 2;
+      const labelDotGap = sLabelFontSize;
       const blockH =
         memberDots.length > 0
           ? sLabelFontSize + labelDotGap + dotRowH
