@@ -1331,6 +1331,20 @@ const FRAME_PADDING_TOP = 42;
 const FRAME_PADDING_X = 30;
 const FRAME_PADDING_BOTTOM = 15;
 const FRAME_LABEL_HEIGHT = 18;
+/** A block's or branch's label: its font size, and baseline to baseline. */
+const BLOCK_LABEL_FONT_SIZE = 11;
+const BLOCK_LABEL_LINE_HEIGHT = msgLabelLineHeight(BLOCK_LABEL_FONT_SIZE);
+/** The narrowest a block label wraps to, however narrow its frame (#3237). */
+const BLOCK_LABEL_MIN_WRAP_WIDTH = 160;
+/** A block label's inset from its frame's left edge, kept on the right too. */
+const BLOCK_LABEL_INSET = 6;
+/** A divider label's first baseline, below its divider line. */
+const DIVIDER_LABEL_BASELINE = 14;
+/**
+ * Room a divider's label needs below its last baseline: descenders, and the
+ * halo of the call label under it (#3237).
+ */
+const DIVIDER_LABEL_DESCENT = 4;
 /** Gap between a nested block frame and its parent's sides and bottom (#2826). */
 const BLOCK_NEST_INSET = 6;
 const SELF_ARROW_FRAME_PAD = 10;
@@ -2223,6 +2237,8 @@ interface FrameLabel {
   x: number;
   y: number;
   text: string;
+  /** Its lines as drawn, top down, when it wraps (#3237); else `text`. */
+  lines?: MessageLabelLines | undefined;
 }
 
 /** The line opening an `else if` or `else` branch inside a block frame. */
@@ -3265,6 +3281,59 @@ function layoutSequencePass(
       (totalGaps * sGap - numWithinGaps * sWithinGap) / numGroupGaps;
   }
 
+  // Column centres relative to the first lifeline: only differences matter.
+  const relX = new Map<string, number>();
+  {
+    let px = 0;
+    participants.forEach((p, i) => {
+      relX.set(p.id, px);
+      if (i < participants.length - 1) {
+        const nextId = participants[i + 1]!.id;
+        px += groupBoundaryIds.has(nextId) ? sBetweenGap : sWithinGap;
+      }
+    });
+  }
+  // Each step's label as drawn (#2977): wrapped to the span between its
+  // arrow's ends, or MSG_LABEL_MIN_WRAP_WIDTH if that is wider, and cut to
+  // MSG_LABEL_MAX_LINES. A self-call's label hangs right of its loop and
+  // takes the minimum.
+  const stepLabelFonts = renderSteps.map((step) =>
+    step.type === 'call' ? MSG_LABEL_FONT_SIZE : RETURN_LABEL_FONT_SIZE
+  );
+  const stepLabelLines: MessageLabelLines[] = renderSteps.map((step, i) => {
+    const fromX = relX.get(step.from);
+    const toX = relX.get(step.to);
+    const span =
+      fromX === undefined || toX === undefined || step.from === step.to
+        ? 0
+        : Math.abs(toX - fromX) - sActivationWidth - 8;
+    const label = displayMessageLabel(step);
+    const lines = messageLabelLines(
+      label,
+      Math.max(MSG_LABEL_MIN_WRAP_WIDTH, span),
+      stepLabelFonts[i]!
+    );
+    return tweaks?.wrapLabels
+      ? fitWrapLabel(label, lines, span, stepLabelFonts[i]!)
+      : lines;
+  });
+  /** The widest line of step `i`'s label, as drawn, measured at `fontSize`. */
+  const stepLabelWidth = (
+    i: number,
+    fontSize: number = stepLabelFonts[i]!
+  ): number =>
+    Math.max(
+      0,
+      ...stepLabelLines[i]!.lines.map((l) => measureText(l, fontSize))
+    );
+  /**
+   * How far a wrapped label's extra lines reach above (or, on a self-call,
+   * around) its one-line position; the row makes room for it (#2977).
+   */
+  const stepLabelExtraHeight = (i: number): number =>
+    Math.max(0, stepLabelLines[i]!.lines.length - 1) *
+    msgLabelLineHeight(stepLabelFonts[i]!);
+
   // ── Note columns (#2978) ──────────────────────────────────
   // A lane's edges are its two lifelines, or the edge of an activation bar
   // for a participant that has one, so every note in a lane shares one left
@@ -3443,6 +3512,31 @@ function layoutSequencePass(
     return -1;
   };
 
+  // Collect message indices from an element subtree
+  const collectMsgIndices = (els: readonly SequenceElement[]): number[] => {
+    const indices: number[] = [];
+    for (const el of els) {
+      if (isSequenceBlock(el)) {
+        indices.push(
+          ...collectMsgIndices(el.children),
+          ...collectMsgIndices(el.elseChildren)
+        );
+        if (el.elseIfBranches) {
+          for (const branch of el.elseIfBranches) {
+            indices.push(...collectMsgIndices(branch.children));
+          }
+        }
+      } else if (!isSequenceSection(el) && !isSequenceNote(el)) {
+        // By line number, not messages.indexOf(): collapse projection copies
+        // messages[] and elements[] separately, so references never match
+        // and every block was skipped when a group was collapsed (#2823).
+        const idx = msgLineToIdx.get(el.lineNumber);
+        if (idx !== undefined) indices.push(idx);
+      }
+    }
+    return indices;
+  };
+
   // Section layout constants
   /** Half the collapsed band's extra height, added on each side of the anchor. */
   const collapsedBandPad = (sec: SequenceSection): number =>
@@ -3457,6 +3551,140 @@ function layoutSequencePass(
   const addExtra = (msgIdx: number, amount: number) => {
     extraBeforeMsg.set(msgIdx, (extraBeforeMsg.get(msgIdx) ?? 0) + amount);
   };
+
+  // ── Block and branch labels (#3237) ─────────────────────
+  // A frame's label and each divider's wrap like a message label: to the
+  // frame's inner width, at most MSG_LABEL_MAX_LINES, then `…`. Each line past
+  // the first adds BLOCK_LABEL_LINE_HEIGHT to the room above the branch's
+  // first call, so the label and that call's label never share a band. A
+  // folded header draws as a one-line band, so it keeps one line.
+  /** Each branch's header as drawn, keyed by the branch's element list. */
+  const headerLabels = new Map<readonly SequenceElement[], MessageLabelLines>();
+  /**
+   * Room a divider adds so its label clears its first call's label, when the
+   * two share columns. A divider sits BLOCK_HEADER_SPACE above that call, so
+   * its label's baseline sits lower than a frame's, below the top of a call
+   * label; a short label beside a centred call never meets it, a long one
+   * reaching the frame's left edge did.
+   */
+  const dividerClear = new Map<readonly SequenceElement[], number>();
+  {
+    const isFoldKey = (block: SequenceBlock, key: number): boolean =>
+      foldByKey.get(key)?.block === block;
+    /** The block's lifelines' extent, from its calls; undefined with none. */
+    const blockXs = (block: SequenceBlock): number[] => {
+      const xs: number[] = [];
+      for (const mi of collectMsgIndices([block])) {
+        // In-bounds: collectMsgIndices returns valid message indices.
+        const m = messages[mi]!;
+        for (const id of [m.from, m.to]) {
+          const x = relX.get(id);
+          if (x !== undefined) xs.push(x);
+        }
+      }
+      return xs;
+    };
+    const wrapWidth = (xs: readonly number[]): number => {
+      const span =
+        xs.length > 0
+          ? Math.max(...xs) - Math.min(...xs) + 2 * FRAME_PADDING_X
+          : 0;
+      return Math.max(BLOCK_LABEL_MIN_WRAP_WIDTH, span - 2 * BLOCK_LABEL_INSET);
+    };
+    /** Whether a divider's label, at the frame's left, meets its call's. */
+    const meetsFirstCall = (
+      children: readonly SequenceElement[],
+      lines: MessageLabelLines,
+      frameLeft: number
+    ): boolean => {
+      const step = msgToFirstStep.get(findFirstMsgIndex(children));
+      if (step === undefined) return false;
+      // In-bounds: msgToFirstStep maps to valid step indices.
+      const s = renderSteps[step]!;
+      if (s.from === s.to || stepLabelLines[step]!.lines.length === 0)
+        return false;
+      const fromX = relX.get(s.from);
+      const toX = relX.get(s.to);
+      if (fromX === undefined || toX === undefined) return false;
+      // The call label is centred between its lifelines; 2 for its halo.
+      const callLeft = (fromX + toX) / 2 - stepLabelWidth(step) / 2 - 2;
+      const labelRight =
+        frameLeft +
+        BLOCK_LABEL_INSET +
+        Math.max(
+          ...lines.lines.map((l) => measureText(l, BLOCK_LABEL_FONT_SIZE))
+        );
+      return callLeft < labelRight;
+    };
+    const dividerRoom =
+      DIVIDER_LABEL_BASELINE +
+      DIVIDER_LABEL_DESCENT -
+      (BLOCK_HEADER_SPACE - FIRST_LABEL_EXTENT);
+    const put = (
+      children: readonly SequenceElement[],
+      text: string,
+      folded: boolean,
+      xs: readonly number[],
+      divider = true
+    ): void => {
+      const lines: MessageLabelLines = folded
+        ? { lines: [text], truncated: false }
+        : messageLabelLines(text, wrapWidth(xs), BLOCK_LABEL_FONT_SIZE);
+      headerLabels.set(children, lines);
+      if (
+        divider &&
+        !folded &&
+        xs.length > 0 &&
+        meetsFirstCall(children, lines, Math.min(...xs) - FRAME_PADDING_X)
+      )
+        dividerClear.set(children, Math.max(0, dividerRoom));
+    };
+    const walk = (els: readonly SequenceElement[]): void => {
+      for (const el of els) {
+        if (!isSequenceBlock(el)) continue;
+        const width = blockXs(el);
+        const whole = isFoldKey(el, el.lineNumber);
+        put(
+          el.children,
+          `${el.type} ${el.label}`,
+          whole || isFoldKey(el, -el.lineNumber),
+          width,
+          false
+        );
+        for (const branch of el.elseIfBranches ?? []) {
+          put(
+            branch.children,
+            `else if ${branch.label}`,
+            whole || isFoldKey(el, branch.lineNumber),
+            width
+          );
+          walk(branch.children);
+        }
+        put(
+          el.elseChildren,
+          'else',
+          whole ||
+            (el.elseLineNumber !== undefined &&
+              isFoldKey(el, el.elseLineNumber)),
+          width
+        );
+        walk(el.children);
+        walk(el.elseChildren);
+      }
+    };
+    if (elements && elements.length > 0) walk(elements);
+  }
+  /**
+   * Room a branch's header takes beyond BLOCK_HEADER_SPACE: its label's lines
+   * past the first, and a divider's clearance over its first call's label.
+   */
+  const headerExtra = (children: readonly SequenceElement[]): number =>
+    Math.max(0, (headerLabels.get(children)?.lines.length ?? 1) - 1) *
+      BLOCK_LABEL_LINE_HEIGHT +
+    (dividerClear.get(children) ?? 0);
+  /** The room a branch's header takes above its first call. */
+  const headerSpace = (children: readonly SequenceElement[]): number =>
+    BLOCK_HEADER_SPACE + headerExtra(children);
 
   // A folded branch's strip is a band, taller than the divider it replaces:
   // the extra room puts its top where the divider's line would have been (#2960).
@@ -3473,7 +3701,7 @@ function layoutSequencePass(
       if (!isSequenceBlock(el)) continue;
 
       const firstIdx = findFirstMsgIndex(el.children);
-      if (firstIdx >= 0) addExtra(firstIdx, BLOCK_HEADER_SPACE);
+      if (firstIdx >= 0) addExtra(firstIdx, headerSpace(el.children));
 
       if (el.elseIfBranches) {
         for (const branch of el.elseIfBranches) {
@@ -3481,7 +3709,7 @@ function layoutSequencePass(
           if (firstBranchIdx >= 0)
             addExtra(
               firstBranchIdx,
-              BLOCK_HEADER_SPACE + foldedBranchRoom(branch.lineNumber)
+              headerSpace(branch.children) + foldedBranchRoom(branch.lineNumber)
             );
           markBlockSpacing(branch.children);
         }
@@ -3491,7 +3719,7 @@ function layoutSequencePass(
       if (firstElseIdx >= 0)
         addExtra(
           firstElseIdx,
-          BLOCK_HEADER_SPACE +
+          headerSpace(el.elseChildren) +
             (el.elseLineNumber !== undefined
               ? foldedBranchRoom(el.elseLineNumber)
               : 0)
@@ -3708,19 +3936,33 @@ function layoutSequencePass(
     trailingNoteSpace = noteRoomAmount(markNoteSpacing(elements));
   }
 
-  // How many blocks open on the first call of `els`, outermost first. Each
-  // already has a BLOCK_HEADER_SPACE line reserved above that call
-  // (markBlockSpacing), so a parent's label sits one line above each block
-  // nested at its very top rather than on the same line (#2826).
-  const leadingBlockDepth = (els: readonly SequenceElement[]): number => {
+  // The blocks that open on the first call of `els`, outermost first, each
+  // take their header's room above that call (markBlockSpacing), so a
+  // parent's label sits above each block nested at its very top rather than
+  // on the same line (#2826). This is that room, for the blocks inside `els`.
+  const leadingHeaderSpace = (els: readonly SequenceElement[]): number => {
     for (const el of els) {
       if (findFirstMsgIndex([el]) < 0) continue;
       if (!isSequenceBlock(el)) return 0;
       return findFirstMsgIndex(el.children) >= 0
-        ? 1 + leadingBlockDepth(el.children)
+        ? headerSpace(el.children) + leadingHeaderSpace(el.children)
         : 0;
     }
     return 0;
+  };
+  /**
+   * How far a step's wrapped label reaches above its one-line top. The row
+   * moves down by it (`labelRoomBefore`), so a frame or divider opening on
+   * that step moves up by it to keep the label below the header (#3237).
+   */
+  const labelRise = (step: number): number => {
+    const s = renderSteps[step];
+    return s && s.from !== s.to ? stepLabelExtraHeight(step) : 0;
+  };
+  /** `labelRise` of a branch's first call, or 0 with none. */
+  const branchRise = (els: readonly SequenceElement[]): number => {
+    const step = msgToFirstStep.get(findFirstMsgIndex(els));
+    return step === undefined ? 0 : labelRise(step);
   };
 
   // ── Note-led branches (#2957) ────────────────────────────
@@ -3841,7 +4083,7 @@ function layoutSequencePass(
         if (anchor >= 0 && isNoteLed(branch)) {
           const header = cursor + headerGap(b === 0);
           noteLedHeaderRel.set(branch, { anchorMsgIdx: anchor, rel: header });
-          cursor = header + BLOCK_HEADER_SPACE;
+          cursor = header + headerSpace(branch);
           kind = 'header';
           ledSinceAnchor = true;
         } else if (ledSinceAnchor && findFirstMsgIndex(branch) >= 0) {
@@ -3851,9 +4093,10 @@ function layoutSequencePass(
             cursor +
               headerGap(b === 0) +
               (b === 0
-                ? FRAME_PADDING_TOP +
-                  leadingBlockDepth(branch) * BLOCK_HEADER_SPACE
-                : (1 + leadingBlockDepth(branch)) * BLOCK_HEADER_SPACE)
+                ? FRAME_PADDING_TOP + headerExtra(branch)
+                : headerSpace(branch)) +
+              leadingHeaderSpace(branch) +
+              branchRise(branch)
           );
         }
         visit(branch);
@@ -4175,58 +4418,6 @@ function layoutSequencePass(
   const labelRoomBefore: number[] = new Array<number>(renderSteps.length).fill(
     0
   );
-  // Column centres relative to the first lifeline: only differences matter.
-  const relX = new Map<string, number>();
-  {
-    let px = 0;
-    participants.forEach((p, i) => {
-      relX.set(p.id, px);
-      if (i < participants.length - 1) {
-        const nextId = participants[i + 1]!.id;
-        px += groupBoundaryIds.has(nextId) ? sBetweenGap : sWithinGap;
-      }
-    });
-  }
-  // Each step's label as drawn (#2977): wrapped to the span between its
-  // arrow's ends, or MSG_LABEL_MIN_WRAP_WIDTH if that is wider, and cut to
-  // MSG_LABEL_MAX_LINES. A self-call's label hangs right of its loop and
-  // takes the minimum.
-  const stepLabelFonts = renderSteps.map((step) =>
-    step.type === 'call' ? MSG_LABEL_FONT_SIZE : RETURN_LABEL_FONT_SIZE
-  );
-  const stepLabelLines: MessageLabelLines[] = renderSteps.map((step, i) => {
-    const fromX = relX.get(step.from);
-    const toX = relX.get(step.to);
-    const span =
-      fromX === undefined || toX === undefined || step.from === step.to
-        ? 0
-        : Math.abs(toX - fromX) - sActivationWidth - 8;
-    const label = displayMessageLabel(step);
-    const lines = messageLabelLines(
-      label,
-      Math.max(MSG_LABEL_MIN_WRAP_WIDTH, span),
-      stepLabelFonts[i]!
-    );
-    return tweaks?.wrapLabels
-      ? fitWrapLabel(label, lines, span, stepLabelFonts[i]!)
-      : lines;
-  });
-  /** The widest line of step `i`'s label, as drawn, measured at `fontSize`. */
-  const stepLabelWidth = (
-    i: number,
-    fontSize: number = stepLabelFonts[i]!
-  ): number =>
-    Math.max(
-      0,
-      ...stepLabelLines[i]!.lines.map((l) => measureText(l, fontSize))
-    );
-  /**
-   * How far a wrapped label's extra lines reach above (or, on a self-call,
-   * around) its one-line position; the row makes room for it (#2977).
-   */
-  const stepLabelExtraHeight = (i: number): number =>
-    Math.max(0, stepLabelLines[i]!.lines.length - 1) *
-    msgLabelLineHeight(stepLabelFonts[i]!);
   {
     for (const act of activations) {
       if (!act.implicitEnd || act.endsAfterLast) continue;
@@ -4799,30 +4990,6 @@ function layoutSequencePass(
     });
   }
 
-  // Collect message indices from an element subtree
-  const collectMsgIndices = (els: readonly SequenceElement[]): number[] => {
-    const indices: number[] = [];
-    for (const el of els) {
-      if (isSequenceBlock(el)) {
-        indices.push(
-          ...collectMsgIndices(el.children),
-          ...collectMsgIndices(el.elseChildren)
-        );
-        if (el.elseIfBranches) {
-          for (const branch of el.elseIfBranches) {
-            indices.push(...collectMsgIndices(branch.children));
-          }
-        }
-      } else if (!isSequenceSection(el) && !isSequenceNote(el)) {
-        // By line number, not messages.indexOf(): collapse projection copies
-        // messages[] and elements[] separately, so references never match
-        // and every block was skipped when a group was collapsed (#2823).
-        const idx = msgLineToIdx.get(el.lineNumber);
-        if (idx !== undefined) indices.push(idx);
-      }
-    }
-    return indices;
-  };
   /** The first drawn step of any of these messages, or `Infinity`. */
   const firstStepOf = (indices: readonly number[]): number => {
     let first = Infinity;
@@ -5178,7 +5345,9 @@ function layoutSequencePass(
         firstHeaderY ??
         stepY(minStep) -
           FRAME_PADDING_TOP -
-          leadingBlockDepth(el.children) * BLOCK_HEADER_SPACE;
+          headerExtra(el.children) -
+          leadingHeaderSpace(el.children) -
+          labelRise(minStep);
       let frameRight = Math.max(
         maxPX + FRAME_PADDING_X + extraRight,
         noteRight + sNoteGap
@@ -5216,12 +5385,19 @@ function layoutSequencePass(
       ): BlockDivider => {
         const dividerY =
           stepY(firstStep) -
-          (1 + leadingBlockDepth(children)) * BLOCK_HEADER_SPACE;
+          headerSpace(children) -
+          leadingHeaderSpace(children) -
+          labelRise(firstStep);
         return {
           x1: frameX,
           x2: frameX + frameW,
           y: dividerY,
-          label: { x: frameX + 6, y: dividerY + 14, text },
+          label: {
+            x: frameX + BLOCK_LABEL_INSET,
+            y: dividerY + DIVIDER_LABEL_BASELINE,
+            text,
+            lines: headerLabels.get(children),
+          },
           ...(lineNumber !== undefined && { lineNumber }),
         };
       };
@@ -5237,7 +5413,12 @@ function layoutSequencePass(
           x1: frameX,
           x2: frameX + frameW,
           y: dividerY,
-          label: { x: frameX + 6, y: dividerY + 14, text },
+          label: {
+            x: frameX + BLOCK_LABEL_INSET,
+            y: dividerY + DIVIDER_LABEL_BASELINE,
+            text,
+            lines: headerLabels.get(children),
+          },
           ...(lineNumber !== undefined && { lineNumber }),
         };
       };
@@ -5365,9 +5546,10 @@ function layoutSequencePass(
         width: frameW,
         height: frameH,
         label: {
-          x: frameX + 6,
+          x: frameX + BLOCK_LABEL_INSET,
           y: frameY + FRAME_LABEL_HEIGHT - 4,
           text: `${el.type} ${el.label}`,
+          lines: headerLabels.get(el.children),
         },
         dividers,
         ...(foldCounts !== undefined && { foldCounts }),
@@ -7137,20 +7319,27 @@ export function renderSequenceDiagram(
   };
   const appendBlockLabel = (
     parent: D3Sel,
-    x: number,
-    y: number,
-    text: string,
+    label: FrameLabel,
     lineNumber: number | undefined,
     cls: string
   ): D3Sel => {
     const t = parent
       .append('text')
-      .attr('x', x)
-      .attr('y', y)
+      .attr('x', label.x)
+      .attr('y', label.y)
       .attr('fill', labelFill)
-      .attr('font-size', 11)
-      .attr('class', cls)
-      .text(text);
+      .attr('font-size', BLOCK_LABEL_FONT_SIZE)
+      .attr('class', cls);
+    // Wrapped lines run down from the first baseline; a cut label keeps its
+    // full text in a `<title>`, as a message label does (#3237).
+    writeMessageLabel(
+      t as d3Selection.Selection<SVGTextElement, unknown, null, undefined>,
+      label.text,
+      label.lines ?? { lines: [label.text], truncated: false },
+      label,
+      BLOCK_LABEL_FONT_SIZE,
+      'down'
+    );
     if (lineNumber !== undefined) t.attr('data-block-line', String(lineNumber));
     return t;
   };
@@ -7162,7 +7351,13 @@ export function renderSequenceDiagram(
     pick: BranchPick
   ): void =>
     appendBranchPickControl(g, {
-      x: label.x + measureText(label.text.trim(), 11) + PICK_LABEL_GAP,
+      x:
+        label.x +
+        measureText(
+          (label.lines?.lines[0] ?? label.text).trim(),
+          BLOCK_LABEL_FONT_SIZE
+        ) +
+        PICK_LABEL_GAP,
       cy: label.y - 3.5,
       key: pick.key,
       picked: pick.picked,
@@ -7191,9 +7386,7 @@ export function renderSequenceDiagram(
     );
     const text = appendBlockLabel(
       g,
-      band.label.x,
-      band.label.y,
-      band.label.text,
+      band.label,
       band.lineNumber,
       `block-label block-fold-label ${hoverLabel}`
     );
@@ -7211,14 +7404,7 @@ export function renderSequenceDiagram(
   };
   const drawFrameLabels = (frame: BlockFrame): void => {
     if (frame.foldCounts === undefined) {
-      appendBlockLabel(
-        svg,
-        frame.label.x,
-        frame.label.y,
-        frame.label.text,
-        frame.lineNumber,
-        'block-label'
-      );
+      appendBlockLabel(svg, frame.label, frame.lineNumber, 'block-label');
     } else {
       const g = appendBlockToggle(
         frame.lineNumber,
@@ -7231,9 +7417,7 @@ export function renderSequenceDiagram(
       );
       appendBlockLabel(
         g,
-        frame.label.x,
-        frame.label.y,
-        frame.label.text,
+        frame.label,
         frame.lineNumber,
         `block-label ${hoverLabel}`
       );
@@ -7263,14 +7447,7 @@ export function renderSequenceDiagram(
     }
     for (const d of frame.dividers) {
       if (!d.fold || frame.foldCounts === undefined) {
-        appendBlockLabel(
-          svg,
-          d.label.x,
-          d.label.y,
-          d.label.text,
-          d.lineNumber,
-          'block-label'
-        );
+        appendBlockLabel(svg, d.label, d.lineNumber, 'block-label');
         continue;
       }
       // An open branch's label folds that branch only (#2960).
@@ -7289,14 +7466,7 @@ export function renderSequenceDiagram(
         d.fold.key,
         { what: 'branch' }
       );
-      appendBlockLabel(
-        g,
-        d.label.x,
-        d.label.y,
-        d.label.text,
-        d.lineNumber,
-        `block-label ${hoverLabel}`
-      );
+      appendBlockLabel(g, d.label, d.lineNumber, `block-label ${hoverLabel}`);
       appendHoverChevron(g, {
         x: d.label.x,
         cy: d.label.y - 3.5,
