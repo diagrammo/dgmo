@@ -12,10 +12,37 @@ import { MAX_COUNTRY_POSITIONS } from '../src/map/context-labels';
 import { loadMapData } from '../src/map/load-data';
 import { getPalette } from '../src/palettes';
 import { measureLegendText } from '../src/utils/legend-constants';
-import { segmentsCross } from '../src/label-layout';
+import { rectsOverlap, segmentsCross } from '../src/label-layout';
+import type { LabelRect } from '../src/label-layout';
 import { mix, politicalTints } from '../src/palettes/color-utils';
 import type { MapData } from '../src/map/resolved-types';
 import type { BoundaryTopology, Gazetteer } from '../src/map/data/types';
+
+/** A POI label's box, rebuilt from its baseline and anchor (FONT 11). */
+function poiLabelBox(l: {
+  text: string;
+  x: number;
+  y: number;
+  anchor: 'start' | 'middle' | 'end';
+}): LabelRect {
+  const w = measureLegendText(l.text, 11);
+  const x =
+    l.anchor === 'start' ? l.x : l.anchor === 'end' ? l.x - w : l.x - w / 2;
+  return { x, y: l.y - 11 / 3 - 6.875, w, h: 13.75 };
+}
+
+/** Pairs of labels whose boxes overprint. */
+function overprints(
+  labels: ReadonlyArray<Parameters<typeof poiLabelBox>[0]>
+): string[] {
+  const out: string[] = [];
+  labels.forEach((a, i) => {
+    for (const b of labels.slice(i + 1))
+      if (rectsOverlap(poiLabelBox(a), poiLabelBox(b)))
+        out.push(`${a.text} / ${b.text}`);
+  });
+  return out;
+}
 
 // Shared hand-built MapData fixture (matches the step-3 resolver fixture).
 function rectTopo(
@@ -864,12 +891,12 @@ describe('layout — POIs (AC6, AC7, AC8, AC18)', () => {
       .sort();
     expect(labels).toEqual(['EWR', 'JFK', 'LGA']);
   });
-  it('spiderfied members get a readable leader-lined column: on-canvas, spread out, badge honest', () => {
-    // A dense co-located stack of wide-labelled POIs on a narrow canvas. The
-    // members must be labelled via a tidy vertical column (each row leader-lined
-    // to its dot) — NOT radial inline labels, which pile up unreadably. Three
-    // invariants: (1) every label is fully on-canvas, (2) rows are vertically
-    // separated (no overlap), (3) the collapsed badge stays at the TRUE location
+  it('spiderfied members get readable labels: on-canvas, apart, badge honest', () => {
+    // A dense co-located stack of wide-labelled POIs on a narrow canvas. Each
+    // member takes a clean seat — inline beside its fanned dot, else a searched
+    // callout (#3208); a column only when it is clean, which it is not here.
+    // Three invariants: (1) every label is fully on-canvas, (2) no two labels
+    // overprint, (3) the collapsed badge stays at the TRUE location
     // — earlier attempts either clipped labels or shifted the whole fan, dragging
     // the badge off the real point. Aliases cap at 12 chars (AS_ALIAS_RE).
     const FONT = 11;
@@ -894,8 +921,8 @@ describe('layout — POIs (AC6, AC7, AC8, AC18)', () => {
     expect(wide.clusters).toHaveLength(1);
     const members = wide.labels.filter((l) => l.clusterMember !== undefined);
     expect(members.length).toBe(names.length);
-    // (1) Every member label is fully inside the frame, and (column layout) each
-    // carries a leader line back to its dot.
+    // (1) Every member label is fully inside the frame.
+    expect(members.every((l) => !l.hidden)).toBe(true);
     for (const l of members) {
       const w = measureLegendText(l.text, FONT);
       // anchor 'start' extends right (x → x+w); 'end' extends left (x-w → x).
@@ -903,14 +930,9 @@ describe('layout — POIs (AC6, AC7, AC8, AC18)', () => {
       const right = l.anchor === 'end' ? l.x : l.x + w;
       expect(left).toBeGreaterThanOrEqual(0);
       expect(right).toBeLessThanOrEqual(W);
-      expect(l.leader).toBeDefined();
     }
-    // (2) Spread out: the member label y's are all distinct and separated by at
-    // least the font height — no two stacked on the same row.
-    const ys = members.map((l) => l.y).sort((a, b) => a - b);
-    for (let i = 1; i < ys.length; i++) {
-      expect(ys[i]! - ys[i - 1]!).toBeGreaterThanOrEqual(FONT);
-    }
+    // (2) Apart: no two member labels overprint.
+    expect(overprints(members)).toEqual([]);
     // (3) The badge stays honest: it tracks the coincident DOTS, never the label
     // text. Label-aware edge clearance may reframe the map when long labels crowd
     // a narrow edge — but that shift moves the badge AND the dots together (the
@@ -1127,7 +1149,7 @@ describe('layout — labels & legend (AC13, AC14, AC15, AC16, AC17)', () => {
   });
 });
 
-describe('layout — POI label hover-only gate (extent/count/clean)', () => {
+describe('layout — POI label column gate (extent/count/clean)', () => {
   // Co-located POIs spread into a tight blob (~25px diagonal regardless of
   // count), so they exercise the COUNT guard at a fixed small extent.
   const coLocated = (n: number): string =>
@@ -1178,16 +1200,14 @@ describe('layout — POI label hover-only gate (extent/count/clean)', () => {
     expect(r.clusters).toHaveLength(1);
   });
 
-  it('sprawling chain (diagonal > extent threshold) → all hover-only (AC1)', () => {
+  it('sprawling chain (diagonal > extent threshold) → no column, each member seated (AC1)', () => {
     // 7 members (≤ MAX_COLUMN_ROWS) stepped 1.0° → ~128px diagonal > the ~108px
-    // threshold; hidden via the EXTENT gate, NOT the count guard.
+    // threshold; the EXTENT gate refuses a column, NOT the count guard. Each
+    // member then takes its own clean seat instead of going hover-only (#3208).
     const mids = midLabels(anchoredChain(1.0));
     expect(mids).toHaveLength(7);
-    expect(mids.every((l) => l.hidden)).toBe(true);
-    // Hover-only labels carry no leader and stay POI-tagged for the app.
-    expect(mids.every((l) => !l.leader && typeof l.poiId === 'string')).toBe(
-      true
-    );
+    expect(mids.every((l) => !l.hidden && l.poiId !== undefined)).toBe(true);
+    expect(overprints(mids)).toEqual([]);
     // The far anchors are singletons → still visible (never hover-only).
     const anchors = layUS(anchoredChain(1.0)).labels.filter((l) =>
       /anchor/.test(l.text)
@@ -1214,11 +1234,14 @@ describe('layout — POI label hover-only gate (extent/count/clean)', () => {
     expect(eight.labels.every((l) => !l.hidden)).toBe(true);
     expect(eight.clusters).toHaveLength(1);
     // A dense-but-distinct compact chain still trips the count guard: a 7-row
-    // column shows; the 8th row tips the whole column to hover-only.
-    expect(midLabels(anchoredChain(0.6, 7)).every((l) => !l.hidden)).toBe(true);
+    // column shows; an 8th row refuses the column, and each member is seated
+    // on its own instead (#3208) — visible, none overprinting.
+    const sevenChain = midLabels(anchoredChain(0.6, 7));
+    expect(sevenChain.every((l) => !l.hidden && l.leader)).toBe(true);
     const eightChain = midLabels(anchoredChain(0.6, 8));
     expect(eightChain).toHaveLength(8);
-    expect(eightChain.every((l) => l.hidden)).toBe(true);
+    expect(eightChain.every((l) => !l.hidden)).toBe(true);
+    expect(overprints(eightChain)).toEqual([]);
   });
 
   it('dense-but-compact cluster (≤7, tiny extent) → shown, proving extent ≠ count', () => {

@@ -8448,8 +8448,8 @@ interface PlacedLabel {
     readonly fullText?: string;
     /** Hover-only label: emitted invisible (opacity 0 + `data-poi-hidden`) in the
      *  preview and revealed on POI/label hover; OMITTED entirely from static
-     *  export. Set when a POI cluster can't place its labels cleanly (see the
-     *  extent/count/clean gate in the POI-label block). Default-undefined =
+     *  export. The last resort, set only when no clean seat exists within reach
+     *  of the dot — inline, column or searched callout (#3208). Default-undefined =
      *  visible. Hidden labels are NOT pushed into `obstacles`. */
     readonly hidden?: boolean;
     /** Set when this label belongs to a coincident-stack member (spiderfy). Emitted

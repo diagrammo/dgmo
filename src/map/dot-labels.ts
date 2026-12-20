@@ -123,7 +123,8 @@ const LEGIBILITY: Record<DotLabelSide, number> = {
 };
 const ALL_SIDES = Object.keys(LEGIBILITY) as DotLabelSide[];
 
-function ptSegDist(
+/** Distance from point (px,py) to segment a→b. */
+export function pointSegmentDistance(
   px: number,
   py: number,
   ax: number,
@@ -153,7 +154,7 @@ function clearanceOf(
     d = Math.min(d, Math.hypot(q.cx - cxL, q.cy - cyL) - q.r);
   }
   for (const s of segments)
-    d = Math.min(d, ptSegDist(cxL, cyL, s[0], s[1], s[2], s[3]));
+    d = Math.min(d, pointSegmentDistance(cxL, cyL, s[0], s[1], s[2], s[3]));
   return Math.max(0, d);
 }
 
@@ -191,4 +192,121 @@ export function placeDotLabel(args: {
     if (best === null || v > best.v) best = { side, rect, v };
   }
   return best && { side: best.side, rect: best.rect };
+}
+
+/** px between successive rings of the callout search. */
+export const CALLOUT_RING_STEP = 10;
+/** Directions the callout search tries on each ring (every 11.25°): fine enough to thread a leader between close neighbours. */
+const CALLOUT_DIRECTIONS = 32;
+
+/** A leader-lined label seated off its dot: the box, its text anchor and the
+ *  leader from the dot centre to the box edge facing it. */
+export interface CalloutPlacement {
+  readonly rect: LabelRect;
+  readonly anchor: 'start' | 'end' | 'middle';
+  /** Text x for `anchor` (box left, right or centre). */
+  readonly textX: number;
+  readonly leader: {
+    readonly x1: number;
+    readonly y1: number;
+    readonly x2: number;
+    readonly y2: number;
+  };
+}
+
+/**
+ * The last placement a POI label gets before hover-only (#3208): a leader-lined
+ * box searched outward from the dot. Rings grow by CALLOUT_RING_STEP from the
+ * rim to `maxReach`; each ring tries CALLOUT_DIRECTIONS directions. A box to the
+ * east starts at the ring point, one to the west ends there, and a near-vertical
+ * one is centred over or under it. The nearest ring with a clean box wins; on a
+ * ring, a flatter direction beats a steeper one (it reads as a side label).
+ *
+ * Clean means: wholly on the canvas, `collides(rect)` false, and the leader —
+ * from the dot rim to the box — not `leaderBlocked`. Null when nothing within
+ * reach is clean; the caller then falls back to a hover-only label.
+ *
+ * With `leaderCost`, every ring is scanned and the lowest cost wins (each unit
+ * of cost outweighs any distance within reach), so a boxed-in dot's leader
+ * crosses as few neighbours as it can.
+ */
+export function placeCalloutLabel(args: {
+  readonly dot: LabelDot;
+  readonly w: number;
+  readonly h: number;
+  readonly width: number;
+  readonly height: number;
+  readonly collides: (rect: LabelRect) => boolean;
+  /** True when the leader segment x1,y1 → x2,y2 crosses something it must not. */
+  readonly leaderBlocked: (
+    x1: number,
+    y1: number,
+    x2: number,
+    y2: number
+  ) => boolean;
+  /** Farthest ring, in px from the dot centre. */
+  readonly maxReach: number;
+  /** Soft penalty for a leader, e.g. how many dots it crosses. */
+  readonly leaderCost?: (
+    x1: number,
+    y1: number,
+    x2: number,
+    y2: number
+  ) => number;
+}): CalloutPlacement | null {
+  const { dot, w, h, width, height, collides, leaderBlocked, maxReach } = args;
+  const { leaderCost } = args;
+  let best = null as { p: CalloutPlacement; v: number } | null;
+  for (
+    let d = dot.r + 2 * DOT_LABEL_GAP + CALLOUT_RING_STEP;
+    d <= maxReach;
+    d += CALLOUT_RING_STEP
+  ) {
+    for (let i = 0; i < CALLOUT_DIRECTIONS; i++) {
+      const a = (i * 2 * Math.PI) / CALLOUT_DIRECTIONS;
+      const ux = Math.cos(a);
+      const uy = Math.sin(a);
+      const ax = dot.cx + ux * d;
+      const ay = dot.cy + uy * d;
+      let rect: LabelRect;
+      let anchor: CalloutPlacement['anchor'];
+      let textX: number;
+      if (ux > 0.3) {
+        rect = { x: ax, y: ay - h / 2, w, h };
+        anchor = 'start';
+        textX = ax;
+      } else if (ux < -0.3) {
+        rect = { x: ax - w, y: ay - h / 2, w, h };
+        anchor = 'end';
+        textX = ax;
+      } else {
+        rect = { x: ax - w / 2, y: uy < 0 ? ay - h : ay, w, h };
+        anchor = 'middle';
+        textX = ax;
+      }
+      if (!dotLabelFits(rect, width, height, collides)) continue;
+      // Leader from the rim (not the centre) so it never tests against its own dot.
+      const x1 = dot.cx + ux * dot.r;
+      const y1 = dot.cy + uy * dot.r;
+      // Stop the leader 2px short of the box so it never touches the text.
+      const x2 = ax - ux * 2;
+      const y2 = ay - uy * 2;
+      if (leaderBlocked(x1, y1, x2, y2)) continue;
+      const v = leaderCost
+        ? leaderCost(x1, y1, x2, y2) * 10 * maxReach + d + Math.abs(uy)
+        : Math.abs(uy);
+      if (best === null || v < best.v)
+        best = {
+          p: {
+            rect,
+            anchor,
+            textX,
+            leader: { x1: dot.cx, y1: dot.cy, x2, y2 },
+          },
+          v,
+        };
+    }
+    if (best && !leaderCost) return best.p;
+  }
+  return best?.p ?? null;
 }

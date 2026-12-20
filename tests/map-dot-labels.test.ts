@@ -5,6 +5,7 @@ import {
   DOT_LABEL_GAP,
   dotLabelFits,
   dotLabelRect,
+  placeCalloutLabel,
   placeDotLabel,
 } from '../src/map/dot-labels';
 import type { LabelDot, LabelSegment } from '../src/map/dot-labels';
@@ -122,5 +123,82 @@ describe('placeDotLabel', () => {
 
   it('returns null when every slot collides', () => {
     expect(place({ collides: () => true })).toBeNull();
+  });
+});
+
+describe('placeCalloutLabel (#3208)', () => {
+  function callout(
+    over: Partial<Parameters<typeof placeCalloutLabel>[0]> = {}
+  ): ReturnType<typeof placeCalloutLabel> {
+    return placeCalloutLabel({
+      dot,
+      w: LW,
+      h: LH,
+      width: W,
+      height: H,
+      collides: () => false,
+      leaderBlocked: () => false,
+      maxReach: 120,
+      ...over,
+    });
+  }
+  const dist = (c: NonNullable<ReturnType<typeof placeCalloutLabel>>) =>
+    Math.hypot(c.leader.x2 - dot.cx, c.leader.y2 - dot.cy);
+
+  it('on an open canvas takes the first ring, due east, leader from the dot centre', () => {
+    const c = callout()!;
+    expect(c.anchor).toBe('start');
+    expect(c.leader.x1).toBe(dot.cx);
+    expect(c.leader.y1).toBe(dot.cy);
+    expect(c.rect.y + c.rect.h / 2).toBeCloseTo(dot.cy);
+    expect(c.rect.x).toBeGreaterThan(dot.cx + dot.r);
+    // The leader stops short of the box: it never touches the text.
+    expect(c.leader.x2).toBeLessThan(c.rect.x);
+  });
+
+  it('walks outward past a blocked ring and never returns a colliding box', () => {
+    // Everything within 60px of the dot is taken.
+    const near = (r: LabelRect) =>
+      Math.hypot(r.x + r.w / 2 - dot.cx, r.y + r.h / 2 - dot.cy) < 60 + LW / 2;
+    const c = callout({ collides: near })!;
+    expect(c).not.toBeNull();
+    expect(near(c.rect)).toBe(false);
+    expect(dist(c)).toBeGreaterThan(30);
+  });
+
+  it('threads its leader around what blocks it', () => {
+    // A wall to the east: no leader may cross x > cx + 10.
+    const c = callout({
+      leaderBlocked: (_x1, _y1, x2) => x2 > dot.cx + 10,
+    })!;
+    expect(c.leader.x2).toBeLessThanOrEqual(dot.cx + 10);
+    expect(c.anchor).toBe('end');
+  });
+
+  it('keeps the whole box on the canvas', () => {
+    const edge: LabelDot = { id: 'e', cx: W - 6, cy: 6, r: 4 };
+    const c = callout({ dot: edge })!;
+    expect(c.rect.x).toBeGreaterThanOrEqual(0);
+    expect(c.rect.y).toBeGreaterThanOrEqual(0);
+    expect(c.rect.x + c.rect.w).toBeLessThanOrEqual(W);
+    expect(c.rect.y + c.rect.h).toBeLessThanOrEqual(H);
+  });
+
+  it('returns null when nothing within reach is clean', () => {
+    expect(callout({ collides: () => true })).toBeNull();
+    expect(callout({ leaderBlocked: () => true })).toBeNull();
+  });
+
+  it('with a leader cost, takes the cheapest leader even on a farther ring', () => {
+    // Every leader east of the dot costs 1; west costs 0.
+    const c = callout({
+      leaderCost: (_x1, _y1, x2) => (x2 > dot.cx ? 1 : 0),
+    })!;
+    expect(c.leader.x2).toBeLessThanOrEqual(dot.cx);
+    // Among the free (western) leaders, the nearest ring wins.
+    const free = callout({
+      leaderBlocked: (_x1, _y1, x2) => x2 > dot.cx,
+    })!;
+    expect(dist(c)).toBeCloseTo(dist(free));
   });
 });

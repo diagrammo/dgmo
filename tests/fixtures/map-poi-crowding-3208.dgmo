@@ -1,0 +1,35 @@
+map December's attacks on Gulf shipping spread from Hormuz to Fujairah and Basra
+// copy: 25 attacks on ships in 17 days of December, from the Fujairah anchorage to Iraq's Basra oil port. The Strait of Hormuz threat level stays SEVERE.
+// tags: #StraitOfHormuz #Hormuz #Iran #OilPrices
+subtitle Ship attacks reported 1–17 December 2026, by vessel type
+
+tag Ship as s
+  Crude tanker red
+  LNG carrier blue
+  Other tanker orange
+  Other ship gray
+
+poi 26.40 56.55 label: Glasgow 2 Dec, s: LNG carrier
+poi 25.59 56.55 label: Off Dibba 4 Dec, s: Other tanker
+poi 25.12 56.53 label: Off Fujairah 4 Dec, s: Other tanker
+poi 25.12 56.69 label: Off Fujairah 5 Dec, s: Other tanker
+poi 25.17 56.47 label: Desh Viraat 5 Dec, s: Crude tanker
+poi 25.20 56.52 label: Nave Andromeda 5 Dec, s: Other tanker
+  note One crew member killed
+poi 25.34 56.60 label: Off Khor Fakkan 6 Dec, s: Other tanker
+poi 26.55 56.45 label: Tonga Prosperity 7 Dec, s: Crude tanker
+poi 26.33 56.25 label: Umm Slal 7 Dec, s: LNG carrier
+poi 26.36 56.45 label: Captain Leon 11 Dec, s: Other tanker
+poi 26.20 56.30 label: Emirates 5 13 Dec, s: Other ship
+poi 26.52 56.52 label: Al Siddeeq 13 Dec, s: Other tanker
+poi 26.15 56.44 label: Off Limah 14 Dec, s: Other tanker
+poi 26.18 56.05 label: Al Kharsaah 14 Dec, s: LNG carrier
+poi 26.30 56.40 label: Near Khasab 14 Dec, s: Other tanker
+poi 26.38 56.47 label: SS Merak 15 Dec, s: Other ship
+poi 25.16 56.56 label: Ocean Loyalty 16 Dec, s: Crude tanker
+poi 25.14 56.54 label: Plata Singapore 16 Dec, s: Crude tanker
+poi 25.13 56.58 label: Mooni 16 Dec, s: Crude tanker
+poi 26.63 56.47 label: Navig8 Prestige 16 Dec, s: Other tanker
+poi 26.50 56.40 label: Diamond Shine 17 Dec, s: Other tanker
+
+footnote **Source:** UKMTO notices, JMIC advisories, gCaptain, Riviera, Al-Monitor, Euronews, 2–18 Dec 2026. Positions are approximate, estimated from reported distances. Several attacks are unattributed. Iran's claims of ships hitting mines are left out. Some Fujairah reports may describe the same ship.

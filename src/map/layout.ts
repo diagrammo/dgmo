@@ -30,6 +30,7 @@ import {
   rectsOverlap,
   rectCircleOverlap,
   segmentRectOverlap,
+  segmentsCross,
 } from '../label-layout';
 import type { LabelRect, PointCircle } from '../label-layout';
 import { measureLegendText } from '../utils/legend-constants';
@@ -76,7 +77,9 @@ import {
   DOT_LABEL_GAP,
   dotLabelFits,
   dotLabelRect,
+  placeCalloutLabel,
   placeDotLabel,
+  pointSegmentDistance,
 } from './dot-labels';
 import type { DotLabelSide } from './dot-labels';
 import { buildConnectorLegs, W_MIN } from './connectors';
@@ -201,8 +204,9 @@ const R_MAX = 22;
 const POI_FILL_OPACITY_MAX = 0.92; // at R_MIN (smallest)
 const POI_FILL_OPACITY_MIN = 0.55; // at R_MAX (largest)
 
-// POI-cluster hover-only gate (Decision #1). A ≥2-member cluster's callout
-// column falls back to hover-only labels when it would sprawl or overflow:
+// POI-cluster column gate (Decision #1). A ≥2-member cluster takes no callout
+// column when it would sprawl or overflow; its members are seated one by one
+// instead (inline, else a searched callout — #3208):
 //  - MAX_CLUSTER_EXTENT_FACTOR × min(width,height) = the px diagonal beyond which
 //    a cluster is a sprawling chain (its leaders would fan across the map), not a
 //    tight blob. Resolution-relative so the decision is stable across zoom — the
@@ -509,8 +513,8 @@ export interface PlacedLabel {
   readonly fullText?: string;
   /** Hover-only label: emitted invisible (opacity 0 + `data-poi-hidden`) in the
    *  preview and revealed on POI/label hover; OMITTED entirely from static
-   *  export. Set when a POI cluster can't place its labels cleanly (see the
-   *  extent/count/clean gate in the POI-label block). Default-undefined =
+   *  export. The last resort, set only when no clean seat exists within reach
+   *  of the dot — inline, column or searched callout (#3208). Default-undefined =
    *  visible. Hidden labels are NOT pushed into `obstacles`. */
   readonly hidden?: boolean;
   /** Set when this label belongs to a coincident-stack member (spiderfy). Emitted
@@ -3556,6 +3560,38 @@ export function layoutMap(
       group
         .map((p) => ({ p, ...labelInfo(p) }))
         .sort((a, b) => a.p.cy - b.p.cy || (a.text < b.text ? -1 : 1));
+    // Every POI leader committed so far, so a later leader never crosses one.
+    const poiLeaders: Array<[number, number, number, number]> = [];
+    // A leader must not run through a committed label (or the title / a note
+    // card), another POI's dot, or another POI leader. Dots in `own` (the
+    // leader's own dot, or its column's) are exempt.
+    const leaderBlocked = (
+      x1: number,
+      y1: number,
+      x2: number,
+      y2: number,
+      own: ReadonlySet<string>
+    ): boolean =>
+      obstacles.some((o) => segmentRectOverlap(x1, y1, x2, y2, o)) ||
+      pois.some(
+        (q) =>
+          !own.has(q.id) &&
+          pointSegmentDistance(q.cx, q.cy, x1, y1, x2, y2) < q.r + 1
+      ) ||
+      poiLeaders.some((l) =>
+        segmentsCross(x1, y1, x2, y2, l[0], l[1], l[2], l[3])
+      );
+    // Register a committed leader: later labels keep off it, later leaders never
+    // cross it.
+    const addLeader = (
+      x1: number,
+      y1: number,
+      x2: number,
+      y2: number
+    ): void => {
+      poiLeaders.push([x1, y1, x2, y2]);
+      legSegments.push([x1, y1, x2, y2]);
+    };
     // The column's per-row layout (side, colX, clamped startY, each row's rect).
     // Shared by the clean-check gate and the commit path so they never diverge.
     const columnRows = (
@@ -3600,19 +3636,28 @@ export function layoutMap(
       });
     };
     // Pure gate (NO mutation): every row on-canvas AND collision-free, at the
-    // post-startY-clamp positions the commit path will use.
+    // post-startY-clamp positions the commit path will use, and every row's
+    // leader clear of committed labels and of dots outside the column (#3208).
     const wouldColumnBeClean = (
       items: ColItem[],
       side: 'right' | 'left'
-    ): boolean =>
-      columnRows(items, side).every(
-        ({ rect }) =>
+    ): boolean => {
+      return columnRows(items, side).every(
+        ({ o, colX, rowCy, rect }) =>
           rect.x >= 0 &&
           rect.x + rect.w <= width &&
           rect.y >= 0 &&
           rect.y + rect.h <= height &&
-          !collides(rect)
+          !collides(rect) &&
+          !leaderBlocked(
+            o.p.cx,
+            o.p.cy,
+            side === 'right' ? colX - 2 : colX + 2,
+            rowCy,
+            new Set([o.p.id])
+          )
       );
+    };
     // Open-space score for a candidate label rect (higher = better). Cartographic
     // convention: a coastal point throws its label out over the water, never back
     // across the land it sits on. So a side whose label footprint lands over open
@@ -3668,6 +3713,12 @@ export function layoutMap(
     ): void => {
       for (const { o, colX, rowCy, rect } of columnRows(items, side)) {
         obstacles.push(rect);
+        addLeader(
+          o.p.cx,
+          o.p.cy,
+          side === 'right' ? colX - 2 : colX + 2,
+          rowCy
+        );
         labels.push({
           x: colX,
           y: rowCy + FONT / 3,
@@ -3771,43 +3822,63 @@ export function layoutMap(
         pushInline(p, text, w, side, clusterId);
       return true;
     };
+    // POIs whose preferred placement found no clean seat. The callout pass at
+    // the end seats each one on a searched leader-lined box (#3208); a label is
+    // never committed over another or over a dot.
+    const pending: Array<ColItem & { clusterId?: string }> = [];
+    // Inline-or-pending for one member of a group that cannot take a column.
+    const placeInlineOrDefer = (o: ColItem, clusterId?: string): void => {
+      const placed = placeDotLabel({
+        dot: o.p,
+        w: o.w,
+        h: poiLabH,
+        width,
+        height,
+        collides,
+        dots: pois,
+        segments: legSegments,
+        openness,
+      });
+      if (placed) pushInline(o.p, o.text, o.w, placed.side, clusterId);
+      else
+        pending.push({ ...o, ...(clusterId !== undefined && { clusterId }) });
+    };
     // Spiderfy clusters: committed FIRST so the singleton/group passes route
-    // around them. Try the compact radial layout; only a stack too big (or too
-    // boxed-in) for cardinal slots falls back to a tidy leader-lined column,
-    // thrown to the cleaner/seaward flank.
+    // around them. Try the compact radial layout; a stack too big (or too
+    // boxed-in) for cardinal slots takes a tidy leader-lined column on the
+    // cleaner/seaward flank — only when that column is clean. Otherwise each
+    // member is seated on its own.
     for (const [clusterId, members] of clusterMembersById) {
       if (members.length === 0) continue;
       const items = makeItems(members);
       if (tryStackRadial(items, clusterId)) continue;
       const cleanR = wouldColumnBeClean(items, 'right');
       const cleanL = wouldColumnBeClean(items, 'left');
-      const side =
-        cleanR && cleanL
-          ? defaultColumnSide(items)
-          : cleanR
-            ? 'right'
-            : cleanL
-              ? 'left'
-              : defaultColumnSide(items);
-      commitColumn(items, side, clusterId);
+      if (cleanR || cleanL) {
+        const side =
+          cleanR && cleanL
+            ? defaultColumnSide(items)
+            : cleanR
+              ? 'right'
+              : 'left';
+        commitColumn(items, side, clusterId);
+      } else for (const o of items) placeInlineOrDefer(o, clusterId);
     }
 
     // Per-render extent threshold (resolution-relative; Decision #1, F9).
     const maxExtent = MAX_CLUSTER_EXTENT_FACTOR * Math.min(width, height);
-    // Pass 1: place singletons (unchanged); for ≥2 clusters resolve gate
-    // (a)/(a2) — sprawl/overflow → hover-only. These hides push NOTHING to
-    // obstacles, so doing them first decouples the gate-(b) clean-checks below
-    // from commit order (F4). Surviving clusters defer to pass 2.
+    // Pass 1: place singletons; for ≥2 clusters resolve gate (a)/(a2) —
+    // sprawl/overflow → no column, members seated one by one after pass 2.
+    // Surviving clusters defer to pass 2.
     const clusterPending: ColItem[][] = [];
+    const sprawling: ColItem[][] = [];
     for (const g of groups) {
       const items = makeItems(g);
       if (g.length === 1) {
-        // Singleton: inline if it fits, else today's single-row callout —
-        // always placed, never hover-only (Decision #2 / AC9).
+        // Singleton: the roomiest clean inline candidate (4 cardinal + 4
+        // diagonal) — see placeDotLabel. A route hub blocked on every side
+        // goes to the searched callout pass (Decision #2 / AC9).
         const { p, text, w } = items[0]!;
-        // Take the roomiest clean candidate (4 cardinal + 4 diagonal) — see
-        // placeDotLabel. A route hub blocked on every side falls to the
-        // always-placed leader column (a singleton is never hover-only).
         const placed = placeDotLabel({
           dot: p,
           w,
@@ -3820,7 +3891,7 @@ export function layoutMap(
           openness,
         });
         if (placed === null) {
-          commitColumn(items, defaultColumnSide(items));
+          pending.push(items[0]!);
           continue;
         }
         pushInline(p, text, w, placed.side);
@@ -3828,21 +3899,22 @@ export function layoutMap(
       }
       // Gate (a): bounding-box diagonal over marker extents — a sprawling chain
       // whose column leaders would fan across the map. Gate (a2): too many rows
-      // to stack readably. Either → whole cluster hover-only.
+      // to stack readably. Either → no column; each member is seated on its own
+      // (inline, else a searched callout).
       const left = Math.min(...items.map((o) => o.p.cx - o.p.r));
       const right = Math.max(...items.map((o) => o.p.cx + o.p.r));
       const minCy = Math.min(...items.map((o) => o.p.cy));
       const maxCy = Math.max(...items.map((o) => o.p.cy));
       const diag = Math.hypot(right - left, maxCy - minCy);
       if (diag > maxExtent || items.length > MAX_COLUMN_ROWS) {
-        items.forEach((o) => pushHidden(o.p));
+        sprawling.push(items);
       } else {
         clusterPending.push(items);
       }
     }
     // Pass 2: gate (b) — a surviving cluster shows its column only if a right-
     // or left-side column places fully clean; commit on that exact side, else
-    // the whole cluster goes hover-only.
+    // each member is seated on its own.
     for (const items of clusterPending) {
       const cleanSides = (['right', 'left'] as const).filter((s) =>
         wouldColumnBeClean(items, s)
@@ -3852,7 +3924,71 @@ export function layoutMap(
           ? defaultColumnSide(items) // both clean → most open flank
           : cleanSides[0];
       if (side) commitColumn(items, side);
-      else items.forEach((o) => pushHidden(o.p));
+      else for (const o of items) placeInlineOrDefer(o);
+    }
+    for (const items of sprawling) for (const o of items) placeInlineOrDefer(o);
+    // Pass 3 (#3208): every POI still without a seat takes a leader-lined box
+    // searched outward from its dot (placeCalloutLabel), nearest clean ring
+    // first. Top to bottom, so neighbouring callouts stack in reading order.
+    // Hover-only is the last resort: no clean box within reach — a canvas too
+    // small for the labels it must hold.
+    const calloutLabels = new Set<PlacedLabel>();
+    const calloutReach = Math.max(80, 0.5 * Math.min(width, height));
+    pending.sort((a, b) => a.p.cy - b.p.cy || a.p.cx - b.p.cx);
+    const allPoiIds = new Set(pois.map((q) => q.id));
+    for (const o of pending) {
+      // Strict first: the leader threads between neighbours. A dot boxed in by
+      // its neighbours then lets its leader cross one of their DOTS — never a
+      // label or another leader — rather than lose its label.
+      const search = (
+        own: ReadonlySet<string>,
+        leaderCost?: (x1: number, y1: number, x2: number, y2: number) => number
+      ) =>
+        placeCalloutLabel({
+          dot: o.p,
+          w: o.w,
+          h: poiLabH,
+          width,
+          height,
+          collides,
+          leaderBlocked: (x1, y1, x2, y2) => leaderBlocked(x1, y1, x2, y2, own),
+          maxReach: calloutReach,
+          ...(leaderCost && { leaderCost }),
+        });
+      const c =
+        search(new Set([o.p.id])) ??
+        search(allPoiIds, (x1, y1, x2, y2) =>
+          pois.reduce(
+            (n, q) =>
+              q.id !== o.p.id &&
+              pointSegmentDistance(q.cx, q.cy, x1, y1, x2, y2) < q.r + 1
+                ? n + 1
+                : n,
+            0
+          )
+        );
+      if (!c) {
+        pushHidden(o.p);
+        continue;
+      }
+      obstacles.push(c.rect);
+      addLeader(c.leader.x1, c.leader.y1, c.leader.x2, c.leader.y2);
+      const label: PlacedLabel = {
+        x: c.textX,
+        y: c.rect.y + poiLabH / 2 + FONT / 3,
+        text: o.text,
+        anchor: c.anchor,
+        color: palette.text,
+        halo: false,
+        haloColor: palette.bg,
+        leader: c.leader,
+        leaderColor: o.p.fill,
+        poiId: o.p.id,
+        lineNumber: o.p.lineNumber,
+        ...(o.clusterId !== undefined && { clusterMember: o.clusterId }),
+      };
+      calloutLabels.add(label);
+      labels.push(label);
     }
 
     // ── Edge clearance (re-fit, first pass → re-run) ──
@@ -3906,7 +4042,9 @@ export function layoutMap(
         // the data slides in — unlike measuring the self-clamped label, which would
         // never move off the edge. The column then seats beside the dots (no clamp,
         // no overlap) and shows. COL_GAP matches the column layout's own gap.
-        if (l.hidden || l.leader) {
+        // A searched callout (#3208) is never clamped, so it is measured like an
+        // inline label below.
+        if (l.hidden || (l.leader && !calloutLabels.has(l))) {
           const lw = l.hidden
             ? labelInfo(p).w
             : measureLegendText(l.text, FONT);

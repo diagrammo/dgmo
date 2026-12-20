@@ -388,15 +388,18 @@ describe('renderer — coincident-stack spiderfy + hover-only (AC1/AC8)', () => 
   const STACK_SRC =
     'map\n' +
     Array.from({ length: 8 }, (_, i) => `poi 0 0 as poi${i}long`).join('\n');
-  // A dense-but-DISTINCT compact chain (US corners anchor the fit) still goes
-  // hover-only — no stack, no badge.
+  // A dense-but-DISTINCT grid too crowded to seat every label (US corners
+  // anchor the fit): those that find no clean seat go hover-only (#3208) — no
+  // stack, no badge.
   const HOVER_SRC = [
     'map',
     'poi 49 -124 as anchorNW',
     'poi 26 -67 as anchorSE',
+    // A 6×6 grid, 1.2° apart: distinct dots, far too many long names.
     ...Array.from(
-      { length: 8 },
-      (_, i) => `poi ${38 + i * 0.6} ${-100 - i * 0.6} as mid${i}long`
+      { length: 36 },
+      (_, i) =>
+        `poi ${(35 + Math.floor(i / 6) * 1.2).toFixed(1)} ${(-100 + (i % 6) * 1.2).toFixed(1)} label: Very long station name number ${i}`
     ),
   ].join('\n');
 
@@ -463,10 +466,13 @@ describe('renderer — coincident-stack spiderfy + hover-only (AC1/AC8)', () => 
       '.dgmo-map-labels text[data-cluster-member]'
     );
     expect(memberLabels.length).toBe(8);
-    // Each labelled member also carries a leader line tagged for the toggle.
-    expect(
-      svg.querySelectorAll('.dgmo-map-labels line[data-cluster-member]').length
-    ).toBe(8);
+    // None is hover-only, and every leader drawn for a member is tagged for
+    // the toggle (members seat inline beside the fan when they fit — #3208).
+    expect(svg.querySelectorAll('[data-poi-hidden]').length).toBe(0);
+    const memberLeaders = svg.querySelectorAll(
+      '.dgmo-map-labels line[data-cluster-member]'
+    ).length;
+    expect(memberLeaders).toBeLessThanOrEqual(8);
   });
 
   it('`no-cluster-pois` preview renders the expanded fan with NO badge/hit-area', () => {
@@ -485,11 +491,12 @@ describe('renderer — coincident-stack spiderfy + hover-only (AC1/AC8)', () => 
     expect(svg.querySelectorAll('[data-poi-hidden]').length).toBe(0);
   });
 
-  it('dense-but-distinct chain stays hover-only: preview hides, export omits', () => {
+  it('labels with no clean seat go hover-only: preview hides, export omits', () => {
     const preview = renderPreview(HOVER_SRC, US_ONLY);
     const hidden =
       preview.querySelectorAll<SVGTextElement>('[data-poi-hidden]');
-    expect(hidden.length).toBe(8); // the 8 mid POIs
+    expect(hidden.length).toBeGreaterThan(0);
+    expect(hidden.length).toBeLessThan(36); // those that fit still show
     for (const el of Array.from(hidden)) {
       expect(el.style.opacity).toBe('0');
       expect(el.style.pointerEvents).toBe('none');
