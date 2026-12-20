@@ -8,6 +8,8 @@ export interface QrDetail {
   readonly label: string;
   readonly value: string;
   readonly lineNumber: number;
+  /** Copied by hand character by character, so it is set monospaced. */
+  readonly secret?: boolean;
 }
 
 /** What each kind prints, in order; a field left out is not printed. */
@@ -42,7 +44,8 @@ export function qrDetails(parsed: ParsedQr): QrDetail[] {
         lineNumber: security.lineNumber,
       });
     // Left out of a secured network it is not printed: the phone asks for it.
-    else if (password) rows.push({ label: 'Password', ...password });
+    else if (password)
+      rows.push({ label: 'Password', ...password, secret: true });
     return rows;
   }
   return (FIELD_LABELS[kind] ?? []).flatMap(([name, label]) => {

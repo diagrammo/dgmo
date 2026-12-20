@@ -6079,7 +6079,7 @@ event
 | `maps-google` / `maps-apple`                | The map app a place opens. Without one, `at:` opens the phone's own.                               |
 | `contact-mecard`                            | A contact as MeCard: a smaller code, without the role or organisation.                             |
 
-- **Printed details** follow the kind: a link prints its address, Wi-Fi its network and password, a contact its numbers, email and website, an event its `where:`. A place and a payload print nothing.
+- **Printed details** follow the kind: a link prints its address, Wi-Fi its network and password, a contact its numbers, email and website, an event its `where:`. A place and a payload print nothing. Each detail is a small uppercase caption with its value under it. The title, the code, the details and the footnote share one left edge, and a Wi-Fi password is set monospaced.
 - The code is always dark squares on light ones. A dark palette draws it on a light plate. An embedded palette whose `text` is too close to its `bg` warns (`W_QR_LOW_CONTRAST`).
 - Contents too long for one code (about 2,300 characters) are an error. `$…$` math is not rewritten in a `qr` file.
 

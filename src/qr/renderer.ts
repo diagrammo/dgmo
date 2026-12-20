@@ -6,7 +6,7 @@
 // once: DRAW_SCALE px a unit, or whatever fills a canvas the caller asked for.
 
 import * as d3Selection from 'd3-selection';
-import { FONT_FAMILY } from '../fonts';
+import { FONT_FAMILY, MONO_FAMILY } from '../fonts';
 import { contrastText, mix } from '../palettes/color-utils';
 import type { PaletteColors } from '../palettes/types';
 import { drawBodyLine, layoutBody, type BodyLine } from '../utils/chart-frame';
@@ -47,8 +47,16 @@ const COLUMN_GAP = 12;
 const TEXT_COLUMN_MIN = 150;
 /** A card widens to keep a detail on one line, up to this much text. */
 const DETAIL_WIDTH_MAX = 240;
-/** Between a detail's label and its value. */
-const LABEL_GAP = 6;
+/** A detail's label: a small uppercase caption over its value. */
+const CAPTION_SIZE = 9.5;
+const CAPTION_STEP = 12;
+const CAPTION_TRACKING = 0.08;
+/** Between one detail and the next. */
+const ROW_GAP = 9;
+/** Between the last detail and the hairline over the footnote. */
+const FOOT_RULE_GAP = 8;
+/** A monospaced character's advance, as a share of the font size. */
+const MONO_ADVANCE = 0.6;
 
 type G = d3Selection.Selection<SVGGElement, unknown, null, undefined>;
 
@@ -64,6 +72,7 @@ interface DetailRow {
   readonly label: string;
   readonly value: readonly string[];
   readonly lineNumber: number;
+  readonly mono: boolean;
 }
 
 interface Footnote {
@@ -133,7 +142,7 @@ export function renderQr(
   const bodyTop = card.header.height;
   // Height past what the card needs goes evenly above and below the body.
   const spare = (cardHeight - card.height) / 2;
-  drawHeader(g, card, parsed, palette, side);
+  drawHeader(g, card, parsed, palette);
 
   if (side) {
     const bodyHeight = cardHeight - bodyTop;
@@ -152,21 +161,12 @@ export function renderQr(
       parsed,
       palette,
       PAD + code.outer + COLUMN_GAP,
-      bodyTop + (bodyHeight - card.textHeight) / 2,
-      'left'
+      bodyTop + (bodyHeight - card.textHeight) / 2
     );
   } else {
     const codeTop = bodyTop + spare + PAD;
-    drawCode(
-      g,
-      matrix,
-      code,
-      squares,
-      parsed,
-      (card.width - code.outer) / 2,
-      codeTop
-    );
-    drawText(g, card, parsed, palette, PAD, codeTop + code.outer, 'center');
+    drawCode(g, matrix, code, squares, parsed, PAD, codeTop);
+    drawText(g, card, parsed, palette, PAD, codeTop + code.outer);
   }
 
   if (parsed.options.fillMode === 'outline')
@@ -246,15 +246,15 @@ function layoutCard(
     ? width - PAD * 2 - code.outer - COLUMN_GAP
     : width - PAD * 2;
 
-  const rows = qrDetails(parsed).map((d): DetailRow => {
-    const room = textWidth - measureText(d.label, SMALL_SIZE) - LABEL_GAP;
-    return {
-      label: d.label,
-      value: wrapValue(d.value, room),
+  const rows = qrDetails(parsed).map(
+    (d): DetailRow => ({
+      label: d.label.toUpperCase(),
+      value: wrapValue(d.value, textWidth, !!d.secret),
       lineNumber: d.lineNumber,
-    };
-  });
-  const footnote = layoutFooter(parsed, textWidth);
+      mono: !!d.secret,
+    })
+  );
+  const footnote = layoutFooter(parsed, textWidth, rows.length > 0);
 
   const textHeight =
     (rows.length ? PAD + rowsHeight(rows) : 0) + (footnote?.height ?? 0);
@@ -302,32 +302,60 @@ const bandHeight = (text: number): number => BAND_INSET * 2 + text;
 
 /** The width that keeps every detail on one line, within reason. */
 function detailsWidth(details: readonly QrDetail[]): number {
-  const widths = details.map(
-    (d) =>
-      measureText(d.label, SMALL_SIZE) +
-      LABEL_GAP +
+  const widths = details.map((d) =>
+    Math.max(
+      captionWidth(d.label.toUpperCase()),
       // A unit over, so rounding never wraps a value that just fits.
-      measureText(d.value, SMALL_SIZE, { bold: true }) +
-      1
+      valueWidth(d.value, !!d.secret) + 1
+    )
   );
   return Math.min(DETAIL_WIDTH_MAX, Math.max(0, ...widths));
 }
 
+const captionWidth = (label: string): number =>
+  measureText(label, CAPTION_SIZE, { bold: true }) +
+  label.length * CAPTION_SIZE * CAPTION_TRACKING;
+
+const valueWidth = (value: string, mono: boolean): number =>
+  mono
+    ? value.length * SMALL_SIZE * MONO_ADVANCE
+    : measureText(value, SMALL_SIZE, { bold: true });
+
+/** Each detail is its caption, then its value under it, one gap apart. */
 const rowsHeight = (rows: readonly DetailRow[]): number =>
-  rows.reduce((h, r) => h + r.value.length * SMALL_STEP, 0);
+  rows.reduce(
+    (h, r, i) =>
+      h + (i ? ROW_GAP : 0) + CAPTION_STEP + r.value.length * SMALL_STEP,
+    0
+  );
 
 /** A value is copied by hand, so it wraps rather than being cut short. */
-function wrapValue(value: string, maxWidth: number): string[] {
-  if (measureText(value, SMALL_SIZE, { bold: true }) > maxWidth)
+function wrapValue(value: string, maxWidth: number, mono: boolean): string[] {
+  if (mono && valueWidth(value, true) > maxWidth) {
+    // Every character is one width, so a secret breaks at a fixed count.
+    const per = Math.max(1, Math.floor(maxWidth / (SMALL_SIZE * MONO_ADVANCE)));
+    const lines: string[] = [];
+    for (let i = 0; i < value.length; i += per)
+      lines.push(keepSpaces(value.slice(i, i + per)));
+    return lines;
+  }
+  if (!mono && valueWidth(value, false) > maxWidth)
     return wrapTextToWidth(value, SMALL_SIZE, maxWidth, {
       bold: true,
       hardBreak: true,
     });
-  // SVG folds a run of spaces into one, and a password may hold one.
-  return [value.replace(/ {2,}/g, (run) => '\u00a0'.repeat(run.length))];
+  return [keepSpaces(value)];
 }
 
-function layoutFooter(parsed: ParsedQr, maxWidth: number): Footnote | null {
+/** SVG folds a run of spaces into one, and a password may hold one. */
+const keepSpaces = (value: string): string =>
+  value.replace(/ {2,}/g, (run) => '\u00a0'.repeat(run.length));
+
+function layoutFooter(
+  parsed: ParsedQr,
+  maxWidth: number,
+  ruled: boolean
+): Footnote | null {
   const footnote = parsed.frame?.footnote;
   if (!footnote) return null;
   const lines = layoutBody(
@@ -337,7 +365,9 @@ function layoutFooter(parsed: ParsedQr, maxWidth: number): Footnote | null {
     'chart-footnote'
   );
   const last = lines[lines.length - 1];
-  return last ? { lines, height: 6 + SMALL_STEP + (last.dy ?? 0) } : null;
+  if (!last) return null;
+  const rule = ruled ? FOOT_RULE_GAP : 0;
+  return { lines, height: rule + 6 + SMALL_STEP + (last.dy ?? 0) };
 }
 
 // ── Drawing ──────────────────────────────────────────────────
@@ -352,8 +382,7 @@ function drawHeader(
   g: G,
   card: CardLayout,
   parsed: ParsedQr,
-  palette: PaletteColors,
-  side: boolean
+  palette: PaletteColors
 ): void {
   const { header, width } = card;
   const textHeight =
@@ -408,7 +437,8 @@ function drawHeader(
       if (lineNumber) text.attr('data-line-number', lineNumber);
     });
   };
-  const edge: FrameAlign = side ? 'left' : 'center';
+  // One left edge for the title, the code, the details and the footnote.
+  const edge: FrameAlign = 'left';
   draw(
     header.title,
     'chart-title',
@@ -496,64 +526,66 @@ function darkPath(matrix: QrMatrix): string {
   return d;
 }
 
-/** The printed details, then the footnote, from `top` down. */
+/** The printed details, then the footnote, from `top` down, on one left edge. */
 function drawText(
   g: G,
   card: CardLayout,
   parsed: ParsedQr,
   palette: PaletteColors,
   x: number,
-  top: number,
-  edge: FrameAlign
+  top: number
 ): void {
-  const right = x + card.textWidth;
   let y = top;
 
   if (card.rows.length) {
-    if (edge === 'center')
-      g.append('line')
-        .attr('class', 'qr-rule')
-        .attr('x1', x)
-        .attr('x2', right)
-        .attr('y1', y + 6)
-        .attr('y2', y + 6)
-        .attr('stroke', palette.border)
-        .attr('stroke-width', 0.5);
     y += PAD;
-    for (const row of card.rows) {
-      const at = (line: number) =>
-        y + line * SMALL_STEP + baseline(SMALL_STEP, SMALL_SIZE);
+    card.rows.forEach((row, r) => {
+      if (r) y += ROW_GAP;
       g.append('text')
         .attr('class', 'qr-label')
         .attr('x', x)
-        .attr('y', at(0))
-        .attr('font-size', SMALL_SIZE)
+        .attr('y', y + baseline(CAPTION_STEP, CAPTION_SIZE))
+        .attr('font-size', CAPTION_SIZE)
+        .attr('font-weight', 600)
+        .attr('letter-spacing', `${CAPTION_TRACKING}em`)
         .attr('fill', palette.textMuted)
         .attr('data-line-number', row.lineNumber)
         .text(row.label);
-      row.value.forEach((line, i) =>
-        g
+      y += CAPTION_STEP;
+      row.value.forEach((line, i) => {
+        const text = g
           .append('text')
           .attr('class', 'qr-value')
-          .attr('x', right)
-          .attr('y', at(i))
-          .attr('text-anchor', 'end')
+          .attr('x', x)
+          .attr('y', y + i * SMALL_STEP + baseline(SMALL_STEP, SMALL_SIZE))
           .attr('font-size', SMALL_SIZE)
-          .attr('font-weight', 600)
+          .attr('font-weight', row.mono ? 500 : 600)
           .attr('fill', palette.text)
           .attr('data-line-number', row.lineNumber)
-          .text(line)
-      );
+          .text(line);
+        if (row.mono) text.attr('font-family', MONO_FAMILY);
+      });
       y += row.value.length * SMALL_STEP;
-    }
+    });
   }
 
   if (!card.footnote) return;
+  if (card.rows.length) {
+    y += FOOT_RULE_GAP;
+    g.append('line')
+      .attr('class', 'qr-rule')
+      .attr('x1', x)
+      .attr('x2', x + card.textWidth)
+      .attr('y1', y)
+      .attr('y2', y)
+      .attr('stroke', palette.border)
+      .attr('stroke-width', 0.5);
+  }
   const { lines } = card.footnote;
   // A bullet list reads on a left edge only.
   const footEdge: FrameAlign = lines.some((l) => l.bullet)
     ? 'left'
-    : (parsed.frame?.align?.footer ?? edge);
+    : (parsed.frame?.align?.footer ?? 'left');
   const foot = g.append('g').attr('class', 'qr-footnote');
   const firstBaseline = y + 6 + baseline(SMALL_STEP, SMALL_SIZE);
   for (const line of lines)

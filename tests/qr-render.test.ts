@@ -172,7 +172,10 @@ describe('qr card — what is printed (§45.5)', () => {
     ['payload anything', []],
     ['link https://a.co\nno-details', []],
   ])('%s', async (body, want) => {
-    expect(await rows(`qr T\n${body}`)).toEqual(want);
+    // A label prints as an uppercase caption over its value.
+    expect(await rows(`qr T\n${body}`)).toEqual(
+      want.map(([label, value]) => [label.toUpperCase(), value])
+    );
   });
 
   it('prints a password exactly: math, markup and runs of spaces', async () => {
@@ -217,6 +220,33 @@ describe('qr card — layout', () => {
     const [lw, lh] = canvas(await draw(`${base}direction-lr`));
     expect(lw).toBe(628);
     expect(lh).toBeLessThan(lw);
+  });
+
+  it('sets title, code, details and footnote on one left edge (#3230)', async () => {
+    const svg = await draw(
+      'qr Guest Wi-Fi\nfootnote Ask at the bar\nwifi\n  network: Harbour Guest\n  password: tide-2027\n'
+    );
+    const xOf = (cls: string) =>
+      [
+        ...svg.matchAll(
+          new RegExp(`<(?:text|rect)[^>]*class="${cls}"[^>]*>`, 'g')
+        ),
+      ].map((m) => Number(/\bx="([\d.]+)"/.exec(m[0])![1]));
+    // Details and the code share one edge; the title is inset in its band.
+    const code = Number(
+      /translate\(([\d.]+),[^)]*\)" shape-rendering/.exec(svg)![1]
+    );
+    expect(new Set([...xOf('qr-label'), ...xOf('qr-value'), code])).toEqual(
+      new Set([code])
+    );
+    expect(svg).not.toMatch(/text-anchor="(?:middle|end)"/);
+    // The password is set monospaced; the network is not.
+    expect(svg).toMatch(
+      /class="qr-value"[^>]*font-family="[^"]*monospace[^"]*"[^>]*>tide-2027</
+    );
+    expect(svg).not.toMatch(
+      /font-family="[^"]*monospace[^"]*"[^>]*>Harbour Guest</
+    );
   });
 
   it('draws the band for each fill', async () => {
