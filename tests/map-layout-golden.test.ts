@@ -67,47 +67,32 @@ const CANVASES = [
 ] as const;
 
 /**
- * `renderMap` namespaces every def id with a monotonic per-render counter
- * (`mapInstanceCounter`, `src/map/renderer.ts`) so two maps on one page don't
- * share `url(#…)` targets. It is deliberately never reset, so the Nth render in
- * a process gets `__mN` — real, correct, and the one thing here that legitimately
- * differs between two identical renders. Fold it to a constant before hashing.
+ * Two things differ between identical renders, and both are folded before
+ * hashing:
+ *
+ *   - `renderMap` namespaces every def id with a monotonic per-render counter
+ *     (`mapInstanceCounter`, `src/map/renderer.ts`), never reset, so the Nth
+ *     render in a process gets `__mN`. Folded to a constant.
+ *   - Map geometry is projected with trigonometry, and macOS and Linux disagree
+ *     in the last bits of `Math.sin` and friends, so the same fixture
+ *     serialized coordinates whose final digits differ (1–10 bytes in ~400,000
+ *     on CI, 2026-08-05). Every decimal is rounded to 2 places, far below a
+ *     visible move and far above that noise.
+ *
+ * Until 2026-12-19 the test skipped every platform but darwin instead, on the
+ * assumption that the Mac's pre-push ran it. Once the landing queue gated on
+ * anchor (Linux, #2477) it ran in no gate, and the map footnote band
+ * (da4a4e33) left main red unseen (#3250). One rounded hash runs everywhere.
  */
-function digest(svg: string): string {
-  const stable = svg.replace(/__m\d+\b/g, '__mX');
-  return createHash('sha256').update(stable).digest('hex').slice(0, 16);
+function stable(svg: string): string {
+  return svg.replace(/__m\d+\b/g, '__mX').replace(/-?\d+\.\d+/g, (n) => {
+    const r = Number(n).toFixed(2);
+    return r === '-0.00' ? '0.00' : r;
+  });
 }
 
-/**
- * The hashes below are platform-specific, and only darwin's are recorded.
- *
- * 🔴 Do NOT "fix" a failure here by re-recording on another platform — it will
- * simply move the failure to this one. Map geometry is projected with
- * trigonometry, and macOS and Linux disagree in the last bits of `Math.sin` and
- * friends: identical input serializes coordinates whose final digits differ, so
- * the same fixture comes out a handful of bytes longer or shorter. On CI the
- * per-fixture deltas were 1–10 bytes out of ~400,000 — a few digits, not a
- * moved label.
- *
- * That is the whole failure. It caught libm, never a regression, and it held
- * `main` red from 2026-07-24 to 2026-08-05 while saying nothing true.
- *
- * Established 2026-08-05, by elimination: the suite passes on macOS under Node
- * 22 (what CI runs) as well as Node 26 (what this machine runs), and fails only
- * on Linux. So it is the platform, not the runtime.
- *
- * Skipping loses no coverage that was ever real. `.husky/pre-push` runs
- * `pnpm test` before anything leaves this machine, so the gate this file exists
- * to be — "did a refactor of `src/map/layout.ts` change the drawn output" —
- * still fires on every push, on the platform whose hashes these are.
- *
- * To make it run everywhere, quantize the emitted coordinates (`geo-query.ts`
- * already does this for POI dots, at 2dp, for the same false-precision reason).
- * That is a rendering change with its own upside — these SVGs are ~400KB — and
- * it belongs in its own commit, not in a test guard.
- */
-const GOLDEN_PLATFORM = 'darwin';
-const onGoldenPlatform = process.platform === GOLDEN_PLATFORM;
+const digest = (text: string): string =>
+  createHash('sha256').update(text).digest('hex').slice(0, 16);
 
 /**
  * Each case renders every map fixture end-to-end — around nineteen of them, the
@@ -145,7 +130,7 @@ describe('map layout golden output', () => {
     for (const canvas of CANVASES) {
       // NOTE: the title is the snapshot key — renaming it orphans the recorded
       // baseline, so it stays exactly as it is.
-      it.skipIf(!onGoldenPlatform)(
+      it(
         `is unchanged — ${theme}, ${canvas.label}`,
         async () => {
           const rows: Record<string, string> = {};
@@ -160,7 +145,8 @@ describe('map layout golden output', () => {
             const errs = diagnostics.filter(
               (d) => d.severity === 'error'
             ).length;
-            rows[name] = `${digest(svg)} ${svg.length}b${
+            const text = stable(svg);
+            rows[name] = `${digest(text)} ${text.length}b${
               errs > 0 ? ` ${errs}err` : ''
             }`;
           }
