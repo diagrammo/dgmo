@@ -198,6 +198,12 @@ const ACTIVATION_LABEL_GAP = 4;
 /** A call's label: font size, and its baseline's height above the arrow. */
 const MSG_LABEL_FONT_SIZE = 12;
 const MSG_LABEL_OFFSET = 8;
+/**
+ * How far a call label's first line reaches above its arrow: the baseline
+ * offset, a full em (CJK and accented capitals reach the em top), and the
+ * 2px halo of its 4px stroke. Text, so it does not scale (#3240).
+ */
+const FIRST_LABEL_EXTENT = MSG_LABEL_OFFSET + MSG_LABEL_FONT_SIZE + 2;
 /** A labeled return's label: font size, and its baseline above the arrow. */
 const RETURN_LABEL_FONT_SIZE = 11;
 const RETURN_LABEL_OFFSET = 6;
@@ -2993,7 +2999,15 @@ function layoutSequencePass(
   const sTopMargin = ctx.aesthetic(TOP_MARGIN);
   const sTitleHeight = ctx.aesthetic(TITLE_HEIGHT);
   const sParticipantYOffset = ctx.aesthetic(PARTICIPANT_Y_OFFSET);
-  const sMsgStartOffset = ctx.structural(MESSAGE_START_OFFSET);
+  // The first arrow's room under the participant row holds its label's first
+  // line, whose text never shrinks with the scale (labels draw at
+  // MSG_LABEL_FONT_SIZE in every mode), and a gap above it. Only the gap
+  // scales: scaling the whole offset left a narrow preview 25px for a 22px
+  // label, so a tall first line (CJK, diacritics, emoji) touched the boxes
+  // (#3240). Wrapped lines above it are `labelRoomBefore`'s.
+  const sMsgStartOffset =
+    FIRST_LABEL_EXTENT +
+    ctx.structural(MESSAGE_START_OFFSET - FIRST_LABEL_EXTENT);
   const sLifelineTail = ctx.structural(LIFELINE_TAIL);
   const sArrowheadW = ctx.structural(ARROWHEAD_WIDTH);
   const sArrowheadH = ctx.structural(ARROWHEAD_HEIGHT);
