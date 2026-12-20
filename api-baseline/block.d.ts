@@ -175,6 +175,13 @@ interface DgmoBlockOptions {
      * letters, digits, `-` or `_` warns and is ignored.
      */
     anchorId?: string;
+    /**
+     * The named view to draw (#2967), such as a fence's `view=Overview`: a
+     * sequence diagram is drawn in its `view` block of that name, as an export
+     * draws it, with no view chip. A name no `view` block carries, or a chart
+     * that has no views, draws the diagram as written and warns.
+     */
+    view?: string;
     /** Receives palette-fallback warnings. Default: console.warn. */
     onWarn?: (message: string) => void;
 }

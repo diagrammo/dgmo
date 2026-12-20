@@ -37,6 +37,8 @@ import {
 import { renderErrorCard, docsLink } from '../error-card';
 import { escapeHtml, escapeAttr } from './escape';
 import { isValidAnchorId, messageAnchorLayer } from './message-anchors';
+import { parseSequenceDgmo } from '../sequence/parser';
+import { findSequenceView } from '../sequence/views';
 
 export { BLOCK_CSS } from './css';
 
@@ -180,6 +182,13 @@ export interface DgmoBlockOptions {
    * letters, digits, `-` or `_` warns and is ignored.
    */
   anchorId?: string;
+  /**
+   * The named view to draw (#2967), such as a fence's `view=Overview`: a
+   * sequence diagram is drawn in its `view` block of that name, as an export
+   * draws it, with no view chip. A name no `view` block carries, or a chart
+   * that has no views, draws the diagram as written and warns.
+   */
+  view?: string;
   /** Receives palette-fallback warnings. Default: console.warn. */
   onWarn?: (message: string) => void;
 }
@@ -193,10 +202,12 @@ type ResolvedBlockOptions = Required<
     | 'paletteOverride'
     | 'highlight'
     | 'anchorId'
+    | 'view'
   >
 > & {
   title: string | undefined;
   anchorId: string | undefined;
+  view: string | undefined;
   paletteOverride: string | undefined;
   highlight: string | undefined;
   mapData: MapDataSource | undefined;
@@ -233,6 +244,7 @@ function resolveBlockOptions(opts: DgmoBlockOptions): ResolvedBlockOptions {
     mapData: opts.mapData,
     interactiveFolds: opts.interactiveFolds ?? true,
     anchorId: opts.anchorId,
+    view: opts.view,
 
     onWarn: opts.onWarn ?? ((message) => console.warn(message)),
   };
@@ -309,6 +321,9 @@ export async function renderDgmoBlock(
       ...(opts.highlight !== undefined && { highlight: opts.highlight }),
       ...(opts.mapData !== undefined ? { mapData: opts.mapData } : {}),
       ...(!opts.interactiveFolds && { interactiveFolds: false }),
+      // The named view (#2967) rides as a share link's `vw` would: the
+      // export path draws the view's state and no chip.
+      ...(opts.view !== undefined && { viewState: { vw: opts.view } }),
     });
     chartType = r.chartType;
     diagnostics.push(...r.diagnostics);
@@ -382,6 +397,23 @@ export async function renderDgmoBlock(
     svgsHtml =
       anchorLayer(drawn) +
       `<div class="${escapeAttr(innerClasses(opts, 'dgmo-svg'))}" data-dgmo-bg="${escapeAttr(paletteBg)}">${drawn}</div>`;
+  }
+
+  // A view the diagram does not have (#2967) draws it as written; a page
+  // cannot show the chip that says so, so the build is told instead.
+  if (
+    opts.view !== undefined &&
+    !diagnostics.some((d) => d.severity === 'error')
+  ) {
+    if (chartType !== 'sequence') {
+      opts.onWarn(
+        `view "${opts.view}": only sequence diagrams have views; drawn as written`
+      );
+    } else if (!findSequenceView(parseSequenceDgmo(trimmed), opts.view)) {
+      opts.onWarn(
+        `view "${opts.view}" not found in this diagram; drawn as written`
+      );
+    }
   }
 
   return { html: assembleBlock(trimmed, svgsHtml, opts), diagnostics };
