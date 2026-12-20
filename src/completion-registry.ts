@@ -745,12 +745,13 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
   ],
   [
     'er',
-    // Spec §9 §8.5: notation (chen/crow), active-tag.
+    // Spec §9 §8.5: notation (labels only; crow's-foot is the default), active-tag.
     withGlobals({
       'no-legend': SHARED_DIRECTIVES.noLegend,
       notation: {
-        description: 'ER notation style',
-        values: ['chen', 'crow'],
+        description:
+          "Cardinalities as text labels instead of crow's-foot markers",
+        values: ['labels'],
       },
       'active-tag': SHARED_DIRECTIVES.activeTag,
     }),

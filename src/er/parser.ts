@@ -473,6 +473,18 @@ function parseERDiagramRaw(
         const value = optMatch[2]!.trim();
         if (KNOWN_OPTIONS.has(key)) {
           options[key] = value.toLowerCase();
+          // `labels` is the only notation; crow's-foot is the default with
+          // no line at all. `chen` and `crow` were offered once and did
+          // nothing (#3210), so any other value is reported.
+          if (key === 'notation' && options[key] !== 'labels') {
+            result.diagnostics.push(
+              makeDgmoError(
+                lineNumber,
+                `Unknown notation '${value}'. The only notation is 'labels' (cardinalities as text); without a notation line, relationships draw crow's-foot markers.`,
+                'warning'
+              )
+            );
+          }
           if (key === 'active-tag') {
             // `options` holds the LOWERCASED value; keep the author's own
             // spelling so the message quotes what they actually wrote.

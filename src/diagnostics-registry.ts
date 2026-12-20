@@ -58,6 +58,7 @@ import { PIE_DIAGNOSTICS } from './charts-d3/pie-limits';
 import { GOAL_DIAGNOSTICS } from './goal/limits';
 import { FUNCTION_DIAGNOSTICS } from './charts-d3/function-limits';
 import { FUNNEL_DIAGNOSTICS } from './charts-d3/funnel-limits';
+import { RADAR_AXIS_DIAGNOSTICS } from './charts-d3/radar-limits';
 import { SANKEY_DIAGNOSTICS } from './charts-d3/sankey-limits';
 import { SLOPE_DIAGNOSTICS } from './slope/limits';
 import { NOTE_TICK_DIAGNOSTICS } from './annotations/note-ticks';
@@ -338,6 +339,7 @@ const REGISTRY: DiagnosticSpec[] = [
   ...GOAL_DIAGNOSTICS,
   ...FUNCTION_DIAGNOSTICS,
   ...FUNNEL_DIAGNOSTICS,
+  ...RADAR_AXIS_DIAGNOSTICS,
   ...SANKEY_DIAGNOSTICS,
   ...SLOPE_DIAGNOSTICS,
   ...NOTE_TICK_DIAGNOSTICS,

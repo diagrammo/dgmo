@@ -228,6 +228,31 @@ function parseVisualizationFull(
     }
   };
 
+  // Wordcloud's `size <min> <max>`: two whole numbers, space-separated like
+  // every other option, min below max. Any other form used to be dropped
+  // without a word (#3210); it is now an error and the default range stays.
+  const readCloudSize = (raw: string, line: number): void => {
+    const v = raw.trim();
+    const parts = v.split(/\s+/);
+    const nums = parts.map((p) => (/^\d+$/.test(p) ? parseInt(p, 10) : NaN));
+    if (
+      nums.length === 2 &&
+      nums.every((n) => !isNaN(n) && n > 0) &&
+      // In-bounds by length === 2 check.
+      nums[0]! < nums[1]!
+    ) {
+      result.cloudOptions.minSize = nums[0]!;
+      result.cloudOptions.maxSize = nums[1]!;
+    } else if (result.type === 'wordcloud') {
+      result.diagnostics.push(
+        makeDgmoError(
+          line,
+          `size takes two whole numbers above 0, smallest first, separated by a space — like 'size 14 80'. Got '${v}'; the default word sizes are used.`
+        )
+      );
+    }
+  };
+
   if (!content?.trim()) {
     return fail(0, 'Empty content');
   }
@@ -1325,17 +1350,7 @@ function parseVisualizationFull(
       }
 
       if (firstToken === 'size') {
-        const parts = restValue.split(',').map((s) => parseInt(s.trim(), 10));
-        if (
-          parts.length === 2 &&
-          parts.every((n) => !isNaN(n) && n > 0) &&
-          // In-bounds by length === 2 check.
-          parts[0]! < parts[1]!
-        ) {
-          // In-bounds by length === 2 check.
-          result.cloudOptions.minSize = parts[0]!;
-          result.cloudOptions.maxSize = parts[1]!;
-        }
+        readCloudSize(restValue, lineNumber);
         continue;
       }
     }
@@ -1588,18 +1603,7 @@ function parseVisualizationFull(
       }
 
       if (key === 'size') {
-        const v = line.substring(colonIndex + 1).trim();
-        const parts = v.split(',').map((s) => parseInt(s.trim(), 10));
-        if (
-          parts.length === 2 &&
-          parts.every((n) => !isNaN(n) && n > 0) &&
-          // In-bounds by length === 2 check.
-          parts[0]! < parts[1]!
-        ) {
-          // In-bounds by length === 2 check.
-          result.cloudOptions.minSize = parts[0]!;
-          result.cloudOptions.maxSize = parts[1]!;
-        }
+        readCloudSize(line.substring(colonIndex + 1), lineNumber);
         continue;
       }
 

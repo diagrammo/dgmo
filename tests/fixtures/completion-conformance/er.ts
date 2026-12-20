@@ -1,7 +1,7 @@
 import type { ConformanceFixture } from './_types';
 import { FRAME_DIRECTIVES } from './_frame';
 
-// Spec §9 §8.5 Options: notation (chen/crow), active-tag. the fill family
+// Spec §9 §8.5 Options: notation (labels only; #3210), active-tag. the fill family
 // via FILL_FAMILY_CAPABLE.
 export const fixture: ConformanceFixture = {
   chartType: 'er',
@@ -20,5 +20,5 @@ export const fixture: ConformanceFixture = {
   pipeKeys: {
     node: ['description', 'domain'],
   },
-  enumChecks: [{ directive: 'notation', values: ['chen', 'crow'] }],
+  enumChecks: [{ directive: 'notation', values: ['labels'] }],
 };

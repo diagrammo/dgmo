@@ -1642,6 +1642,23 @@ function parseExtendedChartFull(
         );
         result.data = result.data.slice(0, FUNNEL_MAX_STAGES);
       }
+      // A funnel narrows (#3210): flag the first stage that is larger than
+      // the one above it. One warning, not one per rise.
+      const rise = result.data.findIndex(
+        (d, i) => i > 0 && d.value > result.data[i - 1]!.value
+      );
+      if (rise > 0) {
+        const cur = result.data[rise]!;
+        const prev = result.data[rise - 1]!;
+        result.diagnostics.push(
+          emit(FUNNEL_DX.RISING_STAGE, cur.lineNumber, {
+            label: cur.label,
+            value: cur.value,
+            prev: prev.label,
+            prevValue: prev.value,
+          })
+        );
+      }
     } else if (result.type === 'histogram') {
       settleHistogram(histogram, result.diagnostics);
       if (histogram.groups.length === 0) warn(1, HINTS.histogram.message);

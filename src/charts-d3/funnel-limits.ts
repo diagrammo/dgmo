@@ -29,6 +29,28 @@ export const FUNNEL_DX = {
     hint: `Keep a funnel to ${FUNNEL_MAX_STAGES} stages or fewer: split it into several funnels, or merge neighbouring stages.`,
     example: `funnel Signups\n\nVisitors 1000\nTrials 300\nPaid 80`,
   },
+  // A funnel narrows top to bottom (#3210, owner's decision 2026-12-19). A
+  // stage larger than the one above still draws, but reads as a funnel that
+  // widens, so the author is told. A warning, not an error.
+  RISING_STAGE: {
+    code: 'W_FUNNEL_RISING_STAGE',
+    severity: 'warning',
+    chartType: 'funnel',
+    title: 'Stage larger than the one above',
+    message: (p: {
+      label?: string;
+      value?: number;
+      prev?: string;
+      prevValue?: number;
+    }) =>
+      `Stage '${p.label ?? '?'}' (${p.value ?? '?'}) is larger than '${p.prev ?? '?'}' (${p.prevValue ?? '?'}) above it. A funnel narrows from top to bottom: put the stages in order, or check the values.`,
+    hint: 'Order funnel stages from largest to smallest, top to bottom. To compare values that do not narrow, use a bar chart.',
+    example: `funnel Signups
+
+Visit 100
+Signup 300
+Buy 50`,
+  },
 } satisfies Record<string, DiagnosticSpec>;
 
 export const FUNNEL_DIAGNOSTICS: DiagnosticSpec[] = Object.values(FUNNEL_DX);

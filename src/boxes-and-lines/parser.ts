@@ -348,6 +348,21 @@ export function parseBoxesAndLines(
         continue;
       }
 
+      // A layout word with a direction value — `mode lr`, `layout TB`,
+      // `direction RL` — is an option this chart type does not have. It used
+      // to become a box named "mode lr" with no word (#3210). Only a
+      // direction value is caught: any other two words are a legal box name.
+      const badDir = trimmed.match(/^([a-z][\w-]*)\s+(lr|tb|rl|bt)$/i);
+      if (badDir && !/->|<-|~|\|/.test(trimmed)) {
+        result.diagnostics.push(
+          makeDgmoError(
+            lineNum,
+            `Unknown option '${trimmed}'. Boxes-and-lines sets its layout with 'direction-lr' (the default) or 'direction-tb'.`
+          )
+        );
+        continue;
+      }
+
       // Rank hints (#1840): `same-rank A, B, …` and `order A, B, …`. `order`
       // needs a comma, so a box named `order queue` stays a box.
       const hintMatch = trimmed.match(

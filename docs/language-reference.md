@@ -1799,7 +1799,7 @@ Cardinality symbols: `1` (one), `*` (many), `?` (optional)
 
 ### 8.5 Options
 
-- `notation chen` / `notation crow`
+- `notation labels` — relationship cardinalities as text labels. Without it, relationships draw crow's-foot markers. Any other value warns.
 - `no-semantic-colors` — bare flag; suppress the semantic PK/FK role colors (on by default). Portable view-state written by the app's Semantic-colors toggle.
 
 ---

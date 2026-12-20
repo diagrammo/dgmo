@@ -4,7 +4,7 @@ export const fixture: HighlightFixture = {
   chartType: 'er',
   specSection: '9',
   source: `er Schema
-notation crow
+notation labels
 active-tag X
 
 users

@@ -8,8 +8,12 @@ const palette = getPalette('nord').light;
 const RADAR = (row: string): string =>
   `radar Ship Combat Ratings\nseries\n  Black Pearl blue\n  Flying Dutchman orange\n\n${row}\n`;
 
+// The fixtures are one-row radars, under the three-axis floor (#3210);
+// that error is not what these tests are about.
 const messages = (src: string): string[] =>
-  parseChart(src, palette).diagnostics.map((d) => d.message);
+  parseChart(src, palette)
+    .diagnostics.filter((d) => d.code !== 'E_RADAR_TOO_FEW_AXES')
+    .map((d) => d.message);
 
 // ------------------------------------------------------------
 // Surplus values on a multi-series row (radar/bar/line/pie).

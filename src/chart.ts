@@ -92,6 +92,7 @@ import { divergingSpans } from './utils/diverging';
 import { BAR_DX, BAR_MAX_CATEGORIES } from './charts-d3/bar-limits';
 import { MAX_POLAR_AREA_WEDGES, POLAR_AREA_DX } from './charts-d3/polar-limits';
 import { MAX_PIE_SLICES, PIE_DX } from './charts-d3/pie-limits';
+import { RADAR_DX, RADAR_MIN_AXES } from './charts-d3/radar-limits';
 import type { ChartOverlay } from './overlays/types';
 import {
   parseOverlayLine,
@@ -1582,6 +1583,22 @@ function parseChartRaw(content: string, palette?: PaletteColors): ParsedChart {
 
   if (!result.error && result.data.length === 0) {
     warn(1, HINTS.bar.message);
+  }
+
+  // A radar with fewer than three axes draws nothing (#3210): say so.
+  if (
+    !result.error &&
+    result.type === 'radar' &&
+    result.data.length > 0 &&
+    result.data.length < RADAR_MIN_AXES
+  ) {
+    result.diagnostics.push(
+      emit(
+        RADAR_DX.TOO_FEW_AXES,
+        result.data[result.data.length - 1]!.lineNumber,
+        { count: result.data.length }
+      )
+    );
   }
 
   if (!result.error && result.seriesNames) {
