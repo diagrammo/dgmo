@@ -590,8 +590,7 @@ export function deleteMindmapNodeKeepChildren(
   const ok = kids.every((k, i) => {
     const n = locate(check, kidLines[i]!);
     return (
-      n !== null &&
-      n.node.label === k.label &&
+      n?.node.label === k.label &&
       (parentAfter
         ? n.node.parentId === parentAfter.node.id
         : parentId === null && n.node.parentId === null)
@@ -718,7 +717,7 @@ export function moveMindmapNode(
       const parentAfter =
         parentLine > pos ? parentLine + block.length : parentLine;
       const pl = locate(p2, parentAfter);
-      return pl !== null && n.parentId === pl.node.id;
+      return n.parentId === pl?.node.id;
     },
     'The move would not read back as written.'
   );
@@ -860,9 +859,7 @@ export function moveMindmapNodes(
   const landed = nodes.every((n, i) => {
     const got = locate(p2, at[i]!);
     return (
-      got !== null &&
-      got.node.label === n.label &&
-      (got.node.parentId ?? null) === parentId
+      got?.node.label === n.label && (got.node.parentId ?? null) === parentId
     );
   });
   if (!landed) return fail('The move would not read back as written.');

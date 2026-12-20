@@ -3165,11 +3165,7 @@ function buildScurveData(resolved: ResolvedPert): ScurveData | null {
   // (= candidate-start of "the deadline itself" = 0% probability).
   let deadlineDays: number | null = null;
   let deadlineDate: string | null = null;
-  if (
-    anchor !== null &&
-    anchor.kind === 'backward' &&
-    resolved.projectStart !== null
-  ) {
+  if (anchor?.kind === 'backward' && resolved.projectStart !== null) {
     const startMs = Date.parse(resolved.projectStart);
     const endMs = Date.parse(anchor.date);
     if (!isNaN(startMs) && !isNaN(endMs)) {

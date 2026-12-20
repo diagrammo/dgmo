@@ -1247,8 +1247,7 @@ export function parsePert(
     // Zero-duration activities (O = M = P = 0) are flagged as milestones
     // so the renderer can mark them with the diamond glyph.
     const isMilestone =
-      estimate !== null &&
-      estimate.o.amount === 0 &&
+      estimate?.o.amount === 0 &&
       estimate.m.amount === 0 &&
       estimate.p.amount === 0;
     activitiesById.set(id, {

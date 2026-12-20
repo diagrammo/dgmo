@@ -98,9 +98,7 @@ export function parseTechRadar(content: string): ParsedTechRadar {
   function isRingName(name: string): boolean {
     const lower = name.toLowerCase();
     return result.rings.some(
-      (r) =>
-        r.name.toLowerCase() === lower ||
-        (r.alias !== null && r.alias.toLowerCase() === lower)
+      (r) => r.name.toLowerCase() === lower || r.alias?.toLowerCase() === lower
     );
   }
 
@@ -108,9 +106,7 @@ export function parseTechRadar(content: string): ParsedTechRadar {
   function canonicalRingName(name: string): string {
     const lower = name.toLowerCase();
     const ring = result.rings.find(
-      (r) =>
-        r.name.toLowerCase() === lower ||
-        (r.alias !== null && r.alias.toLowerCase() === lower)
+      (r) => r.name.toLowerCase() === lower || r.alias?.toLowerCase() === lower
     );
     return ring?.name ?? name;
   }
