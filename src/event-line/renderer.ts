@@ -308,11 +308,8 @@ export function renderEventLine(
       width: contentW,
       mode: exportMode ? 'export' : 'preview',
       activeGroup,
-      // One legend rule (#2963): a click pins, the eye puts away; the eyes
-      // draw their own hint.
+      // One legend rule (#2963): a click pins, the eye puts away.
       pin: true,
-      hint: false,
-      hintNoun: 'event',
       ...(Object.keys(pillHiddenAddons(eyes)).length > 0 && {
         pillAddonWidths: pillHiddenAddons(eyes),
       }),

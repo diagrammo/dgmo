@@ -1190,7 +1190,6 @@ export function renderComparison(
       );
     renderIntegratedLegend(lg, {
       pin: true,
-      hintNoun: 'row',
       frame: parsed.frame,
       groups: legendGroups,
       palette,

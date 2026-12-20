@@ -1486,7 +1486,6 @@ function renderTimelineTagLegendOverlay(
         .attr('transform', `translate(0, ${legendY})`);
       renderIntegratedLegend(legendInnerG, {
         pin: true,
-        hintNoun: 'event',
         frame: parsed.frame,
         ...centralConfig,
         palette,

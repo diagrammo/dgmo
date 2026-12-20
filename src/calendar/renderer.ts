@@ -639,7 +639,6 @@ export function renderCalendar(
     };
     renderIntegratedLegend(legendG, {
       pin: true,
-      hintNoun: 'day',
       frame: parsed.frame,
       groups: legendGroups,
       palette,

@@ -87,8 +87,6 @@ const eye = (svg: Element, value: string): SVGGElement =>
   svg.querySelector(`[data-legend-eye="${value}"]`)!;
 const shown = (el: Element | null): boolean =>
   !!el && (el as SVGElement).style.display !== 'none';
-const hint = (svg: Element): SVGGElement =>
-  svg.querySelector('.sequence-legend-hint')!;
 
 function fire(el: Element, type: string, init: MouseEventInit = {}): void {
   el.dispatchEvent(new win.MouseEvent(type, { bubbles: false, ...init }));
@@ -115,7 +113,6 @@ describe('#2962 the legend at rest', () => {
     const eyes = [...svg.querySelectorAll('.sequence-legend-eye')];
     expect(eyes).toHaveLength(3);
     expect(eyes.filter(shown)).toHaveLength(0);
-    expect(shown(hint(svg))).toBe(false);
     expect(svg.querySelector('.sequence-legend-show-all')).toBeNull();
   });
 
@@ -151,8 +148,9 @@ describe('#2962 hover, click and undo', () => {
     fire(entry(svg, 'internal'), 'mouseenter');
     expect(shown(eye(svg, 'internal'))).toBe(true);
     expect(shown(eye(svg, 'pii'))).toBe(false);
-    expect(shown(hint(svg))).toBe(true);
-    expect(hint(svg).textContent).toBe(
+    // No hint chip (#3239): the words live on the entry's aria-label.
+    expect(svg.querySelector('.sequence-legend-hint')).toBeNull();
+    expect(entry(svg, 'internal').getAttribute('aria-label')).toBe(
       'Internal · 2 messages. Click to keep them lit, click the eye to put them away.'
     );
     // Moving onto the eye keeps it; leaving both takes it away.
@@ -162,7 +160,6 @@ describe('#2962 hover, click and undo', () => {
     expect(shown(eye(svg, 'internal'))).toBe(true);
     fire(eye(svg, 'internal'), 'mouseleave', { relatedTarget: svg });
     expect(shown(eye(svg, 'internal'))).toBe(false);
-    expect(shown(hint(svg))).toBe(false);
   });
 
   it('the eye sits after its label, over the gap, above the next value', () => {
@@ -427,7 +424,6 @@ describe('#2962 keyboard', () => {
     expect(internal.getAttribute('tabindex')).toBe('0');
     internal.focus();
     expect(shown(eye(svg, 'internal'))).toBe(true);
-    expect(shown(hint(svg))).toBe(true);
     key(internal, 'Tab');
     expect(doc.activeElement).toBe(eye(svg, 'internal'));
     expect(eye(svg, 'internal').getAttribute('role')).toBe('button');
@@ -456,7 +452,6 @@ describe('#2962 touch', () => {
     tap(entry(svg, 'public'));
     const e = eye(svg, 'public');
     expect(shown(e)).toBe(true);
-    expect(shown(hint(svg))).toBe(true);
     const hit = e.querySelector('.sequence-legend-eye-hit')!;
     expect(Number(hit.getAttribute('width'))).toBe(28);
     // The emulated mouseleave a finger never sends keeps it.
@@ -467,7 +462,6 @@ describe('#2962 touch', () => {
     expect(plain(calls[0]!)).toEqual({ concern: ['public'] });
     tap(svg.querySelector('.message-arrow')!);
     expect(shown(e)).toBe(false);
-    expect(shown(hint(svg))).toBe(false);
   });
 });
 
@@ -546,7 +540,11 @@ describe('#2962 untagged messages wear the default value', () => {
     ).toBe('happy');
     // Hover on Happy counts it.
     fire(svg.querySelector('[data-legend-entry="happy"]')!, 'mouseenter');
-    expect(hint(svg).textContent).toMatch(/^Happy · 1 message\./);
+    expect(
+      svg
+        .querySelector('[data-legend-entry="happy"]')!
+        .getAttribute('aria-label')
+    ).toMatch(/^Happy · 1 message\./);
   });
 
   it('a reply with no tag of its own wears its call colour', () => {

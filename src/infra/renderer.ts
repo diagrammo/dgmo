@@ -2547,7 +2547,6 @@ function renderLegend(
 
   renderIntegratedLegend(legendG, {
     pin: true,
-    hintNoun: 'node',
     frame,
     groups: allGroups,
     activeGroup,

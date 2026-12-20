@@ -743,7 +743,6 @@ export function renderERDiagram(
       );
     renderIntegratedLegend(legendG, {
       pin: true,
-      hintNoun: 'table',
       frame: parsed.frame,
       groups: keepUsedTagValues(
         parsed.tagGroups,

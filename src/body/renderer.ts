@@ -544,7 +544,6 @@ export function renderBody(
     );
     const handle = renderIntegratedLegend(legendG, {
       pin: true,
-      hintNoun: 'part',
       frame: parsed.frame,
       groups,
       palette,

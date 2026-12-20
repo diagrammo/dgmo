@@ -2573,7 +2573,6 @@ function renderTagLegend(
 
     renderIntegratedLegend(tagGroupG, {
       pin: true,
-      hintNoun: 'task',
       frame,
       groups: legendGroups,
       palette,

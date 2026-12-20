@@ -1,7 +1,7 @@
 // ============================================================
 // One legend rule across charts (#2963): hover lights a tag value, a click
 // pins it lit, and (where a chart has something to put away) its eye hides it.
-// This module owns the click and the hint line. The hover itself stays with
+// This module owns the click. The hover itself stays with
 // each chart; a chart that dims on hover hears the pin as an `onEntryHover`
 // call, or as the bubbling `dgmo-legend-pin` event (the app's delegated hover
 // and the renderer-owned hovers listen for it).
@@ -82,48 +82,11 @@ export function drawChip(
   };
 }
 
-/** The hint under a legend for a value that has no eye: what a click does. */
-export function pinHint(
-  value: string,
-  count: number | null,
-  noun: string,
-  pinned: boolean
-): string {
-  const n =
-    count === null ? '' : ` · ${count} ${noun}${count === 1 ? '' : 's'}`;
-  const them = count === 1 ? 'it' : 'them';
-  return pinned
-    ? `${value}${n}. Pinned. Click again to let go.`
-    : `${value}${n}. Click to keep ${them} lit.`;
-}
-
-/** How many marks carry `value` in `group`, or null when the chart does not
- *  stamp `data-tag-<group>` on its marks. The legend's own entries do not
- *  count. */
-function countMarks(svg: Element, group: string, value: string): number | null {
-  const attr = `data-tag-${group}`;
-  const found = [...svg.querySelectorAll(`[${attr}]`)].filter(
-    (el) => !el.closest('.dgmo-legend')
-  );
-  if (found.length === 0) return null;
-  return found.filter(
-    (el) => el.getAttribute(attr)?.toLowerCase() === value.toLowerCase()
-  ).length;
-}
-
 export interface LegendPinOptions {
   /** The group's `data-legend-group` key. */
   group: string;
   groupName: string;
   value: string;
-  /** The legend's own `<g>`, where the hint chip is drawn. */
-  legendG: D3Sel;
-  /** Where the hint goes: the capsule's left edge and the legend's height. */
-  hintX: number;
-  hintY: number;
-  noun: string;
-  /** Draw the hint (a chart with eyes draws its own). */
-  hint: boolean;
   palette: LegendPalette;
   onHover?: ((group: string, value: string | null) => void) | undefined;
 }
@@ -184,16 +147,7 @@ function markEntry(entry: Element, on: boolean, palette: LegendPalette): void {
 export function wireLegendPin(entryG: D3Sel, o: LegendPinOptions): void {
   const entry = entryG.node() as Element;
   const host = (): Element | null => hostOf(entry);
-  const hint = o.hint
-    ? drawChip(o.legendG, 'dgmo-legend-hint', o.palette)
-    : null;
   const isPinned = (): boolean => entry.hasAttribute(LEGEND_PINNED_ATTR);
-  const showHint = (): void => {
-    if (!hint) return;
-    const svg = entry.closest('svg');
-    const count = svg ? countMarks(svg, o.group, o.value) : null;
-    hint.set(pinHint(o.value, count, o.noun, isPinned()), o.hintX, o.hintY);
-  };
   const set = (on: boolean): void => {
     const h = host();
     const entries = [
@@ -210,7 +164,6 @@ export function wireLegendPin(entryG: D3Sel, o: LegendPinOptions): void {
     // The pointer is still over the value: the hover carries on.
     o.onHover?.(o.groupName, o.value);
     dispatch(entry, o.group, on ? o.value : null);
-    showHint();
   };
   const toggle = (): void => set(!isPinned());
 
@@ -228,18 +181,12 @@ export function wireLegendPin(entryG: D3Sel, o: LegendPinOptions): void {
       event.stopPropagation();
       toggle();
     })
-    .on('mouseenter.pin', showHint)
     .on('mouseleave.pin', () => {
-      hint?.g.style('display', 'none');
       const h = host();
       const p = h ? pins.get(h) : undefined;
       // Leaving a value goes back to the pin, if there is one.
       o.onHover?.(o.groupName, p?.group === o.group ? p.value : null);
     });
-  entryG.on('focus.pin', showHint).on('blur.pin', () => {
-    hint?.g.style('display', 'none');
-  });
-
   // A pin held across a redraw is drawn again, and told once the chart is.
   const h = host();
   const held = h ? pins.get(h) : undefined;

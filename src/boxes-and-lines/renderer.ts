@@ -1581,7 +1581,6 @@ export function renderBoxesAndLines(
       );
     renderIntegratedLegend(legendG, {
       pin: true,
-      hintNoun: 'node',
       frame: parsed.frame,
       groups: legendGroups,
       activeGroup,

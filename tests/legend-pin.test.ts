@@ -1,6 +1,6 @@
 /**
- * One legend rule across charts (#2963): hover lights, a click pins, and the
- * hint line under the legend says so. The pin is the legend's own, for every
+ * One legend rule across charts (#2963): hover lights, a click pins. The pin
+ * is the legend's own, for every
  * chart that opts in with `pin`.
  */
 import { describe, it, expect, vi } from 'vitest';
@@ -113,19 +113,9 @@ describe('legend pin (#2963)', () => {
     expect(calls.at(-1)).toEqual(['Priority', 'High']);
   });
 
-  it('the hint names the value, counts its marks and says what a click does', () => {
-    const { svg } = draw({ pin: true, hintNoun: 'task' });
+  it('draws no hint chip on hover (#3239)', () => {
+    const { svg } = draw({ pin: true });
     entry(svg, 'high').dispatchEvent(new MouseEvent('mouseenter'));
-    const hint = svg.querySelector('.dgmo-legend-hint')!;
-    expect((hint as SVGElement).style.display).not.toBe('none');
-    expect(hint.textContent).toBe('High · 2 tasks. Click to keep them lit.');
-    expect(hint.getAttribute('data-export-ignore')).toBe('true');
-    entry(svg, 'high').dispatchEvent(new MouseEvent('mouseleave'));
-    expect((hint as SVGElement).style.display).toBe('none');
-  });
-
-  it('a chart that draws its own hint gets none from the legend', () => {
-    const { svg } = draw({ pin: true, hint: false });
     expect(svg.querySelector('.dgmo-legend-hint')).toBeNull();
   });
 

@@ -256,7 +256,6 @@ export function renderSwot(
       .attr('transform', `translate(${legendX},${legendY})`);
     renderIntegratedLegend(legendG, {
       pin: true,
-      hintNoun: 'item',
       frame: parsed.frame,
       ...legendConfig,
       palette,

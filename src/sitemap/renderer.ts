@@ -861,7 +861,6 @@ function renderLegend(
 
   renderIntegratedLegend(parent, {
     pin: true,
-    hintNoun: 'page',
     frame,
     groups,
     activeGroup: activeTagGroup ?? null,

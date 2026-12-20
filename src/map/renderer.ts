@@ -1070,7 +1070,6 @@ function drawMap(
       );
       renderIntegratedLegend(legendG, {
         pin: true,
-        hintNoun: 'place',
         frame: resolved.frame,
         ...config,
         palette,

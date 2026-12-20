@@ -323,7 +323,6 @@ export function renderTreemapIcicle(
       );
     renderIntegratedLegend(legendG, {
       pin: true,
-      hintNoun: 'cell',
       frame: parsed.frame,
       groups: legend.groups,
       palette: {

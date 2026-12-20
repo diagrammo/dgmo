@@ -60,8 +60,6 @@ export interface IntegratedLegendOptions {
   controlsHost?: 'app' | 'inline';
   titleWidth?: number;
   pin?: boolean;
-  hintNoun?: string;
-  hint?: boolean;
   capsulePillAddonWidth?: number;
   pillAddonWidths?: Readonly<Record<string, number>>;
   showEmptyGroups?: boolean;
@@ -95,8 +93,6 @@ function integratedLegendConfig(
     }),
     ...(opts.titleWidth !== undefined && { titleWidth: opts.titleWidth }),
     ...(opts.pin !== undefined && { pin: opts.pin }),
-    ...(opts.hintNoun !== undefined && { hintNoun: opts.hintNoun }),
-    ...(opts.hint !== undefined && { hint: opts.hint }),
     ...(opts.capsulePillAddonWidth !== undefined && {
       capsulePillAddonWidth: opts.capsulePillAddonWidth,
     }),

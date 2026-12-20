@@ -755,11 +755,7 @@ export {
   setEventLineHidden,
   EVENT_LINE_HIDDEN_EVENT,
 } from './event-line/renderer';
-export {
-  LEGEND_PIN_EVENT,
-  LEGEND_PINNED_ATTR,
-  pinHint,
-} from './utils/legend-pin';
+export { LEGEND_PIN_EVENT, LEGEND_PINNED_ATTR } from './utils/legend-pin';
 export type { LegendPinDetail } from './utils/legend-pin';
 export type { EventLineFocus, EventLineHidden } from './event-line/renderer';
 

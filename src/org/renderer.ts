@@ -825,7 +825,6 @@ export function renderOrg(
           .attr('transform', `translate(${lg.x}, ${lg.y})`);
         renderIntegratedLegend(groupG, {
           pin: true,
-          hintNoun: 'node',
           frame: parsed.frame,
           ...singleConfig,
           palette,
@@ -847,7 +846,6 @@ export function renderOrg(
       };
       legendHandle = renderIntegratedLegend(legendParentBase, {
         pin: true,
-        hintNoun: 'node',
         frame: parsed.frame,
         ...legendConfig,
         palette,

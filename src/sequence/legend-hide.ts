@@ -394,13 +394,10 @@ export function decorateLegendForHiding(opts: LegendHideOptions): void {
     .append('g')
     .attr('class', 'sequence-legend-hide')
     .attr('data-export-ignore', 'true');
-  const hint = drawChip(overlay, 'sequence-legend-hint', palette);
   const showAllBelow =
     hidden.size > 0 &&
     (opts.showAllRow ||
       !showAllFitsBeside(layout, opts.hiddenMessages, opts.width));
-  const hintY =
-    layout.height + (showAllBelow ? SHOW_ALL_ROW_H : 0) + CHIP_H / 2 + 4;
 
   if (group && capsule && !capsule.empty()) {
     const offset = translateOf(capsule.node()!);
@@ -493,12 +490,10 @@ export function decorateLegendForHiding(opts: LegendHideOptions): void {
 
       const show = (): void => {
         eye.style('display', null);
-        hint.set(hintText, offset.x, hintY);
       };
       const hide = (): void => {
         if (!isHidden) eye.style('display', 'none');
         sizeHit(EYE_HIT_MOUSE);
-        hint.g.style('display', 'none');
       };
       eyes.push({ entry: el, eye: eyeNode, hide });
       // By nodeType, not `instanceof Node`: the page may be another realm.

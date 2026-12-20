@@ -140,14 +140,10 @@ export interface LegendConfig {
   keyStyle?: 'box' | 'pill';
   /**
    * One legend rule across charts (#2963): a click on a value pins it lit, as
-   * if the hover stayed, and shows the hint line under the legend. Opt in per
+   * if the hover stayed. Opt in per
    * chart, where something hears the pin. Preview only.
    */
   pin?: boolean;
-  /** The chart's word for what a value colours, in the hint. Default `item`. */
-  hintNoun?: string;
-  /** False when the chart draws its own hint (sequence, event-line: eyes). */
-  hint?: boolean;
   controls?: LegendControl[];
   controlsGroup?: ControlsGroupConfig;
   mode: LegendMode;

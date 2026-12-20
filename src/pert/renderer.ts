@@ -2597,7 +2597,6 @@ function renderTagLegendRow(
 
   renderIntegratedLegend(block, {
     pin: true,
-    hintNoun: 'task',
     frame: resolved.frame,
     groups,
     mode: exportMode ? 'export' : 'preview',

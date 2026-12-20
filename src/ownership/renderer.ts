@@ -256,7 +256,6 @@ export function renderOwnership(
       .attr('transform', `translate(${tagX},${legendY})`);
     renderIntegratedLegend(legendG, {
       pin: true,
-      hintNoun: 'item',
       frame: legendFrame,
       ...legendConfig,
       palette,

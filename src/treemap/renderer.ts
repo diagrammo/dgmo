@@ -583,7 +583,6 @@ export function renderTreemap(
       );
     renderIntegratedLegend(legendG, {
       pin: true,
-      hintNoun: 'cell',
       frame: parsed.frame,
       groups: legend.groups,
       palette: {

@@ -22,7 +22,7 @@ import { computeLegendLayout } from './legend-layout';
 import { valueRampStops } from '../palettes/color-utils';
 import { FONT_FAMILY } from '../fonts';
 import { FULL_TEXT_ATTR } from './full-text';
-import { CHIP_H, wireLegendPin } from './legend-pin';
+import { wireLegendPin } from './legend-pin';
 import type {
   LegendConfig,
   LegendState,
@@ -113,12 +113,6 @@ export function renderLegendD3(
   function render() {
     currentLayout = computeLegendLayout(config, currentState, width);
     legendG.selectAll('*').remove();
-    // A redraw draws its own hint line.
-    legendG.each(function () {
-      this.parentElement
-        ?.querySelectorAll(':scope > .dgmo-legend-hint')
-        .forEach((el: Element) => el.remove());
-    });
 
     if (currentLayout.height === 0) return;
 
@@ -158,18 +152,7 @@ export function renderLegendD3(
         interactive,
         callbacks,
         config.keyStyle,
-        config.pin
-          ? {
-              // Beside the legend, not in it: a hidden line of text inside
-              // `.dgmo-legend` would count in whatever measures the legend.
-              legendG: container,
-              hintX: currentLayout.activeCapsule.x,
-              hintY: currentLayout.height + CHIP_H / 2 + 4,
-              noun: config.hintNoun ?? 'item',
-              hint: config.hint !== false,
-              palette,
-            }
-          : undefined
+        config.pin ? { palette } : undefined
       );
     }
 
@@ -522,10 +505,7 @@ function renderGradientRamp(
 }
 
 /** What a legend that pins its values needs besides the entry (#2963). */
-type EntryPin = Pick<
-  Parameters<typeof wireLegendPin>[1],
-  'legendG' | 'hintX' | 'hintY' | 'noun' | 'hint' | 'palette'
->;
+type EntryPin = Pick<Parameters<typeof wireLegendPin>[1], 'palette'>;
 
 /** Entry dots + labels. */
 function renderEntries(
