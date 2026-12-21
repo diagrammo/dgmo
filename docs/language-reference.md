@@ -6891,15 +6891,15 @@ Airflow
 
 ### 25G.5 Options
 
-| Option                          | Effect                                                          |
-| ------------------------------- | --------------------------------------------------------------- |
-| `scale <name>`                  | The default scale for every row                                 |
-| `direction-tb`                  | Options down the side, criteria across the top                  |
-| `direction-lr`                  | Options across the top (the default)                            |
-| `active-tag <Group>` / `none`   | Which cell-colour group tints the cells                         |
-| `no-auto-color`                 | Marks in the text colour: no preset or `colored` ramp           |
-| `subtitle`, `footnote`, `align` | The chart frame (§1)                                            |
-| `palette`                       | Draw in a built-in palette                                      |
+| Option                          | Effect                                                |
+| ------------------------------- | ----------------------------------------------------- |
+| `scale <name>`                  | The default scale for every row                       |
+| `direction-tb`                  | Options down the side, criteria across the top        |
+| `direction-lr`                  | Options across the top (the default)                  |
+| `active-tag <Group>` / `none`   | Which cell-colour group tints the cells               |
+| `no-auto-color`                 | Marks in the text colour: no preset or `colored` ramp |
+| `subtitle`, `footnote`, `align` | The chart frame (§1)                                  |
+| `palette`                       | Draw in a built-in palette                            |
 
 A comparison draws no legend. `no-legend` is accepted and does nothing (§1.8).
 
