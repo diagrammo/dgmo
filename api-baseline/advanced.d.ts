@@ -128,6 +128,8 @@ interface NowMarker {
     readonly lineNumber: number;
 }
 
+type RelativeUnit = 'Week' | 'Month' | 'Quarter';
+
 type AxisName = 'x' | 'y' | 'y-right';
 type AxisScaleKind = 'linear' | 'log';
 /** What the author asked of one numeric axis. Every field is optional. */
@@ -369,6 +371,8 @@ interface ParsedTimeline extends ParsedVizBase {
     timelineMarkers: TimelineMarker[];
     /** `now-marker <value>` (§2B, #2816), or null when absent. */
     timelineNowMarker: NowMarker | null;
+    /** `Week` / `Month` / `Quarter` when the chart is placed by arrows with no dated start (#3278), else null. */
+    timelineRelativeUnit: RelativeUnit | null;
     timelineTagGroups: TagGroup[];
     timelineSort: TimelineSort | null;
     timelineDefaultSwimlaneTG?: string;

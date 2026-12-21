@@ -9,6 +9,7 @@
 
 import type { NowMarker } from '../utils/now-marker';
 import type { DgmoError } from '../diagnostics';
+import type { RelativeUnit } from '../gantt/relative-axis';
 import type { ChartFrame } from '../utils/chart-frame-parse';
 import type { EmphasisDirective } from '../utils/emphasis';
 import type { AxisSpecs } from '../utils/axis-spec';
@@ -203,6 +204,8 @@ export interface ParsedTimeline extends ParsedVizBase {
   timelineMarkers: TimelineMarker[];
   /** `now-marker <value>` (§2B, #2816), or null when absent. */
   timelineNowMarker: NowMarker | null;
+  /** `Week` / `Month` / `Quarter` when the chart is placed by arrows with no dated start (#3278), else null. */
+  timelineRelativeUnit: RelativeUnit | null;
   timelineTagGroups: TagGroup[];
   timelineSort: TimelineSort | null;
   timelineDefaultSwimlaneTG?: string;
@@ -299,6 +302,8 @@ export interface ParsedVizFull extends ParsedVizBase {
   timelineMarkers: TimelineMarker[];
   /** `now-marker <value>` (§2B, #2816), or null when absent. */
   timelineNowMarker: NowMarker | null;
+  /** `Week` / `Month` / `Quarter` when the chart is placed by arrows with no dated start (#3278), else null. */
+  timelineRelativeUnit: RelativeUnit | null;
   timelineTagGroups: TagGroup[];
   timelineSort: TimelineSort | null;
   timelineDefaultSwimlaneTG?: string;

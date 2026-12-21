@@ -11,6 +11,9 @@ import * as d3Scale from 'd3-scale';
 import * as d3Selection from 'd3-selection';
 import { FONT_FAMILY } from '../fonts';
 import { MONTH_ABBR, computeTimeTicks } from '../utils/time-ticks';
+import { relativeAxisTicks, type RelativeUnit } from '../gantt/relative-axis';
+import { HIDDEN_YEAR, relativeLabel } from './relative';
+import { dateToInternal } from './arrows';
 import type { D3ExportDimensions } from '../utils/d3-types';
 import { ScaleContext } from '../utils/scaling';
 import { renderCollapseBar } from '../utils/card';
@@ -479,6 +482,35 @@ export function formatDateLabel(dateStr: string): string {
  * returns just the time (e.g. "12:15") to avoid collisions with regular ticks.
  * Otherwise falls back to the full formatDateLabel.
  */
+/** A date as printed: `Week N` on a chart with no dated start (#3278), else the calendar label. */
+function labelFor(dateStr: string, unit?: RelativeUnit | null): string {
+  return unit ? relativeLabel(dateStr, unit) : formatDateLabel(dateStr);
+}
+
+/**
+ * Ticks for a chart placed by arrows with no dated start (#3278): one per unit
+ * boundary from 1, labelled `Unit N` and thinned by gantt's `relativeAxisTicks`.
+ */
+function relativeTimeTicks(
+  scale: d3Scale.ScaleLinear<number, number>,
+  unit: RelativeUnit
+): { pos: number; label: string }[] {
+  const domainMax = scale.domain()[1] as number;
+  const origin = new Date(HIDDEN_YEAR, 0, 1);
+  const end = new Date(
+    HIDDEN_YEAR,
+    0,
+    1 + Math.ceil((domainMax - HIDDEN_YEAR) * 365)
+  );
+  const toX = (d: Date): number => scale(parseTimelineDate(dateToInternal(d)));
+  const [r0, r1] = scale.range() as [number, number];
+  const lo = Math.min(r0, r1);
+  const hi = Math.max(r0, r1);
+  return relativeAxisTicks(origin, end, toX, 56, unit).filter(
+    (t) => t.pos >= lo - 0.5 && t.pos <= hi + 0.5
+  );
+}
+
 function formatBoundaryLabel(dateStr: string, otherDateStr: string): string {
   const spaceIdx = dateStr.indexOf(' ');
   const otherSpaceIdx = otherDateStr.indexOf(' ');
@@ -505,20 +537,23 @@ function renderTimeScale(
   boundaryStart?: number,
   boundaryEnd?: number,
   boundaryStartLabel?: string,
-  boundaryEndLabel?: string
+  boundaryEndLabel?: string,
+  relativeUnit?: RelativeUnit | null
 ): void {
   // d3 linear scales always return a 2-element domain.
   const [domainMin, domainMax] = scale.domain() as [number, number];
-  const ticks = computeTimeTicks(
-    domainMin,
-    domainMax,
-    scale,
-    boundaryStart,
-    boundaryEnd,
-    boundaryStartLabel,
-    boundaryEndLabel,
-    { fontSize: 10 }
-  );
+  const ticks = relativeUnit
+    ? relativeTimeTicks(scale, relativeUnit)
+    : computeTimeTicks(
+        domainMin,
+        domainMax,
+        scale,
+        boundaryStart,
+        boundaryEnd,
+        boundaryStartLabel,
+        boundaryEndLabel,
+        { fontSize: 10 }
+      );
   if (ticks.length < 2) return;
 
   const tickLen = 6;
@@ -597,14 +632,15 @@ function showEventDatesOnScale(
   startDate: string,
   endDate: string | null,
   innerHeight: number,
-  accentColor: string
+  accentColor: string,
+  relativeUnit?: RelativeUnit | null
 ): void {
   // Fade existing scale ticks
   g.selectAll('.tl-scale-tick').attr('opacity', 0.1);
 
   const tickLen = 6;
   const startPos = scale(parseTimelineDate(startDate));
-  const startLabel = formatDateLabel(startDate);
+  const startLabel = labelFor(startDate, relativeUnit);
 
   // Start date - top
   g.append('line')
@@ -641,7 +677,7 @@ function showEventDatesOnScale(
 
   if (endDate) {
     const endPos = scale(parseTimelineDate(endDate));
-    const endLabel = formatDateLabel(endDate);
+    const endLabel = labelFor(endDate, relativeUnit);
 
     // End date - top
     g.append('line')
@@ -696,10 +732,13 @@ function hideEventDatesOnScale(
   });
 }
 
-function buildEventTooltipHtml(ev: TimelineEvent): string {
+function buildEventTooltipHtml(
+  ev: TimelineEvent,
+  relativeUnit?: RelativeUnit | null
+): string {
   const datePart = ev.endDate
-    ? `${formatDateLabel(ev.date)} → ${formatDateLabel(ev.endDate)}`
-    : formatDateLabel(ev.date);
+    ? `${labelFor(ev.date, relativeUnit)} → ${labelFor(ev.endDate, relativeUnit)}`
+    : labelFor(ev.date, relativeUnit);
   // `ev.label` is DGMO source text and this string reaches the live DOM through
   // showTooltip's `tooltip.innerHTML`, so it is escaped here. `datePart` is not:
   // it is built by formatDateLabel out of `ev.date`, which the parser produces
@@ -1757,7 +1796,8 @@ function drawTimelineFrame(
       minDate,
       maxDate,
       formatBoundaryLabel(earliestStartDateStr, latestEndDateStr),
-      formatBoundaryLabel(latestEndDateStr, earliestStartDateStr)
+      formatBoundaryLabel(latestEndDateStr, earliestStartDateStr),
+      parsed.timelineRelativeUnit
     );
   }
 
@@ -1941,10 +1981,15 @@ function renderTimelineHorizontalTimeSort(
             ev.date,
             ev.endDate,
             innerHeight,
-            color
+            color,
+            parsed.timelineRelativeUnit
           );
         } else {
-          showTooltip(tooltip, buildEventTooltipHtml(ev), event);
+          showTooltip(
+            tooltip,
+            buildEventTooltipHtml(ev, parsed.timelineRelativeUnit),
+            event
+          );
         }
       })
       .on('mouseleave', function () {
@@ -1957,7 +2002,11 @@ function renderTimelineHorizontalTimeSort(
       })
       .on('mousemove', function (event: MouseEvent) {
         if (!timelineScale) {
-          showTooltip(tooltip, buildEventTooltipHtml(ev), event);
+          showTooltip(
+            tooltip,
+            buildEventTooltipHtml(ev, parsed.timelineRelativeUnit),
+            event
+          );
         }
       })
       .on('click', () => {
@@ -2463,10 +2512,15 @@ function renderTimelineHorizontalGrouped(
               ev.date,
               ev.endDate,
               innerHeight,
-              laneColor
+              laneColor,
+              parsed.timelineRelativeUnit
             );
           } else {
-            showTooltip(tooltip, buildEventTooltipHtml(ev), event);
+            showTooltip(
+              tooltip,
+              buildEventTooltipHtml(ev, parsed.timelineRelativeUnit),
+              event
+            );
           }
         })
         .on('mouseleave', function () {
@@ -2479,7 +2533,11 @@ function renderTimelineHorizontalGrouped(
         })
         .on('mousemove', function (event: MouseEvent) {
           if (!timelineScale) {
-            showTooltip(tooltip, buildEventTooltipHtml(ev), event);
+            showTooltip(
+              tooltip,
+              buildEventTooltipHtml(ev, parsed.timelineRelativeUnit),
+              event
+            );
           }
         })
         .on('click', () => {

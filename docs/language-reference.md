@@ -2854,6 +2854,22 @@ Event type is determined by positional structure:
 Date formats: `YYYY`, `YYYY-MM`, `YYYY-MM-DD`, `YYYY-MM-DD HH:MM`, `YYYY-MM-DD HH:MM:SS`, plus `YYYY BCE`/`BC`/`CE`/`AD`
 Duration units: `s`, `min`, `h`, `d`, `w`, `m`, `y`
 
+**Relative events** (no real dates — gantt's arrow line, §13.9 in the spec). An undated name line with a trailing duration is the first event; an indented `-> Next 4w` starts `Next` when its parent ends. Lag `-3w->` and lead `--2w->` work as in gantt. The axis counts `Week 1`, `Week 2`… (`Month N` / `Quarter N` for a long span), and an era or marker can name an event:
+
+```
+timeline Launch plan
+
+era Kickoff -> Build Discovery and build blue
+
+Kickoff 1w
+  -> Build 4w
+    -> Launch 0d
+```
+
+- A trailing `1w` on an undated line is a length **only in a chart that has an arrow line**. With no arrows an undated line is no event, and a dated line's trailing `30d` stays part of its name (use `duration:`).
+- Date the first event to anchor to real dates: `2026-06-01 Kickoff duration: 1w`, then the arrow lines unchanged. Undated targets take their dates from the schedule.
+- A chart with no dated start drops a dated event, era, marker or `now-marker` with a warning. A cycle or an arrow to an unknown event is a warning, as in gantt.
+
 ### 14.3 Eras
 
 **Flat form:**

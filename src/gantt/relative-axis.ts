@@ -26,16 +26,18 @@ function unitStart(start: Date, unit: RelativeUnit, index: number): Date {
 /**
  * One tick per unit boundary inside [start, end], labelled `Unit N` from 1.
  * `toX` maps a date to pixels; labels are thinned to every n-th so no two
- * come within `minGapPx` of each other.
+ * come within `minGapPx` of each other. `fixedUnit` overrides the span-picked
+ * unit, for a chart that already chose one (a timeline's, #3278).
  */
 export function relativeAxisTicks(
   start: Date,
   end: Date,
   toX: (d: Date) => number,
-  minGapPx: number
+  minGapPx: number,
+  fixedUnit?: RelativeUnit
 ): { pos: number; label: string }[] {
   const spanDays = (end.getTime() - start.getTime()) / 86_400_000;
-  const unit = pickRelativeUnit(spanDays);
+  const unit = fixedUnit ?? pickRelativeUnit(spanDays);
   const all: { pos: number; label: string; n: number }[] = [];
   for (let i = 0; i < 10_000; i++) {
     const at = unitStart(start, unit, i);

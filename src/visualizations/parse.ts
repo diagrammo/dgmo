@@ -54,6 +54,12 @@ import {
   splitNameAndMeta,
 } from '../utils/parsing';
 import type { TimelineEra, TimelineMarker } from '../timeline/types';
+import {
+  ArrowChart,
+  arrowParents,
+  isArrowLine,
+  sourceUsesArrows,
+} from '../timeline/arrows';
 import { normalizeName } from '../utils/name-normalize';
 import {
   anchorTokens,
@@ -168,6 +174,7 @@ function parseVisualizationFull(
     timelineEras: [],
     timelineMarkers: [],
     timelineNowMarker: null,
+    timelineRelativeUnit: null,
     timelineTagGroups: [],
     timelineSort: null,
     timelineScale: true,
@@ -446,6 +453,10 @@ function parseVisualizationFull(
     'sequence',
   ]);
   let firstLineParsed = false;
+  // Event after event with gantt's dependency arrow (#3278): set when the
+  // source has an arrow line, and read only once the chart is a timeline.
+  const tlArrow = sourceUsesArrows(lines) ? new ArrowChart(lines) : null;
+  const tlArrowParents = tlArrow ? arrowParents(lines) : new Set<number>();
 
   for (let i = 0; i < lines.length; i++) {
     // In-bounds by loop guard.
@@ -470,6 +481,7 @@ function parseVisualizationFull(
           result.title = firstLineResult.title;
           result.titleLineNumber = lineNumber;
         }
+        if (result.type === 'timeline') tlArrow?.declare(i);
         continue;
       }
       // Not a bare chart type — fall through to normal parsing
@@ -620,6 +632,7 @@ function parseVisualizationFull(
           );
         }
         result.timelineTagGroups.push(newGroup);
+        tlArrow?.copy(i, rawLine);
         continue;
       }
     }
@@ -652,6 +665,7 @@ function parseVisualizationFull(
           ...(treatments.length > 0 && { treatments }),
           lineNumber,
         });
+        tlArrow?.copy(i, rawLine);
         continue;
       }
     }
@@ -741,6 +755,7 @@ function parseVisualizationFull(
         });
         currentTimelineGroup = name;
         currentTimelineGroupMeta = groupMeta;
+        tlArrow?.group(i, name);
         continue;
       }
     }
@@ -982,6 +997,16 @@ function parseVisualizationFull(
 
     // Timeline event lines: date-first syntax
     if (result.type === 'timeline') {
+      // An arrow line belongs to gantt's scheduler (#3278).
+      if (tlArrow && isArrowLine(rawLine)) {
+        tlArrow.task(
+          i,
+          rawLine,
+          currentTimelineGroup,
+          currentTimelineGroupMeta
+        );
+        continue;
+      }
       const tlRegistry = withTagAliases(
         TIMELINE_REGISTRY,
         new Set([...timelineAliasMap.keys(), ...timelineAliasMap.values()])
@@ -1001,7 +1026,29 @@ function parseVisualizationFull(
         result.diagnostics.push(...eventResult.diagnostics);
         if (eventResult.event) {
           result.timelineEvents.push(eventResult.event);
+          // A dated event with arrows under it starts a chain.
+          if (tlArrow && tlArrowParents.has(i)) {
+            tlArrow.datedRoot(i, rawLine, eventResult.event);
+          }
         }
+        continue;
+      }
+
+      // Undated name line in a chart that uses arrows: a gantt task, its
+      // trailing duration the length (Q7). Without arrows it is no event.
+      if (
+        tlArrow &&
+        !line.startsWith('[') &&
+        !/^(era|marker|now-marker|tag|sort|active-tag|swimlanes|no-scale|no-legend|lane-by|fill-tint|fill-solid|fill-outline)\b/i.test(
+          line
+        )
+      ) {
+        tlArrow.task(
+          i,
+          rawLine,
+          currentTimelineGroup,
+          currentTimelineGroupMeta
+        );
         continue;
       }
 
@@ -1780,6 +1827,9 @@ function parseVisualizationFull(
   }
 
   if (result.type === 'timeline') {
+    if (tlArrow) {
+      lowerTimelineArrows(result, tlArrow, tlEraRefs, tlMarkerRefs);
+    }
     resolveTimelineAnchors(result, tlEraRefs, tlMarkerRefs);
     if (result.timelineEvents.length === 0) {
       warn(
@@ -2263,4 +2313,54 @@ function resolveTimelineAnchors(
     if (ok) kept.push(era);
   }
   result.timelineEras = kept;
+}
+
+/**
+ * Read a timeline's arrow lines through gantt (#3278): the undated roots and
+ * arrow targets become events. A chart with no dated chain start counts
+ * Week 1… like an undated gantt, so a calendar date, era, marker or
+ * now-marker has nowhere to land: each warns and is dropped.
+ */
+function lowerTimelineArrows(
+  result: ParsedVizFull,
+  chart: ArrowChart,
+  eraRefs: Map<TimelineEra, { startRef?: string; endRef?: string }>,
+  markerRefs: Map<TimelineMarker, string>
+): void {
+  const dropped = (line: number, what: string): void => {
+    result.diagnostics.push(
+      makeDgmoError(
+        line,
+        `${what} needs a calendar, and this chart has no dated start — it is ignored. Date the first event to use it.`,
+        'warning'
+      )
+    );
+  };
+  if (chart.relative) {
+    result.timelineEvents = result.timelineEvents.filter((e) => {
+      dropped(e.lineNumber, 'A dated event');
+      return false;
+    });
+    result.timelineEras = result.timelineEras.filter((e) => {
+      const ref = eraRefs.get(e);
+      const named = ref?.startRef !== undefined && ref.endRef !== undefined;
+      if (!named) dropped(e.lineNumber, 'A dated era');
+      return named;
+    });
+    result.timelineMarkers = result.timelineMarkers.filter((m) => {
+      const named = markerRefs.has(m);
+      if (!named) dropped(m.lineNumber, 'A dated marker');
+      return named;
+    });
+    if (result.timelineNowMarker) {
+      dropped(result.timelineNowMarker.lineNumber, 'now-marker');
+      result.timelineNowMarker = null;
+    }
+  }
+  const low = chart.lower();
+  result.diagnostics.push(...low.diagnostics);
+  result.timelineEvents = [...result.timelineEvents, ...low.events].sort(
+    (a, b) => a.lineNumber - b.lineNumber
+  );
+  result.timelineRelativeUnit = low.unit;
 }
