@@ -41,4 +41,3 @@ view Overview
 
 view Lean larder
   pick if the pantry is full: else
-  tag c
