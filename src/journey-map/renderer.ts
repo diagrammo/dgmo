@@ -48,6 +48,7 @@ import {
   wrapTextToWidth,
   truncateText as truncateToWidth,
 } from '../utils/text-measure';
+import { CANVAS_BG_ATTR } from '../utils/legend-pin';
 
 // ============================================================
 // Interactive Options
@@ -163,7 +164,8 @@ export function renderJourneyMap(
     .append('rect')
     .attr('width', layout.totalWidth)
     .attr('height', layout.totalHeight)
-    .attr('fill', palette.bg);
+    .attr('fill', palette.bg)
+    .attr(CANVAS_BG_ATTR, '');
 
   // Defs for gradients
   const defs = svg.append('defs');

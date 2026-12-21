@@ -59,6 +59,7 @@ import { FULL_TEXT_ATTR, fullNodeText, isCutShort } from '../utils/full-text';
 import { ScaleContext } from '../utils/scaling';
 import { measureText, truncateText } from '../utils/text-measure';
 import { measureSvgContent } from '../utils/export-fit';
+import { CANVAS_BG_ATTR } from '../utils/legend-pin';
 
 // ── Constants ────────────────────────────────────────────────
 const DESC_FONT_SIZE = 11;
@@ -227,7 +228,8 @@ export function renderCycle(
     .append('rect')
     .attr('width', width)
     .attr('height', height)
-    .attr('fill', palette.bg);
+    .attr('fill', palette.bg)
+    .attr(CANVAS_BG_ATTR, '');
 
   let titleNode: SVGTextElement | null = null;
   if (showTitle) {

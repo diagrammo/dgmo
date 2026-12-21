@@ -61,6 +61,9 @@ const PIN_NEEDLE = 'M6 8v5';
 const PIN_SCALE = 0.8;
 const PIN_TILT = 30;
 export const PIN_GLYPH_ATTR = 'data-legend-pin-glyph';
+/** Marks the background rect a renderer paints itself (map, cycle, treemap,
+ *  journey-map): a click there is a click on the empty canvas (#3222). */
+export const CANVAS_BG_ATTR = 'data-canvas-bg';
 const SWATCH_ATTR = 'data-legend-swatch';
 const STYLE_ATTR = 'data-legend-pin-style';
 
@@ -161,10 +164,16 @@ function wireSvg(svg: SVGSVGElement): void {
     if (event.key === 'Escape') letGo();
   });
   // The empty canvas: the <svg> itself, or the background rect a chart
-  // paints over it.
+  // paints over it — the shared `dgmo-canvas-bg`, or a renderer's own,
+  // marked with CANVAS_BG_ATTR.
   svg.addEventListener('click', (event) => {
     const t = event.target as Element | null;
-    if (t === svg || t?.classList.contains('dgmo-canvas-bg')) letGo();
+    if (
+      t === svg ||
+      t?.classList.contains('dgmo-canvas-bg') ||
+      t?.hasAttribute(CANVAS_BG_ATTR)
+    )
+      letGo();
   });
 }
 

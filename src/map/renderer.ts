@@ -51,6 +51,7 @@ import {
   NOTE_NAME_FONT,
   type MapLayoutNote,
 } from './notes';
+import { CANVAS_BG_ATTR } from '../utils/legend-pin';
 
 const LABEL_FONT = 11;
 
@@ -190,7 +191,8 @@ function drawMap(
     .append('rect')
     .attr('width', width)
     .attr('height', height)
-    .attr('fill', layout.background);
+    .attr('fill', layout.background)
+    .attr(CANVAS_BG_ATTR, '');
 
   // Arrowhead markers for directed legs. Sized in user-space (NOT the SVG
   // default of stroke-width units) so a heavy weighted line doesn't blow the

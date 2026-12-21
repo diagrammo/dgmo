@@ -50,6 +50,7 @@ import {
   treemapStory,
 } from './treemap-shared';
 import { EMPHASIS_DIM_OPACITY, storyLegend } from '../utils/emphasis';
+import { CANVAS_BG_ATTR } from '../utils/legend-pin';
 
 const PADDING = 12;
 
@@ -178,7 +179,8 @@ export function renderTreemapSunburst(
     .append('rect')
     .attr('width', width)
     .attr('height', height)
-    .attr('fill', palette.bg);
+    .attr('fill', palette.bg)
+    .attr(CANVAS_BG_ATTR, '');
 
   const plot = svg
     .append('g')
