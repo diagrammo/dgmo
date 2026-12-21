@@ -10,6 +10,8 @@ export interface QrDetail {
   readonly lineNumber: number;
   /** Copied by hand character by character, so it is set monospaced. */
   readonly secret?: boolean;
+  /** Kept to one line, cut with `…` at the end if it is still too wide. */
+  readonly oneLine?: boolean;
 }
 
 /** What each kind prints, in order; a field left out is not printed. */
@@ -70,10 +72,26 @@ const LINK_LABELS: Record<string, string> = {
 /** The address, or the number or mailbox a phone, text or mail link opens. */
 function linkDetail(url: string, lineNumber: number): QrDetail {
   const scheme = /^(tel|sms|mailto):([^?]*)/i.exec(url);
-  if (!scheme) return { label: 'Link', value: withoutHttps(url), lineNumber };
+  if (!scheme)
+    return { label: 'Link', value: shortLink(url), lineNumber, oneLine: true };
   return {
     label: LINK_LABELS[scheme[1]!.toLowerCase()]!,
     value: scheme[2]!.trim(),
     lineNumber,
   };
+}
+
+/**
+ * A web address prints as its domain and its last path segment, without the
+ * query or fragment: `example.com/…/section-11`. The code holds the full URL;
+ * the card only says where it goes (#3229).
+ */
+function shortLink(url: string): string {
+  const bare = withoutHttps(url).replace(/[?#][\s\S]*$/, '');
+  const [, host = '', path = ''] =
+    /^((?:[a-z][a-z\d+.-]*:\/\/)?[^/]*)(.*)$/i.exec(bare)!;
+  const segments = path.split('/').filter(Boolean);
+  if (segments.length === 0) return host;
+  if (segments.length === 1) return `${host}/${segments[0]}`;
+  return `${host}/…/${segments[segments.length - 1]}`;
 }

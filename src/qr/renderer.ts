@@ -12,7 +12,11 @@ import type { PaletteColors } from '../palettes/types';
 import { drawBodyLine, layoutBody, type BodyLine } from '../utils/chart-frame';
 import type { FrameAlign } from '../utils/chart-frame-parse';
 import type { D3ExportDimensions } from '../utils/d3-types';
-import { measureText, wrapTextToWidth } from '../utils/text-measure';
+import {
+  measureText,
+  truncateText,
+  wrapTextToWidth,
+} from '../utils/text-measure';
 import { qrSquares, type QrSquares } from './contrast';
 import { qrDetails, type QrDetail } from './details';
 import type { QrMatrix } from './matrix';
@@ -248,7 +252,9 @@ function layoutCard(
 
   const rows = qrDetails(parsed).map((d): DetailRow => ({
     label: d.label.toUpperCase(),
-    value: wrapValue(d.value, textWidth, !!d.secret),
+    value: d.oneLine
+      ? [truncateText(d.value, SMALL_SIZE, textWidth, { bold: true })]
+      : wrapValue(d.value, textWidth, !!d.secret),
     lineNumber: d.lineNumber,
     mono: !!d.secret,
   }));

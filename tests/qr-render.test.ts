@@ -189,11 +189,50 @@ describe('qr card — what is printed (§45.5)', () => {
     expect(texts(svg, 'qr-value')).toContain('marin@lighthouse.example');
   });
 
-  it('wraps a long value whole', async () => {
-    const url = 'example.com/' + 'abcdefghij'.repeat(8);
-    const values = texts(await draw(`qr T\nlink https://${url}`), 'qr-value');
+  it.each([
+    ['https://example.com', 'example.com'],
+    ['https://example.com/docs/', 'example.com/docs'],
+    [
+      'https://example.com/a/b/section-11?utm=x#top',
+      'example.com/…/section-11',
+    ],
+    ['http://example.com/a/b', 'http://example.com/…/b'],
+    ['https://example.com/?q=1', 'example.com'],
+  ])('prints the link %s as %s', async (url, want) => {
+    const svg = await draw(`qr T\nlink ${url}`);
+    expect(texts(svg, 'qr-value')).toEqual([want]);
+    expect(decodeDrawnQr(svg).text).toBe(url);
+  });
+
+  it('keeps a long link to one line and the code to the full URL', async () => {
+    const url =
+      'https://example.com/' +
+      'abcdefghij/'.repeat(60) +
+      'section-11?' +
+      'k=v&'.repeat(20);
+    const svg = await draw(`qr T\nlink ${url}`);
+    expect(texts(svg, 'qr-value')).toEqual(['example.com/…/section-11']);
+    expect(decodeDrawnQr(svg).text).toBe(url);
+  });
+
+  it('cuts a link with a too-wide last segment at the end, on one line', async () => {
+    const last = 'abcdefghij'.repeat(8);
+    const values = texts(
+      await draw(`qr T\nlink https://example.com/a/${last}`),
+      'qr-value'
+    );
+    expect(values).toHaveLength(1);
+    expect(values[0]).toMatch(/^example\.com\/…\/abc.*…$/);
+  });
+
+  it('wraps a long password whole', async () => {
+    const pw = 'abcdefghij'.repeat(8);
+    const values = texts(
+      await draw(`qr T\nwifi\n  network: N\n  password: ${pw}`),
+      'qr-value'
+    ).slice(1);
     expect(values.length).toBeGreaterThan(1);
-    expect(values.join('')).toBe(url);
+    expect(values.join('')).toBe(pw);
   });
 
   it('is named a QR code to a screen reader', async () => {
