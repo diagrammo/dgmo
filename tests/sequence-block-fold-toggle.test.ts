@@ -1,6 +1,6 @@
 // Folding a whole `if` / `loop` / `parallel` block (#2959, slice 2): the block
-// label as a fold toggle with its hover control — nothing drawn at rest; a
-// chevron, the frame outline and an underline revealed while it is hovered,
+// label as a fold toggle with its hover control — nothing drawn at rest; the
+// frame outline and an underline revealed while it is hovered,
 // focused or armed by a first tap — and the share link's `cb` key, with `cs`
 // fixed to carry a section the reader opened.
 import { describe, it, expect, beforeAll } from 'vitest';
@@ -113,7 +113,7 @@ describe('#2959 the block label is a fold toggle', () => {
     expect(elseLabel.closest('[data-block-toggle]')).toBe(rest[0]);
   });
 
-  it('draws nothing extra at rest: the chevron and outline are hidden, the label is where it was', () => {
+  it('draws nothing extra at rest: the outline is hidden, the label is where it was', () => {
     const svg = renderToSvg(IF_ELSE);
     const t = toggles(svg)[0]!;
     const frame = svg.querySelector('.block-frame[data-block-line="3"]')!;
@@ -121,10 +121,6 @@ describe('#2959 the block label is a fold toggle', () => {
     expect(Number(label.getAttribute('x'))).toBe(
       Number(frame.getAttribute('x')) + 6
     );
-    const chevron = t.querySelector(`.${HOVER_CONTROL_CLASS}`)!;
-    expect(chevron.getAttribute('opacity')).toBe('0');
-    expect(chevron.hasAttribute('data-export-ignore')).toBe(true);
-    expect(chevron.getAttribute('pointer-events')).toBe('none');
     const outline = t.querySelector(`.${HOVER_OUTLINE_CLASS}`)!;
     expect(outline.getAttribute('opacity')).toBe('0');
     expect(outline.getAttribute('pointer-events')).toBe('none');
@@ -138,25 +134,10 @@ describe('#2959 the block label is a fold toggle', () => {
     expect(preview.getAttribute('opacity')).toBe('0');
   });
 
-  it('the open chevron points down; the folded one points right', () => {
-    const open = toggles(renderToSvg(IF_ELSE))[0]!;
-    const folded = toggles(renderToSvg(FOLDED))[0]!;
-    const extent = (el: Element) => {
-      const nums = (
-        el
-          .querySelector(`.${HOVER_CONTROL_CLASS}`)!
-          .getAttribute('d')!
-          .match(/-?[\d.]+/g) ?? []
-      ).map(Number);
-      const xs = nums.filter((_, i) => i % 2 === 0);
-      const ys = nums.filter((_, i) => i % 2 === 1);
-      return {
-        w: Math.max(...xs) - Math.min(...xs),
-        h: Math.max(...ys) - Math.min(...ys),
-      };
-    };
-    expect(extent(open).w).toBeGreaterThan(extent(open).h);
-    expect(extent(folded).h).toBeGreaterThan(extent(folded).w);
+  it('draws no triangle on a block label, open or folded (#3236)', () => {
+    for (const src of [IF_ELSE, FOLDED])
+      for (const t of toggles(renderToSvg(src)))
+        expect(t.querySelector(`path.${HOVER_CONTROL_CLASS}`)).toBeNull();
   });
 
   it('a folded band: its label is the toggle, and a click unfolds', () => {
@@ -249,7 +230,8 @@ describe('#2959 the hover control is shown on hover, focus or a first tap', () =
       );
     }
     expect(css).toContain('text-decoration:underline');
-    expect(css).toContain('transform:translateX(11px)');
+    // The label stays put: nothing steps it aside (#3236).
+    expect(css).not.toContain('translateX');
     expect(css).toContain('[data-block-toggle]{cursor:pointer}');
   });
 
@@ -284,7 +266,7 @@ describe('#2959 the hover control is shown on hover, focus or a first tap', () =
 });
 
 describe('#2959 export draws the folds the reader sees, without the control', () => {
-  it('drops the chevron and outline, keeps the band, marks and collapse bar', async () => {
+  it('drops the hover controls and outline, keeps the band, marks and collapse bar', async () => {
     const svg = await renderForExport(FOLDED, 'light', palette, undefined, {
       exportMode: true,
     });

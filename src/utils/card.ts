@@ -449,7 +449,7 @@ export function toggleCueCss(theme: string = 'light'): string {
     `${scope}.dgmo-collapse-bar-preview{transition:opacity 120ms ease-out}` +
     `${on(':hover>.dgmo-collapse-bar-preview')}{opacity:${COLLAPSE_PREVIEW_HOVER_OPACITY}}` +
     `${on(':focus-visible')}{outline:2px solid currentColor;outline-offset:2px}` +
-    // Per-item hover controls (#2959): the chevron and outline a toggle draws
+    // Per-item hover controls (#2959): the outline and pick icon a toggle draws
     // hidden, shown while it is hovered, focused or armed by a first tap.
     hoverControlCss(scope) +
     // A branch's pick control (#2961): the hand, and a faint tint on its

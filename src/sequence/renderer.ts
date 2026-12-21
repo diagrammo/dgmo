@@ -78,10 +78,8 @@ import {
 import { collapseBarHeight, renderCollapseBar } from '../utils/card';
 import {
   appendBranchPickControl,
-  appendHoverChevron,
   appendHoverOutline,
   HOVER_ITEM_ATTR,
-  HOVER_SHIFT_CLASS,
   HOVER_UNDERLINE_CLASS,
 } from '../utils/hover-control';
 import { resolveSequenceTags } from './tag-resolution';
@@ -6779,9 +6777,8 @@ export function renderSequenceDiagram(
   // A block that holds a message is a fold toggle (#2959): its top label —
   // or a folded band's label — is the hit target, and the frame line and the
   // dividers still jump to the source. At rest it draws as before; hovered,
-  // focused or armed by a first tap, a chevron shows before the label (which
-  // steps right to make room), the frame turns solid in the accent colour and
-  // the label underlines.
+  // focused or armed by a first tap, the frame turns solid in the accent
+  // colour and the label underlines. No triangle marks the label (#3236).
   const accent = palette.colors.blue;
   const labelFill = ground ? ground.groundText : palette.text;
   const appendBlockToggle = (
@@ -6847,7 +6844,7 @@ export function renderSequenceDiagram(
     if (lineNumber !== undefined) t.attr('data-block-line', String(lineNumber));
     return t;
   };
-  const hoverLabel = `${HOVER_UNDERLINE_CLASS} ${HOVER_SHIFT_CLASS}`;
+  const hoverLabel = HOVER_UNDERLINE_CLASS;
   /** A branch's pick control, after its label (#2961). */
   const drawPickControl = (
     g: D3Sel,
@@ -6897,13 +6894,6 @@ export function renderSequenceDiagram(
     // The picked branch folded by the reader keeps its mark: the click on it
     // lifts the pick.
     if (band.pick) drawPickControl(g, band.label, band.pick);
-    appendHoverChevron(g, {
-      x: band.label.x,
-      cy: band.label.y - 3.5,
-      size: 7,
-      direction: 'right',
-      color: labelFill,
-    });
   };
   const drawFrameLabels = (frame: BlockFrame): void => {
     if (frame.foldCounts === undefined) {
@@ -6924,13 +6914,6 @@ export function renderSequenceDiagram(
         frame.lineNumber,
         `block-label ${hoverLabel}`
       );
-      appendHoverChevron(g, {
-        x: frame.label.x,
-        cy: frame.label.y - 3.5,
-        size: 7,
-        direction: 'down',
-        color: labelFill,
-      });
       // The `if` arm's pick control, after the block's own label (#2961).
       if (frame.ifArm?.pick) drawPickControl(g, frame.label, frame.ifArm.pick);
       // The fold contract's preview: the collapse bar a click would draw,
@@ -6970,13 +6953,6 @@ export function renderSequenceDiagram(
         { what: 'branch' }
       );
       appendBlockLabel(g, d.label, d.lineNumber, `block-label ${hoverLabel}`);
-      appendHoverChevron(g, {
-        x: d.label.x,
-        cy: d.label.y - 3.5,
-        size: 7,
-        direction: 'down',
-        color: labelFill,
-      });
       if (d.fold.pick) drawPickControl(g, d.label, d.fold.pick);
       renderCollapseBar(g, {
         expanded: true,

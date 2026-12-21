@@ -3,10 +3,10 @@
 // on the item it acts on.
 // ============================================================
 //
-// The sequence block fold is the first user: a chevron before the block's
-// label, the frame drawn solid and in the accent colour, the label underlined.
-// The same three parts serve any later per-item control (a branch-pick icon, a
-// legend eye), so they live here rather than in one renderer.
+// The sequence block fold is the first user: the frame drawn solid and in the
+// accent colour, the label underlined. No glyph marks a block label: the
+// underline is the cue (#3236). The same parts serve any later per-item
+// control (a branch-pick icon), so they live here rather than in one renderer.
 //
 // At rest NOTHING is drawn: every part carries `opacity="0"` in the markup, so
 // a static render, a PNG and an export with no stylesheet show none of it. The
@@ -22,20 +22,12 @@
 import { select as d3Select } from 'd3-selection';
 import type { D3Sel } from './legend-types';
 
-/** Class on a control glyph (the chevron). */
+/** Class on a control glyph (a branch's pick icon). */
 export const HOVER_CONTROL_CLASS = 'dgmo-hover-control';
 /** Class on an outline that turns solid and coloured while the item is on. */
 export const HOVER_OUTLINE_CLASS = 'dgmo-hover-outline';
 /** Class on a label that underlines while the item is on. */
 export const HOVER_UNDERLINE_CLASS = 'dgmo-hover-underline';
-/**
- * Class on a label that steps right while the item is on, by
- * {@link HOVER_CHEVRON_GUTTER}, to make room for a chevron drawn where the
- * label starts. At rest the label sits where it always has.
- */
-export const HOVER_SHIFT_CLASS = 'dgmo-hover-shift';
-/** How far a {@link HOVER_SHIFT_CLASS} label steps: a 7-unit chevron and a gap. */
-export const HOVER_CHEVRON_GUTTER = 11;
 /**
  * Marks the item a hover control belongs to; the reveal rules in
  * {@link hoverControlCss} select on it. It carries no text: no host shows a
@@ -50,43 +42,6 @@ export const PICK_MARK_CLASS = 'dgmo-pick-mark';
 export const PICK_HIT_SIZE = 22;
 /** Set by a touch host on its first tap: the item shows as if hovered. */
 export const HOVER_ARMED_ATTR = 'data-hover-armed';
-
-export interface HoverChevronOptions {
-  /** Left edge of the glyph's box. */
-  x: number;
-  /** Vertical centre of the glyph (the label's middle). */
-  cy: number;
-  /** Side of the glyph's square box. */
-  size: number;
-  /** `down` = the item is open and the click folds it; `right` = folded. */
-  direction: 'down' | 'right';
-  color: string;
-}
-
-/**
- * Draw a chevron control into `item`: a filled triangle, hidden at rest.
- * `direction` names the state, ▾ open and ▸ folded, as everywhere else.
- */
-export function appendHoverChevron(
-  item: D3Sel,
-  opts: HoverChevronOptions
-): D3Sel {
-  const { x, cy, size, direction } = opts;
-  const h = size / 2;
-  const d =
-    direction === 'down'
-      ? `M${x},${cy - h / 2}L${x + size},${cy - h / 2}L${x + h},${cy + h / 2}Z`
-      : `M${x + h / 2},${cy - h}L${x + h / 2 + h},${cy}L${x + h / 2},${cy + h}Z`;
-  return item
-    .append('path')
-    .attr('d', d)
-    .attr('fill', opts.color)
-    .attr('opacity', 0)
-    .attr('pointer-events', 'none')
-    .attr('aria-hidden', 'true')
-    .attr('data-export-ignore', '')
-    .attr('class', HOVER_CONTROL_CLASS);
-}
 
 export interface HoverOutlineOptions {
   x: number;
@@ -185,7 +140,7 @@ export function appendBranchPickControl(
   if (picked) {
     const mark = item
       .append('g')
-      .attr('class', `${PICK_MARK_CLASS} ${HOVER_SHIFT_CLASS}`)
+      .attr('class', PICK_MARK_CLASS)
       .attr('pointer-events', 'none')
       .attr('aria-hidden', 'true');
     const r = PICK_RADIUS;
@@ -236,11 +191,11 @@ export function appendBranchPickControl(
     .attr('ry', 4)
     .attr('fill', 'transparent')
     .attr('pointer-events', picked ? 'all' : 'none')
-    .attr('class', `${HOVER_PICK_HIT_CLASS} ${HOVER_SHIFT_CLASS}`);
+    .attr('class', HOVER_PICK_HIT_CLASS);
   if (picked) return;
   for (const part of targetPaths(control, cx, cy, opts.color)) {
     part
-      .attr('class', `${HOVER_CONTROL_CLASS} ${HOVER_SHIFT_CLASS}`)
+      .attr('class', HOVER_CONTROL_CLASS)
       .attr('opacity', 0)
       .attr('pointer-events', 'none')
       .attr('aria-hidden', 'true');
@@ -276,8 +231,7 @@ export function hoverControlCss(scope: string): string {
     `${on(HOVER_CONTROL_CLASS)},${on(HOVER_OUTLINE_CLASS)}{opacity:1}` +
     // A pick control's click target takes the pointer only while its item is on.
     `${on(HOVER_PICK_HIT_CLASS)}{pointer-events:all}` +
-    `${on(HOVER_UNDERLINE_CLASS)}{text-decoration:underline}` +
-    `${on(HOVER_SHIFT_CLASS)}{transform:translateX(${HOVER_CHEVRON_GUTTER}px)}`
+    `${on(HOVER_UNDERLINE_CLASS)}{text-decoration:underline}`
   );
 }
 
