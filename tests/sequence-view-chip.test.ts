@@ -56,7 +56,6 @@ API -g-> Web | c: Happy
 view Overview
   collapse Storefront, Money
   fold Place order, Confirm
-  hide c: Internal
 `;
 
 function parse(): ParsedSequenceDgmo {
@@ -180,9 +179,9 @@ describe('the view chip', () => {
 });
 
 describe('what the view draws', () => {
-  it('counts a folded band honestly: 4 of 7 messages', () => {
+  it('counts a folded band: all 7 messages', () => {
     const svg = render(parse(), { view: 'Overview', exportWidth: 900 });
-    expect(svg.textContent).toContain('Place order (4 of 7 messages)');
+    expect(svg.textContent).toContain('Place order (7 messages)');
     expect(svg.textContent).toContain('Confirm (1 message)');
   });
 

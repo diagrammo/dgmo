@@ -36,14 +36,12 @@ export interface SequenceStep {
   readonly section?: string;
 }
 
-/** The folds and hidden messages a step list is taken under. */
+/** The folds a step list is taken under. */
 export interface SequenceStepFolds {
   /** Folded sections by divider line (the renderer's `collapsedSections`). */
   readonly collapsedSections?: ReadonlySet<number> | undefined;
   /** Folded blocks by block line (the renderer's resolved `collapsedBlocks`). */
   readonly collapsedBlocks: ReadonlySet<number>;
-  /** Source lines of the messages hidden by tag: not steps. */
-  readonly hiddenLines: ReadonlySet<number>;
 }
 
 function blockLabel(block: SequenceBlock): string {
@@ -52,7 +50,7 @@ function blockLabel(block: SequenceBlock): string {
 
 /**
  * The steps of a sequence, in source order, under the author's folds (#2970).
- * A message hidden by tag is not a step. A folded section or block is one
+ * A folded section or block is one
  * step, followed by the steps inside it; a folded participant group changes
  * nothing, its messages still count.
  */
@@ -102,7 +100,6 @@ export function collectSequenceSteps(
           walk(arm.children, false);
         }
       } else if (el.kind === 'message') {
-        if (folds.hiddenLines.has(el.lineNumber)) continue;
         steps.push({
           line: el.lineNumber,
           kind: 'message',

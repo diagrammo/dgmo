@@ -1,14 +1,14 @@
 import { D as DgmoError, C as ChartFrame, T as TagGroup, g as TagTreatment, h as TagEntry } from './tag-groups-BJ6k1xpS.js';
 export { b as DgmoFix, c as DgmoSeverity, i as autoTagColorCycle, f as formatDgmoError, m as makeDgmoError, r as resolveActiveTagGroup, j as resolveTagColor, k as resolveTagValue, t as tagAttrKey, l as takeFootnoteBlock } from './tag-groups-BJ6k1xpS.js';
-import { P as PaletteConfig, c as PaletteColors, C as CompactViewState } from './chart-types-t2-7vjDX.js';
-export { a as ChartTypeId, b as ChartTypeMeta, D as DecodedDiagramUrl, E as EncodeDiagramUrlOptions, e as EncodeDiagramUrlResult, d as chartTypes, f as decodeDiagramUrl, h as decodeViewState, i as encodeDiagramUrl, j as encodeViewState, k as getAvailablePalettes, g as getPalette, l as isValidHex, m as registerPalette } from './chart-types-t2-7vjDX.js';
+import { P as PaletteConfig, c as PaletteColors, C as CompactViewState } from './chart-types-pwpmAmjd.js';
+export { a as ChartTypeId, b as ChartTypeMeta, D as DecodedDiagramUrl, E as EncodeDiagramUrlOptions, e as EncodeDiagramUrlResult, d as chartTypes, f as decodeDiagramUrl, h as decodeViewState, i as encodeDiagramUrl, j as encodeViewState, k as getAvailablePalettes, g as getPalette, l as isValidHex, m as registerPalette } from './chart-types-pwpmAmjd.js';
 import { d as RenderForExportOptions, b as MapData, P as ParsedMap, e as ResolvedMap, f as MapNote, g as MapLayoutLegend, h as GeoExtent } from './export-context-CD6VBpQS.js';
 import { MapDataSource } from './block.js';
 export { A as AirportData, B as BoundaryTopology, G as Gazetteer, a as GazetteerEntry, i as MapDirectives, j as MapEdge, k as MapPoi, l as MapRegion, m as MapRoute, n as PoiPos, o as ProjectionFamily, R as RegionName, c as RegionNames, p as ResolvedEdge, q as ResolvedPoi, r as ResolvedRegion, s as ResolvedRoute } from './export-context-CD6VBpQS.js';
 import { InkPoint } from './index.js';
-export { C as CHART_TYPE_DESCRIPTIONS, M as MapCompletionOptions, d as MapLocationMatch, e as MapPlaceCompletion, f as MapRegionCompletion, R as RenderCategory, T as Theme, l as chartTypeParsers, g as completeMapPlaces, h as completeMapRegions, m as getAllChartTypes, n as getRenderCategory, o as isExtendedChartType, q as knownChartTypeIds, p as palettes, k as parseDgmo, s as searchMapLocations, t as themes, k as validate } from './themes-Bf7TU41a.js';
-import { E as EmphasisDirective, P as ParsedOrg, F as FillMode, R as RaciMarker, a as ParsedRaci, b as RaciVariant, c as RaciTask } from './chart-meta-D06NWFu2.js';
-export { A as ALL_CHART_TYPES, I as ImportSource, O as OrgNode, d as RaciPhase, e as RaciRoleAssignment, f as ReadFileFn, g as ResolveImportsResult, h as contrastText, i as findOrgNodeIdByName, j as getSeriesColors, k as hexToHSL, l as hexToHSLString, m as hslToHex, n as mix, p as parseDgmoChartType, o as parseFirstLine, q as parseOrg, r as parseRaci, s as resolveOrgImports, t as shade, u as shapeFill, v as tint } from './chart-meta-D06NWFu2.js';
+export { C as CHART_TYPE_DESCRIPTIONS, M as MapCompletionOptions, d as MapLocationMatch, e as MapPlaceCompletion, f as MapRegionCompletion, R as RenderCategory, T as Theme, l as chartTypeParsers, g as completeMapPlaces, h as completeMapRegions, m as getAllChartTypes, n as getRenderCategory, o as isExtendedChartType, q as knownChartTypeIds, p as palettes, k as parseDgmo, s as searchMapLocations, t as themes, k as validate } from './themes-DYuuLjdC.js';
+import { E as EmphasisDirective, P as ParsedOrg, F as FillMode, R as RaciMarker, a as ParsedRaci, b as RaciVariant, c as RaciTask } from './chart-meta-CeEP2TyW.js';
+export { A as ALL_CHART_TYPES, I as ImportSource, O as OrgNode, d as RaciPhase, e as RaciRoleAssignment, f as ReadFileFn, g as ResolveImportsResult, h as contrastText, i as findOrgNodeIdByName, j as getSeriesColors, k as hexToHSL, l as hexToHSLString, m as hslToHex, n as mix, p as parseDgmoChartType, o as parseFirstLine, q as parseOrg, r as parseRaci, s as resolveOrgImports, t as shade, u as shapeFill, v as tint } from './chart-meta-CeEP2TyW.js';
 import { Selection } from 'd3-selection';
 import * as d3Scale from 'd3-scale';
 import { GlyphName } from './index.js';
@@ -1458,8 +1458,6 @@ interface SequenceViewState {
     collapsedBlocks: Set<number>;
     pickedBranches: Set<number>;
     openedBranches: Set<number>;
-    /** Keyed by lower-case tag group name, values lower-case (the `htv` shape). */
-    hiddenTagValues: Map<string, Set<string>>;
     /** `undefined`: the source's own `active-tag`; `null`: none. */
     activeTagGroup: string | null | undefined;
 }
@@ -1476,7 +1474,7 @@ interface ResolvedSequenceView {
     warnings: SequenceViewWarning[];
 }
 /** The verbs a `view` block takes; each names a click a reader can make. */
-declare const SEQUENCE_VIEW_VERBS: readonly ["collapse", "expand", "fold", "pick", "hide", "only", "tag"];
+declare const SEQUENCE_VIEW_VERBS: readonly ["collapse", "expand", "fold", "pick", "tag"];
 /** The view called `name`; the first when two share one. */
 declare function findSequenceView(parsed: ParsedSequenceDgmo, name: string): SequenceView | undefined;
 /**
@@ -1497,7 +1495,6 @@ type SequenceViewHeld = Partial<{
     collapsedBlocks: ReadonlySet<number>;
     pickedBranches: ReadonlySet<number>;
     openedBranches: ReadonlySet<number>;
-    hiddenTagValues: ReadonlyMap<string, ReadonlySet<string>>;
     activeTagGroup: string | null;
 }>;
 /**
@@ -9268,21 +9265,6 @@ interface SequenceRenderOptions {
      */
     openedBranches?: ReadonlySet<number>;
     /**
-     * Tag values the reader hid (#2962), keyed by tag group name, values by
-     * tag value, both case-insensitive — the share link's `htv`. Every message
-     * carrying a hidden value leaves the diagram; each run of them draws as
-     * one thin strip, and autonumber numbers do not change.
-     */
-    hiddenTagValues?: ReadonlyMap<string, ReadonlySet<string>>;
-    /**
-     * Called with the whole hidden set, in the `htv` shape (lower-case group
-     * name → lower-case values), when the reader hides or shows a tag value:
-     * an eye in the legend, `Show all`, or a strip (#2962). Given, and not an
-     * export, the legend draws its eyes, hint line and `Show all`, and a strip
-     * takes a click. The caller re-renders with the new `hiddenTagValues`.
-     */
-    onVisibilityToggle?: (hidden: Map<string, Set<string>>) => void;
-    /**
      * Fit to width (#2969): when the diagram cannot fit the container at a
      * readable text size, fold participant groups, cheapest first (the fewest
      * messages hidden per column saved), on top of `collapsedGroups`, until it
@@ -9314,7 +9296,7 @@ interface SequenceRenderOptions {
      * The named view to open on (#2966), by its `view` block's name. Every part
      * of the reader state the host leaves out (`collapsedGroups`,
      * `collapsedSections`, `collapsedBlocks`, `pickedBranches`,
-     * `openedBranches`, `hiddenTagValues`, `activeTagGroup`) takes the view's;
+     * `openedBranches`, `activeTagGroup`) takes the view's;
      * a part the host gives is the reader's and stays. A name no `view`
      * block carries draws the diagram as written. The Picture draws the view,
      * so an export passes it and gets no chip.
@@ -9429,8 +9411,8 @@ declare function applyPositionOverrides(participants: readonly SequenceParticipa
 declare function applyGroupOrdering(participants: readonly SequenceParticipant[], groups: readonly SequenceGroup[], messages?: readonly SequenceMessage[]): SequenceParticipant[];
 /**
  * The steps of a step-through (#2970), in order, under the same folds and
- * hidden tags a render with these options draws: one per message the author
- * wrote, a message hidden by tag excepted, and one per folded section or
+ * folds a render with these options draws: one per message the author
+ * wrote, and one per folded section or
  * block. Step `k` shows the first `k`; pass `steps[k - 1].line` as
  * `step` to draw it.
  */

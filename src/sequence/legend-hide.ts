@@ -1,24 +1,23 @@
 // ============================================================
-// Sequence — hiding messages by tag value from the legend (#2962)
+// Legend eyes — hiding by tag value from the legend (#2962)
 // ============================================================
 //
-// The renderer hides what `hiddenTagValues` names (slice 1). This module draws
-// what a reader uses to change that set, and what shows that it is changed:
+// Sequence no longer hides messages by tag value (#3234); event-line still
+// draws its legend eyes through this module, and the sequence chips take
+// `asButton` from it. It draws what a reader uses to change the hidden set,
+// and what shows that it is changed:
 //
-// - a hidden value's entry: a hollow swatch and a muted label, in every render
-//   (an export draws what the reader sees);
-// - and, only when the caller can act on a click (`onVisibilityToggle`, never
-//   an export), the controls: an eye on the hovered or focused value, the hint
+// - a hidden value's entry: a hollow swatch and a muted label, in every render;
+// - and, only when the caller can act on a click (`onToggle`, never an
+//   export), the controls: an eye on the hovered or focused value, the hint
 //   line under the legend, the closed eye a hidden value keeps at rest,
-//   `Show all · N hidden`, a collapsed group pill's closed eye and hidden
-//   count (#3045), and the strips' hover list and click.
+//   `Show all · N hidden`, and a collapsed group pill's closed eye and count.
 //
 // Every control carries `data-export-ignore`. None is drawn at rest except the
 // closed eyes and `Show all`, which are state.
 
 import type { PaletteColors } from '../palettes';
 import { FONT_FAMILY } from '../fonts';
-import { CHIP_H, drawChip } from '../utils/legend-pin';
 import type { TagGroup } from '../utils/tag-groups';
 import { tagAttrKey } from '../utils/tag-groups';
 import type {
@@ -180,24 +179,6 @@ export function toggleHidden(
   else values.add(v);
   if (values.size > 0) next.set(g, values);
   else next.delete(g);
-  return next;
-}
-
-/** `hidden` without the `group:value` keys a strip holds. */
-export function showHiddenKeys(
-  hidden: HiddenSet,
-  keys: readonly string[]
-): HiddenSet {
-  const next = copyHidden(hidden);
-  for (const key of keys) {
-    const at = key.indexOf(':');
-    if (at < 0) continue;
-    const g = key.slice(0, at);
-    const values = next.get(g);
-    if (!values) continue;
-    values.delete(key.slice(at + 1));
-    if (values.size === 0) next.delete(g);
-  }
   return next;
 }
 
@@ -670,52 +651,6 @@ export function decorateLegendForHiding(opts: LegendHideOptions): void {
       onToggle(new Map())
     );
   }
-}
-
-// ── The strips ───────────────────────────────────────────────
-
-/**
- * The strips' hover list and, when `onToggle` is given, their click (#2962).
- * A strip lists what it holds on a chip above it while hovered or focused;
- * a click or Enter shows its values again. Preview only.
- */
-export function wireHiddenStrips(
-  svg: D3Sel,
-  hidden: HiddenSet,
-  palette: PaletteColors,
-  onToggle?: (next: HiddenSet) => void
-): void {
-  const strips = svg.selectAll<SVGGElement, unknown>('.hidden-strip');
-  if (strips.empty()) return;
-  const tip = drawChip(svg, 'hidden-strip-tip', palette);
-  for (const strip of strips.nodes()) {
-    const holds = strip.getAttribute('data-hidden-holds') ?? '';
-    const row = strip.querySelector('.hidden-strip-row');
-    const x = Number(row?.getAttribute('x') ?? 0);
-    const y = Number(row?.getAttribute('y') ?? 0);
-    const show = (): void => tip.set(holds, x, y - CHIP_H);
-    const hide = (): void => {
-      tip.g.style('display', 'none');
-    };
-    const sel = svg.select<SVGGElement>(() => strip);
-    sel
-      .on('mouseenter.hide', show)
-      .on('mouseleave.hide', hide)
-      .on('focus.hide', show)
-      .on('blur.hide', hide);
-    if (!onToggle) continue;
-    const keys = (strip.getAttribute('data-hidden-values') ?? '')
-      .split('|')
-      .filter(Boolean);
-    asButton(
-      sel,
-      `Show again: ${holds}`,
-      `strip:${strip.getAttribute('data-hidden-strip') ?? ''}`,
-      () => onToggle(showHiddenKeys(hidden, keys))
-    );
-  }
-  // The tip is drawn last, over everything.
-  tip.g.raise();
 }
 
 // ── Helpers ──────────────────────────────────────────────────

@@ -73,24 +73,6 @@ export async function exportVisualization(ctx: ExportContext): Promise<string> {
     seqParsed,
     viewState?.cg?.map(Number).filter((n) => Number.isFinite(n))
   );
-  // Hidden tag values (#2962): an export draws what the reader sees, the
-  // strips standing for hidden messages included.
-  // A hand-edited link can carry anything: only lists of strings count.
-  const hiddenTagValues = viewState?.htv
-    ? new Map(
-        Object.entries(viewState.htv).map(
-          ([k, v]) =>
-            [
-              k,
-              new Set(
-                Array.isArray(v)
-                  ? v.filter((x): x is string => typeof x === 'string')
-                  : []
-              ),
-            ] as const
-        )
-      )
-    : undefined;
   // Step-through (#2970): an export draws the step on screen, one slide.
   const step =
     typeof viewState?.st === 'number' && Number.isFinite(viewState.st)
@@ -113,7 +95,6 @@ export async function exportVisualization(ctx: ExportContext): Promise<string> {
       ...(collapsedBlocks !== undefined && { collapsedBlocks }),
       ...(pickedBranches !== undefined && { pickedBranches }),
       ...(openedBranches !== undefined && { openedBranches }),
-      ...(hiddenTagValues !== undefined && { hiddenTagValues }),
       ...(view !== undefined && { view }),
       ...(step !== undefined && { step }),
       collapsedNotes,

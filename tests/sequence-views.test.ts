@@ -49,8 +49,6 @@ describe('view block parsing', () => {
   expand Money
   fold Place order
   pick if score below 0.8: else
-  hide c: Internal
-  only c: PII
   tag c
 `);
     expect(p.views).toHaveLength(1);
@@ -59,8 +57,6 @@ describe('view block parsing', () => {
       'expand',
       'fold',
       'pick',
-      'hide',
-      'only',
       'tag',
     ]);
     expect(p.error).toBeNull();
@@ -126,19 +122,14 @@ describe('view verbs, each alone', () => {
     expect(r.warnings).toEqual([]);
     expect(r.state.pickedBranches.size).toBe(1);
   });
-  it('hide hides a tag value, never a lifeline', () => {
-    const r = resolve('view V\n  hide c: Internal, Happy');
-    expect([...r.state.hiddenTagValues.get('c')!].sort()).toEqual([
-      'happy',
-      'internal',
-    ]);
-  });
-  it('only hides every other value', () => {
-    const r = resolve('view V\n  only c: PII');
-    expect([...r.state.hiddenTagValues.get('c')!].sort()).toEqual([
-      'happy',
-      'internal',
-    ]);
+  it('hide and only are no verbs: a warning, nothing hidden', () => {
+    for (const verb of ['hide c: Internal', 'only c: PII']) {
+      const p = parse(`view V\n  ${verb}\n  collapse Money`);
+      expect(
+        p.diagnostics.some((d) => /is not a view verb/.test(d.message))
+      ).toBe(true);
+      expect(resolveSequenceView(p, 'V').state.collapsedGroups.size).toBe(1);
+    }
   });
   it('tag sets the active group', () => {
     expect(resolve('view V\n  tag c').state.activeTagGroup).toBe('c');
@@ -147,17 +138,10 @@ describe('view verbs, each alone', () => {
 
 describe('view application', () => {
   it('applies lines in order', () => {
-    const r = resolve('view V\n  hide c: Internal\n  only c: PII');
-    expect([...r.state.hiddenTagValues.get('c')!].sort()).toEqual([
-      'happy',
-      'internal',
-    ]);
-    const r2 = resolve('view V\n  only c: PII\n  hide c: PII');
-    expect([...r2.state.hiddenTagValues.get('c')!].sort()).toEqual([
-      'happy',
-      'internal',
-      'pii',
-    ]);
+    const r = resolve('view V\n  collapse Money\n  expand Money');
+    expect(r.state.collapsedGroups.size).toBe(0);
+    const r2 = resolve('view V\n  expand Money\n  collapse Money');
+    expect(r2.state.collapsedGroups.size).toBe(1);
   });
   it('does not inherit another view', () => {
     const r = resolve('view A\n  collapse Money\n\nview V\n  fold Confirm');
@@ -205,8 +189,6 @@ describe('view completion', () => {
       'expand',
       'fold',
       'pick',
-      'hide',
-      'only',
       'tag',
     ]);
   });
@@ -221,11 +203,6 @@ describe('view completion', () => {
       'if',
       'manual review',
       'else',
-    ]);
-    expect(labels('  hide c: Internal, ')).toEqual([
-      'Internal',
-      'Happy',
-      'PII',
     ]);
     expect(labels('  tag ')).toEqual(['c']);
   });

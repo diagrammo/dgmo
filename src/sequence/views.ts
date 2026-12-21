@@ -3,11 +3,11 @@
 // ============================================================
 //
 // A `view` block is a named bundle of reader actions — groups folded,
-// sections and blocks folded, a branch picked, tag values hidden — written
+// sections and blocks folded, a branch picked — written
 // in the source so a share link or a fence can say "open on Overview". Each
 // verb names a click the reader can already make, and each resolves to the
 // same sets the click would change: `collapsedGroups`, `collapsedSections`,
-// `collapsedBlocks`, `pickedBranches`, `hiddenTagValues`, `activeTagGroup`.
+// `collapsedBlocks`, `pickedBranches`, `activeTagGroup`.
 //
 // A view starts from the diagram as written and applies its lines in order.
 // It never inherits from another view and never hides a participant.
@@ -38,8 +38,6 @@ export interface SequenceViewState {
   collapsedBlocks: Set<number>;
   pickedBranches: Set<number>;
   openedBranches: Set<number>;
-  /** Keyed by lower-case tag group name, values lower-case (the `htv` shape). */
-  hiddenTagValues: Map<string, Set<string>>;
   /** `undefined`: the source's own `active-tag`; `null`: none. */
   activeTagGroup: string | null | undefined;
 }
@@ -64,8 +62,6 @@ export const SEQUENCE_VIEW_VERBS = [
   'expand',
   'fold',
   'pick',
-  'hide',
-  'only',
   'tag',
 ] as const;
 
@@ -103,7 +99,6 @@ export function sequenceStateAsWritten(
     collapsedBlocks: collapsedSequenceBlockLinesFromSource(parsed),
     pickedBranches: new Set(),
     openedBranches: new Set(),
-    hiddenTagValues: new Map(),
     activeTagGroup: undefined,
   };
 }
@@ -154,11 +149,6 @@ function pickBlocks(parsed: ParsedSequenceDgmo): SequenceBlock[] {
   );
 }
 
-interface TagValueMatch {
-  group: TagGroup;
-  value: string;
-}
-
 /** The tag group a view names — by its name or its alias. */
 function findTagGroup(
   parsed: ParsedSequenceDgmo,
@@ -200,55 +190,6 @@ export function resolveSequenceView(
     among.filter((b) => norm(blockHead(b)) === norm(n));
   const groupsNamed = (n: string) =>
     parsed.groups.filter((g) => norm(g.name) === norm(n));
-
-  const hide = (group: TagGroup, values: readonly string[]): void => {
-    const key = group.name.trim().toLowerCase();
-    const set = state.hiddenTagValues.get(key) ?? new Set<string>();
-    for (const v of values) set.add(v.trim().toLowerCase());
-    if (set.size > 0) state.hiddenTagValues.set(key, set);
-  };
-
-  /** `group: v1, v2` — or `v1` alone, found in whichever group holds it. */
-  const tagValues = (
-    action: SequenceViewAction
-  ): { group: TagGroup; found: TagValueMatch[]; asked: string[] } | null => {
-    const colon = action.arg.indexOf(':');
-    if (colon > 0) {
-      const group = findTagGroup(parsed, action.arg.slice(0, colon));
-      if (!group) {
-        warn(
-          action,
-          `no tag group named ${unquote(action.arg.slice(0, colon))}`
-        );
-        return null;
-      }
-      const asked = splitNames(action.arg.slice(colon + 1));
-      const found: TagValueMatch[] = [];
-      for (const v of asked) {
-        const entry = group.entries.find((e) => norm(e.value) === norm(v));
-        if (entry) found.push({ group, value: entry.value });
-        else warn(action, `no value named ${v} in tag group ${group.name}`);
-      }
-      return { group, found, asked };
-    }
-    const asked = splitNames(action.arg);
-    const groups = new Set<TagGroup>();
-    const found: TagValueMatch[] = [];
-    for (const v of asked) {
-      const hit = parsed.tagGroups.flatMap((g) =>
-        g.entries
-          .filter((e) => norm(e.value) === norm(v))
-          .map((e) => ({ group: g, value: e.value }))
-      );
-      if (hit.length === 0) warn(action, `no tag value named ${v}`);
-      for (const h of hit) {
-        found.push(h);
-        groups.add(h.group);
-      }
-    }
-    const first = [...groups][0];
-    return first ? { group: first, found, asked } : null;
-  };
 
   for (const action of view.actions) {
     const arg = action.arg.trim();
@@ -343,30 +284,6 @@ export function resolveSequenceView(
         }
         break;
       }
-      case 'hide': {
-        const hit = tagValues(action);
-        if (!hit) break;
-        for (const g of new Set(hit.found.map((f) => f.group)))
-          hide(
-            g,
-            hit.found.filter((f) => f.group === g).map((f) => f.value)
-          );
-        break;
-      }
-      case 'only': {
-        const hit = tagValues(action);
-        if (!hit || hit.found.length === 0) break;
-        const keep = new Set(hit.found.map((f) => norm(f.value)));
-        const key = hit.group.name.trim().toLowerCase();
-        state.hiddenTagValues.delete(key);
-        hide(
-          hit.group,
-          hit.group.entries
-            .map((e) => e.value)
-            .filter((v) => !keep.has(norm(v)))
-        );
-        break;
-      }
       case 'tag': {
         const group = findTagGroup(parsed, arg);
         if (!group) warn(action, `no tag group named ${unquote(arg)}`);
@@ -396,23 +313,6 @@ function sameSet<T>(a: ReadonlySet<T>, b: ReadonlySet<T>): boolean {
   return true;
 }
 
-function sameHidden(
-  a: ReadonlyMap<string, ReadonlySet<string>>,
-  b: ReadonlyMap<string, ReadonlySet<string>>
-): boolean {
-  const live = (m: ReadonlyMap<string, ReadonlySet<string>>) =>
-    [...m].filter(([, v]) => v.size > 0);
-  const la = live(a);
-  const lb = live(b);
-  if (la.length !== lb.length) return false;
-  return la.every(([k, v]) => {
-    const other = lb.find(([k2]) => k2.toLowerCase() === k.toLowerCase());
-    const low = (x: ReadonlySet<string>) =>
-      new Set([...x].map((q) => q.toLowerCase()));
-    return other !== undefined && sameSet(low(v), low(other[1]));
-  });
-}
-
 /** What a host holds right now; a part it leaves out is the view's own. */
 export type SequenceViewHeld = Partial<{
   collapsedGroups: ReadonlySet<number>;
@@ -420,7 +320,6 @@ export type SequenceViewHeld = Partial<{
   collapsedBlocks: ReadonlySet<number>;
   pickedBranches: ReadonlySet<number>;
   openedBranches: ReadonlySet<number>;
-  hiddenTagValues: ReadonlyMap<string, ReadonlySet<string>>;
   activeTagGroup: string | null;
 }>;
 
@@ -442,8 +341,6 @@ export function sequenceViewChanged(
     diff(held.collapsedBlocks, s.collapsedBlocks) ||
     diff(held.pickedBranches, s.pickedBranches) ||
     diff(held.openedBranches, s.openedBranches) ||
-    (held.hiddenTagValues !== undefined &&
-      !sameHidden(held.hiddenTagValues, s.hiddenTagValues)) ||
     (held.activeTagGroup !== undefined &&
       (held.activeTagGroup?.toLowerCase() ?? null) !==
         (s.activeTagGroup?.toLowerCase() ?? null) &&
@@ -464,8 +361,6 @@ const VERB_DETAIL: Record<(typeof SEQUENCE_VIEW_VERBS)[number], string> = {
   expand: 'open a group the source collapsed',
   fold: 'fold sections or blocks',
   pick: 'pick one branch of an if',
-  hide: 'hide tag values',
-  only: 'show only these tag values',
   tag: 'colour by a tag group',
 };
 
@@ -559,20 +454,6 @@ export function sequenceViewCompletion(
       return {
         from: segFrom(arg, ''),
         options: uniq(pickBlocks(parsed).map(blockHead)),
-      };
-    }
-    case 'hide':
-    case 'only': {
-      const colon = arg.indexOf(':');
-      if (colon < 0)
-        return {
-          from: segFrom(arg, ''),
-          options: parsed.tagGroups.map((g) => ({ label: g.name + ':' })),
-        };
-      const group = findTagGroup(parsed, arg.slice(0, colon));
-      return {
-        from: segFrom(arg, ':,'),
-        options: group ? group.entries.map((e) => ({ label: e.value })) : [],
       };
     }
     case 'tag':

@@ -7,8 +7,6 @@
 // and the renderer-owned hovers listen for it).
 // ============================================================
 
-import { FONT_FAMILY } from '../fonts';
-import { measureLegendText } from './legend-constants';
 import type { D3Sel, LegendPalette } from './legend-types';
 
 /** Bubbles from the entry whenever a pin is set, moved, cleared or restored.
@@ -23,10 +21,6 @@ export interface LegendPinDetail {
   value: string | null;
 }
 
-const HINT_FONT_SIZE = 10;
-const CHIP_PAD_X = 6;
-export const CHIP_H = 16;
-
 const pins = new WeakMap<Element, { group: string; value: string }>();
 
 /** The element that outlives a redraw: the parent of the outermost `<svg>`. */
@@ -38,48 +32,6 @@ export function hostOf(el: Element): Element | null {
     outer = svg.parentElement?.closest('svg');
   }
   return svg?.parentElement ?? null;
-}
-
-/** A muted line of text on a chip of the ground, readable over anything. */
-export function drawChip(
-  parent: D3Sel,
-  cls: string,
-  palette: LegendPalette
-): { g: D3Sel; set: (text: string, x: number, y: number) => void } {
-  const g = parent
-    .append('g')
-    .attr('class', cls)
-    .attr('data-export-ignore', 'true')
-    .attr('pointer-events', 'none')
-    .style('display', 'none');
-  const rect = g
-    .append('rect')
-    .attr('height', CHIP_H)
-    .attr('rx', 3)
-    .attr('fill', palette.bg)
-    .attr('stroke', (palette as { border?: string }).border ?? palette.surface)
-    .attr('stroke-width', 0.5);
-  const text = g
-    .append('text')
-    .attr('font-size', HINT_FONT_SIZE)
-    .attr('font-family', FONT_FAMILY)
-    .attr('fill', palette.textMuted)
-    .attr('dominant-baseline', 'central');
-  return {
-    g,
-    set(content, x, y) {
-      const w = measureLegendText(content, HINT_FONT_SIZE) + CHIP_PAD_X * 2;
-      rect
-        .attr('x', x)
-        .attr('y', y - CHIP_H / 2)
-        .attr('width', w);
-      text
-        .attr('x', x + CHIP_PAD_X)
-        .attr('y', y)
-        .text(content);
-      g.style('display', null);
-    },
-  };
 }
 
 export interface LegendPinOptions {

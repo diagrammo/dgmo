@@ -38,8 +38,7 @@ Cook -Dinner is served-> Bosun c: Deckhands
 view Overview
   collapse Quarterdeck, Galley, Hold
   fold Take on supplies
-  hide c: Deckhands
 
 view Lean larder
   pick if the pantry is full: else
-  only c: Officers, Cook
+  tag c

@@ -104,29 +104,6 @@ describe('#2970 steps', () => {
     expect(steps[1]!.line).toBe(lineOf(FLOW, '-charge->'));
   });
 
-  it('a message hidden by tag is not a step, and autonumber keeps its numbers', () => {
-    const src = [
-      'sequence',
-      'autonumber on',
-      'tag Concern',
-      '  Public green',
-      '  Internal gray',
-      'A -order-> B concern: Public',
-      'B -score-> C concern: Internal',
-      'B -charge-> D concern: Public',
-    ].join('\n');
-    const hiddenTagValues = new Map([['concern', new Set(['internal'])]]);
-    const steps = sequenceSteps(parseSequenceDgmo(src), { hiddenTagValues });
-    expect(steps.map((s) => s.label)).toEqual(['order', 'charge']);
-    const svg = renderToSvg(src, {
-      hiddenTagValues,
-      step: lineOf(src, '-charge->'),
-    });
-    expect(svg.getAttribute('data-step')).toBe('2');
-    expect(svg.getAttribute('data-step-count')).toBe('2');
-    expect(labels(svg)).toContain('3. charge');
-  });
-
   it('a folded section or block is one step more; a folded group is not', () => {
     const src = [
       'sequence',
@@ -307,25 +284,6 @@ describe('#2970 share link `st`', () => {
     const svg = await drawn(decoded.dsl, decoded.viewState);
     expect(svg.getAttribute('data-step')).toBe('4');
     expect(labels(svg)).toEqual(['reserve', 'charge', 'declined', 'retry']);
-  });
-
-  it('survives a hidden tag: the same message, one step fewer before it', async () => {
-    const src = [
-      'sequence',
-      'tag Concern',
-      '  Public green',
-      '  Internal gray',
-      'A -order-> B concern: Public',
-      'B -score-> C concern: Internal',
-      'B -charge-> D concern: Public',
-    ].join('\n');
-    const st = lineOf(src, '-charge->');
-    const svg = await drawn(src, {
-      st,
-      htv: { concern: ['internal'] },
-    });
-    expect(svg.getAttribute('data-step')).toBe('2');
-    expect(labels(svg)).toEqual(['order', 'charge']);
   });
 
   it('falls back to the nearest message above when the line is gone', async () => {

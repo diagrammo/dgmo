@@ -332,28 +332,6 @@ describe('#2961 edge cases', () => {
     expect(after(picked)).toBe('after');
   });
 
-  it('a picked branch emptied by hiding its tag stays picked, as a strip of hidden messages', () => {
-    const src = [
-      'sequence T',
-      'tag Concern',
-      '  Public green',
-      '  Internal gray',
-      'if a',
-      '  A -x-> B concern: Public',
-      'else',
-      '  A -y-> B concern: Internal',
-      '  A -z-> B concern: Internal',
-    ].join('\n');
-    const svg = renderToSvg(src, {
-      pickedBranches: keysOf(7),
-      hiddenTagValues: new Map([['concern', new Set(['internal'])]]),
-    });
-    expect(marks(svg)).toHaveLength(1);
-    expect(svg.querySelector('.hidden-strip')).not.toBeNull();
-    // The if arm is folded to its strip; the picked else is not cancelled.
-    expect(stripLabels(svg)).toEqual(['if (1 message)']);
-  });
-
   it('a picked branch with nothing in it keeps its frame; the block is not one band', () => {
     const src = ['sequence E', 'if a', '  A -x-> B', 'else'].join('\n');
     const svg = renderToSvg(src, { pickedBranches: keysOf(4) });
@@ -428,7 +406,6 @@ describe('#2961 steps under a pick', () => {
     const parsed = parseSequenceDgmo(CHAIN);
     const steps = collectSequenceSteps(parsed, {
       collapsedBlocks: foldsWithPicks(parsed, keysOf(), keysOf(7), keysOf()),
-      hiddenLines: new Set(),
     });
     expect(steps.filter((s) => s.kind === 'fold').map((s) => s.key)).toEqual([
       -3, 10, 13,

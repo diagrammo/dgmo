@@ -353,7 +353,6 @@ describe('#2960 step-through', () => {
     const folds = collapsedSequenceBlockLinesFromSource(parsed);
     const steps = collectSequenceSteps(parsed, {
       collapsedBlocks: folds,
-      hiddenLines: new Set(),
     });
     const fold = steps.find((s) => s.kind === 'fold')!;
     expect(fold).toMatchObject({ line: 10, key: 10 });
