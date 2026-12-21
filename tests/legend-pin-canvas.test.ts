@@ -8,6 +8,10 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { getPalette } from '../src/palettes';
+import { parseInfra } from '../src/infra/parser';
+import { computeInfra } from '../src/infra/compute';
+import { layoutInfra } from '../src/infra/layout';
+import { renderInfra } from '../src/infra/renderer';
 import { parseCycle } from '../src/cycle/parser';
 import { renderCycle } from '../src/cycle/renderer';
 import { parseTreemap } from '../src/treemap/parser';
@@ -128,5 +132,46 @@ describe('a click on a renderer-painted background lets go of the pin (#3222)', 
       pinnedBefore: true,
       pinnedAfter: false,
     });
+  });
+});
+
+describe('the pin lets go from the host, not only the legend svg (#3222)', () => {
+  it('infra in preview mode: a click on the diagram svg, and Escape after a redraw', () => {
+    const el = host();
+    const draw = (): void => {
+      const parsed = parseInfra(
+        'infra T\n\ntag Team as t\n  Backend blue\n  Platform teal\n\nedge\n  rps: 100\n  -> A\n\nA t: Platform\n  -> B\n\nB t: Backend\n'
+      );
+      const layout = layoutInfra(computeInfra(parsed));
+      renderInfra(
+        el,
+        layout,
+        P,
+        false,
+        null,
+        null,
+        parsed.tagGroups,
+        'Team',
+        false
+      );
+    };
+    draw();
+    const legendSvg = el.querySelector('.infra-legend-fixed') as SVGSVGElement;
+    expect(legendSvg).toBeTruthy();
+    const diagram = Array.from(el.querySelectorAll('svg')).find(
+      (s) => s !== legendSvg && !legendSvg.contains(s)
+    )!;
+    const entry = (): Element => el.querySelector('[data-legend-entry]')!;
+    click(entry());
+    expect(entry().hasAttribute('data-legend-pinned')).toBe(true);
+    click(diagram);
+    expect(entry().hasAttribute('data-legend-pinned')).toBe(false);
+
+    // Pin, redraw (focus drops to <body>), then Escape.
+    click(entry());
+    draw();
+    expect(entry().hasAttribute('data-legend-pinned')).toBe(true);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(entry().hasAttribute('data-legend-pinned')).toBe(false);
   });
 });

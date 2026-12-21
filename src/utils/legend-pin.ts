@@ -138,7 +138,7 @@ function drawPinGlyphs(entry: Element, palette: LegendPalette): void {
 
 /** What lets go of each pinned entry, for Escape and the empty canvas. */
 const releasers = new WeakMap<Element, () => void>();
-const wiredSvgs = new WeakSet<Element>();
+const wiredHosts = new WeakSet<Element>();
 
 /** Once per chart: the pin stylesheet, and Escape or a click on the empty
  *  canvas letting go of the pin. */
@@ -154,22 +154,37 @@ function wireSvg(svg: SVGSVGElement): void {
     style.textContent = PIN_CSS;
     svg.append(style);
   }
-  if (wiredSvgs.has(svg)) return;
-  wiredSvgs.add(svg);
+  // Listeners live on the host, which outlives a redraw and also holds a
+  // `*-legend-fixed` <svg> that sits beside the diagram's own (infra, c4,
+  // mindmap, org, sitemap).
+  const host = svg.parentElement ?? svg;
+  if (wiredHosts.has(host)) return;
+  wiredHosts.add(host);
   const letGo = (): void => {
-    for (const e of svg.querySelectorAll(`[${LEGEND_PINNED_ATTR}]`))
+    for (const e of host.querySelectorAll(`[${LEGEND_PINNED_ATTR}]`))
       releasers.get(e)?.();
   };
-  svg.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') letGo();
-  });
-  // The empty canvas: the <svg> itself, or the background rect a chart
-  // paints over it — the shared `dgmo-canvas-bg`, or a renderer's own,
-  // marked with CANVAS_BG_ATTR.
-  svg.addEventListener('click', (event) => {
+  // Escape works while focus is in the host, or nowhere in particular: a
+  // redraw drops focus to <body>.
+  const doc = svg.ownerDocument;
+  const onKey = (event: KeyboardEvent): void => {
+    if (!host.isConnected) {
+      doc.removeEventListener('keydown', onKey);
+      wiredHosts.delete(host);
+      return;
+    }
+    if (event.key !== 'Escape') return;
+    const active = doc.activeElement;
+    if (!active || active === doc.body || host.contains(active)) letGo();
+  };
+  doc.addEventListener('keydown', onKey);
+  // The empty canvas: any <svg> of the chart itself, or the background rect
+  // a chart paints over it — the shared `dgmo-canvas-bg`, or a renderer's
+  // own, marked with CANVAS_BG_ATTR.
+  host.addEventListener('click', (event) => {
     const t = event.target as Element | null;
     if (
-      t === svg ||
+      t?.localName === 'svg' ||
       t?.classList.contains('dgmo-canvas-bg') ||
       t?.hasAttribute(CANVAS_BG_ATTR)
     )
