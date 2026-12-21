@@ -152,6 +152,118 @@ describe('legend pin (#2963)', () => {
   });
 });
 
+describe('the swatch becomes the pin (#3222)', () => {
+  const glyph = (e: Element, kind: 'hover' | 'pinned'): SVGGElement =>
+    e.querySelector(`[data-legend-pin-glyph="${kind}"]`)!;
+
+  it('a pinned value gets no ring', () => {
+    const { svg } = draw({ pin: true });
+    click(entry(svg, 'high'));
+    const hit = entry(svg, 'high').querySelector('[data-legend-hit]')!;
+    expect(hit.hasAttribute('stroke')).toBe(false);
+    expect(hit.hasAttribute('stroke-width')).toBe(false);
+  });
+
+  it('draws an outline pin and a filled, tilted pin in the value colour, over its dot', () => {
+    const { svg } = draw({ pin: true });
+    const e = entry(svg, 'high');
+    const dot = e.querySelector('circle')!;
+    const at = `translate(${dot.getAttribute('cx')},${dot.getAttribute('cy')})`;
+    const out = glyph(e, 'hover');
+    const pinned = glyph(e, 'pinned');
+    expect(out.getAttribute('transform')!.startsWith(at)).toBe(true);
+    expect(out.getAttribute('transform')).not.toContain('rotate');
+    expect(pinned.getAttribute('transform')!.startsWith(at)).toBe(true);
+    expect(pinned.getAttribute('transform')).toContain('rotate(30)');
+    const [outHead] = out.querySelectorAll('path');
+    const [pinHead] = pinned.querySelectorAll('path');
+    expect(outHead!.getAttribute('fill')).toBe('none');
+    expect(outHead!.getAttribute('stroke')).toBe('#e53e3e');
+    expect(pinHead!.getAttribute('fill')).toBe('#e53e3e');
+    // Hidden until the stylesheet shows one; never in the way of a click.
+    for (const g of [out, pinned]) {
+      expect(g.getAttribute('display')).toBe('none');
+      expect(g.getAttribute('pointer-events')).toBe('none');
+      expect(g.getAttribute('data-export-ignore')).toBe('true');
+    }
+    expect(dot.hasAttribute('data-legend-swatch')).toBe(true);
+  });
+
+  it('one stylesheet per chart shows the pin and hides the dot', () => {
+    const { svg } = draw({ pin: true });
+    const sheets = svg.querySelectorAll('style[data-legend-pin-style]');
+    expect(sheets).toHaveLength(1);
+    const css = sheets[0]!.textContent!;
+    expect(sheets[0]!.getAttribute('data-export-ignore')).toBe('true');
+    expect(css).toContain(
+      '[data-legend-entry][data-legend-pinned]>[data-legend-pin-glyph="pinned"]'
+    );
+    expect(css).toContain(
+      '[data-legend-entry]:is(:hover,:focus-visible):not([data-legend-pinned])>[data-legend-pin-glyph="hover"]'
+    );
+    expect(css).toContain(
+      '[data-legend-entry][data-legend-pinned]>[data-legend-swatch]'
+    );
+    expect(css).toContain('{visibility:hidden}');
+  });
+
+  it('an export of a pinned chart draws the plain dot', () => {
+    const { svg } = draw({ pin: true });
+    click(entry(svg, 'high'));
+    const copy = svg.cloneNode(true) as SVGSVGElement;
+    copy.querySelectorAll('[data-export-ignore]').forEach((el) => el.remove());
+    const e = entry(copy, 'high');
+    expect(e.querySelector('[data-legend-pin-glyph]')).toBeNull();
+    expect(copy.querySelector('style[data-legend-pin-style]')).toBeNull();
+    expect(e.querySelector('circle')!.getAttribute('fill')).toBe('#e53e3e');
+  });
+
+  it('draws no pin where the chart does not pin, or in an export', () => {
+    for (const { svg } of [draw(), draw({ pin: true }, 'export')]) {
+      expect(svg.querySelector('[data-legend-pin-glyph]')).toBeNull();
+      expect(svg.querySelector('style[data-legend-pin-style]')).toBeNull();
+    }
+  });
+
+  it('Escape lets go of the pin', () => {
+    const calls: [string, string | null][] = [];
+    const { svg } = draw({ pin: true }, 'preview', (g, v) =>
+      calls.push([g, v])
+    );
+    const heard: (string | null)[] = [];
+    svg.addEventListener(LEGEND_PIN_EVENT, (e) =>
+      heard.push((e as CustomEvent).detail.value)
+    );
+    click(entry(svg, 'high'));
+    entry(svg, 'high').dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })
+    );
+    expect(entry(svg, 'high').hasAttribute('data-legend-pinned')).toBe(false);
+    expect(heard).toEqual(['high', null]);
+    // The pointer is not on the value: the chart is told nothing is lit.
+    expect(calls.at(-1)).toEqual(['Priority', null]);
+  });
+
+  it('a click on the empty canvas lets go; a click on a mark does not', () => {
+    const { svg } = draw({ pin: true });
+    click(entry(svg, 'high'));
+    click(svg.querySelector('rect[data-tag-priority]')!);
+    expect(entry(svg, 'high').getAttribute('data-legend-pinned')).toBe('true');
+    click(svg);
+    expect(entry(svg, 'high').hasAttribute('data-legend-pinned')).toBe(false);
+  });
+
+  it('a click on the painted canvas background lets go too', () => {
+    const { svg } = draw({ pin: true });
+    const bg = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    bg.setAttribute('class', 'dgmo-canvas-bg');
+    svg.insertBefore(bg, svg.firstChild);
+    click(entry(svg, 'high'));
+    click(bg);
+    expect(entry(svg, 'high').hasAttribute('data-legend-pinned')).toBe(false);
+  });
+});
+
 describe('the group is still switched by its own label (#2963)', () => {
   function withToggle(): { svg: SVGSVGElement; toggled: string[] } {
     const toggled: string[] = [];

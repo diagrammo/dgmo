@@ -594,7 +594,7 @@ function renderEntries(
         .on('mouseenter', () => onHover(groupName, entryValue))
         .on('mouseleave', () => onHover(groupName, null));
     }
-    // One legend rule (#2963): a click pins the value, and the hint says so.
+    // One legend rule (#2963): a click pins the value; its dot becomes a pin (#3222).
     if (pin && interactive)
       wireLegendPin(entryG, {
         ...pin,
