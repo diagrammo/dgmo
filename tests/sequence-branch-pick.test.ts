@@ -107,9 +107,8 @@ describe('#2961 the pick control', () => {
     expect(marks(svg)).toHaveLength(0);
     for (const p of picks(svg)) {
       expect(p.getAttribute('aria-pressed')).toBe('false');
-      expect(p.getAttribute('data-hover-item')).toBe(
-        'Show only this branch\nThe other branches are folded and faded'
-      );
+      // No tooltip text (#3232): the attribute only marks the item.
+      expect(p.getAttribute('data-hover-item')).toBe('');
       // The 22-unit click target, inert until the label is on.
       const hit = p.querySelector('.dgmo-pick-hit')!;
       expect(hit.getAttribute('width')).toBe('22');
@@ -120,13 +119,6 @@ describe('#2961 the pick control', () => {
         expect(part.getAttribute('opacity')).toBe('0');
       }
     }
-  });
-
-  it('says "other branch" when there is one', () => {
-    const svg = renderToSvg('sequence X\nif a\n  A -x-> B\nelse\n  B -y-> A');
-    expect(picks(svg)[0]!.getAttribute('data-hover-item')).toBe(
-      'Show only this branch\nThe other branch is folded and faded'
-    );
   });
 
   it('has none on a loop, a parallel, or an if with no else', () => {
@@ -225,7 +217,8 @@ describe('#2961 a pick', () => {
     const t = svg.querySelector('[data-block-toggle][aria-expanded="false"]')!;
     expect(t.getAttribute('data-fold-key')).toBe('7');
     expect(t.getAttribute('data-fold-arm-keys')).toBe('7,10,13');
-    expect(t.getAttribute('data-hover-item')).toMatch(/^Unfold these branches/);
+    expect(t.getAttribute('aria-label')).toMatch(/^Expand branches /);
+    expect(t.getAttribute('data-hover-item')).toBe('');
   });
 
   it('opening one strip keeps the pick on the others, and splits a merged run', () => {

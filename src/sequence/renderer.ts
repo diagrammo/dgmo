@@ -6797,7 +6797,6 @@ export function renderSequenceDiagram(
       ifArmKey?: number;
       armKeys?: number[];
       what?: string;
-      these?: boolean;
     } = {}
   ): D3Sel => {
     const what = extra.what ?? 'block';
@@ -6811,10 +6810,7 @@ export function renderSequenceDiagram(
         'aria-label',
         `${folded ? 'Expand' : 'Collapse'} ${what} ${head}, ${counts}`
       )
-      .attr(
-        HOVER_ITEM_ATTR,
-        `${folded ? 'Unfold' : 'Fold'} ${extra.these ? 'these' : 'this'} ${what} \u2014 ${counts}`
-      );
+      .attr(HOVER_ITEM_ATTR, '');
     // The `if` arm's strip shares its block's line, which names the block's
     // own toggle: it is told apart by its key alone.
     if (key >= 0) g.attr('data-line-number', String(lineNumber));
@@ -6888,7 +6884,6 @@ export function renderSequenceDiagram(
             ? 'branches'
             : 'branch'
           : 'block',
-        ...(band.branch && band.armKeys !== undefined && { these: true }),
         ...(band.armKeys !== undefined && { armKeys: band.armKeys }),
       }
     );

@@ -37,8 +37,9 @@ export const HOVER_SHIFT_CLASS = 'dgmo-hover-shift';
 /** How far a {@link HOVER_SHIFT_CLASS} label steps: a 7-unit chevron and a gap. */
 export const HOVER_CHEVRON_GUTTER = 11;
 /**
- * The item a hover control belongs to. Its value is the tooltip a host shows
- * while the item is on: what the click does and what it costs.
+ * Marks the item a hover control belongs to; the reveal rules in
+ * {@link hoverControlCss} select on it. It carries no text: no host shows a
+ * tooltip on a control (#3232), and `aria-label` names it.
  */
 export const HOVER_ITEM_ATTR = 'data-hover-item';
 /** Class on a pick control's hit rect: inert until its item is on (#2961). */
@@ -223,12 +224,7 @@ export function appendBranchPickControl(
           : 'Show both branches'
         : 'Show only this branch'
     )
-    .attr(
-      HOVER_ITEM_ATTR,
-      picked
-        ? `Show ${plural ? 'all branches' : 'both branches'}\nThe faded ${plural ? 'strips open' : 'strip opens'}`
-        : `Show only this branch\nThe other ${plural ? 'branches are' : 'branch is'} folded and faded`
-    )
+    .attr(HOVER_ITEM_ATTR, '')
     .attr('data-export-ignore', '');
   control
     .append('rect')

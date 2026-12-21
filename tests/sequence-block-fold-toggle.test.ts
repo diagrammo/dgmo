@@ -99,9 +99,8 @@ describe('#2959 the block label is a fold toggle', () => {
     expect(t!.getAttribute('aria-label')).toBe(
       'Collapse block if score below 0.8, 2 branches, 5 messages'
     );
-    expect(t!.getAttribute(HOVER_ITEM_ATTR)).toBe(
-      'Fold this block — 2 branches, 5 messages'
-    );
+    // No tooltip text (#3232): the attribute only marks the item.
+    expect(t!.getAttribute(HOVER_ITEM_ATTR)).toBe('');
     // The top label is the hit target; the frame and dividers stay outside
     // it, so a click on them still reaches the source line.
     const label = t!.querySelector('text.block-label')!;
@@ -166,9 +165,8 @@ describe('#2959 the block label is a fold toggle', () => {
     expect(rest).toHaveLength(0);
     expect(t!.getAttribute('data-line-number')).toBe('3');
     expect(t!.getAttribute('aria-expanded')).toBe('false');
-    expect(t!.getAttribute(HOVER_ITEM_ATTR)).toBe(
-      'Unfold this block — 2 branches, 5 messages'
-    );
+    // No tooltip text (#3232): the attribute only marks the item.
+    expect(t!.getAttribute(HOVER_ITEM_ATTR)).toBe('');
     expect(t!.querySelector('text.block-fold-label')!.textContent).toBe(
       'if score below 0.8 (2 branches, 5 messages)'
     );
@@ -203,11 +201,11 @@ describe('#2959 the block label is a fold toggle', () => {
     const byLine = new Map(
       toggles(svg).map((t) => [
         t.getAttribute('data-line-number'),
-        t.getAttribute(HOVER_ITEM_ATTR),
+        t.getAttribute('aria-label'),
       ])
     );
-    expect(byLine.get('2')).toBe('Fold this block — 2 messages');
-    expect(byLine.get('4')).toBe('Fold this block — 1 message');
+    expect(byLine.get('2')).toBe('Collapse block loop retry, 2 messages');
+    expect(byLine.get('4')).toBe('Collapse block if failed, 1 message');
   });
 
   it('comes after every section toggle in document order (Tab order)', () => {
