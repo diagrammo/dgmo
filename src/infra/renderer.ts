@@ -22,6 +22,7 @@ import {
   boldStrokeWidth,
   drawnTreatments,
   fadeChildren,
+  styleLabel,
 } from '../utils/tag-treatments';
 import type { DrawnTreatments } from '../utils/tag-treatments';
 import { resolveColor } from '../colors';
@@ -1874,7 +1875,8 @@ function renderNodes(
     }
 
     const headerCenterY = y + NODE_HEADER_HEIGHT / 2 + sc.sNodeFontSize * 0.35;
-    g.append('text')
+    const headerText = g
+      .append('text')
       .attr('x', node.x)
       .attr('y', headerCenterY)
       .attr('text-anchor', 'middle')
@@ -1882,8 +1884,8 @@ function renderNodes(
       .attr('font-size', sc.sNodeFontSize)
       .attr('font-weight', 'bold')
       .attr('fill', textFill)
-      .attr('text-decoration', treat.struck ? 'line-through' : null)
       .text(node.label);
+    if (treat.struck) styleLabel(headerText, { bold: false, struck: true });
 
     // --- Key-value rows below header (skipped for collapsed nodes) ---
     const isNodeCollapsed = collapsedNodes?.has(node.id) ?? false;

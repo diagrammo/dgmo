@@ -10,6 +10,7 @@
 
 import { resolveTagValue, tagAttrKey } from './tag-groups';
 import type { TagGroup, TagTreatment } from './tag-groups';
+import { measureText } from './text-measure';
 
 /** A `faded` shape draws at this opacity (the same as a faded sequence message). */
 export const FADED_TREATMENT_OPACITY = 0.45;
@@ -17,6 +18,19 @@ export const FADED_TREATMENT_OPACITY = 0.45;
 export const BOLD_STROKE_SCALE = 2;
 /** The dash pattern of a `dashed` border. */
 export const DASHED_TREATMENT_DASH = '5 3';
+/**
+ * A `struck` label's line is this fraction of its font size thick, and never
+ * under {@link STRUCK_LINE_MIN_WIDTH}. A `text-decoration` strike is about 1px
+ * and all but vanished under `faded` (#3228), so the strike is its own line.
+ */
+export const STRUCK_LINE_WIDTH_RATIO = 0.125;
+export const STRUCK_LINE_MIN_WIDTH = 1.5;
+/** The strike sits this many em above the alphabetic baseline (mid x-height). */
+const STRUCK_LINE_RISE_EM = 0.28;
+/** How far a `central` baseline sits above the alphabetic one, in em (Inter). */
+const CENTRAL_BASELINE_RISE_EM = 0.36;
+/** Marks the strike line so `fadeChildren` leaves it at full strength. */
+export const STRUCK_LINE_ATTR = 'data-struck-line';
 
 /** What one chart accepts, and why it refuses the rest. */
 export interface TreatmentRules {
@@ -113,6 +127,7 @@ export function fadeChildren(mark: NodeLike): void {
   const el = mark.node();
   if (!el) return;
   for (const child of Array.from(el.children)) {
+    if (child.hasAttribute(STRUCK_LINE_ATTR)) continue;
     const prior = Number(child.getAttribute('opacity') ?? '1');
     child.setAttribute(
       'opacity',
@@ -130,7 +145,15 @@ export function boldStrokeWidth(plain: number): number {
   return plain * BOLD_STROKE_SCALE;
 }
 
-/** Strike a label's `<text>` elements through; bold them when asked. */
+/**
+ * Bold a label's `<text>` when asked, and strike it through (#3228). The
+ * strike is a `<line>` drawn just after the text, over its measured width,
+ * {@link STRUCK_LINE_WIDTH_RATIO} of the font size thick, in the text's fill.
+ * `fadeChildren` skips it, so a `struck faded` label keeps a full-strength
+ * strike over its dimmed words. Call it before `fadeChildren`. A text with no
+ * numeric `font-size`, `x` and `y` cannot be measured and keeps the
+ * `text-decoration` strike instead.
+ */
 export function styleLabel(
   text: NodeLike,
   t: Pick<DrawnTreatments, 'bold' | 'struck'>
@@ -138,5 +161,53 @@ export function styleLabel(
   const el = text.node();
   if (!el) return;
   if (t.bold) el.setAttribute('font-weight', 'bold');
-  if (t.struck) el.setAttribute('text-decoration', 'line-through');
+  if (t.struck) strikeThrough(el);
+}
+
+function strikeThrough(el: Element): void {
+  const num = (name: string): number =>
+    Number.parseFloat(el.getAttribute(name) ?? '');
+  const fontSize = num('font-size');
+  const x = num('x');
+  const y = num('y');
+  const label = el.textContent ?? '';
+  if (![fontSize, x, y].every(Number.isFinite) || !el.parentNode) {
+    el.setAttribute('text-decoration', 'line-through');
+    return;
+  }
+  if (label.trim() === '') return;
+  const weight = el.getAttribute('font-weight') ?? '';
+  const bold = weight === 'bold' || Number(weight) >= 600;
+  const width = measureText(label, fontSize, { bold });
+  const anchor = el.getAttribute('text-anchor');
+  const x1 =
+    anchor === 'middle' ? x - width / 2 : anchor === 'end' ? x - width : x;
+  const baseline = el.getAttribute('dominant-baseline');
+  const central = baseline === 'central' || baseline === 'middle';
+  const lineY =
+    y +
+    fontSize *
+      (central
+        ? CENTRAL_BASELINE_RISE_EM - STRUCK_LINE_RISE_EM
+        : -STRUCK_LINE_RISE_EM);
+  const line = el.ownerDocument.createElementNS(
+    'http://www.w3.org/2000/svg',
+    'line'
+  );
+  const round = (n: number): string => String(+n.toFixed(2));
+  line.setAttribute('x1', round(x1));
+  line.setAttribute('x2', round(x1 + width));
+  line.setAttribute('y1', round(lineY));
+  line.setAttribute('y2', round(lineY));
+  line.setAttribute('stroke', el.getAttribute('fill') ?? 'currentColor');
+  line.setAttribute(
+    'stroke-width',
+    round(Math.max(STRUCK_LINE_MIN_WIDTH, fontSize * STRUCK_LINE_WIDTH_RATIO))
+  );
+  const transform = el.getAttribute('transform');
+  if (transform) line.setAttribute('transform', transform);
+  line.setAttribute('stroke-linecap', 'round');
+  line.setAttribute('pointer-events', 'none');
+  line.setAttribute(STRUCK_LINE_ATTR, '');
+  el.parentNode.insertBefore(line, el.nextSibling);
 }

@@ -140,8 +140,10 @@ describe('c4 tag treatments', () => {
           Number(rect(card(svg, 'Web')).getAttribute('stroke-width'))
         );
         expect(
-          nameText(card(svg, 'Gone'), 'Gone').getAttribute('text-decoration')
-        ).toBe('line-through');
+          nameText(card(svg, 'Gone'), 'Gone').nextElementSibling?.hasAttribute(
+            'data-struck-line'
+          )
+        ).toBe(true);
         expect(
           nameText(card(svg, 'Web'), 'Web').getAttribute('text-decoration')
         ).toBeNull();

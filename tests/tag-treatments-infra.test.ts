@@ -87,9 +87,11 @@ describe('infra tag treatments', () => {
     ).toBeGreaterThan(
       Number(rect(node(svg, 'api')).getAttribute('stroke-width'))
     );
-    expect(label(node(svg, 'gone')).getAttribute('text-decoration')).toBe(
-      'line-through'
-    );
+    expect(
+      label(node(svg, 'gone')).nextElementSibling?.hasAttribute(
+        'data-struck-line'
+      )
+    ).toBe(true);
     expect(label(node(svg, 'api')).getAttribute('text-decoration')).toBeNull();
   });
 

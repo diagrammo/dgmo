@@ -81,8 +81,10 @@ describe('state tag treatments', () => {
       node(svg, 'Old').querySelector('text')!.getAttribute('font-weight')
     ).toBe('bold');
     expect(
-      node(svg, 'Gone').querySelector('text')!.getAttribute('text-decoration')
-    ).toBe('line-through');
+      node(svg, 'Gone')
+        .querySelector('text')!
+        .nextElementSibling?.hasAttribute('data-struck-line')
+    ).toBe(true);
     expect(
       node(svg, 'Api').querySelector('text')!.getAttribute('text-decoration')
     ).toBeNull();

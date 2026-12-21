@@ -74,8 +74,10 @@ describe('kanban tag treatments', () => {
       card(svg, 'Old').querySelector('text')!.getAttribute('font-weight')
     ).toBe('bold');
     expect(
-      card(svg, 'Gone').querySelector('text')!.getAttribute('text-decoration')
-    ).toBe('line-through');
+      card(svg, 'Gone')
+        .querySelector('text')!
+        .nextElementSibling?.hasAttribute('data-struck-line')
+    ).toBe(true);
     expect(
       card(svg, 'Api').querySelector('text')!.getAttribute('text-decoration')
     ).toBeNull();
@@ -125,8 +127,10 @@ describe('kanban tag treatments', () => {
     });
     const svg = el.querySelector('svg')!;
     expect(
-      card(svg, 'Gone').querySelector('text')!.getAttribute('text-decoration')
-    ).toBe('line-through');
+      card(svg, 'Gone')
+        .querySelector('text')!
+        .nextElementSibling?.hasAttribute('data-struck-line')
+    ).toBe(true);
     expect(
       card(svg, 'Cache').querySelector('rect')!.getAttribute('stroke-dasharray')
     ).toBeTruthy();

@@ -85,9 +85,11 @@ describe('org tag treatments', () => {
     expect(
       Number(g.querySelector('rect')!.getAttribute('stroke-width'))
     ).toBeGreaterThan(plain);
-    expect(g.querySelector('text')!.getAttribute('text-decoration')).toBe(
-      'line-through'
-    );
+    expect(
+      g
+        .querySelector('text')!
+        .nextElementSibling?.hasAttribute('data-struck-line')
+    ).toBe(true);
     expect(
       card(svg, 'Ceo').querySelector('text')!.getAttribute('text-decoration')
     ).toBeNull();

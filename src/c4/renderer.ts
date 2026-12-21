@@ -10,6 +10,7 @@ import {
   treatmentsFor,
   boldStrokeWidth,
   fadeChildren,
+  styleLabel,
 } from '../utils/tag-treatments';
 import type { DrawnTreatments } from '../utils/tag-treatments';
 import { fillModeFromOptions } from '../utils/parsing';
@@ -335,7 +336,7 @@ function drawCardName(
     drawPersonIcon(nodeG, iconCx, yPos + LABEL_FONT_SIZE / 2 - 2, stroke);
   }
   name.lines.forEach((line, i) => {
-    nodeG
+    const text = nodeG
       .append('text')
       .attr('x', x)
       .attr('y', lineY(i))
@@ -344,8 +345,8 @@ function drawCardName(
       .attr('fill', fill)
       .attr('font-size', LABEL_FONT_SIZE)
       .attr('font-weight', 'bold')
-      .attr('text-decoration', struck ? 'line-through' : null)
       .text(line);
+    if (struck) styleLabel(text, { bold: false, struck: true });
   });
 }
 

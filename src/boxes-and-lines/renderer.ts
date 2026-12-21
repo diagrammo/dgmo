@@ -56,6 +56,7 @@ import {
   treatmentsFor,
   boldStrokeWidth,
   fadeChildren,
+  styleLabel,
   DASHED_TREATMENT_DASH,
 } from '../utils/tag-treatments';
 import type { PaletteColors } from '../palettes';
@@ -1450,7 +1451,9 @@ export function renderBoxesAndLines(
           .selectAll<SVGTextElement, unknown>(
             ':scope > text:not(.bl-node-value)[font-weight="bold"]'
           )
-          .attr('text-decoration', 'line-through');
+          .each(function () {
+            styleLabel({ node: () => this }, { bold: false, struck: true });
+          });
       if (treat.faded) fadeChildren(nodeG);
     }
   }

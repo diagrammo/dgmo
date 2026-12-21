@@ -74,8 +74,10 @@ describe('boxes-and-lines tag treatments', () => {
     );
     expect(bold).toBeGreaterThan(plain);
     expect(
-      node(svg, 'Gone').querySelector('text')!.getAttribute('text-decoration')
-    ).toBe('line-through');
+      node(svg, 'Gone')
+        .querySelector('text')!
+        .nextElementSibling?.hasAttribute('data-struck-line')
+    ).toBe(true);
     expect(
       node(svg, 'Api').querySelector('text')!.getAttribute('text-decoration')
     ).toBeNull();

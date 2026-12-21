@@ -89,8 +89,10 @@ describe('er tag treatments', () => {
       );
     expect(w('Old')).toBeGreaterThan(w('Api'));
     expect(
-      table(svg, 'Gone').querySelector('text')!.getAttribute('text-decoration')
-    ).toBe('line-through');
+      table(svg, 'Gone')
+        .querySelector('text')!
+        .nextElementSibling?.hasAttribute('data-struck-line')
+    ).toBe(true);
     expect(
       table(svg, 'Api').querySelector('text')!.getAttribute('text-decoration')
     ).toBeNull();
