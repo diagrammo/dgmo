@@ -852,6 +852,9 @@ import type { DiagramSymbols } from '../completion-types';
  */
 export function extractSymbols(docText: string): DiagramSymbols {
   const entities: string[] = [];
+  // Tag-group keys and aliases, so a tag value on a table line (`orders st:
+  // Live`) is cut off the name exactly as `parseERDiagram` cuts it (#3227).
+  const metaAliasMap = new Map<string, string>();
   let inMetadata = true;
   for (const rawLine of docText.split('\n')) {
     const line = rawLine.trim();
@@ -861,7 +864,28 @@ export function extractSymbols(docText: string): DiagramSymbols {
     // Detect tables FIRST so they aren't swallowed by the option fallback.
     if (/^\s/.test(rawLine)) continue; // indented = column definition, not table
     if (line.length === 0) continue;
-    const m = TABLE_DECL_RE.exec(line);
+    // `active-tag <group>` is an option, never a table.
+    if (/^active-tag(\s|:|$)/i.test(line)) continue;
+    // `tag Name [as alias]` heads a tag group (before any table, as in the parser).
+    if (entities.length === 0) {
+      const tagBlock = matchTagBlockHeading(line);
+      if (tagBlock) {
+        if (tagBlock.alias) {
+          metaAliasMap.set(
+            normalizeName(tagBlock.alias),
+            tagAttrKey(tagBlock.name)
+          );
+        }
+        metaAliasMap.set(
+          normalizeName(tagBlock.name),
+          tagAttrKey(tagBlock.name)
+        );
+        continue;
+      }
+    }
+    const registry = withTagAliases(ER_REGISTRY, new Set(metaAliasMap.keys()));
+    const split = splitNameAndMeta(line, registry, metaAliasMap);
+    const m = TABLE_DECL_RE.exec(split.name);
     if (m) {
       const name = (m[1] ?? m[2] ?? '').trim();
       if (name) {

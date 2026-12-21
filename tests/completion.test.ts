@@ -69,6 +69,39 @@ describe('ER extractSymbols', () => {
     expect(extractErSymbols(doc).entities).toEqual(['Orders', 'Users']);
   });
 
+  it('peels a tag value off the table name and skips tag / active-tag lines (#3227)', () => {
+    const doc = [
+      'er Shop',
+      'active-tag Status',
+      '',
+      'tag Status as st',
+      '  Live green',
+      '  Proposed purple',
+      '',
+      'users st: Live',
+      '  id int pk',
+      '  1-places-* orders',
+      '',
+      'orders Status: Proposed',
+      '  id int pk',
+    ].join('\n');
+    expect(extractErSymbols(doc).entities).toEqual(['users', 'orders']);
+  });
+
+  it('still leaves a misspelt relationship target out of the tables (#3227)', () => {
+    const doc = [
+      'er',
+      'tag Status as st',
+      '  Live green',
+      'users st: Live',
+      '  1-places-* ordrs',
+      'orders st: Live',
+    ].join('\n');
+    const { entities } = extractErSymbols(doc);
+    expect(entities).toEqual(['users', 'orders']);
+    expect(entities).not.toContain('ordrs');
+  });
+
   it('excludes indented lines (column definitions)', () => {
     const doc = 'er\nUsers\n  id: int [pk]\n  name: varchar\nOrders\n';
     expect(extractErSymbols(doc).entities).toEqual(['Users', 'Orders']);
