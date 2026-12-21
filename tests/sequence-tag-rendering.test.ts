@@ -6,7 +6,7 @@ import type { SequenceRenderOptions } from '../src/sequence/renderer';
 import {
   collapsedMemberDots,
   COLLAPSED_DOT_CAP,
-} from '../src/sequence/renderer';
+} from '../src/utils/collapsed-dots';
 import { getPalette } from '../src/palettes';
 import { resolveColor } from '../src/colors';
 

@@ -413,7 +413,6 @@ Snowflake  highlight
   Compute: $2,900
 `;
     const bandOf = (g: Element) => g.querySelector('.comparison-group-band')!;
-    const railOf = (g: Element) => g.querySelector('.comparison-group-rail')!;
     const rowOf = (svg: Element, name: string) =>
       [...svg.querySelectorAll('.comparison-row')]
         .find((r) =>
@@ -437,37 +436,48 @@ Snowflake  highlight
       }
     });
 
-    it('runs a rail in the group colour from its band down to its last row, and no further', () => {
+    it('names each group in its colour on no fill, with no rail and no rule (#3223)', () => {
       const svg = draw(grouped);
       const [fit, people] = [...svg.querySelectorAll('.comparison-group')];
       const teal = (resolveColor('teal', palette) ?? '').toLowerCase();
       const purple = (resolveColor('purple', palette) ?? '').toLowerCase();
-      expect(railOf(fit!).getAttribute('fill')!.toLowerCase()).toBe(teal);
-      expect(railOf(people!).getAttribute('fill')!.toLowerCase()).toBe(purple);
-      for (const [g, first, last] of [
-        [fit!, 'Handles', 'Our SQL'],
-        [people!, 'On-call', 'Upgrades'],
-      ] as const) {
-        const rail = railOf(g);
-        const top = num(rail, 'y');
-        const foot = top + num(rail, 'height');
-        expect(top).toBeCloseTo(num(bandOf(g), 'y'), 5);
-        const firstRow = rowOf(svg, first);
-        const lastRow = rowOf(svg, last);
-        expect(foot).toBeGreaterThan(num(firstRow, 'y'));
-        expect(foot).toBeGreaterThan(
-          num(lastRow, 'y') + num(lastRow, 'height') / 2
-        );
-        expect(foot).toBeLessThanOrEqual(
-          num(lastRow, 'y') + num(lastRow, 'height')
-        );
+      const nameFill = (g: Element) =>
+        g
+          .querySelector('.comparison-group-name')!
+          .getAttribute('fill')!
+          .toLowerCase();
+      expect(nameFill(fit!)).toBe(teal);
+      expect(nameFill(people!)).toBe(purple);
+      for (const g of [fit!, people!]) {
+        expect(bandOf(g).getAttribute('fill')).toBe('transparent');
+        expect(g.querySelector('.comparison-group-rail')).toBeNull();
+        expect(g.querySelectorAll('.dgmo-collapse-bar')).toHaveLength(0);
       }
-      // The ungrouped row after the People group is outside its rail.
-      const compute = rowOf(svg, 'Compute');
-      const peopleRail = railOf(people!);
-      expect(
-        num(peopleRail, 'y') + num(peopleRail, 'height')
-      ).toBeLessThanOrEqual(num(compute, 'y'));
+      // One rule, under the header: none between rows, at a group's edge, or
+      // at the table's top and foot.
+      const rules = [...svg.querySelectorAll('.comparison-rules line')];
+      expect(rules).toHaveLength(1);
+      const firstHeader = num(bandOf(fit!), 'y');
+      expect(num(rules[0]!, 'y1')).toBeLessThan(firstHeader);
+    });
+
+    it('sets one run of criteria off from the next by a gap', () => {
+      const svg = draw(grouped);
+      const [fit, people] = [...svg.querySelectorAll('.comparison-group')];
+      const foot = (name: string) => {
+        const r = rowOf(svg, name);
+        return num(r, 'y') + num(r, 'height');
+      };
+      // Our SQL closes Fit; People's header row starts 10px below it, and
+      // Compute (no group) 10px below Upgrades.
+      const headerTop = (g: Element) => num(bandOf(g), 'y') - 3;
+      expect(headerTop(people!) - foot('Our SQL')).toBeCloseTo(10, 5);
+      expect(num(rowOf(svg, 'Compute'), 'y') - foot('Upgrades')).toBeCloseTo(
+        10,
+        5
+      );
+      // No gap above the first group: it starts the body.
+      expect(headerTop(fit!)).toBeGreaterThan(0);
     });
 
     it('never widens the label column for a long group name', () => {
@@ -483,7 +493,7 @@ Snowflake  highlight
       );
     });
 
-    it('under direction-tb, bands the group columns with the rail along the foot', () => {
+    it('under direction-tb, names the group over its columns', () => {
       const svg = draw(
         grouped.replace('criteria\n', 'direction-tb\ncriteria\n')
       );
@@ -492,18 +502,22 @@ Snowflake  highlight
       const cols = [...svg.querySelectorAll('.comparison-col-hit')];
       const [fit] = groups;
       const b = bandOf(fit!);
-      const rail = railOf(fit!);
       // Fit heads the first two columns.
       expect(num(b, 'x')).toBeGreaterThanOrEqual(num(cols[0]!, 'x'));
       expect(num(b, 'x') + num(b, 'width')).toBeLessThanOrEqual(
         num(cols[1]!, 'x') + num(cols[1]!, 'width')
       );
       expect(num(b, 'x') + num(b, 'width')).toBeGreaterThan(num(cols[1]!, 'x'));
-      expect(num(rail, 'y') + num(rail, 'height')).toBeCloseTo(
-        num(b, 'y') + num(b, 'height'),
-        5
-      );
-      expect(num(rail, 'width')).toBeCloseTo(num(b, 'width'), 5);
+      // An open group: its name in its colour, no fill, no bar (#3223, #3224).
+      expect(b.getAttribute('fill')).toBe('transparent');
+      expect(fit!.querySelector('.comparison-group-rail')).toBeNull();
+      expect(fit!.querySelectorAll('.dgmo-collapse-bar')).toHaveLength(0);
+      expect(
+        fit!
+          .querySelector('.comparison-group-name')!
+          .getAttribute('fill')!
+          .toLowerCase()
+      ).toBe((resolveColor('teal', palette) ?? '').toLowerCase());
     });
 
     describe('folding a group (#2875)', () => {
@@ -560,33 +574,35 @@ Snowflake  highlight
         expect(people.getAttribute('data-group-toggle')).toBe('People');
         expect(people.getAttribute('aria-expanded')).toBe('false');
         expect(people.getAttribute('data-collapsed')).toBe('1');
-        expect(
-          people.querySelector('.comparison-group-count')!.textContent
-        ).toBe('2 criteria');
+        const purple = (resolveColor('purple', palette) ?? '').toLowerCase();
+        // One dot per hidden criterion, in the group colour, and no count text.
+        const dots = [...people.querySelectorAll('.comparison-group-dot')];
+        expect(dots).toHaveLength(2);
+        for (const d of dots)
+          expect(d.getAttribute('fill')!.toLowerCase()).toBe(purple);
+        expect(people.textContent).not.toMatch(/criteri/);
         expect(people.querySelectorAll('.dgmo-collapse-bar')).toHaveLength(1);
         expect(people.querySelector('.comparison-group-rail')).toBeNull();
-        const purple = (resolveColor('purple', palette) ?? '').toLowerCase();
         expect(
           people
             .querySelector('.dgmo-collapse-bar')!
             .getAttribute('fill')!
             .toLowerCase()
         ).toBe(purple);
-        // The ungrouped row starts right under the folded band.
+        // The ungrouped row starts one group gap under the folded band.
         const band = people.querySelector('.comparison-group-band')!;
         const compute = rowOf(svg, 'Compute');
         expect(num(compute, 'y')).toBeGreaterThanOrEqual(
-          num(band, 'y') + num(band, 'height')
-        );
-        expect(num(compute, 'y')).toBeLessThan(
           num(band, 'y') + num(band, 'height') + 10
         );
-        // The open group is untouched: a toggle that says so, its rail, no bar.
+        expect(num(compute, 'y')).toBeLessThan(
+          num(band, 'y') + num(band, 'height') + 20
+        );
+        // The open group is untouched: a toggle that says so, no bar, no dots.
         const fit = groupNamed(svg, 'Fit');
         expect(fit.getAttribute('aria-expanded')).toBe('true');
         expect(fit.querySelectorAll('.dgmo-collapse-bar')).toHaveLength(0);
-        expect(fit.querySelector('.comparison-group-rail')).not.toBeNull();
-        expect(fit.querySelector('.comparison-group-count')).toBeNull();
+        expect(fit.querySelectorAll('.comparison-group-dot')).toHaveLength(0);
       });
 
       it('draws the folded table shorter, its cells gone', () => {
@@ -597,6 +613,25 @@ Snowflake  highlight
         expect(h(shut)).toBeLessThan(h(open));
         expect(shut.querySelectorAll('.comparison-row')).toHaveLength(3);
         expect(shut.textContent).not.toMatch(/On-call|Upgrades/);
+      });
+
+      it('past eight hidden criteria, draws one dot and the number', () => {
+        const many = Array.from({ length: 10 }, (_, i) => `    Crit ${i}`);
+        const src = `comparison Many
+criteria
+  [Lots] teal collapsed
+${many.join('\n')}
+  Price
+A
+  Price: $3
+B
+  Price: $4
+`;
+        const lots = groupNamed(drawWith(src), 'Lots');
+        expect(lots.querySelectorAll('.comparison-group-dot')).toHaveLength(1);
+        expect(
+          lots.querySelector('.comparison-group-dot-count')!.textContent
+        ).toBe('10');
       });
 
       it('takes a runtime set over the source markers', () => {
@@ -632,9 +667,9 @@ Snowflake  highlight
         ]);
         const people = groupNamed(svg, 'People');
         expect(people.getAttribute('aria-expanded')).toBe('false');
-        expect(
-          people.querySelector('.comparison-group-count')!.textContent
-        ).toBe('2 criteria');
+        expect(people.querySelectorAll('.comparison-group-dot')).toHaveLength(
+          2
+        );
         expect(svg.textContent).not.toMatch(/On-call|Upgrades/);
         expect(svg.innerHTML).not.toContain('NaN');
       });

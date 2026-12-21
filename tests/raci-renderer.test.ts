@@ -266,10 +266,14 @@ fill-outline
     expect(header.getAttribute('fill')).toBe(baseBg);
     expect(header.getAttribute('stroke')).toBe(palette.textMuted);
 
-    // Phase band: bg fill + colored stroke.
+    // Phase band: no fill and no outline in either mode (#3223); the phase
+    // colour rides its name.
     const phaseRect = c.querySelector('.raci-phase rect')!;
-    expect(phaseRect.getAttribute('fill')).toBe(baseBg);
-    expect(phaseRect.getAttribute('stroke')).toBe(palette.colors.blue);
+    expect(phaseRect.getAttribute('fill')).toBe('transparent');
+    expect(phaseRect.getAttribute('stroke')).toBeNull();
+    expect(c.querySelector('.raci-phase text')!.getAttribute('fill')).toBe(
+      palette.colors.blue
+    );
 
     // Legend chips keep a soft vertical gradient of their marker color
     // (user ruling); the letter slab drops to the base bg.
@@ -324,6 +328,45 @@ fill-outline
     const chip = container.querySelector('.raci-phase-summary rect')!;
     expect(chip.getAttribute('fill')).toBe(baseBg);
     expect(chip.getAttribute('stroke')).toBe(palette.colors.red); // A = red
+  });
+
+  it('draws a phase as its coloured name on no tint, a folded one with a dot per task (#3223)', () => {
+    const src = (n: number) =>
+      `raci\n\n[Voyage] purple\n` +
+      Array.from({ length: n }, (_, i) => `  Task ${i}\n    Cap: A`).join('\n');
+    const fold = (n: number) => {
+      const parsed = parseRaci(src(n), palette);
+      const container = document.createElement('div');
+      renderRaci(
+        container,
+        parsed,
+        palette,
+        false,
+        { collapsedPhases: new Set([parsed.phases[0]!.id]) },
+        { width: 1200, height: 600 }
+      );
+      return container;
+    };
+    const open = render(src(2));
+    const purple = palette.colors.purple;
+    expect(open.querySelector('.raci-phase rect')!.getAttribute('fill')).toBe(
+      'transparent'
+    );
+    expect(open.querySelector('.raci-phase text')!.getAttribute('fill')).toBe(
+      purple
+    );
+    expect(open.querySelectorAll('.raci-phase-dot')).toHaveLength(0);
+    // Folded: one dot per hidden task, in the phase colour, and no count text.
+    const shut = fold(3);
+    const dots = [...shut.querySelectorAll('.raci-phase-dot')];
+    expect(dots).toHaveLength(3);
+    for (const d of dots) expect(d.getAttribute('fill')).toBe(purple);
+    expect(shut.querySelector('.raci-phase')!.textContent).not.toMatch(/task/);
+    expect(shut.querySelectorAll('.dgmo-collapse-bar')).toHaveLength(1);
+    // Past the cap: one dot and the number.
+    const many = fold(11);
+    expect(many.querySelectorAll('.raci-phase-dot')).toHaveLength(1);
+    expect(many.querySelector('.raci-phase-dot-count')!.textContent).toBe('11');
   });
 
   it('fill-outline: dark theme uses the surface base bg', () => {

@@ -47,6 +47,7 @@ import { allTasks } from './parser';
 import { VARIANTS } from './variants';
 import { ScaleContext } from '../utils/scaling';
 import { renderCollapseBar } from '../utils/card';
+import { drawCollapsedDotRow, hiddenMemberDots } from '../utils/collapsed-dots';
 import { collapsedRaciPhasesFromSource } from './collapse';
 import {
   measureText,
@@ -1244,24 +1245,19 @@ function renderPhaseBar(
   // that, fall back to the marker-safe auto-accent so each phase bar
   // has its own identity.
   const phaseColor = phase.color ?? autoColor;
-  const phaseRect = phaseG
+  // No tint and no outline (diagrammo/diagrammo#3223): the phase's colour
+  // rides its name. The clear rect is the toggle's hit area across the row.
+  phaseG
     .append('rect')
     .attr('x', x)
     .attr('y', y + 4)
     .attr('width', width)
     .attr('height', sPhaseHeight - 8)
-    .attr(
-      'fill',
-      fillMode === 'outline' ? surfaceBg : mix(phaseColor, palette.bg, 30)
-    )
+    .attr('fill', 'transparent')
     .attr('rx', 4);
-  if (fillMode === 'outline') {
-    // Outline treatment: band drops its tint; the phase color rides the stroke.
-    phaseRect.attr('stroke', phaseColor).attr('stroke-width', 1.25);
-  }
 
   // A folded phase: the collapse bar along the band's bottom edge, in the
-  // phase's own colour (conventions §3); the hidden-task count stays.
+  // phase's own colour (conventions §3), and one dot per hidden task.
   // Expanded: the bar's hover preview instead (#1741).
   if (phase.tasks.length > 0) {
     renderCollapseBar(phaseG, {
@@ -1285,26 +1281,24 @@ function renderPhaseBar(
     .attr('dominant-baseline', 'central')
     .attr('font-size', sPhaseFont)
     .attr('font-weight', 'bold')
-    .attr('fill', palette.text)
+    .attr('fill', phaseColor)
     .text(phase.displayName);
 
   if (collapsed) {
-    // Show the hidden-task count to the right of the label so users
-    // can see at a glance what's in the rolled-up phase.
+    // One dot per hidden task after the label, as a collapsed sequence
+    // group shows its members (#3223); past the cap, one dot and the number.
     const taskCount = phase.tasks.length;
     if (taskCount > 0) {
       const labelTextWidth = measureText(phase.displayName, sPhaseFont, {
         bold: true,
       });
-      phaseG
-        .append('text')
-        .attr('x', x + 12 + labelTextWidth + 10)
-        .attr('y', y + (sPhaseHeight - 4) / 2 + 2)
-        .attr('dominant-baseline', 'central')
-        .attr('font-size', sPhaseFont - 1)
-        .attr('font-weight', 'normal')
-        .attr('fill', palette.textMuted)
-        .text(`${taskCount} ${taskCount === 1 ? 'task' : 'tasks'}`);
+      drawCollapsedDotRow(phaseG, hiddenMemberDots(taskCount), {
+        x: x + 12 + labelTextWidth + 10,
+        cy: y + (sPhaseHeight - 4) / 2 + 2,
+        color: phaseColor,
+        countColor: palette.textMuted,
+        className: 'raci-phase-dot',
+      });
     }
 
     // Chart-wide gate: if any collapsed phase on this chart would have

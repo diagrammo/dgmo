@@ -5,15 +5,17 @@
 // Options run across the top and criteria down the side (`direction-tb`
 // swaps them). A cell centres its mark, number (tabular, semibold) or text
 // (italic), with its note under it, smaller and muted, three lines at most.
-// Gridlines are horizontal only. The highlighted option takes a filled
+// The highlighted option takes a filled
 // column with no label. A ranked number row (`lower-better` /
 // `higher-better`) tints each number from bad red to good green; in the
 // highlighted column the tint is a chip behind the number, so the column
-// fill stays whole. A criteria group is a band in its colour across the
-// whole table, with a rail of the same colour down its rows, so the rows
-// read as inside it (diagrammo/diagrammo#2875); under `direction-tb` the
-// band tops the group's columns and the rail runs along its foot. A verdict preset's marks ramp red to green, end for
-// end in a `lower-better` row.
+// fill stays whole. A criteria group is a header row with its name in its
+// colour and no fill; a gap, not a rule, sets one group off from the next
+// (diagrammo/diagrammo#3223). Under `direction-tb` the name tops the group's
+// columns. A folded group keeps the collapse bar along its header's foot and
+// one dot per hidden criterion after its name. The only rule is the one under
+// the header. A verdict preset's marks ramp red to green, end for end in a
+// `lower-better` row.
 
 import * as d3Selection from 'd3-selection';
 import { resolveColor } from '../colors';
@@ -33,6 +35,11 @@ import {
 } from '../utils/title-constants';
 import { reflowDescriptionLines } from '../utils/wrapped-desc';
 import { renderCollapseBar } from '../utils/card';
+import {
+  collapsedDotRowWidth,
+  drawCollapsedDotRow,
+  hiddenMemberDots,
+} from '../utils/collapsed-dots';
 import { ScaleContext } from '../utils/scaling';
 import { collapsedComparisonGroupsFromSource } from './collapse';
 import { drawsVerdictGlyphs } from './scales';
@@ -132,8 +139,10 @@ const GROUP_ROW_H = 28;
 const BAND_FONT = 12;
 /** A group band sits this far inside its header row, top and bottom. */
 const BAND_INSET = 3;
-/** The colour rail down a group's rows, at the table's left edge. */
-const RAIL_W = 4;
+/** The gap that sets a run of criteria off from the run before it (lr). */
+const GROUP_GAP = 10;
+/** The space between a folded group's name and its dots. */
+const DOT_LEAD = 8;
 const TINT_PCT = 25;
 const HIGHLIGHT_PCT = 30;
 const CHIP_PAD_X = 6;
@@ -365,14 +374,13 @@ export function renderComparison(
     parsed,
     options?.collapsedGroups ?? collapsedComparisonGroupsFromSource(parsed)
   );
-  /** A folded band's count: what it hides, in the band's lighter type. */
-  const hiddenCount = (k: number) => {
-    const n = hidden.get(k) ?? 0;
-    return `${n} ${n === 1 ? 'criterion' : 'criteria'}`;
-  };
-  /** A folded band's whole text, name then count, for sizing its column. */
-  const foldedBandText = (k: number) =>
-    `${groups[criteria[k]!.group!]!.name}   ${hiddenCount(k)}`;
+  /** A folded group's dots: one per criterion it hides (#3223). */
+  const hiddenDots = (k: number) => hiddenMemberDots(hidden.get(k) ?? 0);
+  /** A folded group's name and dots, for sizing its column. */
+  const foldedBandW = (k: number) =>
+    measureText(groups[criteria[k]!.group!]!.name, BAND_FONT, { bold: true }) +
+    DOT_LEAD +
+    collapsedDotRowWidth(hiddenDots(k));
   const tb = parsed.direction === 'tb';
   const bg = themeBaseBg(palette, isDark);
   const activeTag = options?.activeTagGroup ?? null;
@@ -471,9 +479,8 @@ export function renderComparison(
     let w = measureText(colName(j), HEADER_FONT, { bold: true });
     for (let i = 0; i < rowCount; i++) w = Math.max(w, naturalW(at(i, j)));
     // Under direction-tb a folded group keeps one empty column, as wide as
-    // its band's name and hidden count.
-    if (tb && hidden.has(j))
-      w = measureText(foldedBandText(j), BAND_FONT, { bold: true });
+    // its name and dots.
+    if (tb && hidden.has(j)) w = foldedBandW(j);
     colInner.push(clampInner(w));
   }
   const colW = colInner.map((w) => w + 2 * CELL_PAD_X);
@@ -506,9 +513,11 @@ export function renderComparison(
       bold: true,
     })
   );
+  // Padded below only: no rule tops the table (#3223), so the names start
+  // the drawing on the frame's body line.
   const headerH =
     Math.max(...headers.map((h) => h.lines.length)) * HEADER_LINE_H +
-    2 * CELL_PAD_Y;
+    CELL_PAD_Y;
   const labels = Array.from({ length: rowCount }, (_, i) =>
     fitLabel(rowName(i), FONT, labelInner, LABEL_MAX_LINES, { bold: true })
   );
@@ -579,23 +588,22 @@ export function renderComparison(
   const bodyTop = headerTop + headerH;
   /** Each row's top; in lr a group's header row comes before its first criterion. */
   const rowTop: number[] = [];
-  /** In lr, each run of criteria in one group: its band's top and its last row's foot. */
-  const groupRowTop: { group: number; k: number; y: number; end: number }[] =
-    [];
+  /** In lr, each run of criteria in one group: its header row's top. */
+  const groupRowTop: { group: number; k: number; y: number }[] = [];
   let y = bodyTop;
   for (let i = 0; i < rowCount; i++) {
     if (!tb) {
       const g = criteria[i]!.group;
       const prev = i > 0 ? criteria[i - 1]!.group : undefined;
+      // A gap, not a rule, between one run of criteria and the next.
+      if (i > 0 && g !== prev) y += GROUP_GAP;
       if (g !== undefined && g !== prev) {
-        groupRowTop.push({ group: g, k: i, y, end: y });
+        groupRowTop.push({ group: g, k: i, y });
         y += GROUP_ROW_H;
       }
     }
     rowTop.push(y);
     y += rowH[i]!;
-    const run = groupRowTop[groupRowTop.length - 1];
-    if (run && criteria[i]!.group === run.group) run.end = y;
   }
   const tableBottom = y;
   const right = left + tableW;
@@ -663,7 +671,9 @@ export function renderComparison(
         .attr('height', tableBottom - top);
   }
 
-  // ── Rules: top, under the header, between rows, bottom ────
+  // ── Rules: one, under the header (#3223) ──────────────────
+  // Rows and groups are set apart by space alone: no rule between rows, at a
+  // group's edge, or at the table's top and foot.
   const rules = table.append('g').attr('class', 'comparison-rules');
   const rule = (ry: number, color: string, w: number) =>
     rules
@@ -674,39 +684,26 @@ export function renderComparison(
       .attr('y2', ry)
       .attr('stroke', color)
       .attr('stroke-width', w);
-  const strong = mix(palette.textMuted, bg, 60);
-  const faint = mix(palette.textMuted, bg, 22);
-  rule(top, strong, 1);
-  rule(bodyTop, strong, 1);
-  for (let i = 1; i < rowCount; i++)
-    if (tb || !hidden.has(i)) rule(rowTop[i]!, faint, 1);
-  for (const gr of groupRowTop) if (gr.y > bodyTop) rule(gr.y, faint, 1);
-  rule(tableBottom, strong, 1);
+  rule(bodyTop, mix(palette.textMuted, bg, 60), 1);
 
-  // ── Group bands ───────────────────────────────────────────
-  // A group is a band in its colour, its name on it, the width of the run it
-  // heads; in lr a rail of the same colour runs from the band down the
-  // group's rows, so containment reads at a glance (#2875, option 1 — the
-  // RACI phase band). The band is drawn over the highlight column: the group
-  // runs across every option.
+  // ── Group headers ─────────────────────────────────────────
+  // A group is a header row the width of the run it heads, its name in the
+  // group's colour on no fill (#3223, which replaced #2875's tinted band and
+  // rail). An open group draws nothing else (#3224); a folded one keeps the
+  // collapse bar along its foot and one dot per hidden criterion after its
+  // name. The header row is drawn over the highlight column: the group runs
+  // across every option.
   const groupColor = (gi: number) => {
     const grp = groups[gi]!;
     return grp.color
       ? (resolveColor(grp.color, palette) ?? palette.textMuted)
       : palette.textMuted;
   };
-  // Fold (#2875, RACI's contract #1741): the band is the toggle, its value the
-  // group's name — the name `collapsedGroups` holds. A folded band carries the
-  // collapse bar along its foot and the hidden count; an expanded one the
-  // bar's hover preview and its rail.
-  const band = (
-    k: number,
-    bx: number,
-    by: number,
-    bw: number,
-    bh: number,
-    rail: { x: number; y: number; width: number; height: number }
-  ) => {
+  // Fold (#2875, RACI's contract #1741): the header row is the toggle, its
+  // value the group's name — the name `collapsedGroups` holds. Its clear rect
+  // is the click target across the whole row; an expanded group carries the
+  // bar's hover preview.
+  const band = (k: number, bx: number, by: number, bw: number, bh: number) => {
     const gi = criteria[k]!.group!;
     const folded = hidden.has(k);
     const grp = groups[gi]!;
@@ -727,7 +724,7 @@ export function renderComparison(
       .attr('width', bw)
       .attr('height', bh)
       .attr('rx', 4)
-      .attr('fill', mix(color, bg, TINT_PCT));
+      .attr('fill', 'transparent');
     renderCollapseBar(gg, {
       expanded: !folded,
       x: bx,
@@ -740,22 +737,13 @@ export function renderComparison(
       prefix: 'comparison',
       scale: ScaleContext.identity(),
     });
-    if (!folded)
-      gg.append('rect')
-        .attr('class', 'comparison-group-rail')
-        .attr('x', rail.x)
-        .attr('y', rail.y)
-        .attr('width', rail.width)
-        .attr('height', rail.height)
-        .attr('rx', Math.min(rail.width, rail.height) / 2)
-        .attr('fill', color);
     const textX = bx + CELL_PAD_X;
-    const count = folded ? hiddenCount(k) : '';
-    const countW = folded ? measureText(count, BAND_FONT - 1) + 10 : 0;
+    const dots = folded ? hiddenDots(k) : [];
+    const dotsW = folded ? DOT_LEAD + collapsedDotRowWidth(dots) : 0;
     const fit = fitLabel(
       grp.name,
       BAND_FONT,
-      Math.max(0, bx + bw - textX - CELL_PAD_X / 2 - countW),
+      Math.max(0, bx + bw - textX - CELL_PAD_X / 2 - dotsW),
       1,
       { bold: true }
     );
@@ -767,37 +755,26 @@ export function renderComparison(
       .attr('dy', '0.35em')
       .attr('font-size', BAND_FONT)
       .attr('font-weight', 700)
-      .attr('fill', palette.text)
+      .attr('fill', grp.color ? color : palette.text)
       .text(fit.lines[0] ?? '');
     if (fit.truncated) t.attr(FULL_TEXT_ATTR, grp.name);
     if (folded)
-      gg.append('text')
-        .attr('class', 'comparison-group-count')
-        .attr(
-          'x',
+      drawCollapsedDotRow(gg, dots, {
+        x:
           textX +
-            measureText(fit.lines[0] ?? '', BAND_FONT, { bold: true }) +
-            10
-        )
-        .attr('y', by + bh / 2)
-        .attr('dy', '0.35em')
-        .attr('font-size', BAND_FONT - 1)
-        .attr('fill', palette.textMuted)
-        .text(count);
+          measureText(fit.lines[0] ?? '', BAND_FONT, { bold: true }) +
+          DOT_LEAD,
+        cy: by + bh / 2,
+        color,
+        countColor: palette.textMuted,
+        className: 'comparison-group-dot',
+      });
   };
   if (!tb)
-    for (const gr of groupRowTop) {
-      const by = gr.y + BAND_INSET;
-      band(gr.k, left, by, tableW, GROUP_ROW_H - 2 * BAND_INSET, {
-        x: left,
-        y: by,
-        width: RAIL_W,
-        height: gr.end - BAND_INSET - by,
-      });
-    }
+    for (const gr of groupRowTop)
+      band(gr.k, left, gr.y + BAND_INSET, tableW, GROUP_ROW_H - 2 * BAND_INSET);
   else if (bandH) {
-    // A band above each run of criteria in one group; its rail is the
-    // band's foot, the edge that meets the group's columns.
+    // A header above each run of criteria in one group.
     let j = 0;
     while (j < colCount) {
       const g = criteria[j]!.group;
@@ -806,14 +783,7 @@ export function renderComparison(
       if (g !== undefined) {
         const bx = colX[j]! + 2;
         const bw = colX[end]! + colW[end]! - 2 - bx;
-        const by = top + BAND_INSET;
-        const bh = GROUP_ROW_H - 2 * BAND_INSET;
-        band(j, bx, by, bw, bh, {
-          x: bx,
-          y: by + bh - RAIL_W / 2,
-          width: bw,
-          height: RAIL_W / 2,
-        });
+        band(j, bx, top + BAND_INSET, bw, GROUP_ROW_H - 2 * BAND_INSET);
       }
       j = end + 1;
     }

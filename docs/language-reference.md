@@ -6013,9 +6013,9 @@ Phase headers accept a trailing-token color for per-phase styling:
 [At Sea] purple
 ```
 
-The phase bar tints to a soft mix of the color over the background. Phases without a color fall back to the neutral gray bar.
+The phase's name draws in that colour, on no tint. Phases without a color take an automatic accent.
 
-A bare `collapsed` flag on the phase line (`[Departure] collapsed`, `[Departure] teal collapsed`; legacy `collapsed: true`) starts the phase folded: its task rows hide and the band keeps its summary chips and the collapse bar.
+A bare `collapsed` flag on the phase line (`[Departure] collapsed`, `[Departure] teal collapsed`; legacy `collapsed: true`) starts the phase folded: its task rows hide and the band keeps its summary chips and the collapse bar, with one dot per hidden task after the name (past eight, one dot and the number).
 
 ### Display vs source ordering
 
