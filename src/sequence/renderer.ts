@@ -571,7 +571,19 @@ export interface SequenceRenderOptions {
    * all: nothing folds and nothing shrinks, so the diagram draws at full
    * size and the host's frame scrolls sideways.
    */
-  fitToWidth?: boolean | { keepOpen?: ReadonlySet<number>; showAll?: boolean };
+  fitToWidth?:
+    | boolean
+    | {
+        keepOpen?: ReadonlySet<number>;
+        showAll?: boolean;
+        /**
+         * Fit inside an export (`exportWidth` is the width to fit): the chip
+         * is drawn as data-attribute markup with no listeners and no
+         * `data-export-ignore`, for a host that wires the taps itself
+         * (`renderDgmoBlock`'s `fit`).
+         */
+        markup?: boolean;
+      };
   /**
    * Called with the reader's new fit state when they act on it (#2969): the
    * chip's Show all or Fit again, or a tap on a group fit folded, which opens
@@ -2272,7 +2284,7 @@ function layoutFitted(
   options?: SequenceRenderOptions
 ): SequenceLayout | null {
   const fit = options?.fitToWidth;
-  if (!fit || options?.exportWidth || !(containerWidth > 0))
+  if (!fit || isPlainExport(options) || !(containerWidth > 0))
     return layoutScaled(parsed, containerWidth, options);
   // Show all (#2969): nothing folds to fit and nothing shrinks — full size,
   // and the host's frame scrolls sideways.
@@ -2569,6 +2581,13 @@ interface LayoutTweaks {
   wrapLabels?: boolean;
 }
 
+/** An export that draws at full size: `exportWidth`, and no fit-markup. */
+function isPlainExport(options: SequenceRenderOptions | undefined): boolean {
+  if (!options?.exportWidth) return false;
+  const fit = options.fitToWidth;
+  return !(typeof fit === 'object' && fit.markup);
+}
+
 /** {@link layoutSequence} with no fit: shrink the text to the container. */
 function layoutScaled(
   parsed: ParsedSequenceDgmo,
@@ -2583,7 +2602,7 @@ function layoutScaled(
     undefined,
     tweaks
   );
-  if (options?.exportWidth) return layout;
+  if (isPlainExport(options)) return layout;
   // The first factor fits `participants × gap` only; the margins added after
   // it (group frames, box overhang, edge pad, unscaled 12px message labels)
   // do not shrink at the same rate, so the canvas can still come out wider
@@ -2767,7 +2786,7 @@ function layoutSequencePass(
   );
   const ctx =
     fit ??
-    (options?.exportWidth
+    (isPlainExport(options)
       ? ScaleContext.identity()
       : ScaleContext.from(containerWidth, idealWidth));
 
@@ -5809,6 +5828,7 @@ export function renderSequenceDiagram(
   if (layout.fitFolded.length > 0) {
     svg.attr('data-fit-folded', layout.fitFolded.join(','));
   }
+  if (layout.fitShowAll) svg.attr('data-fit-show-all', '');
   // Step-through (#2970), for the host: the step shown and how many there are.
   if (stepCut) {
     svg.attr('data-step', String(stepCut.index));
@@ -7627,7 +7647,8 @@ export function renderSequenceDiagram(
   }
   const fit = options?.fitToWidth;
   const onFitChange = options?.exportWidth ? undefined : options?.onFitChange;
-  if (fit && onFitChange) {
+  const fitMarkup = typeof fit === 'object' && !!fit.markup;
+  if (fit && (onFitChange || fitMarkup)) {
     decorateFit({
       svg,
       folded: layout.fitFolded,
@@ -7635,7 +7656,7 @@ export function renderSequenceDiagram(
       keepOpen:
         (typeof fit === 'object' ? fit.keepOpen : undefined) ?? new Set(),
       palette,
-      onFitChange,
+      ...(onFitChange && { onFitChange }),
     });
   }
   // Last: the frame re-parents the legend, which drops focus.

@@ -36,6 +36,16 @@ export type RenderForExportOptions = {
   // set, the map canvas adopts it + stretch-fills so the PNG matches the
   // on-screen map. The app passes this; headless consumers omit it.
   mapAspect?: number;
+  /**
+   * Sequence only: fit to this width (`renderDgmoBlock`'s `fit`) — folds
+   * participant groups, cheapest first, and draws the chip as markup. Other
+   * charts ignore it.
+   */
+  sequenceFit?: {
+    width: number;
+    keepOpen?: ReadonlySet<number>;
+    showAll?: boolean;
+  };
   // Out-param (map only): exportMap deposits the ResolvedMap's diagnostics here
   // so render() can surface resolver errors (unknown place/subdivision) without
   // re-running parseMap+resolveMap purely for diagnostics. Not called when the

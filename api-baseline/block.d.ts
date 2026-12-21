@@ -1,4 +1,4 @@
-import { M as MapDataSource } from './export-context-CD6VBpQS.js';
+import { M as MapDataSource } from './export-context-DQNGuML2.js';
 export { f as foldAtLine } from './fold-at-line-DmSAa1eU.js';
 import './tag-groups-BJ6k1xpS.js';
 
@@ -182,6 +182,22 @@ interface DgmoBlockOptions {
      * that has no views, draws the diagram as written and warns.
      */
     view?: string;
+    /**
+     * Fit to width, for a sequence diagram: fold participant groups, cheapest
+     * first, until it fits `width` px at a readable size. The SVG then carries
+     * `data-fit-folded` (the folded groups' lines), each folded group a
+     * `data-fit-folded-group`, and a chip above the diagram reading "N folded
+     * to fit · Show all" — markup only (`data-fit-chip`, `data-fit-action`
+     * `show-all` or `fit-again`), the host wires the taps. `keepOpen` holds the
+     * groups' lines the reader opened; `showAll` draws full size, in a
+     * sideways-scrolling frame. A diagram that already fits is drawn as without
+     * `fit`. Ignored for other charts.
+     */
+    fit?: {
+        width: number;
+        keepOpen?: readonly number[];
+        showAll?: boolean;
+    };
     /** Receives palette-fallback warnings. Default: console.warn. */
     onWarn?: (message: string) => void;
 }

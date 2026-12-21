@@ -34,7 +34,8 @@ interface FitChipOptions {
   /** Groups the reader opened. */
   keepOpen: ReadonlySet<number>;
   palette: PaletteColors;
-  onFitChange: (fit: FitState) => void;
+  /** Absent: draw the chip as markup, with no listeners (an embed). */
+  onFitChange?: (fit: FitState) => void;
 }
 
 /**
@@ -62,12 +63,13 @@ export function decorateFit(opts: FitChipOptions): void {
   // A tap on a group fit folded opens it, and keeps it open (#2969). The
   // host's own group toggle would only fold it again on the next fit.
   for (const line of folded) {
-    svg
+    const group = svg
       .selectAll<SVGGElement, unknown>(
         `.participant[data-group-line="${line}"]`
       )
-      .attr('data-fit-folded-group', '')
-      .on('click.fit', (event: Event) => {
+      .attr('data-fit-folded-group', '');
+    if (onFitChange)
+      group.on('click.fit', (event: Event) => {
         event.stopPropagation();
         onFitChange({ keepOpen: keep().add(line), showAll: false });
       });
@@ -89,6 +91,17 @@ export function decorateFit(opts: FitChipOptions): void {
   chip
     .select('.sequence-chip-action')
     .attr('class', 'sequence-fit-chip-action');
+  if (!onFitChange) {
+    // Markup for a host that wires the tap: it survives export, and says
+    // what a tap does the way a fold toggle's data attributes do.
+    chip
+      .attr('data-export-ignore', null)
+      .attr('data-fit-action', showAll ? 'fit-again' : 'show-all')
+      .attr('role', 'button')
+      .attr('tabindex', '0')
+      .attr('aria-label', `${text.state}. ${text.action}`);
+    return;
+  }
   asButton(chip, `${text.state}. ${text.action}`, 'fit-chip', () =>
     onFitChange({ keepOpen: keep(), showAll: !showAll })
   );

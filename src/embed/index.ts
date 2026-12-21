@@ -189,6 +189,18 @@ export interface DgmoBlockOptions {
    * that has no views, draws the diagram as written and warns.
    */
   view?: string;
+  /**
+   * Fit to width, for a sequence diagram: fold participant groups, cheapest
+   * first, until it fits `width` px at a readable size. The SVG then carries
+   * `data-fit-folded` (the folded groups' lines), each folded group a
+   * `data-fit-folded-group`, and a chip above the diagram reading "N folded
+   * to fit · Show all" — markup only (`data-fit-chip`, `data-fit-action`
+   * `show-all` or `fit-again`), the host wires the taps. `keepOpen` holds the
+   * groups' lines the reader opened; `showAll` draws full size, in a
+   * sideways-scrolling frame. A diagram that already fits is drawn as without
+   * `fit`. Ignored for other charts.
+   */
+  fit?: { width: number; keepOpen?: readonly number[]; showAll?: boolean };
   /** Receives palette-fallback warnings. Default: console.warn. */
   onWarn?: (message: string) => void;
 }
@@ -203,11 +215,13 @@ type ResolvedBlockOptions = Required<
     | 'highlight'
     | 'anchorId'
     | 'view'
+    | 'fit'
   >
 > & {
   title: string | undefined;
   anchorId: string | undefined;
   view: string | undefined;
+  fit: DgmoBlockOptions['fit'];
   paletteOverride: string | undefined;
   highlight: string | undefined;
   mapData: MapDataSource | undefined;
@@ -245,6 +259,7 @@ function resolveBlockOptions(opts: DgmoBlockOptions): ResolvedBlockOptions {
     interactiveFolds: opts.interactiveFolds ?? true,
     anchorId: opts.anchorId,
     view: opts.view,
+    fit: opts.fit,
 
     onWarn: opts.onWarn ?? ((message) => console.warn(message)),
   };
@@ -324,6 +339,13 @@ export async function renderDgmoBlock(
       // The named view (#2967) rides as a share link's `vw` would: the
       // export path draws the view's state and no chip.
       ...(opts.view !== undefined && { viewState: { vw: opts.view } }),
+      ...(opts.fit !== undefined && {
+        sequenceFit: {
+          width: opts.fit.width,
+          ...(opts.fit.keepOpen && { keepOpen: new Set(opts.fit.keepOpen) }),
+          ...(opts.fit.showAll && { showAll: true }),
+        },
+      }),
     });
     chartType = r.chartType;
     diagnostics.push(...r.diagnostics);
@@ -331,7 +353,9 @@ export async function renderDgmoBlock(
     const drawn = drawnIn(theme);
     return errors.length
       ? renderErrorCard(errors, trimmed, drawn.config, drawn.theme)
-      : r.svg;
+      : opts.fit
+        ? pinShowAllWidth(r.svg)
+        : r.svg;
   };
 
   // Message anchors (#2968): one layer before the theme wrappers, placed from
@@ -476,7 +500,25 @@ function wrapperClasses(
 
 function innerClasses(opts: ResolvedBlockOptions, primary: string): string {
   const legacy = opts.legacyClassNames.join(' ');
-  return legacy ? `${primary} ${legacy}` : primary;
+  const named = legacy ? `${primary} ${legacy}` : primary;
+  // Fit to width: the sideways-scrolling frame Show all draws into.
+  return opts.fit ? `${named} dgmo-fit-frame` : named;
+}
+
+/**
+ * Under Show all the SVG draws at full size, which the frame scrolls: the
+ * root's width is stripped for the fluid embed, so its floor is stated here.
+ */
+function pinShowAllWidth(svg: string): string {
+  const root = /<svg\b[^>]*>/.exec(svg)?.[0];
+  if (!root?.includes('data-fit-show-all')) return svg;
+  const w = /viewBox="[\d.-]+ [\d.-]+ ([\d.]+) /.exec(root)?.[1];
+  if (!w) return svg;
+  const pinned = `min-width:${w}px`;
+  const tag = /style="([^"]*)"/.test(root)
+    ? root.replace(/style="([^"]*)"/, `style="$1;${pinned}"`)
+    : root.replace(/>$/, ` style="${pinned}">`);
+  return svg.replace(root, tag);
 }
 
 function assembleBlock(

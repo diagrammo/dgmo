@@ -86,7 +86,16 @@ export async function exportVisualization(ctx: ExportContext): Promise<string> {
     isDark,
     undefined,
     {
-      exportWidth: ctx.width,
+      exportWidth: ctx.options?.sequenceFit?.width ?? ctx.width,
+      ...(ctx.options?.sequenceFit && {
+        fitToWidth: {
+          markup: true,
+          ...(ctx.options.sequenceFit.keepOpen && {
+            keepOpen: ctx.options.sequenceFit.keepOpen,
+          }),
+          ...(ctx.options.sequenceFit.showAll && { showAll: true }),
+        },
+      }),
       ...(seqActiveTagGroup !== undefined && {
         activeTagGroup: seqActiveTagGroup,
       }),

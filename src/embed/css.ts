@@ -78,6 +78,17 @@ html.dark .dgmo-dark {
   max-width: 100%;
 }
 
+/* === Fit to width ===
+ * A sequence drawn under the fit option sits in a frame that scrolls sideways,
+ * so Show all can draw full size: the SVG then states its own minimum width
+ * and the frame, not the page, scrolls. */
+.dgmo-fit-frame {
+  overflow-x: auto;
+}
+.dgmo-fit-frame > svg[data-fit-show-all] {
+  max-width: none;
+}
+
 /* === Toolbar ===
  * The diagram is the star: the toolbar is an overlay pinned to the diagram's
  * bottom-right corner (position:absolute — it reserves no layout space, so the

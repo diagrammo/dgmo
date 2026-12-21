@@ -1,4 +1,5 @@
 import { rewriteMathText } from './math-text';
+import type { RenderForExportOptions } from './utils/export-context';
 import { renderForExport } from './d3';
 import { NOTE_TICK_DX } from './annotations/note-ticks';
 import { renderDataChartD3 } from './charts-d3';
@@ -224,6 +225,8 @@ export async function render(
     legendState?: { activeGroup?: string; hiddenAttributes?: string[] };
     /** View state for export — controls interactive state (collapse, swimlanes, etc.) */
     viewState?: CompactViewState;
+    /** Sequence only: see `RenderForExportOptions.sequenceFit`. */
+    sequenceFit?: RenderForExportOptions['sequenceFit'];
     /**
      * Basemap assets for `map` charts — the data itself, or a loader returning
      * it. `render()` reads nothing from the filesystem or the network on its
@@ -577,6 +580,9 @@ export async function render(
         c4Container: options.c4Container,
       }),
       ...(options?.tagGroup !== undefined && { tagGroup: options.tagGroup }),
+      ...(options?.sequenceFit !== undefined && {
+        sequenceFit: options.sequenceFit,
+      }),
       ...(options?.mapData !== undefined && { mapData: options.mapData }),
       ...(canvas.width !== undefined && { width: canvas.width }),
       ...(canvas.height !== undefined && { height: canvas.height }),
