@@ -103,12 +103,13 @@ B
     ).toHaveLength(0);
   });
 
-  it('colours cells by the active cell-colour group, never with a tint behind the cell, and pairs them with the legend', () => {
+  it('colours cells by the active cell-colour group, never with a tint behind the cell, and draws no legend', () => {
     const c = draw(fixture('comparison-scales.dgmo'));
     const tinted = c.querySelectorAll('.comparison-cell[data-tag-risk]');
     expect(tinted).toHaveLength(4);
     expect(c.querySelectorAll('.comparison-cell-tint')).toHaveLength(0);
-    expect(c.querySelector('.dgmo-legend')).not.toBeNull();
+    expect(c.querySelector('.dgmo-legend')).toBeNull();
+    expect(c.querySelector('.comparison-legend')).toBeNull();
     const none = draw(
       fixture('comparison-scales.dgmo').replace(
         'criteria',
@@ -118,47 +119,28 @@ B
     expect(none.querySelectorAll('.comparison-cell-tint')).toHaveLength(0);
   });
 
-  it('draws a legend line per declared scale in use and per coloured preset, hidden by no-legend', () => {
-    const c = draw(fixture('comparison-scales.dgmo'));
-    // Status is the built-in status preset: its words are its colours.
-    expect(
-      [...c.querySelectorAll('.comparison-legend-scale')].map(
-        (t) => t.textContent
-      )
-    ).toEqual(['Fit', 'Effort']);
-    const sample: Record<string, string> = {
-      check: 'yes',
-      stars: '3/5',
-      status: 'green',
-      score: '3',
-      trend: 'up',
-      pugh: 'same',
-      harvey: 'half',
-      halves: 'half',
+  it('draws no legend at all: no scale lines, no tag legend; no-legend is a no-op', () => {
+    const noLegend = (c: HTMLElement) => {
+      expect(c.querySelector('.comparison-scale-legend')).toBeNull();
+      expect(c.querySelector('.comparison-legend')).toBeNull();
+      expect(c.querySelector('.dgmo-legend')).toBeNull();
     };
-    const legendFor = (preset: string, extra = '') =>
-      draw(`comparison P
-${extra}scale ${preset}
-criteria
-  One
-A
-  One: ${sample[preset]}
-`).querySelector('.comparison-scale-legend');
-    // A verdict preset's colour is not in its words, so it earns a line.
-    for (const preset of ['check', 'stars', 'score', 'trend', 'pugh'])
-      expect(legendFor(preset), preset).not.toBeNull();
-    for (const preset of ['status', 'harvey', 'halves'])
-      expect(legendFor(preset), preset).toBeNull();
-    // With the colour off, the glyphs say it all again.
-    expect(legendFor('trend', 'no-auto-color\n')).toBeNull();
-    const hidden = draw(
-      fixture('comparison-scales.dgmo').replace(
-        'criteria',
-        'no-legend\ncriteria'
-      )
+    const src = fixture('comparison-scales.dgmo');
+    const c = draw(src);
+    noLegend(c);
+    // `active-tag` still picks the cell-colour group with no legend on the page.
+    expect(c.querySelectorAll('.comparison-cell[data-tag-risk]')).toHaveLength(
+      4
     );
-    expect(hidden.querySelector('.comparison-scale-legend')).toBeNull();
-    expect(hidden.querySelector('.dgmo-legend')).toBeNull();
+    const hidden = draw(src.replace('criteria', 'no-legend\ncriteria'));
+    noLegend(hidden);
+    expect(
+      hidden.querySelectorAll('.comparison-cell[data-tag-risk]')
+    ).toHaveLength(4);
+    // No band is reserved under the table.
+    expect(c.querySelector('svg')!.getAttribute('height')).toBe(
+      hidden.querySelector('svg')!.getAttribute('height')
+    );
   });
 
   it('puts a dot beside text, and colours an uncoloured glyph, by the cell-colour tag', () => {
@@ -207,25 +189,6 @@ A
     // A status dot's colour is its meaning: the tag goes beside it.
     const dot = c.querySelector('.comparison-cell[data-tag-risk="high"]')!;
     expect(dot.querySelector('.comparison-tag-dot')).not.toBeNull();
-  });
-
-  it("lists an extended status scale's own values in its legend, not the colour words (#2917)", () => {
-    const c = draw(`comparison Health
-tag Status marks
-  Blocked purple
-criteria
-  Errors  scale: status
-A
-  Errors: blocked
-B
-  Errors: green
-`);
-    const legend = c.querySelector('.comparison-scale-legend')!;
-    expect(legend).not.toBeNull();
-    const values = [...legend.querySelectorAll('.comparison-legend-value')].map(
-      (v) => v.textContent
-    );
-    expect(values).toEqual(['Blocked']);
   });
 
   it("keeps a tag dot beside a mark on the author's own ramp, dots or colored (#2917)", () => {
@@ -344,51 +307,6 @@ C
     );
   });
 
-  it('pairs the scale legend with the cells on hover, both ways (#2905)', () => {
-    const svg = draw(`comparison Service health
-scale status
-tag Work as w marks dots
-  Not started gray
-  Blocked red
-  Done green
-
-criteria
-  Error rate
-  Migration  scale: Work
-
-Web
-  Error rate: green
-  Migration: Done
-
-API
-  Error rate: orange
-  Migration: Blocked
-`).querySelector('svg')!;
-    const items = svg.querySelectorAll('.comparison-legend-item');
-    expect([...items].map((i) => i.getAttribute('data-scale-value'))).toEqual([
-      'Work:Not started',
-      'Work:Blocked',
-      'Work:Done',
-    ]);
-    expect(svg.querySelectorAll('.comparison-legend-hit')).toHaveLength(3);
-    const done = svg.querySelectorAll(
-      '.comparison-cell[data-scale-value="Work:Done"]'
-    );
-    expect(done).toHaveLength(1);
-    const css = hoverCssFor(svg.outerHTML, 'comparison');
-    const sv = '[data-scale-value="Work:Done"]';
-    expect(css).toContain(
-      `svg:has(.comparison-legend-item${sv}:hover) :is(.comparison-cell:not(${sv}),.comparison-legend-item:not(${sv}))`
-    );
-    expect(css).toContain(
-      `svg:has(.comparison-cell${sv}:hover):has(.comparison-legend-item${sv}) .comparison-legend-item:not(${sv})`
-    );
-    // A row dims the entries it never uses; a glyph-less row dims none (#2913).
-    expect(css).toContain(
-      `svg:has(.comparison-row:hover .comparison-cell[data-scale-value]):not(:has(.comparison-row:hover .comparison-cell${sv})) .comparison-legend-item${sv}`
-    );
-  });
-
   describe('automatic colour (#2872, #2873, #2874)', () => {
     const c = palette.colors;
     /** Every stroke or fill a cell's mark draws with. */
@@ -468,27 +386,6 @@ B
         expect(inks(orange)).toContain(c.orange.toLowerCase());
         expect(inks(purple)).toContain(c.purple.toLowerCase());
       }
-    });
-
-    it('lists a declared scale with its own colours in the legend', () => {
-      const svg = draw(`comparison W
-tag Work marks dots
-  Not started gray
-  Blocked red
-  In progress orange
-  Done green
-criteria
-  Build
-A
-  Build: Blocked
-`);
-      const legend = svg.querySelector('.comparison-scale-legend')!;
-      expect(
-        [...legend.querySelectorAll('.comparison-legend-value')].map(
-          (t) => t.textContent
-        )
-      ).toEqual(['Not started', 'Blocked', 'In progress', 'Done']);
-      expect(legend.innerHTML.toLowerCase()).toContain(c.orange.toLowerCase());
     });
   });
 

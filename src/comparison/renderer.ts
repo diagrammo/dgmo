@@ -13,8 +13,7 @@
 // whole table, with a rail of the same colour down its rows, so the rows
 // read as inside it (diagrammo/diagrammo#2875); under `direction-tb` the
 // band tops the group's columns and the rail runs along its foot. A verdict preset's marks ramp red to green, end for
-// end in a `lower-better` row. The legend sits under the table: a line per
-// scale in use, then the active cell-colour group.
+// end in a `lower-better` row.
 
 import * as d3Selection from 'd3-selection';
 import { resolveColor } from '../colors';
@@ -22,16 +21,9 @@ import { FONT_FAMILY } from '../fonts';
 import type { PaletteColors } from '../palettes';
 import { mix, themeBaseBg } from '../palettes/color-utils';
 import { growChartFrame } from '../utils/chart-frame';
-import { frameAlign } from '../utils/chart-frame-parse';
 import { fitLabel, type FittedLabel } from '../utils/fit-label';
 import { FULL_TEXT_ATTR } from '../utils/full-text';
-import {
-  integratedLegendHeight,
-  renderIntegratedLegend,
-} from '../utils/legend-integration';
-import type { LegendGroupData } from '../utils/legend-types';
-import { legendSuppressed } from '../utils/parsing';
-import { keepUsedTagValues, tagAttrKey } from '../utils/tag-groups';
+import { tagAttrKey } from '../utils/tag-groups';
 import { measureText } from '../utils/text-measure';
 import {
   FRAME_BODY_TOP,
@@ -49,7 +41,6 @@ import type {
   ComparisonCriterion,
   ComparisonMarkSet,
   ComparisonOption,
-  ComparisonScale,
   ComparisonScaleValue,
   ParsedComparison,
 } from './types';
@@ -143,11 +134,6 @@ const BAND_FONT = 12;
 const BAND_INSET = 3;
 /** The colour rail down a group's rows, at the table's left edge. */
 const RAIL_W = 4;
-const LEGEND_GAP = 20;
-const LEGEND_FONT = 12;
-const LEGEND_LINE_H = 24;
-const LEGEND_MARK = 14;
-const LEGEND_ITEM_GAP = 14;
 const TINT_PCT = 25;
 const HIGHLIGHT_PCT = 30;
 const CHIP_PAD_X = 6;
@@ -345,11 +331,6 @@ export function comparisonValueColor(
   if (v.ramp !== undefined)
     return comparisonRampColor(reversed ? 1 - v.ramp : v.ramp, palette);
   return palette.text;
-}
-
-/** A preset's display name (`harvey` → `Harvey`); a declared name as is. */
-function scaleLabel(s: ComparisonScale): string {
-  return s.preset ? s.name[0]!.toUpperCase() + s.name.slice(1) : s.name;
 }
 
 function noteText(note: readonly string[]): string {
@@ -625,61 +606,7 @@ export function renderComparison(
     x += w;
   }
 
-  // ── Legend plan ───────────────────────────────────────────
-  const showLegend = !legendSuppressed(parsed.settings);
-  const usedScales: ComparisonScale[] = [];
-  for (const c of criteria) {
-    const s = scales[c.scale]!;
-    if (usedScales.includes(s)) continue;
-    const k = criteria.indexOf(c);
-    const used = criteria.some(
-      (cc, kk) =>
-        cc.scale === s.name &&
-        opts.some((o) =>
-          o.cells.some((x) => x.criterion === kk && x.value.kind === 'mark')
-        )
-    );
-    // A plain preset's glyphs say what they mean (a star, an arrow, a
-    // digit), so its legend line would only restate them; a declared
-    // scale's words are the author's own and keep theirs
-    // (diagrammo/diagrammo#2862, #2866). A verdict preset's ramp colours are
-    // not in its words, so they earn a line (#2873); status words ARE colours.
-    const explains = legendValues(s).length > 0;
-    if (used && k >= 0 && explains) usedScales.push(s);
-  }
-  const legendLines = showLegend
-    ? usedScales.map((s) => layoutScaleLegend(s, tableW))
-    : [];
-  const scaleLegendH = legendLines.reduce(
-    (a, l) => a + l.rows * LEGEND_LINE_H,
-    0
-  );
-  const legendGroups: LegendGroupData[] =
-    showLegend && activeGroup
-      ? keepUsedTagValues(
-          [activeGroup],
-          parsed.tagGroups,
-          opts.flatMap((o) => o.cells.map((c) => c.tags))
-        )
-      : [];
-  const legendMode = options?.exportMode ? 'export' : 'preview';
-  const tagLegendH = legendGroups.length
-    ? integratedLegendHeight({
-        groups: legendGroups,
-        width: tableW,
-        mode: legendMode,
-        frame: parsed.frame,
-        activeGroup: activeGroup!.name,
-      })
-    : 0;
-  const legendTop = tableBottom + LEGEND_GAP;
-  const height = Math.ceil(
-    legendTop +
-      scaleLegendH +
-      (tagLegendH ? tagLegendH + (scaleLegendH ? 6 : 0) : 0) +
-      PAD -
-      (scaleLegendH || tagLegendH ? 0 : LEGEND_GAP)
-  );
+  const height = Math.ceil(tableBottom + PAD);
 
   // ── SVG ───────────────────────────────────────────────────
   container.innerHTML = '';
@@ -1005,8 +932,6 @@ export function renderComparison(
       if (v.kind === 'mark') {
         const scale = scales[criteria[lay.criterion]!.scale]!;
         const sv = scale.values.find((s) => s.value === v.value);
-        // Pairs the cell with its scale legend entry on hover (#2905).
-        if (sv) cg.attr('data-scale-value', scaleValueKey(scale, sv));
         if (sv)
           drawComparisonMark(
             cg,
@@ -1111,170 +1036,5 @@ export function renderComparison(
     });
   }
 
-  // ── Legend: a line per scale in use, then the cell colours ──
-  if (legendLines.length) {
-    const align = frameAlign(parsed.frame, 'legend');
-    const lg = svg
-      .append('g')
-      .attr('class', 'comparison-scale-legend')
-      .attr('data-frame-part', '');
-    let ly = legendTop;
-    for (const line of legendLines) {
-      for (const r of line.layout) {
-        const shift =
-          align === 'center'
-            ? (tableW - r.width) / 2
-            : align === 'right'
-              ? tableW - r.width
-              : 0;
-        const rowY = ly + r.row * LEGEND_LINE_H + LEGEND_LINE_H / 2;
-        for (const item of r.items) {
-          const ix = left + shift + item.x;
-          if (item.kind === 'name') {
-            lg.append('text')
-              .attr('class', 'comparison-legend-scale')
-              .attr('x', ix)
-              .attr('y', rowY)
-              .attr('dy', '0.35em')
-              .attr('font-size', LEGEND_FONT)
-              .attr('font-weight', 700)
-              .attr('fill', palette.text)
-              .text(item.text);
-          } else {
-            const sv = item.value!;
-            const mw = markWidth(line.scale.set, LEGEND_MARK);
-            // Each entry is a hover target that lights the cells showing its
-            // value (#2905); the clear rect spans the glyph and the words.
-            const ig = lg
-              .append('g')
-              .attr('class', 'comparison-legend-item')
-              .attr('data-scale-value', scaleValueKey(line.scale, sv));
-            ig.append('rect')
-              .attr('class', 'comparison-legend-hit')
-              .attr('x', ix)
-              .attr('y', rowY - LEGEND_LINE_H / 2)
-              .attr('width', mw + 5 + measureText(item.text, LEGEND_FONT))
-              .attr('height', LEGEND_LINE_H)
-              .attr('fill', 'transparent');
-            drawComparisonMark(
-              ig,
-              line.scale.set,
-              sv.mark,
-              ix + mw / 2,
-              rowY,
-              LEGEND_MARK,
-              comparisonValueColor(sv, palette),
-              bg
-            );
-            ig.append('text')
-              .attr('class', 'comparison-legend-value')
-              .attr('x', ix + mw + 5)
-              .attr('y', rowY)
-              .attr('dy', '0.35em')
-              .attr('font-size', LEGEND_FONT)
-              .attr('fill', palette.text)
-              .text(item.text);
-          }
-        }
-      }
-      ly += line.rows * LEGEND_LINE_H;
-    }
-  }
-  if (legendGroups.length) {
-    const lg = svg
-      .append('g')
-      .attr('class', 'comparison-legend')
-      .attr(
-        'transform',
-        `translate(${left},${legendTop + scaleLegendH + (scaleLegendH ? 6 : 0)})`
-      );
-    renderIntegratedLegend(lg, {
-      pin: true,
-      frame: parsed.frame,
-      groups: legendGroups,
-      palette,
-      isDark,
-      width: tableW,
-      mode: legendMode,
-      activeGroup: activeGroup!.name,
-    });
-  }
-
   growChartFrame(svg.node(), parsed.frame, palette, { size: 'grow' });
-}
-
-interface LegendItem {
-  kind: 'name' | 'value';
-  text: string;
-  value?: ComparisonScaleValue;
-  x: number;
-}
-
-/** The key a cell and its scale legend entry share, for hover pairing. */
-function scaleValueKey(
-  scale: ComparisonScale,
-  sv: ComparisonScaleValue
-): string {
-  return `${scale.name}:${sv.value}`;
-}
-
-/** One scale's legend line, wrapped to `maxW`. */
-/** The values a scale's legend line lists. A built-in value (line 0) whose
- *  colour is fixed says what it means already (`red` draws red), so it is
- *  left out; one on a ramp, or gray in the middle, is not; every value the
- *  author wrote is listed. A scale extending a built-in one lists its new
- *  and overridden values and the ramp, never the status words (#2917). */
-function legendValues(scale: ComparisonScale): ComparisonScaleValue[] {
-  return scale.values.filter(
-    (v) => v.lineNumber > 0 || v.ramp !== undefined || v.neutral
-  );
-}
-
-function layoutScaleLegend(
-  scale: ComparisonScale,
-  maxW: number
-): {
-  scale: ComparisonScale;
-  rows: number;
-  layout: { row: number; width: number; items: LegendItem[] }[];
-} {
-  const mw = markWidth(scale.set, LEGEND_MARK);
-  const pieces: {
-    kind: 'name' | 'value';
-    text: string;
-    value?: ComparisonScaleValue;
-    w: number;
-  }[] = [
-    {
-      kind: 'name',
-      text: scaleLabel(scale),
-      w: measureText(scaleLabel(scale), LEGEND_FONT, { bold: true }),
-    },
-    ...legendValues(scale).map((v) => ({
-      kind: 'value' as const,
-      text: v.value,
-      value: v,
-      w: mw + 5 + measureText(v.value, LEGEND_FONT),
-    })),
-  ];
-  const layout: { row: number; width: number; items: LegendItem[] }[] = [
-    { row: 0, width: 0, items: [] },
-  ];
-  for (const p of pieces) {
-    let cur = layout[layout.length - 1]!;
-    const gap = cur.items.length ? LEGEND_ITEM_GAP : 0;
-    if (cur.items.length && cur.width + gap + p.w > maxW) {
-      cur = { row: layout.length, width: 0, items: [] };
-      layout.push(cur);
-    }
-    const x = cur.width + (cur.items.length ? LEGEND_ITEM_GAP : 0);
-    cur.items.push({
-      kind: p.kind,
-      text: p.text,
-      ...(p.value && { value: p.value }),
-      x,
-    });
-    cur.width = x + p.w;
-  }
-  return { scale, rows: layout.length, layout };
 }

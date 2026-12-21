@@ -6852,7 +6852,7 @@ A **scale** maps values to marks. Every row uses the chart's default scale unles
 
 The default scale is the `scale <name>` line, else the first declared scale, else `harvey`.
 
-**Verdict presets colour, amount presets do not.** `check`, `stars`, `score`, `trend` and `pugh` state a good and a bad, so their marks draw red (worst) to green (best); the no-change middle of `trend` (`flat`) and `pugh` (`same`) is gray, and `partly` stays on the ramp (yellow). `harvey` and `halves` measure an amount and draw in the text colour. A `status` cell draws a dot in the colour it names: `red`, `amber` (yellow), `green`, or any other palette colour (`orange`, `purple`, …). A coloured preset in use gets a legend line; `status` does not, as its words are its colours. `lower-better` on a criterion turns its row's colours end for end, and `no-auto-color` turns the automatic colours off (§25G.4).
+**Verdict presets colour, amount presets do not.** `check`, `stars`, `score`, `trend` and `pugh` state a good and a bad, so their marks draw red (worst) to green (best); the no-change middle of `trend` (`flat`) and `pugh` (`same`) is gray, and `partly` stays on the ramp (yellow). `harvey` and `halves` measure an amount and draw in the text colour. A `status` cell draws a dot in the colour it names: `red`, `amber` (yellow), `green`, or any other palette colour (`orange`, `purple`, …). A comparison draws no legend: not for the scales, not for the cell colours. `lower-better` on a criterion turns its row's colours end for end, and `no-auto-color` turns the automatic colours off (§25G.4).
 
 Declare your own scale with a tag group that names a mark set:
 
@@ -6879,9 +6879,9 @@ Airflow
 
 - **`tag <Name> [as <alias>] marks <set> [colored]`**. The sets and their mark words, worst to best: `circles` (empty, quarter, half, three-quarter, full), `checks` (cross, tilde, check), `stars` (1–5 filled stars of five), `dots` (dot), `numbers` (1–5, the digit drawn), `arrows` (down, flat, up), `signs` (minus, same, plus).
 - **Value lines**: `Value [colour] [mark-word]`. The values spread over the set's marks in order; a value with a mark word takes that mark instead. Four values on `circles` draw empty, quarter, three-quarter, full, with a warning that the spread is uneven.
-- **Colour**: a value's own colour wins. With `colored`, or on the `dots` set, the values ramp red → yellow → green. Otherwise marks draw in the text colour. A value's colour is any palette colour (red, orange, yellow, green, blue, purple, teal, cyan, gray, black, white). Every value with a colour shows in the scale's legend line, so `tag Work marks dots` with `Blocked red`, `In progress orange`, `Done green` is a status scale of your own.
+- **Colour**: a value's own colour wins. With `colored`, or on the `dots` set, the values ramp red → yellow → green. Otherwise marks draw in the text colour. A value's colour is any palette colour (red, orange, yellow, green, blue, purple, teal, cyan, gray, black, white). So `tag Work marks dots` with `Blocked red`, `In progress orange`, `Done green` is a status scale of your own.
 - A scale's first value is **not** a default: a cell with no line stays blank.
-- **Extending a built-in scale**: a declared scale named like a built-in one, on its set, extends it. `tag Status marks` (a bare `marks` takes the built-in's set) with `Blocked purple` and `amber orange` keeps every status colour, adds `Blocked`, and draws `amber` orange. A listed value overrides its own mark or colour; a new value is added after the built-in ones and spreads like any declared value, so give it a mark word to place it (`sideways flat`). A verdict preset keeps its ramp. The legend line lists the new and changed values, and the ramp, never the status colour words. Named on another set (`tag Score marks circles`), it replaces the built-in.
+- **Extending a built-in scale**: a declared scale named like a built-in one, on its set, extends it. `tag Status marks` (a bare `marks` takes the built-in's set) with `Blocked purple` and `amber orange` keeps every status colour, adds `Blocked`, and draws `amber` orange. A listed value overrides its own mark or colour; a new value is added after the built-in ones and spreads like any declared value, so give it a mark word to place it (`sideways flat`). A verdict preset keeps its ramp. Named on another set (`tag Score marks circles`), it replaces the built-in.
 
 ### 25G.4 Numbers and cell colours
 
@@ -6897,10 +6897,11 @@ Airflow
 | `direction-tb`                  | Options down the side, criteria across the top                  |
 | `direction-lr`                  | Options across the top (the default)                            |
 | `active-tag <Group>` / `none`   | Which cell-colour group tints the cells                         |
-| `no-legend`                     | Hide the legend: a line per scale in use, then the cell colours |
 | `no-auto-color`                 | Marks in the text colour: no preset or `colored` ramp           |
 | `subtitle`, `footnote`, `align` | The chart frame (§1)                                            |
 | `palette`                       | Draw in a built-in palette                                      |
+
+A comparison draws no legend. `no-legend` is accepted and does nothing (§1.8).
 
 Not in this version: weights and totals, a baseline column, custom marks.
 

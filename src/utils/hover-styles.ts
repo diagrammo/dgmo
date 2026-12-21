@@ -82,7 +82,7 @@ export interface HoverSpec {
   ) => readonly string[];
   /** The attrs whose distinct values `extraCross` receives, keyed by attr,
    *  read off the rendered SVG — for cross rules keyed on values only the
-   *  render knows (comparison's columns, #2863, and scale values, #2905).
+   *  render knows (comparison's columns, #2863).
    *  An attr with more than `MAX_HOVER_GROUPS` values receives none. */
   extraCrossAttrs?: readonly string[];
   /** Chart already animates opacity (infra pulse) — skip the transition. */
@@ -813,31 +813,16 @@ export const HOVER_SPECS: Record<string, HoverSpec> = {
   // column header dims the other columns and their headers; hovering a cell
   // is a cross-hair — its row and its column stay, everything else dims. The
   // dim is per cell, never on the row group, because a dimmed group cannot
-  // un-dim the cell of the hovered column inside it. The cell-colour legend
-  // pairs on the cells, which carry the active group's `data-tag-<slug>` (#2819).
-  // The scale legend pairs on `data-scale-value` (#2905): hovering an entry
-  // dims every cell not showing that value and the other entries; hovering a
-  // cell dims the entries for other values, on top of its cross-hair; hovering
-  // a row dims the entries for values the row never shows (#2913).
+  // un-dim the cell of the hovered column inside it. A comparison draws no
+  // legend, so nothing pairs with a cell.
   comparison: {
     markSelector: '.comparison-row',
     strategy: 'structural',
     emphasis: 'dim',
     selfEmphasis: false,
-    legend: true,
-    legendMarkSelector: '.comparison-cell',
-    extraCrossAttrs: ['data-col', 'data-scale-value'],
+    extraCrossAttrs: ['data-col'],
     extraCross: (dim, extra) => [
       `svg:has(.comparison-row:hover):not(:has(.comparison-cell:hover)) .comparison-row:not(:hover){opacity:${dim}}`,
-      ...(extra['data-scale-value'] ?? []).flatMap((v) => {
-        const sv = `[data-scale-value="${escCssString(v)}"]`;
-        return [
-          `svg:has(.comparison-legend-item${sv}:hover) :is(.comparison-cell:not(${sv}),.comparison-legend-item:not(${sv})){opacity:${dim}}`,
-          `svg:has(.comparison-cell${sv}:hover):has(.comparison-legend-item${sv}) .comparison-legend-item:not(${sv}){opacity:${dim}}`,
-          // A hovered row with glyphs dims the entries it never uses (#2913).
-          `svg:has(.comparison-row:hover .comparison-cell[data-scale-value]):not(:has(.comparison-row:hover .comparison-cell${sv})) .comparison-legend-item${sv}{opacity:${dim}}`,
-        ];
-      }),
       ...(extra['data-col'] ?? []).flatMap((c) => {
         const col = `[data-col="${escCssString(c)}"]`;
         return [
