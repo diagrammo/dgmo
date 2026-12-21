@@ -66,6 +66,18 @@ Build 4w`;
     expect(parsed.markers.map((m) => m.label)).toEqual(['Review']);
   });
 
+  it('drops dated eras with a warning each, keeps offset eras', () => {
+    const src = `gantt
+era 2026-03-01 -> 2026-04-01 Crunch
+era +2w -> +4w Freeze
+Build 8w`;
+    const parsed = parseGantt(src, palette);
+    const w = messages(src);
+    expect(w.filter((m) => m.includes('Crunch'))).toHaveLength(1);
+    expect(w.some((m) => m.includes('Freeze'))).toBe(false);
+    expect(parsed.eras.map((e) => e.label)).toEqual(['Freeze']);
+  });
+
   it('keeps all of them, silently, when start-date is set', () => {
     const src = `gantt
 start-date 2026-01-05

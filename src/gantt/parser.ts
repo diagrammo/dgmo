@@ -1586,6 +1586,15 @@ function parseGanttRaw(content: string, palette?: PaletteColors): ParsedGantt {
       result.markers.length = 0;
       result.markers.push(...keep);
     }
+    const datedEras = result.eras.filter((e) => e.startDate || e.endDate);
+    for (const e of datedEras) {
+      dropped(e.lineNumber, e.label ? `Era "${e.label}"` : 'Era');
+    }
+    if (datedEras.length > 0) {
+      const keep = result.eras.filter((e) => !e.startDate && !e.endDate);
+      result.eras.length = 0;
+      result.eras.push(...keep);
+    }
   }
 
   // ── Sprint mode detection ──────────────────────────────

@@ -615,7 +615,8 @@ describe('gantt parser', () => {
 
   describe('eras and markers', () => {
     it('parses era', () => {
-      const input = 'gantt\nera 2024-01 -> 2024-06 Phase 1\nTask duration: 10d';
+      const input =
+        'gantt\nstart-date 2024-01-01\nera 2024-01 -> 2024-06 Phase 1\nTask duration: 10d';
       const result = parseGantt(input, palette);
       expect(result.eras).toHaveLength(1);
       expect(result.eras[0].startDate).toBe('2024-01');
@@ -717,6 +718,7 @@ describe('gantt parser', () => {
     it('parses bare era keyword with indented entries', () => {
       const input = [
         'gantt',
+        'start-date 2024-01-01',
         'era',
         '  2024-01 -> 2024-06 Phase 1',
         '  2024-06 -> 2024-12 Phase 2',
@@ -734,7 +736,7 @@ describe('gantt parser', () => {
 
     it('parses era block entry with color', () => {
       const input =
-        'gantt\nera\n  2024-01 -> 2024-06 Sprint blue\nTask duration: 10d';
+        'gantt\nstart-date 2024-01-01\nera\n  2024-01 -> 2024-06 Sprint blue\nTask duration: 10d';
       const result = parseGantt(input, palette);
       expect(result.eras).toHaveLength(1);
       expect(result.eras[0].label).toBe('Sprint');
@@ -744,6 +746,7 @@ describe('gantt parser', () => {
     it('inline era still works alongside block form', () => {
       const input = [
         'gantt',
+        'start-date 2024-01-01',
         'era 2024-01 -> 2024-06 Phase 1',
         'era',
         '  2024-06 -> 2024-12 Phase 2',
@@ -909,7 +912,7 @@ describe('gantt parser', () => {
 
     it('parses era with datetime', () => {
       const result = parseGantt(
-        'gantt\nera 2024-06-15 09:00 -> 2024-06-15 12:00 Morning\nTask duration: 2h',
+        'gantt\nstart-date 2024-06-15\nera 2024-06-15 09:00 -> 2024-06-15 12:00 Morning\nTask duration: 2h',
         palette
       );
       expect(result.eras).toHaveLength(1);
@@ -1846,7 +1849,7 @@ describe('gantt parser', () => {
 
     it('inline era accepts month-name range', () => {
       const result = parseGantt(
-        'gantt\nyear 2026\nera Apr 6 -> Apr 10 Conference\nTask 5d',
+        'gantt\nstart-date 2026-04-01\nyear 2026\nera Apr 6 -> Apr 10 Conference\nTask 5d',
         palette
       );
       expect(result.eras).toContainEqual(
