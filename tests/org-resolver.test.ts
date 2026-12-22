@@ -950,4 +950,80 @@ Paul Zimny t:SVP
       [6, 'venue-fee.dgmo'],
     ]);
   });
+
+  // ----------------------------------------------------------
+  // An import-free file passes through byte for byte (#3356)
+  // ----------------------------------------------------------
+  describe('a file with no import passes through unchanged (#3356)', () => {
+    // Each case: source, then each node's real 1-based source line.
+    const cases: [string, string, Record<string, number>][] = [
+      [
+        'titled header, blank line',
+        'org T\n\nAlpha\n  Beta\n',
+        { Alpha: 3, Beta: 4 },
+      ],
+      [
+        'bare header, no tag block',
+        'org\nAlpha\n  Beta\n',
+        { Alpha: 2, Beta: 3 },
+      ],
+      [
+        'titled header, no tag block, three levels',
+        'org T\nAlpha\n  Beta\n    Gamma\n',
+        { Alpha: 2, Beta: 3, Gamma: 4 },
+      ],
+      [
+        'tag block, no blank lines',
+        'org\ntag Role as r\n  Lead\nAlpha r: Lead\n  Beta',
+        { Alpha: 4, Beta: 5 },
+      ],
+      [
+        'tag block between blank lines',
+        'org\n\ntag Role as r\n  Lead\n\nAlpha r: Lead\n  Beta',
+        { Alpha: 6, Beta: 7 },
+      ],
+    ];
+
+    for (const [name, source, want] of cases) {
+      it(`${name}: content, lineMap and node lines match the source`, async () => {
+        const result = await resolveOrgImports(
+          source,
+          '/proj/org.dgmo',
+          mockReader({})
+        );
+        expect(result.diagnostics).toEqual([]);
+        expect(result.content).toBe(source);
+
+        const n = source.split('\n').length;
+        expect(result.lineMap).toHaveLength(n + 1);
+        for (let i = 1; i <= n; i++) expect(result.lineMap[i]).toBe(i);
+        expect(result.importSourceMap.slice(1)).toEqual(
+          new Array(n).fill(null)
+        );
+
+        const parsed = parseOrg(result.content);
+        expect(parsed.error).toBeNull();
+        const got: Record<string, number> = {};
+        const walk = (nodes: typeof parsed.roots) => {
+          for (const node of nodes) {
+            got[node.label] = node.lineNumber;
+            walk(node.children);
+          }
+        };
+        walk(parsed.roots);
+        expect(got).toEqual(want);
+      });
+    }
+
+    it('still rejects a misspelled file reference and drops it', async () => {
+      const source = 'org\nAlpha\n  include team.dgmo\n';
+      const result = await resolveOrgImports(
+        source,
+        '/proj/org.dgmo',
+        mockReader({})
+      );
+      expect(result.diagnostics).toHaveLength(1);
+      expect(result.content).not.toContain('team.dgmo');
+    });
+  });
 });

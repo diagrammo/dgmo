@@ -310,10 +310,12 @@ async function resolveFile(
   // A `<word> <file>.dgmo` line that is not a well-formed `import` would
   // otherwise fall through into the body and draw as a person named after a
   // filename, with no diagnostic.
+  let hasFileRef = false;
   for (let i = 0; i < lines.length; i++) {
     // In-bounds by loop guard.
     const match = lines[i]!.match(FILE_REF_RE);
     if (!match) continue;
+    hasFileRef = true;
     // Capture groups 1 and 2 guaranteed by FILE_REF_RE match.
     const keyword = match[1]!;
     const colon = match[2]!;
@@ -326,6 +328,18 @@ async function resolveFile(
         ? 'An import takes no colon: write `import <file>.dgmo`'
         : `Unknown directive \`${keyword}\`: a file is pulled in with \`import <file>.dgmo\``
     );
+  }
+
+  // A top-level file that references no other file has nothing to resolve:
+  // return it byte for byte. Rebuilding it below inserts blank lines the
+  // source does not have, and every node after one was stamped with a source
+  // line 1 or 2 too high (#3356). Tag groups stay where the author put them.
+  if (origin === null && !hasFileRef) {
+    return {
+      content,
+      lineMap: [null, ...lines.map((_, i) => i + 1)],
+      importSourceMap: [null, ...lines.map(() => null)],
+    };
   }
 
   // ---- Step 1: Identify header, import directive, inline tag groups ----
