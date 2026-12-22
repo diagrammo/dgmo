@@ -808,7 +808,7 @@ function runShareCommand(args: string[]): void {
   } else if (process.stdout.isTTY) {
     process.stdout.write('Snapshot link: ' + result.url + '\n');
     process.stdout.write(
-      'Frozen. For a live link that follows your edits: Share (⌘E) → Live link → Show on the web in the Diagrammo app.\n'
+      'Frozen. A free Diagrammo account turns it into a live link that follows your edits: Share (⌘E) → Live link → Show on the web in the Diagrammo app (https://diagrammo.app).\n'
     );
   } else {
     process.stdout.write(result.url + '\n');

@@ -19,6 +19,8 @@ dgmo diagram.dgmo --theme dark --palette catppuccin
 dgmo share diagram.dgmo                    # Snapshot link (frozen copy), copied to the clipboard
 ```
 
+`dgmo share` makes a frozen Snapshot link. A free Diagrammo account turns a share into a live link that follows your edits: in the [Diagrammo app](https://diagrammo.app), Share → Live link → Show on the web.
+
 ## AI editors
 
 ```bash
