@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { renderBanner } from '../src/cli-banner';
+import { chartTypes } from '../src/chart-types';
 
 // The CLI banner had no test at all before #839, so the contract it has always
 // claimed in its header — colour only on a TTY with NO_COLOR unset, plain
@@ -92,7 +93,9 @@ describe('cli banner — the D mark', () => {
     for (const color of [true, false]) {
       const plain = strip(renderBanner({ color }));
       expect(plain).toContain('https://diagrammo.app');
-      expect(plain).toContain('45+ chart types');
+      expect(plain).toContain(
+        `${Math.floor(chartTypes.length / 10) * 10}+ chart types`
+      );
       expect(plain).toContain('PNG or SVG');
       expect(plain).toContain('MCP server');
       expect(plain).not.toContain('diagrammo.com');

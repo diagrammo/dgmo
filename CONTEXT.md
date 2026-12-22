@@ -6,7 +6,7 @@ Architecture vocabulary (module, interface, seam, depth, adapter, leverage, loca
 
 ## What dgmo is
 
-A library that turns **DGMO source text** (a line-oriented diagram language — see `docs/dgmo-language-spec.md` at the workspace root) into an **SVG**, plus a CLI that wraps it and can rasterize to PNG. ~45 chart types span three render families.
+A library that turns **DGMO source text** (a line-oriented diagram language — see `docs/dgmo-language-spec.md` at the workspace root) into an **SVG**, plus a CLI that wraps it and can rasterize to PNG. 50+ chart types span three render families.
 
 ## Core domain terms
 

@@ -77,9 +77,14 @@ const GUTTER = 3;
 // 🔴 ASCII only. The no-colour form is printed into pipes and CI logs, and an
 // em dash here would make "plain ASCII" false for the whole banner on the
 // strength of one character in one line. `tests/cli-banner.test.ts` asserts it.
+import { chartTypes } from './chart-types';
+
+// Count read from the registry, rounded down to a ten: "50+" stays true as types are added.
+const CHART_TYPE_FLOOR = Math.floor(chartTypes.length / 10) * 10;
+
 const COPY = [
   'dgmo - diagrams as code',
-  '45+ chart types from plain text.',
+  `${CHART_TYPE_FLOOR}+ chart types from plain text.`,
   'Export PNG or SVG, or share a link.',
   'An MCP server is included for AI assistants.',
   'https://diagrammo.app',
