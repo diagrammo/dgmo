@@ -4,7 +4,11 @@ import { parseGantt } from '../src/gantt/parser';
 import { calculateSchedule } from '../src/gantt/calculator';
 import { renderGantt } from '../src/gantt/renderer';
 import { getPalette } from '../src/palettes';
-import { FADED_TREATMENT_OPACITY } from '../src/utils/tag-treatments';
+import {
+  FADED_TREATMENT_OPACITY,
+  STRUCK_LINE_ATTR,
+  STRUCK_LINE_MIN_WIDTH,
+} from '../src/utils/tag-treatments';
 
 const palette = getPalette('nord').light;
 
@@ -40,8 +44,8 @@ const SRC = [
   'Launch duration: 0d, s: Tentative, t: Core',
 ].join('\n');
 
-function render(active: string | null) {
-  const parsed = parseGantt(SRC, palette);
+function render(active: string | null, src = SRC) {
+  const parsed = parseGantt(src, palette);
   const resolved = calculateSchedule(parsed);
   const container = document.createElement('div');
   Object.defineProperty(container, 'clientWidth', { value: 800 });
@@ -97,12 +101,57 @@ describe('gantt tag treatments', () => {
     expect(bold).toBeGreaterThan(plain);
   });
 
-  it('draws struck as a line through the task name', () => {
+  it('draws struck as its own line through the task name (#3346)', () => {
     const c = render('Status');
-    expect(label(c, 'Gone').getAttribute('text-decoration')).toBe(
-      'line-through'
+    const gone = label(c, 'Gone');
+    expect(gone.getAttribute('text-decoration')).toBeNull();
+    const line = gone.nextElementSibling!;
+    expect(line.tagName).toBe('line');
+    expect(line.hasAttribute(STRUCK_LINE_ATTR)).toBe(true);
+    expect(Number(line.getAttribute('stroke-width'))).toBeGreaterThanOrEqual(
+      STRUCK_LINE_MIN_WIDTH
     );
+    // `dy="0.35em"` drops the words below `y`; the strike goes with them.
+    const y = Number(gone.getAttribute('y'));
+    const fs = Number.parseFloat(gone.getAttribute('font-size')!);
+    const ly = Number(line.getAttribute('y1'));
+    expect(ly).toBeGreaterThan(y - fs * 0.2);
+    expect(ly).toBeLessThan(y + fs * 0.35);
+    expect(label(c, 'Api').nextElementSibling?.tagName).not.toBe('line');
     expect(label(c, 'Api').getAttribute('text-decoration')).toBeNull();
+  });
+
+  it('a struck faded bar keeps its strike at full strength (#3346)', () => {
+    // A name the left column cuts is also printed on the bar, inside the
+    // faded group.
+    const long =
+      'Retire every legacy reporting service and its nightly exports';
+    const src =
+      SRC.replace('Dropped struck red', 'Dropped struck faded red') +
+      `\n${long} duration: 30d, s: Dropped, t: Core`;
+    const c = render('Status', src);
+    const g = bar(c, long);
+    expect(g.querySelectorAll('text').length).toBeGreaterThan(0);
+    const strikes = g.querySelectorAll(`[${STRUCK_LINE_ATTR}]`);
+    expect(strikes.length).toBeGreaterThan(0);
+    for (const l of strikes) expect(l.getAttribute('opacity')).toBeNull();
+    for (const t of g.querySelectorAll('text')) {
+      expect(t.getAttribute('text-decoration')).toBeNull();
+      expect(t.getAttribute('opacity')).toBe(String(FADED_TREATMENT_OPACITY));
+    }
+  });
+
+  it('strikes a struck milestone through its own line (#3346)', () => {
+    const src = SRC.replace(
+      'Launch duration: 0d, s: Tentative',
+      'Launch duration: 0d, s: Dropped'
+    );
+    const c = render('Status', src);
+    const launch = label(c, 'Launch');
+    expect(launch.getAttribute('text-decoration')).toBeNull();
+    expect(launch.nextElementSibling!.hasAttribute(STRUCK_LINE_ATTR)).toBe(
+      true
+    );
   });
 
   it('draws faded on the bar children, never on the bar itself', () => {
@@ -135,6 +184,7 @@ describe('gantt tag treatments', () => {
         expect(r.getAttribute('opacity')).toBeNull();
         expect(label(c, n).getAttribute('text-decoration')).toBeNull();
       }
+      expect(c.querySelector(`[${STRUCK_LINE_ATTR}]`)).toBeNull();
       expect(
         c.querySelector('.gantt-milestone')!.getAttribute('fill-opacity')
       ).toBeNull();

@@ -8,6 +8,10 @@ import { getPalette } from '../src/palettes';
 import { resolveColor } from '../src/colors';
 import { peelTagTreatments } from '../src/utils/tag-groups';
 import type { TagTreatment } from '../src/utils/tag-groups';
+import {
+  STRUCK_LINE_ATTR,
+  STRUCK_LINE_MIN_WIDTH,
+} from '../src/utils/tag-treatments';
 
 let doc: Document;
 beforeAll(() => {
@@ -166,7 +170,15 @@ describe('drawing treatments in a sequence', () => {
   it('struck draws a line through the label; faded dims arrow, label and bar', () => {
     const svg = renderToSvg(diff, { activeTagGroup: 'Change' });
     const label = byLabel(svg, 'drop');
-    expect(label.getAttribute('text-decoration')).toBe('line-through');
+    // The strike is its own line (#3346), outside the label's opacity, so a
+    // struck faded message keeps it at full strength.
+    expect(label.getAttribute('text-decoration')).toBeNull();
+    const strike = label.nextElementSibling!;
+    expect(strike.hasAttribute(STRUCK_LINE_ATTR)).toBe(true);
+    expect(strike.getAttribute('opacity')).toBeNull();
+    expect(Number(strike.getAttribute('stroke-width'))).toBeGreaterThanOrEqual(
+      STRUCK_LINE_MIN_WIDTH
+    );
     expect(label.getAttribute('opacity')).toBe('0.45');
     expect(arrowFor(svg, 'drop', 'message-arrow').getAttribute('opacity')).toBe(
       '0.45'
@@ -192,6 +204,7 @@ describe('drawing treatments in a sequence', () => {
     const svg = renderToSvg(diff, { activeTagGroup: null });
     expect(svg.querySelector('[font-weight="bold"].message-label')).toBeNull();
     expect(svg.querySelector('[text-decoration]')).toBeNull();
+    expect(svg.querySelector(`[${STRUCK_LINE_ATTR}]`)).toBeNull();
     expect(svg.querySelector('.message-arrow[opacity]')).toBeNull();
     expect(svg.querySelector('rect.activation[opacity]')).toBeNull();
     expect(
@@ -203,9 +216,37 @@ describe('drawing treatments in a sequence', () => {
     const svg = renderToSvg(
       diff.replace('sequence', 'sequence\nactive-tag Change')
     );
-    expect(byLabel(svg, 'drop').getAttribute('text-decoration')).toBe(
-      'line-through'
+    expect(
+      byLabel(svg, 'drop').nextElementSibling!.hasAttribute(STRUCK_LINE_ATTR)
+    ).toBe(true);
+  });
+
+  it('a wrapped struck label gets one strike per line (#3346)', () => {
+    const long =
+      'retire the legacy reporting service and every nightly export it feeds';
+    const svg = renderToSvg(
+      diff.replace('A -drop-> C ch: Removed', `A -${long}-> C ch: Removed`),
+      { activeTagGroup: 'Change' }
     );
+    const label = [...svg.querySelectorAll('text.message-label')].find((t) =>
+      (t.textContent ?? '').startsWith('retire')
+    )!;
+    const rows = label.querySelectorAll('tspan');
+    expect(rows.length).toBeGreaterThan(1);
+    const strikes: Element[] = [];
+    for (
+      let n = label.nextElementSibling;
+      n?.hasAttribute(STRUCK_LINE_ATTR);
+      n = n.nextElementSibling
+    )
+      strikes.push(n);
+    expect(strikes.length).toBe(rows.length);
+    // Each strike sits on its own line, above that line's baseline.
+    strikes.forEach((l, k) => {
+      const y = Number(rows[k]!.getAttribute('y'));
+      expect(Number(l.getAttribute('y1'))).toBeLessThan(y);
+      expect(Number(l.getAttribute('y1'))).toBeGreaterThan(y - 12 * 0.5);
+    });
   });
 
   it('the legend entry wears its value’s treatments', () => {

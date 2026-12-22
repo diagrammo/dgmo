@@ -90,6 +90,7 @@ import { resolveSequenceView, sequenceViewChanged } from './views';
 import type { ResolvedTagMap } from './tag-resolution';
 import type { TagTreatment } from '../utils/tag-groups';
 import { resolveActiveTagGroup } from '../utils/tag-groups';
+import { styleLabel } from '../utils/tag-treatments';
 import {
   getMaxLegendReservedHeight,
   getLegendExtent,
@@ -320,8 +321,9 @@ function applyLabelTreatment(
   el: d3Selection.Selection<SVGTextElement, unknown, null, undefined>,
   t: Treatments
 ): void {
-  if (t.bold) el.attr('font-weight', 'bold');
-  if (t.struck) el.attr('text-decoration', 'line-through');
+  // The strike is its own line beside the text (#3346), so the opacity below
+  // leaves it at full strength.
+  styleLabel(el, t);
   if (t.faded) el.attr('opacity', FADED_TREATMENT_OPACITY);
 }
 
@@ -7078,7 +7080,6 @@ export function renderSequenceDiagram(
               msgTagValue.toLowerCase()
             );
           }
-          applyLabelTreatment(labelEl, treat);
           // TD-1: in-arrow labels render as plain text (no markdown interpretation).
           // Fixes the `location[]`-style silent character drop.
           writeMessageLabel(
@@ -7089,6 +7090,8 @@ export function renderSequenceDiagram(
             MSG_LABEL_FONT_SIZE,
             'down'
           );
+          // After the text is written: the strike is measured on it (#3346).
+          applyLabelTreatment(labelEl, treat);
         }
       } else {
         // Normal call arrow, its ends on the activation bars' edges
@@ -7162,7 +7165,6 @@ export function renderSequenceDiagram(
               msgTagValue.toLowerCase()
             );
           }
-          applyLabelTreatment(labelEl, treat);
           // TD-1: in-arrow labels render as plain text (no markdown interpretation).
           // Fixes the `location[]`-style silent character drop.
           writeMessageLabel(
@@ -7173,6 +7175,8 @@ export function renderSequenceDiagram(
             MSG_LABEL_FONT_SIZE,
             'up'
           );
+          // After the text is written: the strike is measured on it (#3346).
+          applyLabelTreatment(labelEl, treat);
         }
       }
     } else if (arrow.kind === 'return') {
@@ -7250,7 +7254,6 @@ export function renderSequenceDiagram(
             msgTagValue.toLowerCase()
           );
         }
-        applyLabelTreatment(labelEl, treat);
         // TD-1: in-arrow labels render as plain text (no markdown
         // interpretation). Return-arrow labels are currently always empty
         // (buildRenderSequence sets them to '') but this path is kept in
@@ -7264,6 +7267,8 @@ export function renderSequenceDiagram(
           RETURN_LABEL_FONT_SIZE,
           'up'
         );
+        // After the text is written: the strike is measured on it (#3346).
+        applyLabelTreatment(labelEl, treat);
       }
     }
   });

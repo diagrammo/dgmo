@@ -68,6 +68,69 @@ describe('styleLabel strike line', () => {
     expect(Math.abs(n(line, 'y1') - 50)).toBeLessThan(13 * 0.2);
   });
 
+  it('moves with a dy, in ems or user units (#3346)', () => {
+    const plain = textIn({ x: '0', y: '100', 'font-size': '10' }, 'Gone');
+    const em = textIn(
+      { x: '0', y: '100', 'font-size': '10', dy: '0.35em' },
+      'Gone'
+    );
+    const px = textIn(
+      { x: '0', y: '100', 'font-size': '10', dy: '-4' },
+      'Gone'
+    );
+    for (const { t } of [plain, em, px])
+      styleLabel({ node: () => t }, { bold: false, struck: true });
+    const y = (t: Element) => n(strike(t), 'y1');
+    expect(y(em.t)).toBeCloseTo(y(plain.t) + 3.5, 5);
+    expect(y(px.t)).toBeCloseTo(y(plain.t) - 4, 5);
+  });
+
+  it('strikes each line of a label wrapped into tspans (#3346)', () => {
+    const { g, t } = textIn(
+      { x: '20', y: '60', 'font-size': '12', fill: '#333' },
+      ''
+    );
+    const title = document.createElementNS(NS, 'title');
+    title.textContent = 'the whole label, for the hover';
+    t.appendChild(title);
+    for (const [y, words] of [
+      ['48', 'first line'],
+      ['60', 'second'],
+    ] as const) {
+      const ts = document.createElementNS(NS, 'tspan');
+      ts.setAttribute('x', '20');
+      ts.setAttribute('y', y);
+      ts.textContent = words;
+      t.appendChild(ts);
+    }
+    styleLabel({ node: () => t }, { bold: false, struck: true });
+    const lines = [...g.querySelectorAll(`[${STRUCK_LINE_ATTR}]`)];
+    expect(lines).toHaveLength(2);
+    expect(n(lines[0]!, 'x2') - n(lines[0]!, 'x1')).toBeCloseTo(
+      measureText('first line', 12),
+      1
+    );
+    expect(n(lines[1]!, 'x2') - n(lines[1]!, 'x1')).toBeCloseTo(
+      measureText('second', 12),
+      1
+    );
+    expect(n(lines[0]!, 'y1')).toBeLessThan(48);
+    expect(n(lines[1]!, 'y1')).toBeLessThan(60);
+    expect(n(lines[1]!, 'y1')).toBeGreaterThan(48);
+    // Both after the text, in line order.
+    expect(t.nextElementSibling).toBe(lines[0]);
+    expect(lines[0]!.nextElementSibling).toBe(lines[1]);
+  });
+
+  it('measures the drawn words, not a hover title (#3346)', () => {
+    const { t } = textIn({ x: '0', y: '10', 'font-size': '12' }, 'short');
+    const title = document.createElementNS(NS, 'title');
+    title.textContent = 'a much longer hover text than the label';
+    t.appendChild(title);
+    styleLabel({ node: () => t }, { bold: false, struck: true });
+    expect(n(strike(t), 'x2')).toBeCloseTo(measureText('short', 12), 1);
+  });
+
   it('keeps the decoration when the text cannot be measured', () => {
     const { t } = textIn({ 'font-size': '12' }, 'No position');
     styleLabel({ node: () => t }, { bold: false, struck: true });

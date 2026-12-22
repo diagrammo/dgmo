@@ -16,6 +16,7 @@ import {
   fadeChildren,
   FADED_TREATMENT_OPACITY,
   DASHED_TREATMENT_DASH,
+  styleLabel,
 } from '../utils/tag-treatments';
 import * as d3Scale from 'd3-scale';
 import * as d3Selection from 'd3-selection';
@@ -1518,8 +1519,8 @@ function drawGantt(
           msPoly
             .attr('fill-opacity', FADED_TREATMENT_OPACITY)
             .attr('stroke-opacity', FADED_TREATMENT_OPACITY);
-        if (msTreat.struck) taskLabel.attr('text-decoration', 'line-through');
-        if (msTreat.bold) taskLabel.attr('font-weight', 'bold');
+        // Bold, then the strike as its own line over the bold width (#3346).
+        styleLabel(taskLabel, msTreat);
 
         taskPositions.set(task.id, { x1: mx, x2: mx, y: my });
       } else {
@@ -1745,11 +1746,13 @@ function drawGantt(
           if (treat.bold) barRect.attr('stroke-width', boldStrokeWidth(2));
           if (treat.dashed)
             barRect.attr('stroke-dasharray', DASHED_TREATMENT_DASH);
-          if (treat.bold) taskLabel.attr('font-weight', 'bold');
-          if (treat.struck) {
-            taskLabel.attr('text-decoration', 'line-through');
-            taskG.selectAll('text').attr('text-decoration', 'line-through');
-          }
+          // The strike is its own line (#3346), drawn before the fade so a
+          // `struck faded` bar keeps it at full strength.
+          styleLabel(taskLabel, treat);
+          if (treat.struck)
+            taskG.selectAll<SVGTextElement, unknown>('text').each(function () {
+              styleLabel({ node: () => this }, { bold: false, struck: true });
+            });
           if (treat.faded) fadeChildren(taskG);
         }
 

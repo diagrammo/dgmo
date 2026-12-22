@@ -150,9 +150,11 @@ export function boldStrokeWidth(plain: number): number {
  * strike is a `<line>` drawn just after the text, over its measured width,
  * {@link STRUCK_LINE_WIDTH_RATIO} of the font size thick, in the text's fill.
  * `fadeChildren` skips it, so a `struck faded` label keeps a full-strength
- * strike over its dimmed words. Call it before `fadeChildren`. A text with no
- * numeric `font-size`, `x` and `y` cannot be measured and keeps the
- * `text-decoration` strike instead.
+ * strike over its dimmed words. Call it before `fadeChildren`, and after the
+ * text is written. A `dy` on the text moves the strike with it (#3346), and a
+ * label wrapped into `<tspan>`s that each carry a `y` gets one strike per
+ * line. A text with no numeric `font-size`, `x` and `y` cannot be measured
+ * and keeps the `text-decoration` strike instead.
  */
 export function styleLabel(
   text: NodeLike,
@@ -165,49 +167,86 @@ export function styleLabel(
 }
 
 function strikeThrough(el: Element): void {
-  const num = (name: string): number =>
-    Number.parseFloat(el.getAttribute(name) ?? '');
-  const fontSize = num('font-size');
-  const x = num('x');
-  const y = num('y');
-  const label = el.textContent ?? '';
+  const num = (e: Element, name: string): number =>
+    Number.parseFloat(e.getAttribute(name) ?? '');
+  const fontSize = num(el, 'font-size');
+  const x = num(el, 'x');
+  const y = num(el, 'y');
   if (![fontSize, x, y].every(Number.isFinite) || !el.parentNode) {
     el.setAttribute('text-decoration', 'line-through');
     return;
   }
-  if (label.trim() === '') return;
+  // `dy` in ems or user units, as the charts write it ('0.35em').
+  const shift = (e: Element): number => {
+    const dy = e.getAttribute('dy')?.trim() ?? '';
+    const v = Number.parseFloat(dy);
+    if (!Number.isFinite(v)) return 0;
+    return dy.endsWith('em') ? v * fontSize : v;
+  };
+  // A wrapped label: each `<tspan>` with its own `y` is a line of its own.
+  const rows = Array.from(el.children).filter(
+    (c) => c.localName === 'tspan' && Number.isFinite(num(c, 'y'))
+  );
+  const runs =
+    rows.length > 0
+      ? rows.map((r) => ({
+          label: r.textContent ?? '',
+          x: Number.isFinite(num(r, 'x')) ? num(r, 'x') : x,
+          y: num(r, 'y') + shift(r),
+        }))
+      : [{ label: drawnText(el), x, y: y + shift(el) }];
   const weight = el.getAttribute('font-weight') ?? '';
   const bold = weight === 'bold' || Number(weight) >= 600;
-  const width = measureText(label, fontSize, { bold });
   const anchor = el.getAttribute('text-anchor');
-  const x1 =
-    anchor === 'middle' ? x - width / 2 : anchor === 'end' ? x - width : x;
   const baseline = el.getAttribute('dominant-baseline');
   const central = baseline === 'central' || baseline === 'middle';
-  const lineY =
-    y +
+  const rise =
     fontSize *
-      (central
-        ? CENTRAL_BASELINE_RISE_EM - STRUCK_LINE_RISE_EM
-        : -STRUCK_LINE_RISE_EM);
-  const line = el.ownerDocument.createElementNS(
-    'http://www.w3.org/2000/svg',
-    'line'
-  );
+    (central
+      ? CENTRAL_BASELINE_RISE_EM - STRUCK_LINE_RISE_EM
+      : -STRUCK_LINE_RISE_EM);
   const round = (n: number): string => String(+n.toFixed(2));
-  line.setAttribute('x1', round(x1));
-  line.setAttribute('x2', round(x1 + width));
-  line.setAttribute('y1', round(lineY));
-  line.setAttribute('y2', round(lineY));
-  line.setAttribute('stroke', el.getAttribute('fill') ?? 'currentColor');
-  line.setAttribute(
-    'stroke-width',
-    round(Math.max(STRUCK_LINE_MIN_WIDTH, fontSize * STRUCK_LINE_WIDTH_RATIO))
-  );
   const transform = el.getAttribute('transform');
-  if (transform) line.setAttribute('transform', transform);
-  line.setAttribute('stroke-linecap', 'round');
-  line.setAttribute('pointer-events', 'none');
-  line.setAttribute(STRUCK_LINE_ATTR, '');
-  el.parentNode.insertBefore(line, el.nextSibling);
+  let after: Element = el;
+  for (const run of runs) {
+    if (run.label.trim() === '') continue;
+    const width = measureText(run.label, fontSize, { bold });
+    const x1 =
+      anchor === 'middle'
+        ? run.x - width / 2
+        : anchor === 'end'
+          ? run.x - width
+          : run.x;
+    const lineY = run.y + rise;
+    const line = el.ownerDocument.createElementNS(
+      'http://www.w3.org/2000/svg',
+      'line'
+    );
+    line.setAttribute('x1', round(x1));
+    line.setAttribute('x2', round(x1 + width));
+    line.setAttribute('y1', round(lineY));
+    line.setAttribute('y2', round(lineY));
+    line.setAttribute('stroke', el.getAttribute('fill') ?? 'currentColor');
+    line.setAttribute(
+      'stroke-width',
+      round(Math.max(STRUCK_LINE_MIN_WIDTH, fontSize * STRUCK_LINE_WIDTH_RATIO))
+    );
+    if (transform) line.setAttribute('transform', transform);
+    line.setAttribute('stroke-linecap', 'round');
+    line.setAttribute('pointer-events', 'none');
+    line.setAttribute(STRUCK_LINE_ATTR, '');
+    el.parentNode.insertBefore(line, after.nextSibling);
+    after = line;
+  }
+}
+
+/** The words a `<text>` draws: its text, less a hover `<title>`'s. */
+function drawnText(el: Element): string {
+  let out = '';
+  for (const c of Array.from(el.childNodes)) {
+    if (c.nodeType === 3) out += c.textContent ?? '';
+    else if (c.nodeType === 1 && (c as Element).localName !== 'title')
+      out += drawnText(c as Element);
+  }
+  return out;
 }

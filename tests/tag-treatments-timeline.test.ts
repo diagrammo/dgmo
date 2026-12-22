@@ -2,7 +2,11 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { JSDOM } from 'jsdom';
 import { parseVisualization, renderTimeline } from '../src/d3';
 import { getPalette } from '../src/palettes';
-import { FADED_TREATMENT_OPACITY } from '../src/utils/tag-treatments';
+import {
+  FADED_TREATMENT_OPACITY,
+  STRUCK_LINE_ATTR,
+  STRUCK_LINE_MIN_WIDTH,
+} from '../src/utils/tag-treatments';
 
 const palette = getPalette('nord').light;
 
@@ -94,14 +98,42 @@ describe('timeline tag treatments', () => {
     expect(bold).toBeGreaterThan(plain);
   });
 
-  it('draws struck as a line through the event label', () => {
+  it('draws struck as its own line through the event label (#3346)', () => {
     const { container: c } = render('Status');
-    expect(
-      ev(c, 'Gone').querySelector('text')!.getAttribute('text-decoration')
-    ).toBe('line-through');
+    const gone = ev(c, 'Gone');
+    const texts = [...gone.querySelectorAll('text')].filter(
+      (t) => (t.textContent ?? '').trim() !== ''
+    );
+    for (const t of texts) {
+      expect(t.getAttribute('text-decoration')).toBeNull();
+      const line = t.nextElementSibling!;
+      expect(line.hasAttribute(STRUCK_LINE_ATTR)).toBe(true);
+      expect(Number(line.getAttribute('stroke-width'))).toBeGreaterThanOrEqual(
+        STRUCK_LINE_MIN_WIDTH
+      );
+    }
+    // One strike per label, however often the treatments are drawn.
+    expect(gone.querySelectorAll(`[${STRUCK_LINE_ATTR}]`).length).toBe(
+      texts.length
+    );
+    expect(ev(c, 'Api').querySelector(`[${STRUCK_LINE_ATTR}]`)).toBeNull();
     expect(
       ev(c, 'Api').querySelector('text')!.getAttribute('text-decoration')
     ).toBeNull();
+  });
+
+  it('a struck faded event keeps its strike at full strength (#3346)', () => {
+    const { container: c } = render(
+      'Status',
+      SRC.replace('Dropped struck red', 'Dropped struck faded red')
+    );
+    const gone = ev(c, 'Gone');
+    const strikes = gone.querySelectorAll(`[${STRUCK_LINE_ATTR}]`);
+    expect(strikes.length).toBeGreaterThan(0);
+    for (const l of strikes) expect(l.getAttribute('opacity')).toBeNull();
+    expect(gone.querySelector('rect')!.getAttribute('opacity')).toBe(
+      String(FADED_TREATMENT_OPACITY)
+    );
   });
 
   it('draws faded on the event children, never on the event itself', () => {
@@ -130,6 +162,7 @@ describe('timeline tag treatments', () => {
         expect(
           ev(c, n).querySelector('text')!.getAttribute('text-decoration')
         ).toBeNull();
+        expect(ev(c, n).querySelector(`[${STRUCK_LINE_ATTR}]`)).toBeNull();
       }
     }
   });
@@ -141,7 +174,8 @@ describe('timeline tag treatments', () => {
     );
     expect(
       ev(c, 'Gone').querySelector('text')!.getAttribute('text-decoration')
-    ).toBe('line-through');
+    ).toBeNull();
+    expect(ev(c, 'Gone').querySelector(`[${STRUCK_LINE_ATTR}]`)).not.toBeNull();
     expect(ev(c, 'Maybe').getAttribute('opacity')).toBeNull();
   });
 

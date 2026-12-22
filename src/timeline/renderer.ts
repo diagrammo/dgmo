@@ -58,6 +58,8 @@ import {
   boldStrokeWidth,
   fadeChildren,
   DASHED_TREATMENT_DASH,
+  STRUCK_LINE_ATTR,
+  styleLabel,
 } from '../utils/tag-treatments';
 import type { TagGroup } from '../utils/tag-groups';
 import { FRAME_BODY_TOP } from '../utils/title-constants';
@@ -1596,6 +1598,8 @@ function applyEventTreatments(
   const el = evG.node();
   if (!el) return;
   // Undo an earlier draw.
+  for (const line of Array.from(el.querySelectorAll(`[${STRUCK_LINE_ATTR}]`)))
+    line.remove();
   for (const child of Array.from(el.querySelectorAll('*'))) {
     if (child.hasAttribute('data-treat-faded')) {
       child.removeAttribute('data-treat-faded');
@@ -1638,8 +1642,10 @@ function applyEventTreatments(
   if (treat.struck || treat.bold) {
     for (const text of Array.from(el.querySelectorAll('text'))) {
       text.setAttribute('data-treat-text', '');
-      if (treat.struck) text.setAttribute('text-decoration', 'line-through');
+      // Bold first: the strike, its own line (#3346), spans the bold width.
       if (treat.bold) text.setAttribute('font-weight', 'bold');
+      if (treat.struck)
+        styleLabel({ node: () => text }, { bold: false, struck: true });
     }
   }
   if (treat.faded) {
