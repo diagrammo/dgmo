@@ -68,7 +68,8 @@ export interface ComparisonRenderOptions {
  * The criteria the table draws once folded groups are taken out: a folded
  * group's run becomes ONE placeholder entry (no name, no cells) that holds its
  * band, and every cell's criterion index is remapped to the shorter list.
- * `hidden` maps each placeholder's index to the number of criteria it hides.
+ * `hidden` maps each placeholder's index to the names of the criteria it
+ * hides, in source order.
  */
 function foldCriteria(
   parsed: ParsedComparison,
@@ -76,9 +77,9 @@ function foldCriteria(
 ): {
   criteria: readonly ComparisonCriterion[];
   options: readonly ComparisonOption[];
-  hidden: Map<number, number>;
+  hidden: Map<number, string[]>;
 } {
-  const hidden = new Map<number, number>();
+  const hidden = new Map<number, string[]>();
   const isFolded = (g: number | undefined) =>
     g !== undefined && folded.has(parsed.groups[g]!.name);
   if (!parsed.criteria.some((c) => isFolded(c.group)))
@@ -93,10 +94,10 @@ function foldCriteria(
     }
     const last = criteria.length - 1;
     if (hidden.has(last) && criteria[last]!.group === c.group) {
-      hidden.set(last, hidden.get(last)! + 1);
+      hidden.get(last)!.push(c.name);
       return;
     }
-    hidden.set(criteria.length, 1);
+    hidden.set(criteria.length, [c.name]);
     criteria.push({
       name: '',
       scale: c.scale,
@@ -375,7 +376,8 @@ export function renderComparison(
     options?.collapsedGroups ?? collapsedComparisonGroupsFromSource(parsed)
   );
   /** A folded group's dots: one per criterion it hides (#3223). */
-  const hiddenDots = (k: number) => hiddenMemberDots(hidden.get(k) ?? 0);
+  const hiddenDots = (k: number) =>
+    hiddenMemberDots(hidden.get(k)?.length ?? 0);
   /** A folded group's name and dots, for sizing its column. */
   const foldedBandW = (k: number) =>
     measureText(groups[criteria[k]!.group!]!.name, BAND_FONT, { bold: true }) +
@@ -716,7 +718,13 @@ export function renderComparison(
       .attr('data-group-toggle', grp.name)
       .attr('aria-expanded', String(!folded))
       .attr('role', 'button')
-      .attr('aria-label', grp.name);
+      // A folded group's dots only count what it hides, so its name spells
+      // the hidden criteria out, as sequence's collapsed group does with its
+      // members (`groupToggleName`). No <title>: dgmo CLAUDE.md, *Output rules*.
+      .attr(
+        'aria-label',
+        folded ? [grp.name, ...hidden.get(k)!].join(', ') : grp.name
+      );
     gg.append('rect')
       .attr('class', 'comparison-group-band')
       .attr('x', bx)

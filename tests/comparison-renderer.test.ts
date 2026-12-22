@@ -605,6 +605,26 @@ Snowflake  highlight
         expect(fit.querySelectorAll('.comparison-group-dot')).toHaveLength(0);
       });
 
+      it('names the hidden criteria in a folded toggle, not an open one (#3224)', () => {
+        const svg = drawWith(folded);
+        // The dots only count what the fold hides; the toggle's accessible
+        // name says which criteria they are, in source order.
+        expect(groupNamed(svg, 'People').getAttribute('aria-label')).toBe(
+          'People, On-call burden, Upgrades'
+        );
+        expect(groupNamed(svg, 'Fit').getAttribute('aria-label')).toBe('Fit');
+        // Folded by a click rather than the source: the same name.
+        const clicked = drawWith(grouped, new Set(['Fit']));
+        expect(groupNamed(clicked, 'Fit').getAttribute('aria-label')).toBe(
+          'Fit, Handles 2 TB a night, Our SQL dialect'
+        );
+        expect(groupNamed(clicked, 'People').getAttribute('aria-label')).toBe(
+          'People'
+        );
+        // No <title>: a native tooltip would also become the accessible name.
+        expect(svg.querySelectorAll('.comparison-group title')).toHaveLength(0);
+      });
+
       it('draws the folded table shorter, its cells gone', () => {
         const open = drawWith(grouped);
         const shut = drawWith(folded);
