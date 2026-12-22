@@ -53,7 +53,11 @@ import {
   peelTrailingCollapsedFlag,
   splitNameAndMeta,
 } from '../utils/parsing';
-import type { TimelineEra, TimelineMarker } from '../timeline/types';
+import type {
+  TimelineEra,
+  TimelineEvent,
+  TimelineMarker,
+} from '../timeline/types';
 import {
   ArrowChart,
   arrowParents,
@@ -110,6 +114,8 @@ import {
   sourceHasTimes,
   type DatePrefixCtx,
 } from '../timeline/parser';
+import { parseRelativeDate } from '../timeline/relative';
+import type { RelativeUnit } from '../gantt/relative-axis';
 import { NOW_MARKER_LINE_RE, parseNowMarker } from '../utils/now-marker';
 import {
   parseDateToken,
@@ -311,6 +317,7 @@ function parseVisualizationFull(
     order: tlDateOrder,
     resolve: (tok) => resolveTokenYear(tok, tlYearCtx),
     nowHasTime: tlHasTimes,
+    relative: true,
   };
   const isTlDateDirective = (t: string): boolean =>
     t === 'no-current-year' ||
@@ -340,7 +347,25 @@ function parseVisualizationFull(
       ? { label: s.slice(0, m.index).trim(), color: m[1]!.toLowerCase() }
       : { label: s.trim(), color: null };
   };
-  const tlLeadingDate = (s: string): { iso: string; rest: string } | null => {
+  // `Week N` / `Month N` / `Quarter N` (#3275): the first one names the unit
+  // the axis counts in, and every item written with one is kept by that rule.
+  const tlRelative: TimelineRelative = {
+    unit: null,
+    events: new Set(),
+    eras: new Set(),
+    markers: new Set(),
+    calendarEvents: [],
+    calendarEras: new Set(),
+    calendarMarkers: new Set(),
+  };
+  const tlLeadingDate = (
+    s: string
+  ): { iso: string; rest: string; unit?: RelativeUnit } | null => {
+    const rel = parseRelativeDate(s);
+    if (rel) {
+      tlRelative.unit ??= rel.unit;
+      return { iso: rel.date, rest: s.slice(rel.consumed), unit: rel.unit };
+    }
     const res = parseDateToken(s, {
       dateOrder: tlDateOrder,
       nowHasTime: tlHasTimes,
@@ -371,9 +396,13 @@ function parseVisualizationFull(
     const le = tlLeadingDate(tail.label);
     const endDate = le ? le.iso : '';
     // A word date (`May`) could also be an event's name; the name wins.
+    // `Week N` is never a name (#3275).
     const startRef =
-      !startDate || /^[^\d-]/.test(split.left) ? split.left : undefined;
-    const endRef = !le || /^[^\d-]/.test(tail.label) ? tail.label : undefined;
+      !startDate || (!ls?.unit && /^[^\d-]/.test(split.left))
+        ? split.left
+        : undefined;
+    const endRef =
+      !le || (!le.unit && /^[^\d-]/.test(tail.label)) ? tail.label : undefined;
     const label = le ? le.rest.trim() : '';
     if (!startRef && !endRef && !label) return false;
     const era: TimelineEra = {
@@ -391,6 +420,14 @@ function parseVisualizationFull(
       lineNumber,
     };
     result.timelineEras.push(era);
+    const startUnit = startDate ? ls?.unit : undefined;
+    if (startUnit || le?.unit) tlRelative.eras.add(era);
+    if (
+      (startDate && !startUnit && startRef === undefined) ||
+      (le && !le.unit && endRef === undefined)
+    ) {
+      tlRelative.calendarEras.add(era);
+    }
     if (startRef !== undefined || endRef !== undefined) {
       tlEraRefs.set(era, {
         ...(startRef !== undefined && { startRef }),
@@ -408,7 +445,9 @@ function parseVisualizationFull(
     if (!tail.label) return false;
     const d = tlLeadingDate(tail.label);
     // A word date (`May`) could also be an event's name; the name wins.
-    const ref = !d || /^[^\d-]/.test(tail.label) ? tail.label : undefined;
+    // `Week N` is never a name (#3275).
+    const ref =
+      !d || (!d.unit && /^[^\d-]/.test(tail.label)) ? tail.label : undefined;
     const label = d ? d.rest.trim() : '';
     if (!ref && !label) return false;
     const marker: TimelineMarker = {
@@ -425,6 +464,8 @@ function parseVisualizationFull(
       lineNumber,
     };
     result.timelineMarkers.push(marker);
+    if (d?.unit) tlRelative.markers.add(marker);
+    else if (d && ref === undefined) tlRelative.calendarMarkers.add(marker);
     if (ref !== undefined) tlMarkerRefs.set(marker, ref);
     return true;
   };
@@ -1026,6 +1067,15 @@ function parseVisualizationFull(
         result.diagnostics.push(...eventResult.diagnostics);
         if (eventResult.event) {
           result.timelineEvents.push(eventResult.event);
+          if (eventResult.unit) {
+            tlRelative.unit ??= eventResult.unit;
+            tlRelative.events.add(eventResult.event);
+          } else {
+            tlRelative.calendarEvents.push({
+              event: eventResult.event,
+              index: i,
+            });
+          }
           // A dated event with arrows under it starts a chain.
           if (tlArrow && tlArrowParents.has(i)) {
             tlArrow.datedRoot(i, rawLine, eventResult.event);
@@ -1827,8 +1877,11 @@ function parseVisualizationFull(
   }
 
   if (result.type === 'timeline') {
+    if (tlRelative.unit) dropCalendarItems(result, tlRelative, tlArrow);
     if (tlArrow) {
-      lowerTimelineArrows(result, tlArrow, tlEraRefs, tlMarkerRefs);
+      lowerTimelineArrows(result, tlArrow, tlEraRefs, tlMarkerRefs, tlRelative);
+    } else if (tlRelative.unit) {
+      result.timelineRelativeUnit = tlRelative.unit;
     }
     resolveTimelineAnchors(result, tlEraRefs, tlMarkerRefs);
     if (result.timelineEvents.length === 0) {
@@ -2315,6 +2368,61 @@ function resolveTimelineAnchors(
   result.timelineEras = kept;
 }
 
+/** What a timeline written with `Week N` / `Month N` / `Quarter N` keeps (#3275). */
+interface TimelineRelative {
+  unit: RelativeUnit | null;
+  events: Set<TimelineEvent>;
+  eras: Set<TimelineEra>;
+  markers: Set<TimelineMarker>;
+  calendarEvents: { event: TimelineEvent; index: number }[];
+  calendarEras: Set<TimelineEra>;
+  calendarMarkers: Set<TimelineMarker>;
+}
+
+/**
+ * A timeline that counts `Week N` (#3275) has no calendar, as an undated
+ * gantt has none: a calendar-dated event, era, marker or now-marker warns and
+ * is dropped. A dated event that starts an arrow chain leaves the chain too.
+ */
+function dropCalendarItems(
+  result: ParsedVizFull,
+  rel: TimelineRelative,
+  chart: ArrowChart | null
+): void {
+  const unit = rel.unit!;
+  const dropped = (line: number, what: string): void => {
+    result.diagnostics.push(
+      makeDgmoError(
+        line,
+        `${what} needs a calendar, and this chart counts ${unit} N — it is ignored. Write it as ${unit} N too.`,
+        'warning'
+      )
+    );
+  };
+  const calendar = new Set(rel.calendarEvents.map((c) => c.event));
+  for (const { event, index } of rel.calendarEvents) {
+    dropped(event.lineNumber, 'A dated event');
+    for (const line of chart?.forget(index) ?? []) {
+      dropped(line, 'An arrow under a dated event');
+    }
+  }
+  result.timelineEvents = result.timelineEvents.filter((e) => !calendar.has(e));
+  result.timelineEras = result.timelineEras.filter((e) => {
+    if (!rel.calendarEras.has(e)) return true;
+    dropped(e.lineNumber, 'A dated era');
+    return false;
+  });
+  result.timelineMarkers = result.timelineMarkers.filter((m) => {
+    if (!rel.calendarMarkers.has(m)) return true;
+    dropped(m.lineNumber, 'A dated marker');
+    return false;
+  });
+  if (result.timelineNowMarker) {
+    dropped(result.timelineNowMarker.lineNumber, 'now-marker');
+    result.timelineNowMarker = null;
+  }
+}
+
 /**
  * Read a timeline's arrow lines through gantt (#3278): the undated roots and
  * arrow targets become events. A chart with no dated chain start counts
@@ -2325,7 +2433,8 @@ function lowerTimelineArrows(
   result: ParsedVizFull,
   chart: ArrowChart,
   eraRefs: Map<TimelineEra, { startRef?: string; endRef?: string }>,
-  markerRefs: Map<TimelineMarker, string>
+  markerRefs: Map<TimelineMarker, string>,
+  rel: TimelineRelative
 ): void {
   const dropped = (line: number, what: string): void => {
     result.diagnostics.push(
@@ -2337,20 +2446,23 @@ function lowerTimelineArrows(
     );
   };
   if (chart.relative) {
+    // An item at `Week N` (#3275) is on this chart's axis already.
     result.timelineEvents = result.timelineEvents.filter((e) => {
+      if (rel.events.has(e)) return true;
       dropped(e.lineNumber, 'A dated event');
       return false;
     });
     result.timelineEras = result.timelineEras.filter((e) => {
       const ref = eraRefs.get(e);
       const named = ref?.startRef !== undefined && ref.endRef !== undefined;
-      if (!named) dropped(e.lineNumber, 'A dated era');
-      return named;
+      if (!named && !rel.eras.has(e)) dropped(e.lineNumber, 'A dated era');
+      return named || rel.eras.has(e);
     });
     result.timelineMarkers = result.timelineMarkers.filter((m) => {
       const named = markerRefs.has(m);
-      if (!named) dropped(m.lineNumber, 'A dated marker');
-      return named;
+      if (!named && !rel.markers.has(m))
+        dropped(m.lineNumber, 'A dated marker');
+      return named || rel.markers.has(m);
     });
     if (result.timelineNowMarker) {
       dropped(result.timelineNowMarker.lineNumber, 'now-marker');
@@ -2362,5 +2474,5 @@ function lowerTimelineArrows(
   result.timelineEvents = [...result.timelineEvents, ...low.events].sort(
     (a, b) => a.lineNumber - b.lineNumber
   );
-  result.timelineRelativeUnit = low.unit;
+  result.timelineRelativeUnit = rel.unit ?? low.unit;
 }

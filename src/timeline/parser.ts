@@ -14,6 +14,8 @@ import {
   type ResolveOutcome,
 } from '../utils/date';
 import type { TimelineEvent } from './types';
+import type { RelativeUnit } from '../gantt/relative-axis';
+import { parseRelativeDate, relativeLabel } from './relative';
 
 // ── Duration units supported by timeline (subset of gantt) ───
 type TimelineDurationUnit = 'd' | 'w' | 'm' | 'y' | 'h' | 'min' | 's';
@@ -35,6 +37,8 @@ export interface DatePrefixCtx {
   currentYear?: number | undefined;
   /** `now` (§2B) reads this minute instead of today (the chart has times). */
   nowHasTime?: boolean | undefined;
+  /** A timeline reads `Week N` / `Month N` / `Quarter N` as a date (#3275). */
+  relative?: boolean | undefined;
 }
 
 /** True when a source writes a time of day anywhere (`14:30`). */
@@ -54,6 +58,9 @@ interface DatePrefix {
   /** Calendar-impossible start / end date (month 13, Feb 30, ...). */
   invalidStartDate?: string | undefined;
   invalidEndDate?: string | undefined;
+  /** `Week N` / `Month N` / `Quarter N` ends (#3275); null for a calendar date. */
+  startUnit?: RelativeUnit | null;
+  endUnit?: RelativeUnit | null;
 }
 
 function parseDateWithOptionalTime(
@@ -65,7 +72,19 @@ function parseDateWithOptionalTime(
   timeValid: boolean;
   invalidTime: string | undefined;
   invalidDate: string | undefined;
+  unit?: RelativeUnit;
 } | null {
+  const rel = ctx?.relative ? parseRelativeDate(input) : null;
+  if (rel) {
+    return {
+      date: rel.date,
+      rest: input.slice(rel.consumed),
+      timeValid: true,
+      invalidTime: undefined,
+      invalidDate: undefined,
+      unit: rel.unit,
+    };
+  }
   const res = parseDateToken(input, {
     dateOrder: ctx?.order,
     nowHasTime: ctx?.nowHasTime,
@@ -120,6 +139,8 @@ export function extractDatePrefix(
         invalidEndTime: endResult.invalidTime,
         invalidStartDate: startResult.invalidDate,
         invalidEndDate: endResult.invalidDate,
+        startUnit: startResult.unit ?? null,
+        endUnit: endResult.unit ?? null,
       };
     }
     // Arrow present but no valid end date — fall through to point event
@@ -140,6 +161,7 @@ export function extractDatePrefix(
       invalidStartTime: startResult.invalidTime,
       invalidEndTime: undefined,
       invalidStartDate: startResult.invalidDate,
+      startUnit: startResult.unit ?? null,
     };
   }
 
@@ -153,6 +175,7 @@ export function extractDatePrefix(
     invalidStartTime: startResult.invalidTime,
     invalidEndTime: undefined,
     invalidStartDate: startResult.invalidDate,
+    startUnit: startResult.unit ?? null,
   };
 }
 
@@ -327,6 +350,8 @@ export function longOrNegativeYear(token: string): string | null {
 export interface ParseEventResult {
   event: TimelineEvent | null;
   diagnostics: DgmoError[];
+  /** The event is placed at `Week N` / `Month N` / `Quarter N` (#3275). */
+  unit?: RelativeUnit | null;
 }
 
 export function parseTimelineEventLine(
@@ -394,14 +419,29 @@ export function parseTimelineEventLine(
     );
   }
 
+  // `Week 3 -> 2026-05` has no common axis: one end counts from an unknown
+  // start, the other is a calendar date (#3275).
+  if (prefix.endDate && !prefix.startUnit !== !prefix.endUnit) {
+    diagnostics.push(
+      makeDgmoError(
+        lineNumber,
+        'A range cannot mix Week N / Month N / Quarter N with a calendar date. Write both ends the same way.',
+        'error'
+      )
+    );
+    return { event: null, diagnostics };
+  }
+
   if (
     prefix.endDate &&
     parseTimelineDate(prefix.endDate) < parseTimelineDate(prefix.startDate)
   ) {
+    const shown = (d: string, unit: RelativeUnit | null | undefined): string =>
+      unit ? relativeLabel(d, unit) : d;
     diagnostics.push(
       makeDgmoError(
         lineNumber,
-        `Time span ends before it starts: '${prefix.endDate}' is earlier than '${prefix.startDate}'. Write the earlier date first.`,
+        `Time span ends before it starts: '${shown(prefix.endDate, prefix.endUnit)}' is earlier than '${shown(prefix.startDate, prefix.startUnit)}'. Write the earlier date first.`,
         'error'
       )
     );
@@ -508,5 +548,5 @@ export function parseTimelineEventLine(
     ...(uncertain ? { uncertain: true } : {}),
   };
 
-  return { event, diagnostics };
+  return { event, diagnostics, unit: prefix.startUnit ?? null };
 }

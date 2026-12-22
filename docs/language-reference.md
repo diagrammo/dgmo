@@ -2870,6 +2870,21 @@ Kickoff 1w
 - Date the first event to anchor to real dates: `2026-06-01 Kickoff duration: 1w`, then the arrow lines unchanged. Undated targets take their dates from the schedule.
 - A chart with no dated start drops a dated event, era, marker or `now-marker` with a warning. A cycle or an arrow to an unknown event is a warning, as in gantt.
 
+**Week N / Month N / Quarter N in the date position** (no real dates, the rule of a gantt with no `start-date`, §12.2). `Week 3`, `Month 2` or `Quarter 4` stands where a date goes — an event, a range end, an era end, a marker. The axis counts in the unit written first, and tooltips read `Week N`, never a year:
+
+```
+timeline Product Launch
+era Week 1 -> Week 11 Discovery
+era Week 11 -> Week 35 Build blue
+Week 3 Customer interviews done
+Week 11 Build starts
+Week 35 Beta release duration: 2w
+```
+
+- `Week N` is where week N starts, so `Week 1 -> Week 11` ends where week 11 starts, as `1716 -> 1718` ends where 1718 starts. Units may mix; each is placed to scale on the one axis. `duration:` works as on a dated event.
+- A chart that uses one has no calendar: a dated event, era, marker or `now-marker` is dropped with a warning, and so is a dated event that starts an arrow chain, with its arrows. A range cannot mix `Week N` with a date (an error).
+- `Week N` can start an arrow chain: `Week 2 Kickoff duration: 1w`, then `-> Build 4w` under it.
+
 ### 14.3 Eras
 
 **Flat form:**

@@ -92,8 +92,15 @@ export class ArrowChart {
   /** Line number → the date of a dated event that starts a chain. */
   private readonly datedRoots = new Map<number, string>();
 
+  /** Each line's indent; null for a blank or comment line. */
+  private readonly indents: (number | null)[];
+
   constructor(lines: readonly string[]) {
     this.ganttLines = lines.map(() => '');
+    this.indents = lines.map((raw) => {
+      const text = raw.trim();
+      return !text || text.startsWith('//') ? null : measureIndent(raw);
+    });
   }
 
   /** A gantt header takes the place of the `timeline` declaration line. */
@@ -136,6 +143,25 @@ export class ArrowChart {
     this.ganttLines[index] =
       `${indent}${event.label} start: ${toDay(event.date)}, duration: ${length}`;
     this.datedRoots.set(index + 1, event.date);
+  }
+
+  /**
+   * A dated event the chart dropped (#3275): it no longer starts a chain, so
+   * its line and the arrow lines nested under it leave gantt's source. Returns
+   * the line numbers of those arrow lines, each dropped with it.
+   */
+  forget(index: number): number[] {
+    if (!this.datedRoots.delete(index + 1)) return [];
+    this.ganttLines[index] = '';
+    const below: number[] = [];
+    const depth = this.indents[index]!;
+    for (let j = index + 1; j < this.ganttLines.length; j++) {
+      if (this.indents[j] === null) continue;
+      if (this.indents[j]! <= depth) break;
+      this.ganttLines[j] = '';
+      if (this.placed.delete(j + 1)) below.push(j + 1);
+    }
+    return below;
   }
 
   /** True when no dated event starts a chain: the chart counts Week 1… */

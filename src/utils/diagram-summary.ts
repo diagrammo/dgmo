@@ -40,6 +40,7 @@ import { parseSlope } from '../slope/parser';
 import { parseTechRadar } from '../tech-radar/parser';
 import { parseTimelineDate } from '../timeline/parser';
 import { parseTimeline } from '../timeline/viz-parser';
+import { relativeLabel } from '../timeline/relative';
 import { parseTreemap } from '../treemap/parser';
 import type { TreemapNode } from '../treemap/types';
 import { parseVenn } from '../venn/parser';
@@ -743,7 +744,8 @@ function summarizeFunction(content: string): string | null {
 /** ` from A to B` / ` on A` over date captions ranked by `toValue`; `` when none parse. */
 function dateSpan(
   dates: readonly string[],
-  toValue: (d: string) => number
+  toValue: (d: string) => number,
+  show: (d: string) => string = (d) => d
 ): string {
   const ranked = dates
     .map((d) => ({ d, t: toValue(d) }))
@@ -753,8 +755,8 @@ function dateSpan(
   const first = ranked[0]!;
   const last = ranked[ranked.length - 1]!;
   return first.t === last.t
-    ? ` on ${first.d}`
-    : ` from ${first.d} to ${last.d}`;
+    ? ` on ${show(first.d)}`
+    : ` from ${show(first.d)} to ${show(last.d)}`;
 }
 
 function summarizeTimeline(content: string): string | null {
@@ -766,7 +768,11 @@ function summarizeTimeline(content: string): string | null {
     e.endDate ? [e.date, e.endDate] : [e.date]
   );
   const groups = parsed.timelineGroups.map((g) => g.name);
-  const span = dateSpan(dates, parseTimelineDate);
+  // A chart with no calendar reads Week N, never the hidden year (#3275).
+  const unit = parsed.timelineRelativeUnit;
+  const span = dateSpan(dates, parseTimelineDate, (d) =>
+    unit ? relativeLabel(d, unit) : d
+  );
   const head =
     groups.length > 0
       ? `Timeline of ${plural(events.length, 'event', 'events')} in ${namedCount(groups, 'group', 'groups')}${span ? `,${span}` : ''}`
