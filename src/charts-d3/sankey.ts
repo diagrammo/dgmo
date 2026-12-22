@@ -390,8 +390,35 @@ export function renderSankey(
       labelOffset(n) - NODE_W + measureText(n.name, labelFont) + valueW(n)
     );
   }
-  labelMargin = Math.min(labelMargin, width * MAX_LABEL_MARGIN);
-  const plotW = Math.max(NODE_W, width - plotLeft - rightPad - labelMargin);
+  const rawLabelMargin = labelMargin;
+  labelMargin = Math.min(rawLabelMargin, width * MAX_LABEL_MARGIN);
+  let plotW = Math.max(NODE_W, width - plotLeft - rightPad - labelMargin);
+
+  // A column pitch must hold a node, its gap and the widest value printed
+  // beside an inner node (#3309). Squeezed below that, the bold value ran
+  // under the next column's bars on a phone. The canvas grows to the pitch it
+  // needs instead; the reader's pane then shrinks the drawing to fit it.
+  const innerValueW = Math.max(
+    0,
+    ...[...node.values()]
+      .filter((n) => !n.virtual && n.rank < maxRank)
+      .map(valueW)
+  );
+  const minPlotW = NODE_W + maxRank * (NODE_W + LABEL_PAD + innerValueW + 4);
+  if (maxRank > 0 && plotW < minPlotW) {
+    const w0 = width;
+    for (let i = 0; i < 20 && plotW < minPlotW; i++) {
+      width += minPlotW - plotW;
+      labelMargin = Math.min(rawLabelMargin, width * MAX_LABEL_MARGIN);
+      plotW = width - plotLeft - rightPad - labelMargin;
+    }
+    const root = svg.node();
+    if (root && width !== w0) {
+      const h = root.getAttribute('height') ?? String(height);
+      root.setAttribute('width', String(width));
+      root.setAttribute('viewBox', `0 0 ${width} ${h}`);
+    }
+  }
 
   const layerX = (r: number) =>
     plotLeft + (maxRank === 0 ? 0 : (r * (plotW - NODE_W)) / maxRank);
