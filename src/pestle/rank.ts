@@ -1,0 +1,56 @@
+// ============================================================
+// PESTLE ranking — the score sort every view shares
+// ============================================================
+
+import type { PestleFactor, PestleSection } from './types';
+
+/** How many factors the grid marks as the top overall. */
+export const PESTLE_TOP_COUNT = 3;
+
+/**
+ * Highest score first; a factor with no score after every scored one; ties
+ * keep source order.
+ */
+export function compareByScore(a: PestleFactor, b: PestleFactor): number {
+  const sa = a.score ?? -1;
+  const sb = b.score ?? -1;
+  if (sa !== sb) return sb - sa;
+  return a.order - b.order;
+}
+
+/** A section's factors in score order. */
+export function sortByScore(
+  factors: readonly PestleFactor[]
+): readonly PestleFactor[] {
+  return [...factors].sort(compareByScore);
+}
+
+/**
+ * The top `PESTLE_TOP_COUNT` scored factors across every section, as a map of
+ * factor id → rank (1-based). Unscored factors are never ranked.
+ */
+export function topFactors(
+  sections: readonly PestleSection[]
+): ReadonlyMap<string, number> {
+  const scored = sections
+    .flatMap((s) => s.factors)
+    .filter((f) => f.score !== null)
+    .sort(compareByScore)
+    .slice(0, PESTLE_TOP_COUNT);
+  return new Map(scored.map((f, i) => [f.id, i + 1]));
+}
+
+/** For-against weights of a section: each factor counts its score, or 1. */
+export function sectionPressure(section: PestleSection): {
+  readonly forWeight: number;
+  readonly againstWeight: number;
+} {
+  let forWeight = 0;
+  let againstWeight = 0;
+  for (const factor of section.factors) {
+    const weight = factor.score ?? 1;
+    if (factor.direction === 'opportunity') forWeight += weight;
+    else if (factor.direction === 'threat') againstWeight += weight;
+  }
+  return { forWeight, againstWeight };
+}

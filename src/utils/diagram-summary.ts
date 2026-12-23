@@ -72,6 +72,7 @@ import type { OrgNode } from '../org/parser';
 import { parsePert } from '../pert/parser';
 import { parseRaci } from '../raci/parser';
 import { parseSwot } from '../swot/parser';
+import { parsePestle } from '../pestle/parser';
 import { parseComparison } from '../comparison/parser';
 import { parseOwnership } from '../ownership/parser';
 import { ownershipSummary } from '../ownership/format';
@@ -503,6 +504,14 @@ function summarizeSwot(content: string): string | null {
   const counts = parsed.sections.map((s) => `${s.label} ${s.items.length}`);
   const total = parsed.sections.reduce((n, s) => n + s.items.length, 0);
   return `SWOT analysis with ${plural(total, 'item', 'items')}: ${counts.join(', ')}.`;
+}
+
+function summarizePestle(content: string): string | null {
+  const parsed = parsePestle(content);
+  if (parsed.error) return null;
+  const counts = parsed.sections.map((s) => `${s.label} ${s.factors.length}`);
+  const total = parsed.sections.reduce((n, s) => n + s.factors.length, 0);
+  return `${parsed.acronym} analysis with ${plural(total, 'factor', 'factors')}: ${counts.join(', ')}.`;
 }
 
 function summarizeComparison(content: string): string | null {
@@ -1131,6 +1140,7 @@ const SUMMARIZERS: Record<ChartTypeId, Summarizer> = {
   'journey-map': summarizeJourneyMap,
   raci: summarizeRaci,
   swot: summarizeSwot,
+  pestle: summarizePestle,
   comparison: summarizeComparison,
   ownership: summarizeOwnership,
   calendar: summarizeCalendar,

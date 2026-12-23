@@ -1332,6 +1332,19 @@ export const DIRECTIVES_REGISTRY: readonly RegistryEntry[] = [
   { token: 'no-axes', category: 'directive', chartTypes: ['swot'] },
   { token: 'no-tint-items', category: 'directive', chartTypes: ['swot'] },
 
+  // ── PESTLE section keywords (CONTROL) ────────────────────
+  { token: 'political', category: 'control', chartTypes: ['pestle'] },
+  { token: 'economic', category: 'control', chartTypes: ['pestle'] },
+  { token: 'social', category: 'control', chartTypes: ['pestle'] },
+  { token: 'technological', category: 'control', chartTypes: ['pestle'] },
+  { token: 'legal', category: 'control', chartTypes: ['pestle'] },
+  { token: 'environmental', category: 'control', chartTypes: ['pestle'] },
+  { token: 'ethical', category: 'control', chartTypes: ['pestle'] },
+  { token: 'demographic', category: 'control', chartTypes: ['pestle'] },
+  { token: 'view', colonKey: true, chartTypes: ['pestle'] },
+  { token: 'impact', colonKey: true, chartTypes: ['pestle'] },
+  { token: 'likely', colonKey: true, chartTypes: ['pestle'] },
+
   // ── QR (#3056) ───────────────────────────────────────────
   { token: 'link', category: 'control', chartTypes: ['qr'] },
   { token: 'wifi', category: 'control', chartTypes: ['qr'] },
@@ -1354,7 +1367,7 @@ export const DIRECTIVES_REGISTRY: readonly RegistryEntry[] = [
   { token: 'mobile', colonKey: true, chartTypes: ['qr'] },
   { token: 'website', colonKey: true, chartTypes: ['qr'] },
   { token: 'address', colonKey: true, chartTypes: ['qr'] },
-  { token: 'when', colonKey: true, chartTypes: ['qr'] },
+  { token: 'when', colonKey: true, chartTypes: ['qr', 'pestle'] },
   { token: 'where', colonKey: true, chartTypes: ['qr'] },
   { token: 'every', colonKey: true, chartTypes: ['qr'] },
   { token: 'until', colonKey: true, chartTypes: ['qr'] },

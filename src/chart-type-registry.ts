@@ -86,6 +86,7 @@ import { parseQr } from './qr/parser';
 import { parseBracket } from './bracket/parser';
 import { parseRaci } from './raci/parser';
 import { parseSwot } from './swot/parser';
+import { parsePestle } from './pestle/parser';
 import { parseComparison } from './comparison/parser';
 import { parseOwnership } from './ownership/parser';
 import { parseCalendar } from './calendar/parser';
@@ -145,6 +146,7 @@ const REGISTRY: Record<ChartTypeId, Omit<ChartTypeDescriptor, 'id'>> = {
   'journey-map': { category: 'diagram', parse: parseJourneyMap },
   raci: { category: 'diagram', parse: parseRaci },
   swot: { category: 'diagram', parse: parseSwot },
+  pestle: { category: 'diagram', parse: parsePestle },
   comparison: { category: 'diagram', parse: (c) => parseComparison(c) },
   ownership: { category: 'diagram', parse: parseOwnership },
 

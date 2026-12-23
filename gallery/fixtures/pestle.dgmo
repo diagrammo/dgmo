@@ -1,0 +1,22 @@
+pestle E-bike subscriptions, UK, 2027
+view: grid
+
+political
+  + Cycle-to-work cap raised  impact: high, likely: high, when: now
+    Consultation closes in March
+  - Low-traffic zones rolled back  impact: medium, likely: medium, when: 1-3y, trend: new
+economic
+  - Household budgets squeezed  impact: high, likely: medium, when: now, trend: up
+  + Fuel prices stay high  impact: medium, likely: high, when: now, trend: stable
+social
+  + Commuters want flexible ownership  impact: medium, likely: high, when: now, trend: up
+  - Bike theft fears  impact: medium, likely: medium, when: now
+technological
+  + Swappable batteries get cheaper  impact: high, likely: medium, when: 1-3y, trend: up
+  Fleet telematics mature  impact: low, likely: high, when: now
+legal
+  - E-bike speed limit review  impact: medium, likely: low, when: 3-5y
+  + Right-to-repair rules  impact: low, likely: medium, when: 1-3y
+environmental
+  + Councils chase net-zero targets  impact: medium, likely: high, when: 1-3y, trend: up
+  - Battery recycling levy  impact: low, likely: low, when: 3-5y

@@ -645,6 +645,19 @@ swot	x-axis	{"description":"Column labels (default: Helpful, Harmful)"}
 swot	y-axis	{"description":"Row labels (default: Internal, External)"}
 swot	no-axes	{"description":"Hide the axis labels; wins over x-axis and y-axis"}
 swot	no-tint-items	{"description":"Don't tint a tagged item's row in its tag colour"}
+pestle	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
+pestle	no-title	{"description":"Hide the diagram title"}
+pestle	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
+pestle	subtitle	{"description":"A deck line under the title"}
+pestle	footnote	{"description":"Notes under the chart: text on the line, or a markdown body indented below"}
+pestle	align	{"description":"Put the title, subtitle, legend and footer left, center or right","values":["left","center","right"]}
+pestle	title-align	{"description":"Put the title left, center or right","values":["left","center","right"]}
+pestle	subtitle-align	{"description":"Put the subtitle left, center or right","values":["left","center","right"]}
+pestle	legend-align	{"description":"Put the legend left, center or right","values":["left","center","right"]}
+pestle	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
+pestle	legend-box	{"description":"Draw a thin box round the exported legend"}
+pestle	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+pestle	view	{"description":"Which picture to draw; only the grid draws today","values":["grid","matrix","radar","swot","ranked"]}
 ownership	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
 ownership	no-title	{"description":"Hide the diagram title"}
 ownership	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}

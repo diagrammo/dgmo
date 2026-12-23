@@ -53,6 +53,7 @@ import { exportPyramid } from './pyramid/export';
 import { exportQuadrant } from './quadrant/export';
 import { exportRaci } from './raci/export';
 import { exportSwot } from './swot/export';
+import { exportPestle } from './pestle/export';
 import { exportComparison } from './comparison/export';
 import { exportOwnership } from './ownership/export';
 import { exportCalendar } from './calendar/export';
@@ -135,6 +136,7 @@ export const DIAGRAM_EXPORT_HANDLERS: Record<string, DiagramExportHandler> = {
   bracket: exportBracket,
   raci: exportRaci,
   swot: exportSwot,
+  pestle: exportPestle,
   comparison: exportComparison,
   ownership: exportOwnership,
   calendar: exportCalendar,

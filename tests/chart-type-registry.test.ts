@@ -59,6 +59,7 @@ const EXPECTED_CATEGORY: Record<
   'journey-map': 'diagram',
   raci: 'diagram',
   swot: 'diagram',
+  pestle: 'diagram',
   comparison: 'diagram',
   ownership: 'diagram',
   body: 'diagram',

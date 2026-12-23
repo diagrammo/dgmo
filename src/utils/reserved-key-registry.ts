@@ -181,6 +181,13 @@ export const VENN_REGISTRY: ReservedKeyRegistry = staticRegistry(['size']);
  */
 export const SWOT_REGISTRY: ReservedKeyRegistry = staticRegistry([]);
 
+export const PESTLE_REGISTRY: ReservedKeyRegistry = staticRegistry([
+  'impact',
+  'likely',
+  'when',
+  'trend',
+]);
+
 export const SITEMAP_REGISTRY: ReservedKeyRegistry = staticRegistry([
   'color',
   'description',

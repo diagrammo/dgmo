@@ -54,7 +54,7 @@ describe('flowchart routing', () => {
     expect(getAllChartTypes()).toContain('flowchart');
   });
 
-  it('surfaced chart type count is 57', () => {
+  it('surfaced chart type count is 61', () => {
     // Consolidation #23-27 de-surfaced doughnut, area, multi-line, rasci, daci
     // and hard-removed bar-stacked: 50 → 44. #29 removed the `chord` keyword
     // (circular layout now lives under `arc` + `layout chord`): 44 → 43.
@@ -67,8 +67,8 @@ describe('flowchart routing', () => {
     // ownership added (#1873): 53 → 54. boxplot added (#1848): 54 → 55.
     // histogram added (#1847): 55 → 56. waterfall added (#1850): 56 → 57.
     // dot added (#1849): 57 → 58. comparison added (#2819): 58 → 59.
-    // qr added (#3056): 59 → 60.
-    expect(getAllChartTypes().length).toBe(60);
+    // qr added (#3056): 59 → 60. pestle added (#2839): 60 → 61.
+    expect(getAllChartTypes().length).toBe(61);
   });
 });
 

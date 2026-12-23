@@ -1,0 +1,13 @@
+pestle
+// Four sections draw 2×2 and the acronym, PEST, is the title.
+
+political Policy
+  + Grant scheme extended  impact: high, likely: medium
+economic
+  - Rates rise again  impact: medium, likely: high, trend: up
+  Wages flat
+social
+  + Remote work stays  impact: 2, likely: 3, when: now
+technological teal
+  + Cheaper sensors  impact: 1, likely: 3
+    Prices halved since 2025

@@ -1,0 +1,3 @@
+### Added
+
+- `pestle`, a new chart type for PESTLE analysis (and PEST, STEEP, STEEPLE, STEEPLED). Write the sections you use (`political`, `economic`, `social`, `technological`, `legal`, `environmental`, `ethical`, `demographic`), then one factor per line, `+` for an opportunity or `-` for a threat, with `impact:`, `likely:`, `when:` and `trend:`. The grid view draws one headed panel per section, sorts each panel by score (impact × likely), marks ▲/▼ and impact dots, gives the top three factors overall a numbered badge, and puts a for-against bar under each header. The section set names the acronym beside the title. `view: matrix`, `radar`, `swot` and `ranked` are reserved and draw the grid for now (diagrammo/diagrammo#2839).

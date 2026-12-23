@@ -345,6 +345,12 @@ opportunities
 threats
   The navy
 `,
+  pestle: `pestle Test PESTLE
+political
+  + Grant extended  impact: high, likely: medium
+economic
+  - Rates rise  impact: medium, likely: high
+`,
   comparison: `comparison Test Comparison
 criteria
   Speed

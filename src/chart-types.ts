@@ -172,6 +172,11 @@ const chartTypesData = [
       'SWOT analysis: strengths, weaknesses, opportunities and threats in four fixed panels on helpful/harmful and internal/external axes',
   },
   {
+    id: 'pestle',
+    description:
+      'PESTLE analysis: political, economic, social, technological, legal and environmental factors, each an opportunity or threat scored by impact and likelihood',
+  },
+  {
     id: 'raci',
     description: 'Tasks × roles responsibility matrix with constraint linting',
   },

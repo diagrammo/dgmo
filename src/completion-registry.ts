@@ -841,6 +841,15 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
     }),
   ],
   [
+    'pestle',
+    withGlobals({
+      view: {
+        description: 'Which picture to draw; only the grid draws today',
+        values: ['grid', 'matrix', 'radar', 'swot', 'ranked'],
+      },
+    }),
+  ],
+  [
     'ownership',
     // #1873: tag groups (jurisdiction first) + the fill family via
     // FILL_FAMILY_CAPABLE.
@@ -1664,6 +1673,19 @@ export const STRUCTURAL_KEYWORDS = new Map<string, string[]>([
   ['family', ['tag']],
   ['kanban', ['tag']],
   ['swot', ['tag', 'strengths', 'weaknesses', 'opportunities', 'threats']],
+  [
+    'pestle',
+    [
+      'political',
+      'economic',
+      'social',
+      'technological',
+      'legal',
+      'environmental',
+      'ethical',
+      'demographic',
+    ],
+  ],
   ['comparison', ['tag', 'criteria']],
   ['qr', ['link', 'wifi', 'contact', 'event', 'place', 'payload']],
   ['ownership', ['tag']],
@@ -2161,6 +2183,33 @@ export const PIPE_METADATA = new Map<string, PipeContextMap>([
           values: ['new', 'up', 'down', 'stable'],
         },
       },
+    },
+  ],
+  [
+    // PESTLE factor metadata. One context: the factor line
+    // (`  + Grant extended  impact: high, likely: medium, when: now`).
+    'pestle',
+    {
+      node: {
+        impact: {
+          description:
+            'How much the factor would matter (score = impact × likely)',
+          values: ['low', 'medium', 'high', '1', '2', '3'],
+        },
+        likely: {
+          description: 'How likely the factor is to happen',
+          values: ['low', 'medium', 'high', '1', '2', '3'],
+        },
+        when: {
+          description: 'How soon it bites',
+          values: ['now', '1-3y', '3-5y'],
+        },
+        trend: {
+          description: 'Which way it is moving',
+          values: ['new', 'up', 'down', 'stable'],
+        },
+      },
+      edge: {},
     },
   ],
   [

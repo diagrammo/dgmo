@@ -104,7 +104,7 @@ Valid markup is the floor, not the goal. A good diagram reads at a glance. Apply
 - **On a chart of numbers, the title states the finding.** Write what the reader should take away, not what is plotted — `bar Nassau landed twice the gold of any other port`, not `bar Gold by Port`. Put what is measured (the quantity, units, period) in `subtitle` and where the numbers came from in a `footnote` line such as `footnote **Source:** …` (§1.12). Fall back to a label title only when the user names one or the data shows no single finding (§26.8).
   <!-- TITLE end -->
   <!-- CATEGORIZE start -->
-- **Categorize and color — by default, not only when obvious.** Before drawing, find the axis that sorts the items into kinds and color by it: layer (frontend / backend / data), role (client / service / datastore), trust zone (internal / external / third-party), status (done / active / blocked), owner/team, or read-path vs write-path. Almost every diagram has such an axis — actively look for one rather than leaving everything monochrome. Express it with a **tag group**, never ad-hoc per-node colors: declare `tag <Axis> as t` (the name is a single word — `tag TrustZone as tz` — or quote a multi-word name: `tag "Trust Zone" as tz`), indent the category values (a trailing color is optional — bare values auto-pick a palette color), set `active-tag <Axis>` in the header — after the tag group and before the first element, because a type such as c4 refuses it after content — then assign each item `Node t: <Category>` — after another key on the same line, put a comma before it: `Node label: X, t: <Category>`, never `Node label: X t: <Category>`, which reads `t:` as part of the label (see the tag-group syntax in the per-type section below). **Bracket, block, body, event-line and whiteboard** take the tag group but no `active-tag` line — declare the group and stop there; on event-line the line would be drawn as an element. **Class, flowchart, wireframe, raci, pyramid, ring, sankey, tech-radar, venn, version-control, wordcloud, arc, bar, clock, countdown, funnel, function, goal, heatmap, line, pie, polar-area, qr, quadrant, radar, scatter, slope, waterfall, dot, boxplot and histogram** take no tag group at all — skip this rule for them. Most report the lines; pyramid, ring, sankey, venn, version-control and wordcloud read them as content, and flowchart and tech-radar drop them without a word. Only the 11 named palette colors exist, and they re-resolve per palette/theme. Color the grouping so the categories — and the boundaries between them — read at a glance. **Buckets, not name tags — never 1:1.** A tag group must have _fewer_ values than it has members: each color should bucket two or more items so the palette compresses the diagram into a few meaningful kinds (aim for ~2–4 categories, and keep distinct colors well under half the item count). If you find yourself giving nearly every item its own value, you've enumerated, not categorized — merge the singletons up a level until each color groups at least two (a `cache` and a `database` are both `datastore`; a caller and a gateway are both `client`; two microservices are both `service`). One color per item is the same visual noise as random colors — the grouping only earns its place when a color means "these belong together." Leave items uncolored only when they genuinely form a single undifferentiated kind, or the user asked for no color.
+- **Categorize and color — by default, not only when obvious.** Before drawing, find the axis that sorts the items into kinds and color by it: layer (frontend / backend / data), role (client / service / datastore), trust zone (internal / external / third-party), status (done / active / blocked), owner/team, or read-path vs write-path. Almost every diagram has such an axis — actively look for one rather than leaving everything monochrome. Express it with a **tag group**, never ad-hoc per-node colors: declare `tag <Axis> as t` (the name is a single word — `tag TrustZone as tz` — or quote a multi-word name: `tag "Trust Zone" as tz`), indent the category values (a trailing color is optional — bare values auto-pick a palette color), set `active-tag <Axis>` in the header — after the tag group and before the first element, because a type such as c4 refuses it after content — then assign each item `Node t: <Category>` — after another key on the same line, put a comma before it: `Node label: X, t: <Category>`, never `Node label: X t: <Category>`, which reads `t:` as part of the label (see the tag-group syntax in the per-type section below). **Bracket, block, body, event-line and whiteboard** take the tag group but no `active-tag` line — declare the group and stop there; on event-line the line would be drawn as an element. **Class, flowchart, wireframe, raci, pyramid, ring, sankey, tech-radar, venn, version-control, wordcloud, arc, bar, clock, countdown, funnel, function, goal, heatmap, line, pie, polar-area, qr, quadrant, radar, scatter, slope, waterfall, dot, boxplot, histogram and pestle** take no tag group at all — skip this rule for them. Most report the lines; pyramid, ring, sankey, venn, version-control and wordcloud read them as content, and flowchart and tech-radar drop them without a word. Only the 11 named palette colors exist, and they re-resolve per palette/theme. Color the grouping so the categories — and the boundaries between them — read at a glance. **Buckets, not name tags — never 1:1.** A tag group must have _fewer_ values than it has members: each color should bucket two or more items so the palette compresses the diagram into a few meaningful kinds (aim for ~2–4 categories, and keep distinct colors well under half the item count). If you find yourself giving nearly every item its own value, you've enumerated, not categorized — merge the singletons up a level until each color groups at least two (a `cache` and a `database` are both `datastore`; a caller and a gateway are both `client`; two microservices are both `service`). One color per item is the same visual noise as random colors — the grouping only earns its place when a color means "these belong together." Leave items uncolored only when they genuinely form a single undifferentiated kind, or the user asked for no color.
   <!-- CATEGORIZE end -->
   <!-- COMMENTS start -->
 - **Keep every comment line to 20 characters or fewer, counting the `//`.** DGMO source runs narrow and terse, and one long `//` line widens the whole editor pane. Add a comment only when it says something the source does not. If it needs more than 20 characters, break it across several short `//` lines, or cut it.
@@ -139,6 +139,7 @@ Valid markup is the floor, not the goal. A good diagram reads at a glance. Apply
 | `bracket`         | single-elimination tournament bracket: winners auto-advance; seed the field for a day-0 skeleton or list results casually; two sides mirror to a championship                                                                                                                                                                                                               |
 | `kanban`          | task-board columns                                                                                                                                                                                                                                                                                                                                                          |
 | `swot`            | SWOT analysis: strengths, weaknesses, opportunities, threats in four fixed panels on helpful/harmful and internal/external axes                                                                                                                                                                                                                                             |
+| `pestle`          | PESTLE analysis: political, economic, social, technological, legal, environmental factors, each an opportunity or threat scored impact × likely                                                                                                                                                                                                                             |
 | `gantt`           | project scheduling with task dependencies and milestones                                                                                                                                                                                                                                                                                                                    |
 | `pert`            | project network with three-point estimates and critical path                                                                                                                                                                                                                                                                                                                |
 | `swimlane`        | cross-functional process flow with lanes, phases and gateways (BPMN-style)                                                                                                                                                                                                                                                                                                  |
@@ -6959,6 +6960,71 @@ Not in this version: weights and totals, a baseline column, custom marks.
 | `W_COMPARISON_MIXED_UNITS`            | a ranked row with numbers in different units; the row stays plain       |
 | `W_COMPARISON_UNKNOWN_TAG`            | a cell colour naming no cell-colour group or value                      |
 
+## 25H. PESTLE Analysis
+
+<!-- TYPE:pestle -->
+
+<!-- TIPS start -->
+
+**Styling tips:** Write only the sections the analysis uses. Give every factor a direction (`+` or `-`) and both `impact:` and `likely:`, so the grid can sort it and the top three stand out. Keep `impact: high` for the few factors that would change the plan.
+
+<!-- TIPS end -->
+
+### 25H.1 Declaration
+
+```
+pestle [Title]
+```
+
+A PESTLE analysis lists outside factors under political, economic, social, technological, legal and environmental headings. Each factor is an opportunity or a threat, scored impact × likely (1–9). The grid draws one headed panel per section and sorts each panel by score.
+
+### 25H.2 Sections and factors
+
+```
+pestle E-bike subscriptions, UK, 2027
+view: grid
+
+political
+  + Cycle-to-work cap raised  impact: high, likely: high, when: now
+    Consultation closes in March
+  - Low-traffic zones rolled back  impact: medium, likely: medium, when: 1-3y, trend: new
+economic
+  - Household budgets squeezed  impact: high, likely: medium, when: now, trend: up
+technological
+  + Swappable batteries get cheaper  impact: high, likely: medium, when: 1-3y
+```
+
+- **Section line**, indent 0: `political|economic|social|technological|legal|environmental|ethical|demographic [Label] [color]`. Write only the sections you use; they draw in that order whatever the source order. The set names the acronym beside the title: 4 → PEST (2×2), 5 → STEEP, 6 → PESTLE (3×2), 7 → STEEPLE, 8 → STEEPLED (4×2).
+- **Factor line**: indented under a section. `+ ` marks an opportunity (▲), `- ` a threat (▼); no prefix is neutral. Metadata follows the text: `impact:` and `likely:` take `low|medium|high` or `1|2|3`; `when:` takes `now|1-3y|3-5y`; `trend:` takes `new|up|down|stable`.
+- **Note line**: indented one level under a factor; drawn smaller and muted. There is one note level.
+- **Score** is impact × likely, only when both are given. Each panel sorts by score, unscored factors last. The three highest scores overall get a numbered badge; each panel carries a for-against bar weighted by score (an unscored factor counts 1).
+
+### 25H.3 Options
+
+| Option       | Effect                                                                                       |
+| ------------ | -------------------------------------------------------------------------------------------- |
+| `view: grid` | The grid, the default. `matrix`, `radar`, `swot` and `ranked` are reserved and draw the grid |
+| `no-title`   | Hide the title and the acronym                                                               |
+| `palette`    | Draw in a built-in palette                                                                   |
+
+PESTLE takes no tag group.
+
+### 25H.4 Diagnostics
+
+| Code                         | Fires on                                                        |
+| ---------------------------- | --------------------------------------------------------------- |
+| `E_PESTLE_NO_SECTIONS`       | no section at all                                               |
+| `E_PESTLE_UNKNOWN_SECTION`   | an unknown word at indent 0; the message names the nearest one  |
+| `E_PESTLE_DUPLICATE_SECTION` | the same section twice                                          |
+| `E_PESTLE_ORPHAN_FACTOR`     | a factor before any section                                     |
+| `E_PESTLE_TOO_DEEP`          | nesting below the note level                                    |
+| `W_PESTLE_BAD_VALUE`         | a value `impact:`, `likely:`, `when:` or `trend:` does not take |
+| `W_PESTLE_UNKNOWN_VIEW`      | a `view:` that is not one of the five                           |
+| `W_PESTLE_VIEW_NOT_DRAWN`    | a view other than `grid`, which does not draw yet               |
+| `W_PESTLE_EMPTY_SECTION`     | a section with no factors                                       |
+| `W_PESTLE_ALL_HIGH`          | more than half the factors are high impact                      |
+| `W_PESTLE_LOW_SCORE`         | a factor scoring 2 or less: a candidate to drop                 |
+
 ## 26. Colon Usage Summary
 
 ### Constructs Where Colons Are REQUIRED
@@ -6973,6 +7039,7 @@ Not in this version: weights and totals, a baseline column, custom marks.
 | Function expressions    | function        | `f(x): x^2 + 1`                     |
 | Hide tag values         | boxes-and-lines | `hide phase:Planning`               |
 | Infra node properties   | infra           | `latency-ms: 50`                    |
+| PESTLE view             | pestle          | `view: grid`                        |
 
 ### Colons OPTIONAL
 
