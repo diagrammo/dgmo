@@ -92,6 +92,37 @@ export const GENERATORS_B: Record<string, Generator> = {
       return lines.join('\n');
     },
   },
+  // n factors spread over the six PESTLE sections, each a threat or an
+  // opportunity scored by impact and likelihood, every third with a note, as
+  // a real analysis is (diagrammo/diagrammo#3376).
+  pestle: {
+    gen: (n) => {
+      const sections = [
+        'political',
+        'economic',
+        'social',
+        'technological',
+        'legal',
+        'environmental',
+      ];
+      const level = ['low', 'medium', 'high'];
+      const when = ['now', '1-3y', '3y+'];
+      const lines = ['pestle Growth analysis', 'view: grid'];
+      sections.forEach((name, si) => {
+        lines.push(name);
+        for (const i of range(Math.ceil(n / sections.length))) {
+          const k = i * sections.length + si;
+          if (k >= n) continue;
+          const sign = k % 2 === 0 ? '+' : '-';
+          lines.push(
+            `  ${sign} ${name} factor ${i} with a sentence of realistic length  impact: ${level[k % 3]}, likely: ${level[(k + 1) % 3]}, when: ${when[k % 3]}`
+          );
+          if (k % 3 === 0) lines.push(`    A note on ${name} factor ${i}`);
+        }
+      });
+      return lines.join('\n');
+    },
+  },
   // n criteria (rows) scored for four options, in groups of five. The rows
   // cycle through the built-in scales, a lower-better number and short text,
   // so every cell kind is drawn; one option is highlighted and every seventh
