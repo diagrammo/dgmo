@@ -26,7 +26,11 @@ import {
 } from './node-metrics';
 import { measureText, wrapTextToWidth } from '../utils/text-measure';
 import { LABEL_REACH_WIDE, placeEdgeLabels } from './label-placement';
-import { clearTitleCrossings, type TitleStrip } from './title-crossings';
+import {
+  clearBoxGrazes,
+  clearTitleCrossings,
+  type TitleStrip,
+} from './title-crossings';
 import {
   fitGroupTitle,
   groupTitleExtraHeight,
@@ -604,7 +608,10 @@ function clearGroupTitles(
   parsed: ParsedBoxesAndLines
 ): BLLayoutResult {
   const strips = titleStrips(layout, parsed);
-  return clearTitleCrossings(clearTrailingDrops(layout, strips), strips);
+  return clearBoxGrazes(
+    clearTitleCrossings(clearTrailingDrops(layout, strips), strips),
+    strips
+  );
 }
 
 /** Each expanded group's title, widened by TITLE_CLEAR, as an edge sees it. */

@@ -1,0 +1,1062 @@
+{
+  "note": "boxes-and-lines grouped-flow--box-office-platform on @dagrejs/dagre 3.1.5, as clearTitleCrossings receives it (#3371). Captured 2026-12-23 from dgmo 04c9d0bd with dagre 3.1.5 installed.",
+  "layout": {
+    "nodes": [
+      {
+        "label": "AdminApp",
+        "x": 118.5,
+        "y": 872,
+        "width": 97,
+        "height": 60
+      },
+      {
+        "label": "ConfigStore",
+        "x": 305.5,
+        "y": 904.5,
+        "width": 97,
+        "height": 60
+      },
+      {
+        "label": "ConfigCLI",
+        "x": 118.5,
+        "y": 982,
+        "width": 97,
+        "height": 60
+      },
+      {
+        "label": "PromoUI",
+        "x": 118.5,
+        "y": 1092,
+        "width": 97,
+        "height": 60
+      },
+      {
+        "label": "PromoService",
+        "x": 305.5,
+        "y": 1092,
+        "width": 97,
+        "height": 60
+      },
+      {
+        "label": "OrderSync",
+        "x": 305.5,
+        "y": 689.5,
+        "width": 97,
+        "height": 60
+      },
+      {
+        "label": "Orders",
+        "x": 522.5,
+        "y": 669.5,
+        "width": 97,
+        "height": 60
+      },
+      {
+        "label": "Ledger",
+        "x": 709.5,
+        "y": 669.5,
+        "width": 97,
+        "height": 60
+      },
+      {
+        "label": "PayGateway",
+        "x": 866.5,
+        "y": 647,
+        "width": 97,
+        "height": 60
+      },
+      {
+        "label": "CardVault",
+        "x": 1053.5,
+        "y": 679.5,
+        "width": 97,
+        "height": 60
+      },
+      {
+        "label": "Notifier",
+        "x": 709.5,
+        "y": 287,
+        "width": 97,
+        "height": 60
+      },
+      {
+        "label": "Partners",
+        "x": 522.5,
+        "y": 397,
+        "width": 97,
+        "height": 60
+      },
+      {
+        "label": "Contracts",
+        "x": 709.5,
+        "y": 397,
+        "width": 97,
+        "height": 60
+      },
+      {
+        "label": "Publisher",
+        "x": 522.5,
+        "y": 157,
+        "width": 97,
+        "height": 60
+      },
+      {
+        "label": "Catalog",
+        "x": 866.5,
+        "y": 137,
+        "width": 97,
+        "height": 60
+      },
+      {
+        "label": "StatsFeed",
+        "x": 305.5,
+        "y": 507,
+        "width": 97,
+        "height": 60
+      },
+      {
+        "label": "TicketClient",
+        "x": 305.5,
+        "y": 1352,
+        "width": 97,
+        "height": 60
+      },
+      {
+        "label": "BoxOffice",
+        "x": 522.5,
+        "y": 1372,
+        "width": 97,
+        "height": 60
+      },
+      {
+        "label": "StatsProcessor",
+        "x": 305.5,
+        "y": 1242,
+        "width": 97,
+        "height": 60
+      },
+      {
+        "label": "Wallet",
+        "x": 522.5,
+        "y": 1252,
+        "width": 97,
+        "height": 60
+      },
+      {
+        "label": "VenueApp",
+        "x": 118.5,
+        "y": 1404.5,
+        "width": 97,
+        "height": 60
+      },
+      {
+        "label": "VenueServices",
+        "x": 305.5,
+        "y": 1502,
+        "width": 97,
+        "height": 60
+      },
+      {
+        "label": "MobileGate",
+        "x": 522.5,
+        "y": 982,
+        "width": 97,
+        "height": 60
+      },
+      {
+        "label": "WebGate",
+        "x": 522.5,
+        "y": 872,
+        "width": 97,
+        "height": 60
+      },
+      {
+        "label": "ESign",
+        "x": 866.5,
+        "y": 397,
+        "width": 97,
+        "height": 60
+      },
+      {
+        "label": "ScheduleQueue",
+        "x": 522.5,
+        "y": 507,
+        "width": 97,
+        "height": 60
+      }
+    ],
+    "groups": [
+      {
+        "label": "Admin Console",
+        "lineNumber": 16,
+        "x": 212,
+        "y": 982,
+        "width": 344,
+        "height": 350,
+        "collapsed": false,
+        "childCount": 5
+      },
+      {
+        "label": "Ticketing Core",
+        "lineNumber": 33,
+        "x": 679.5,
+        "y": 668.25,
+        "width": 905,
+        "height": 172.5,
+        "collapsed": false,
+        "childCount": 5
+      },
+      {
+        "label": "Media",
+        "lineNumber": 59,
+        "x": 694.5,
+        "y": 147,
+        "width": 501,
+        "height": 150,
+        "collapsed": false,
+        "childCount": 2
+      },
+      {
+        "label": "Middleware",
+        "lineNumber": 69,
+        "x": 414,
+        "y": 1307,
+        "width": 374,
+        "height": 260,
+        "collapsed": false,
+        "childCount": 4
+      },
+      {
+        "label": "Ingress",
+        "lineNumber": 86,
+        "x": 522.5,
+        "y": 927,
+        "width": 157,
+        "height": 240,
+        "collapsed": false,
+        "childCount": 2
+      }
+    ],
+    "edges": [
+      {
+        "source": "AdminApp",
+        "target": "OrderSync",
+        "bidirectional": false,
+        "lineNumber": 18,
+        "points": [
+          {
+            "x": 161.32,
+            "y": 842
+          },
+          {
+            "x": 197,
+            "y": 817
+          },
+          {
+            "x": 227,
+            "y": 817
+          },
+          {
+            "x": 287.03,
+            "y": 719.5
+          }
+        ],
+        "yOffset": 0,
+        "parallelCount": 1,
+        "metadata": {}
+      },
+      {
+        "source": "AdminApp",
+        "target": "Orders",
+        "bidirectional": false,
+        "lineNumber": 19,
+        "points": [
+          {
+            "x": 167,
+            "y": 848
+          },
+          {
+            "x": 474,
+            "y": 693.5
+          }
+        ],
+        "yOffset": 0,
+        "parallelCount": 1,
+        "metadata": {}
+      },
+      {
+        "source": "AdminApp",
+        "target": "ConfigStore",
+        "bidirectional": false,
+        "lineNumber": 20,
+        "points": [
+          {
+            "x": 167,
+            "y": 864
+          },
+          {
+            "x": 197,
+            "y": 849.5
+          },
+          {
+            "x": 227,
+            "y": 849.5
+          },
+          {
+            "x": 262.68,
+            "y": 874.5
+          }
+        ],
+        "yOffset": 0,
+        "parallelCount": 1,
+        "metadata": {}
+      },
+      {
+        "source": "ConfigCLI",
+        "target": "ConfigStore",
+        "bidirectional": false,
+        "lineNumber": 25,
+        "points": [
+          {
+            "x": 167,
+            "y": 961.92
+          },
+          {
+            "x": 197,
+            "y": 949.5
+          },
+          {
+            "x": 227,
+            "y": 949.5
+          },
+          {
+            "x": 257,
+            "y": 932.3
+          }
+        ],
+        "yOffset": 0,
+        "parallelCount": 1,
+        "metadata": {}
+      },
+      {
+        "source": "PromoUI",
+        "target": "PromoService",
+        "bidirectional": false,
+        "lineNumber": 28,
+        "points": [
+          {
+            "x": 167,
+            "y": 1092
+          },
+          {
+            "x": 197,
+            "y": 1092
+          },
+          {
+            "x": 227,
+            "y": 1092
+          },
+          {
+            "x": 257,
+            "y": 1092
+          }
+        ],
+        "yOffset": 0,
+        "parallelCount": 1,
+        "metadata": {}
+      },
+      {
+        "source": "PromoService",
+        "target": "BoxOffice",
+        "bidirectional": false,
+        "lineNumber": 31,
+        "points": [
+          {
+            "x": 354,
+            "y": 1092
+          },
+          {
+            "x": 384,
+            "y": 1092
+          },
+          {
+            "x": 414,
+            "y": 1307
+          },
+          {
+            "x": 444,
+            "y": 1307
+          },
+          {
+            "x": 486.27,
+            "y": 1342
+          }
+        ],
+        "yOffset": 0,
+        "parallelCount": 1,
+        "metadata": {}
+      },
+      {
+        "source": "OrderSync",
+        "target": "Orders",
+        "bidirectional": false,
+        "lineNumber": 35,
+        "points": [
+          {
+            "x": 354,
+            "y": 689.5
+          },
+          {
+            "x": 384,
+            "y": 689.5
+          },
+          {
+            "x": 414,
+            "y": 689.5
+          },
+          {
+            "x": 444,
+            "y": 689.5
+          },
+          {
+            "x": 474,
+            "y": 677.5
+          }
+        ],
+        "yOffset": 0,
+        "parallelCount": 1,
+        "metadata": {}
+      },
+      {
+        "source": "Orders",
+        "target": "Ledger",
+        "bidirectional": false,
+        "lineNumber": 38,
+        "points": [
+          {
+            "x": 571,
+            "y": 669.5
+          },
+          {
+            "x": 601,
+            "y": 669.5
+          },
+          {
+            "x": 631,
+            "y": 669.5
+          },
+          {
+            "x": 661,
+            "y": 669.5
+          }
+        ],
+        "yOffset": 0,
+        "parallelCount": 1,
+        "metadata": {}
+      },
+      {
+        "source": "Ledger",
+        "target": "CardVault",
+        "bidirectional": false,
+        "lineNumber": 41,
+        "points": [
+          {
+            "x": 758,
+            "y": 695.76
+          },
+          {
+            "x": 788,
+            "y": 712
+          },
+          {
+            "x": 866.5,
+            "y": 712
+          },
+          {
+            "x": 945,
+            "y": 712
+          },
+          {
+            "x": 975,
+            "y": 712
+          },
+          {
+            "x": 1005,
+            "y": 699.58
+          }
+        ],
+        "yOffset": 0,
+        "parallelCount": 1,
+        "metadata": {}
+      },
+      {
+        "source": "Ledger",
+        "target": "PayGateway",
+        "bidirectional": false,
+        "lineNumber": 42,
+        "points": [
+          {
+            "x": 758,
+            "y": 655.6
+          },
+          {
+            "x": 788,
+            "y": 647
+          },
+          {
+            "x": 818,
+            "y": 647
+          }
+        ],
+        "yOffset": 0,
+        "parallelCount": 1,
+        "metadata": {}
+      },
+      {
+        "source": "Ledger",
+        "target": "Catalog",
+        "bidirectional": false,
+        "lineNumber": 43,
+        "points": [
+          {
+            "x": 752.32,
+            "y": 639.5
+          },
+          {
+            "x": 788,
+            "y": 614.5
+          },
+          {
+            "x": 861.57,
+            "y": 167
+          }
+        ],
+        "yOffset": 0,
+        "parallelCount": 1,
+        "metadata": {}
+      },
+      {
+        "source": "PayGateway",
+        "target": "CardVault",
+        "bidirectional": false,
+        "lineNumber": 46,
+        "points": [
+          {
+            "x": 915,
+            "y": 647
+          },
+          {
+            "x": 945,
+            "y": 647
+          },
+          {
+            "x": 975,
+            "y": 647
+          },
+          {
+            "x": 1005,
+            "y": 659.42
+          }
+        ],
+        "yOffset": 0,
+        "parallelCount": 1,
+        "metadata": {}
+      },
+      {
+        "source": "Partners",
+        "target": "Ledger",
+        "bidirectional": false,
+        "lineNumber": 53,
+        "points": [
+          {
+            "x": 533.85,
+            "y": 427
+          },
+          {
+            "x": 601,
+            "y": 604.5
+          },
+          {
+            "x": 631,
+            "y": 604.5
+          },
+          {
+            "x": 673.27,
+            "y": 639.5
+          }
+        ],
+        "yOffset": 0,
+        "parallelCount": 1,
+        "metadata": {}
+      },
+      {
+        "source": "Partners",
+        "target": "Contracts",
+        "bidirectional": false,
+        "lineNumber": 54,
+        "points": [
+          {
+            "x": 571,
+            "y": 397
+          },
+          {
+            "x": 601,
+            "y": 397
+          },
+          {
+            "x": 631,
+            "y": 397
+          },
+          {
+            "x": 661,
+            "y": 397
+          }
+        ],
+        "yOffset": 0,
+        "parallelCount": 1,
+        "metadata": {}
+      },
+      {
+        "source": "Contracts",
+        "target": "ESign",
+        "bidirectional": false,
+        "lineNumber": 57,
+        "points": [
+          {
+            "x": 758,
+            "y": 397
+          },
+          {
+            "x": 788,
+            "y": 397
+          },
+          {
+            "x": 818,
+            "y": 397
+          }
+        ],
+        "yOffset": 0,
+        "parallelCount": 1,
+        "metadata": {}
+      },
+      {
+        "source": "Publisher",
+        "target": "Catalog",
+        "bidirectional": false,
+        "lineNumber": 61,
+        "points": [
+          {
+            "x": 571,
+            "y": 141.51
+          },
+          {
+            "x": 601,
+            "y": 137
+          },
+          {
+            "x": 631,
+            "y": 137
+          },
+          {
+            "x": 709.5,
+            "y": 137
+          },
+          {
+            "x": 788,
+            "y": 137
+          },
+          {
+            "x": 818,
+            "y": 137
+          }
+        ],
+        "yOffset": 0,
+        "parallelCount": 1,
+        "metadata": {}
+      },
+      {
+        "source": "Publisher",
+        "target": "Notifier",
+        "bidirectional": false,
+        "lineNumber": 62,
+        "points": [
+          {
+            "x": 571,
+            "y": 157.51
+          },
+          {
+            "x": 601,
+            "y": 157
+          },
+          {
+            "x": 631,
+            "y": 157
+          },
+          {
+            "x": 691.38,
+            "y": 257
+          }
+        ],
+        "yOffset": 0,
+        "parallelCount": 1,
+        "metadata": {}
+      },
+      {
+        "source": "Publisher",
+        "target": "Ledger",
+        "bidirectional": false,
+        "lineNumber": 63,
+        "points": [
+          {
+            "x": 571,
+            "y": 173.51
+          },
+          {
+            "x": 601,
+            "y": 179.5
+          },
+          {
+            "x": 631,
+            "y": 179.5
+          },
+          {
+            "x": 704.69,
+            "y": 639.5
+          }
+        ],
+        "yOffset": 0,
+        "parallelCount": 1,
+        "metadata": {}
+      },
+      {
+        "source": "StatsFeed",
+        "target": "ScheduleQueue",
+        "bidirectional": false,
+        "lineNumber": 67,
+        "points": [
+          {
+            "x": 354,
+            "y": 507
+          },
+          {
+            "x": 384,
+            "y": 507
+          },
+          {
+            "x": 414,
+            "y": 507
+          },
+          {
+            "x": 444,
+            "y": 507
+          },
+          {
+            "x": 474,
+            "y": 507
+          }
+        ],
+        "yOffset": 0,
+        "parallelCount": 1,
+        "metadata": {}
+      },
+      {
+        "source": "BoxOffice",
+        "target": "Ledger",
+        "bidirectional": false,
+        "lineNumber": 72,
+        "points": [
+          {
+            "x": 571,
+            "y": 1372
+          },
+          {
+            "x": 601,
+            "y": 1372
+          },
+          {
+            "x": 631,
+            "y": 732
+          },
+          {
+            "x": 671.82,
+            "y": 699.5
+          }
+        ],
+        "yOffset": 0,
+        "parallelCount": 1,
+        "metadata": {}
+      },
+      {
+        "source": "StatsProcessor",
+        "target": "ScheduleQueue",
+        "bidirectional": false,
+        "lineNumber": 74,
+        "points": [
+          {
+            "x": 354,
+            "y": 1228.1
+          },
+          {
+            "x": 384,
+            "y": 1219.5
+          },
+          {
+            "x": 414,
+            "y": 1219.5
+          },
+          {
+            "x": 444,
+            "y": 1219.5
+          },
+          {
+            "x": 432.45,
+            "y": 1137.19
+          },
+          {
+            "x": 428,
+            "y": 1105.5
+          },
+          {
+            "x": 428,
+            "y": 1073.5
+          },
+          {
+            "x": 428,
+            "y": 865.5
+          },
+          {
+            "x": 428,
+            "y": 833.5
+          },
+          {
+            "x": 437.41,
+            "y": 802.91
+          },
+          {
+            "x": 519.19,
+            "y": 537
+          }
+        ],
+        "yOffset": 0,
+        "parallelCount": 1,
+        "metadata": {}
+      },
+      {
+        "source": "StatsProcessor",
+        "target": "Wallet",
+        "bidirectional": false,
+        "lineNumber": 75,
+        "points": [
+          {
+            "x": 354,
+            "y": 1248.18
+          },
+          {
+            "x": 384,
+            "y": 1252
+          },
+          {
+            "x": 414,
+            "y": 1252
+          },
+          {
+            "x": 444,
+            "y": 1252
+          },
+          {
+            "x": 474,
+            "y": 1252
+          }
+        ],
+        "yOffset": 0,
+        "parallelCount": 1,
+        "metadata": {}
+      },
+      {
+        "source": "VenueApp",
+        "target": "VenueServices",
+        "bidirectional": false,
+        "lineNumber": 79,
+        "points": [
+          {
+            "x": 142.65,
+            "y": 1434.5
+          },
+          {
+            "x": 197,
+            "y": 1502
+          },
+          {
+            "x": 227,
+            "y": 1502
+          },
+          {
+            "x": 257,
+            "y": 1502
+          }
+        ],
+        "yOffset": 0,
+        "parallelCount": 1,
+        "metadata": {}
+      },
+      {
+        "source": "VenueApp",
+        "target": "TicketClient",
+        "bidirectional": false,
+        "lineNumber": 80,
+        "points": [
+          {
+            "x": 163.36,
+            "y": 1374.5
+          },
+          {
+            "x": 197,
+            "y": 1352
+          },
+          {
+            "x": 227,
+            "y": 1352
+          },
+          {
+            "x": 257,
+            "y": 1352
+          }
+        ],
+        "yOffset": 0,
+        "parallelCount": 1,
+        "metadata": {}
+      },
+      {
+        "source": "VenueApp",
+        "target": "BoxOffice",
+        "bidirectional": false,
+        "lineNumber": 81,
+        "points": [
+          {
+            "x": 167,
+            "y": 1412.22
+          },
+          {
+            "x": 197,
+            "y": 1417
+          },
+          {
+            "x": 227,
+            "y": 1417
+          },
+          {
+            "x": 305.5,
+            "y": 1417
+          },
+          {
+            "x": 384,
+            "y": 1417
+          },
+          {
+            "x": 414,
+            "y": 1417
+          },
+          {
+            "x": 444,
+            "y": 1417
+          },
+          {
+            "x": 474,
+            "y": 1399.8
+          }
+        ],
+        "yOffset": 0,
+        "parallelCount": 1,
+        "metadata": {}
+      },
+      {
+        "source": "VenueServices",
+        "target": "BoxOffice",
+        "bidirectional": false,
+        "lineNumber": 84,
+        "points": [
+          {
+            "x": 322.32,
+            "y": 1472
+          },
+          {
+            "x": 384,
+            "y": 1362
+          },
+          {
+            "x": 414,
+            "y": 1362
+          },
+          {
+            "x": 444,
+            "y": 1362
+          },
+          {
+            "x": 474,
+            "y": 1365.82
+          }
+        ],
+        "yOffset": 0,
+        "parallelCount": 1,
+        "metadata": {}
+      },
+      {
+        "source": "__group_Ingress",
+        "target": "Ledger",
+        "bidirectional": false,
+        "lineNumber": 89,
+        "points": [
+          {
+            "x": 573.06,
+            "y": 807
+          },
+          {
+            "x": 631,
+            "y": 690.75
+          },
+          {
+            "x": 661,
+            "y": 695.76
+          }
+        ],
+        "yOffset": 0,
+        "parallelCount": 1,
+        "metadata": {}
+      }
+    ],
+    "width": 1172,
+    "height": 1572
+  },
+  "strips": [
+    {
+      "x0": 153.94,
+      "x1": 270.06,
+      "y0": 807,
+      "y1": 839
+    },
+    {
+      "x0": 623.19,
+      "x1": 735.81,
+      "y0": 582,
+      "y1": 614
+    },
+    {
+      "x0": 667.43,
+      "x1": 721.57,
+      "y0": 72,
+      "y1": 104
+    },
+    {
+      "x0": 367.65,
+      "x1": 460.35,
+      "y0": 1177,
+      "y1": 1209
+    },
+    {
+      "x0": 490.89,
+      "x1": 554.11,
+      "y0": 807,
+      "y1": 839
+    }
+  ]
+}

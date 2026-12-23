@@ -21,6 +21,11 @@
 // run through no box (its own two included) the old route did not. A route
 // with nothing that passes is left as it was. Diagrams whose edges cross no
 // title are returned unchanged, object for object.
+//
+// When the jog has no route, `bends` replaces the whole stretch of path
+// through the band and may move an end to the face of its box that looks
+// along the run (#3371). `clearBoxGrazes` then moves lines off the box
+// corners they cut by less than the placement search's pierce inset.
 
 import type { BLLayoutEdge, BLLayoutResult } from './layout';
 import { sampleDrawnCurve } from './label-placement';
@@ -63,6 +68,26 @@ function drawn(e: BLLayoutEdge, pts: readonly Pt[]): Pt[] {
       });
   }
   return out;
+}
+
+/** Longest a moved route may run, as a multiple of the straight line between
+ *  its ends, unless the old route already ran longer. */
+const DETOUR_MAX = 1.3;
+
+/** Polyline length of `pts` over the distance between its ends. */
+function detour(pts: readonly Pt[]): number {
+  let len = 0;
+  for (let i = 1; i < pts.length; i++)
+    len += Math.hypot(pts[i]!.x - pts[i - 1]!.x, pts[i]!.y - pts[i - 1]!.y);
+  const a = pts[0]!;
+  const b = pts[pts.length - 1]!;
+  const chord = Math.hypot(b.x - a.x, b.y - a.y);
+  return chord > 0 ? len / chord : 1;
+}
+
+/** Whether `cand` stays within the detour the route `old` was allowed. */
+function straightEnough(cand: readonly Pt[], old: readonly Pt[]): boolean {
+  return detour(cand) <= Math.max(DETOUR_MAX, detour(old));
 }
 
 function inStrip(p: Pt, s: TitleStrip): boolean {
@@ -205,6 +230,94 @@ function jogs(
 }
 
 /**
+ * Routes that bend around `s` when `jogs` has none: the crossing may span
+ * several segments, and an end may sit too close to the band for the run to
+ * fit on its one segment (#3371). The part of the path from the last point
+ * before the band to the first point after it is replaced by a vertical run
+ * beside the title. An end of the edge may move to the face of its box that
+ * looks along the run, so a line that left its box sideways just under the
+ * title can leave upward beside it instead. Other groups' frames are not
+ * avoided (owner, #3371); the caller still refuses any route that crosses a
+ * new title, runs through a new box, or detours past `DETOUR_MAX`.
+ */
+function bends(
+  pts: readonly Pt[],
+  s: TitleStrip,
+  h: Pt,
+  srcBox: Box | undefined,
+  tgtBox: Box | undefined
+): Pt[][] {
+  const n = pts.length;
+  let i = 0;
+  let best = Infinity;
+  for (let k = 0; k + 1 < n; k++) {
+    const d = distToSegment(h, pts[k]!, pts[k + 1]!);
+    if (d < best) {
+      best = d;
+      i = k;
+    }
+  }
+  const zone = (p: Pt): boolean =>
+    p.y >= s.y0 - RUN_CLEAR && p.y <= s.y1 + RUN_CLEAR;
+  let lo = i;
+  while (lo > 0 && zone(pts[lo]!)) lo--;
+  let hi = i + 1;
+  while (hi < n - 1 && zone(pts[hi]!)) hi++;
+  const a = pts[lo]!;
+  const b = pts[hi]!;
+  const dir = Math.sign(b.y - a.y);
+  if (dir === 0) return [];
+  const reach = Math.max(20, s.y1 - s.y0 - 4 * RUN_CLEAR + 4);
+  const down = [
+    s.y0 - RUN_CLEAR - reach,
+    s.y0 - RUN_CLEAR,
+    s.y1 + RUN_CLEAR,
+    s.y1 + RUN_CLEAR + reach,
+  ];
+  const ys = dir > 0 ? down : [...down].reverse();
+  const between = (y: number, from: Pt, to: Pt): boolean =>
+    dir > 0 ? y > from.y + 1 && y < to.y - 1 : y < from.y - 1 && y > to.y + 1;
+  // The face of `box` an edge leaving it along `d` starts on.
+  const face = (box: Box | undefined, d: number, x: number): Pt | undefined =>
+    box &&
+    x >= box.x - box.w / 2 + PORT_CORNER_CLEAR &&
+    x <= box.x + box.w / 2 - PORT_CORNER_CLEAR
+      ? { x, y: d > 0 ? box.y + box.h / 2 : box.y - box.h / 2 }
+      : undefined;
+
+  const sides = [s.x0 - 0.5, s.x1 + 0.5].sort(
+    (p, q) => Math.abs(p - h.x) - Math.abs(q - h.x)
+  );
+  const out: Pt[][] = [];
+  for (const x of sides) {
+    const froms: Pt[] = [a];
+    const tos: Pt[] = [b];
+    if (lo === 0) {
+      const f = face(srcBox, dir, x);
+      if (f && (f.x !== a.x || f.y !== a.y)) froms.push(f);
+    }
+    if (hi === n - 1) {
+      const t = face(tgtBox, -dir, x);
+      if (t && (t.x !== b.x || t.y !== b.y)) tos.push(t);
+    }
+    for (const from of froms)
+      for (const to of tos) {
+        const run = ys
+          .filter((y) => between(y, from, to))
+          .map((y) => ({ x, y }));
+        if (run.length === 0) continue;
+        const head = [...pts.slice(0, lo), from];
+        const tail = [to, ...pts.slice(hi + 1)];
+        out.push([...head, ...run, ...tail]);
+        // The same run with its ends doubled, so the spline turns tighter
+        // into and out of it.
+        out.push([...head, run[0]!, ...run, run[run.length - 1]!, ...tail]);
+      }
+  }
+  return out;
+}
+
+/**
  * Move every edge's drawn curve off the expanded group titles it crosses
  * anywhere along its path. Runs on the final layout, after
  * `clearGroupTitles`, so every engine gets it.
@@ -238,13 +351,13 @@ export function clearTitleCrossings(
       for (const si of titles) {
         const s = strips[si]!;
         const h = curve.find((p) => inStrip(p, s))!;
-        for (const cand of jogs(
-          pts,
-          s,
-          h,
-          boxes.get(e.source),
-          boxes.get(e.target)
-        )) {
+        const src = boxes.get(e.source);
+        const tgt = boxes.get(e.target);
+        for (const cand of [
+          ...jogs(pts, s, h, src, tgt),
+          ...bends(pts, s, h, src, tgt),
+        ]) {
+          if (!straightEnough(cand, e.points)) continue;
           const c = drawn(e, cand);
           const t = hitStrips(c, strips);
           if (t.has(si) || [...t].some((k) => !titles.has(k))) continue;
@@ -257,6 +370,162 @@ export function clearTitleCrossings(
           taken = true;
           break;
         }
+        if (taken) break;
+      }
+      if (!taken) break;
+    }
+    if (pts === e.points) return e;
+    changed = true;
+    return { ...e, points: pts };
+  });
+  return changed ? { ...layout, edges } : layout;
+}
+
+/** Shifts tried when moving one point of an edge off a box it grazes. */
+const NUDGES = [4, 8, 12, 16, 24, 32];
+/** Most points of one edge moved off boxes. */
+const MAX_NUDGES = 3;
+/** How far inside a group frame's stroke a line counts as entering it. */
+const FRAME_INSET = 2;
+
+/** Whether segment `a`–`b` enters the open rectangle `r` (Liang–Barsky). */
+function segEnters(a: Pt, b: Pt, r: Box): boolean {
+  const x0 = r.x - r.w / 2;
+  const x1 = r.x + r.w / 2;
+  const y0 = r.y - r.h / 2;
+  const y1 = r.y + r.h / 2;
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  let t0 = 0;
+  let t1 = 1;
+  for (const [p, q] of [
+    [-dx, a.x - x0],
+    [dx, x1 - a.x],
+    [-dy, a.y - y0],
+    [dy, y1 - a.y],
+  ] as const) {
+    if (p === 0) {
+      if (q <= 0) return false;
+      continue;
+    }
+    const t = q / p;
+    if (p < 0) t0 = Math.max(t0, t);
+    else t1 = Math.min(t1, t);
+    if (t0 >= t1) return false;
+  }
+  return true;
+}
+
+/** The expanded group frames the polyline `pts` enters. */
+function hitFrames(
+  pts: readonly Pt[],
+  frames: ReadonlyMap<string, Box>
+): Set<string> {
+  const hit = new Set<string>();
+  for (const [label, f] of frames)
+    for (let i = 0; i + 1 < pts.length; i++)
+      if (segEnters(pts[i]!, pts[i + 1]!, f)) {
+        hit.add(label);
+        break;
+      }
+  return hit;
+}
+
+/** `p` moved by `d` along `axis`, if that keeps it a legal point of `e`. */
+function nudged(
+  pts: readonly Pt[],
+  k: number,
+  axis: 'x' | 'y',
+  d: number,
+  srcBox: Box | undefined,
+  tgtBox: Box | undefined
+): Pt[] | undefined {
+  const p = pts[k]!;
+  const q = axis === 'x' ? { x: p.x + d, y: p.y } : { x: p.x, y: p.y + d };
+  const end = k === 0 ? srcBox : k === pts.length - 1 ? tgtBox : null;
+  if (end === undefined) return undefined;
+  if (end) {
+    // An end only slides along the face it sits on, clear of the corners.
+    const onX =
+      Math.abs(Math.abs(p.y - end.y) - end.h / 2) < 1 &&
+      Math.abs(q.x - end.x) <= end.w / 2 - PORT_CORNER_CLEAR;
+    const onY =
+      Math.abs(Math.abs(p.x - end.x) - end.w / 2) < 1 &&
+      Math.abs(q.y - end.y) <= end.h / 2 - PORT_CORNER_CLEAR;
+    if (axis === 'x' ? !onX : !onY) return undefined;
+  }
+  const out = [...pts];
+  out[k] = q;
+  return out;
+}
+
+/**
+ * Move every edge's drawn curve out of the boxes it grazes (#3371). The
+ * placement search counts a line through a box only past a 6px inset, so a
+ * winner may cut a box's corner by a few pixels; this pass, after the title
+ * passes, moves one point of the edge at a time — an end along its box's
+ * face, an inner point sideways or up and down, smallest shift first — until
+ * the curve clears every box. A move is taken only when the curve then runs
+ * through fewer boxes, none it did not before, crosses no title it did not
+ * before, and enters no group frame it did not before. Labelled edges are left alone, as in `clearTitleCrossings`.
+ * Diagrams with no grazing edge are returned unchanged, object for object.
+ */
+export function clearBoxGrazes(
+  layout: BLLayoutResult,
+  strips: readonly TitleStrip[]
+): BLLayoutResult {
+  const boxes = new Map<string, Box>();
+  for (const g of layout.groups)
+    if (g.collapsed)
+      boxes.set(g.label, { x: g.x, y: g.y, w: g.width, h: g.height });
+  for (const nd of layout.nodes)
+    boxes.set(nd.label, { x: nd.x, y: nd.y, w: nd.width, h: nd.height });
+  // A line along a frame's border is not inside it: the frame is taken
+  // FRAME_INSET in from its stroke on every side.
+  const frames = new Map<string, Box>();
+  for (const g of layout.groups)
+    if (!g.collapsed)
+      frames.set(g.label, {
+        x: g.x,
+        y: g.y,
+        w: g.width - 2 * FRAME_INSET,
+        h: g.height - 2 * FRAME_INSET,
+      });
+
+  let changed = false;
+  const edges = layout.edges.map((e) => {
+    if (e.points.length < 2 || e.label !== undefined || e.source === e.target)
+      return e;
+    let pts: readonly Pt[] = e.points;
+    const curve = drawn(e, pts);
+    let pierced = hitBoxes(curve, boxes);
+    if (pierced.size === 0) return e;
+    const entered = hitFrames(pts, frames);
+    const titles = hitStrips(curve, strips);
+    const src = boxes.get(e.source);
+    const tgt = boxes.get(e.target);
+    for (let move = 0; move < MAX_NUDGES && pierced.size > 0; move++) {
+      let taken = false;
+      for (const d of NUDGES) {
+        for (let k = 0; k < pts.length && !taken; k++)
+          for (const axis of ['x', 'y'] as const)
+            for (const sign of [-1, 1]) {
+              if (taken) break;
+              const cand = nudged(pts, k, axis, sign * d, src, tgt);
+              if (!cand || !straightEnough(cand, e.points)) continue;
+              const c = drawn(e, cand);
+              const b = hitBoxes(c, boxes);
+              if (b.size >= pierced.size || [...b].some((x) => !pierced.has(x)))
+                continue;
+              const t = hitStrips(c, strips);
+              if ([...t].some((x) => !titles.has(x))) continue;
+              // Nor into a group frame the line did not already enter.
+              if ([...hitFrames(cand, frames)].some((x) => !entered.has(x)))
+                continue;
+              pts = cand;
+              pierced = b;
+              taken = true;
+            }
         if (taken) break;
       }
       if (!taken) break;
