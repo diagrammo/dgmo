@@ -106,7 +106,7 @@ export const GENERATORS_B: Record<string, Generator> = {
         'environmental',
       ];
       const level = ['low', 'medium', 'high'];
-      const when = ['now', '1-3y', '3y+'];
+      const when = ['now', '1-3y', '3-5y'];
       const lines = ['pestle Growth analysis', 'view: grid'];
       sections.forEach((name, si) => {
         lines.push(name);
