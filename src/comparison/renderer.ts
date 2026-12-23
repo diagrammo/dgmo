@@ -7,9 +7,9 @@
 // (italic), with its note under it, smaller and muted, three lines at most.
 // The highlighted option takes a filled
 // column with no label. A ranked number row (`lower-better` /
-// `higher-better`) tints each number from bad red to good green; in the
-// highlighted column the tint is a chip behind the number, so the column
-// fill stays whole. A criteria group is a header row with its name in its
+// `higher-better`) tints each number from bad red to good green, as one
+// rounded tile inset from its cell; in the highlighted column the column
+// fill shows as a frame round the tile (diagrammo/diagrammo#3226). A criteria group is a header row with its name in its
 // colour and no fill; a gap, not a rule, sets one group off from the next
 // (diagrammo/diagrammo#3223). Under `direction-tb` the name tops the group's
 // columns. A folded group keeps the collapse bar along its header's foot and
@@ -147,6 +147,9 @@ const DOT_LEAD = 8;
 const TINT_PCT = 25;
 const HIGHLIGHT_PCT = 30;
 const CHIP_PAD_X = 6;
+/** A ranked number's tint tile sits this far inside its cell, and its corner radius. */
+const TINT_GUTTER = 4;
+const TINT_RADIUS = 6;
 /** The dot that carries a cell-colour tag beside content it cannot colour. */
 const TAG_DOT_R = 4;
 const TAG_DOT_GAP = 6;
@@ -930,26 +933,16 @@ export function renderComparison(
       } else if (v.kind === 'number') {
         const tint = tintOf.get(cell);
         if (tint) {
-          if (inHighlight) {
-            const tw =
-              measureText(v.raw, FONT, { bold: true }) + 2 * CHIP_PAD_X;
-            cg.append('rect')
-              .attr('class', 'comparison-number-chip')
-              .attr('x', mid - tw / 2)
-              .attr('y', ccy - LINE_H / 2 - 2)
-              .attr('width', tw)
-              .attr('height', LINE_H + 4)
-              .attr('rx', 4)
-              .attr('fill', tint);
-          } else {
-            cg.append('rect')
-              .attr('class', 'comparison-number-tint')
-              .attr('x', cx + 1)
-              .attr('y', ry + 1)
-              .attr('width', cw - 2)
-              .attr('height', rh - 2)
-              .attr('fill', tint);
-          }
+          // One rounded tile per tinted cell, in the highlighted column too:
+          // there the column fill shows as a frame round it (#3226).
+          cg.append('rect')
+            .attr('class', 'comparison-number-tint')
+            .attr('x', cx + TINT_GUTTER)
+            .attr('y', ry + TINT_GUTTER)
+            .attr('width', Math.max(0, cw - 2 * TINT_GUTTER))
+            .attr('height', Math.max(0, rh - 2 * TINT_GUTTER))
+            .attr('rx', TINT_RADIUS)
+            .attr('fill', tint);
         }
         cg.append('text')
           .attr('class', 'comparison-number')

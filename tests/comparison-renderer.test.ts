@@ -83,10 +83,48 @@ describe('comparison renderer', () => {
     );
   });
 
-  it('tints a ranked number row, as a chip in the highlighted column', () => {
+  it('tints a ranked number row as one rounded tile per cell, the highlighted column included (#3226)', () => {
     const c = draw(fixture('comparison-scales.dgmo'));
-    expect(c.querySelectorAll('.comparison-number-tint')).toHaveLength(2);
-    expect(c.querySelectorAll('.comparison-number-chip')).toHaveLength(1);
+    const tiles = [...c.querySelectorAll('.comparison-number-tint')];
+    expect(tiles).toHaveLength(3);
+    expect(c.querySelectorAll('.comparison-number-chip')).toHaveLength(0);
+    // Each tile sits 4 px inside its cell with 6 px corners, so the cell in
+    // the highlighted column gets the same geometry as a plain one.
+    const inset = tiles.map((t) => {
+      const hit = t.parentElement!.querySelector('.comparison-cell-hit')!;
+      return [
+        num(t, 'x') - num(hit, 'x'),
+        num(t, 'y') - num(hit, 'y'),
+        num(hit, 'width') - num(t, 'width'),
+        num(hit, 'height') - num(t, 'height'),
+        num(t, 'rx'),
+      ];
+    });
+    for (const g of inset) expect(g).toEqual([4, 4, 8, 8, 6]);
+    const hl = c.querySelector('.comparison-highlight')!;
+    const inHl = tiles.filter(
+      (t) =>
+        num(t, 'x') >= num(hl, 'x') &&
+        num(t, 'x') + num(t, 'width') <= num(hl, 'x') + num(hl, 'width')
+    );
+    expect(inHl).toHaveLength(1);
+  });
+
+  it('tiles a ranked number under direction-tb too', () => {
+    const c = draw(
+      fixture('comparison-scales.dgmo').replace(
+        'criteria',
+        'direction-tb\ncriteria'
+      )
+    );
+    const tiles = [...c.querySelectorAll('.comparison-number-tint')];
+    expect(tiles).toHaveLength(3);
+    expect(c.querySelectorAll('.comparison-number-chip')).toHaveLength(0);
+    for (const t of tiles) {
+      const hit = t.parentElement!.querySelector('.comparison-cell-hit')!;
+      expect(num(t, 'x') - num(hit, 'x')).toBe(4);
+      expect(num(t, 'rx')).toBe(6);
+    }
   });
 
   it('keeps a mixed-unit row plain', () => {
