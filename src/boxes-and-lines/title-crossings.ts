@@ -290,18 +290,18 @@ function bends(
   );
   const out: Pt[][] = [];
   for (const x of sides) {
-    const froms: Pt[] = [a];
-    const tos: Pt[] = [b];
+    const starts: Pt[] = [a];
+    const ends: Pt[] = [b];
     if (lo === 0) {
       const f = face(srcBox, dir, x);
-      if (f && (f.x !== a.x || f.y !== a.y)) froms.push(f);
+      if (f && (f.x !== a.x || f.y !== a.y)) starts.push(f);
     }
     if (hi === n - 1) {
       const t = face(tgtBox, -dir, x);
-      if (t && (t.x !== b.x || t.y !== b.y)) tos.push(t);
+      if (t && (t.x !== b.x || t.y !== b.y)) ends.push(t);
     }
-    for (const from of froms)
-      for (const to of tos) {
+    for (const from of starts)
+      for (const to of ends) {
         const run = ys
           .filter((y) => between(y, from, to))
           .map((y) => ({ x, y }));
