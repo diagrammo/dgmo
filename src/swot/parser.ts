@@ -15,6 +15,7 @@ import type {
   DiagnosticSpec,
 } from '../diagnostics';
 import { normalizeName } from '../utils/name-normalize';
+import { nearestKeyword } from '../utils/nearest-keyword';
 import { SWOT_REGISTRY, withTagAliases } from '../utils/reserved-key-registry';
 import {
   extractColor,
@@ -70,38 +71,6 @@ const BOOLEAN_OPTIONS = new Set([
 ]);
 const DEFAULT_X_LABELS: readonly [string, string] = ['Helpful', 'Harmful'];
 const DEFAULT_Y_LABELS: readonly [string, string] = ['Internal', 'External'];
-
-/**
- * Edit distance, for the one place `suggest()` will not do: the unknown-section
- * ruling names the nearest keyword always, and `suggest()` stays silent when
- * nothing is close.
- */
-function editDistance(a: string, b: string): number {
-  let row = Array.from({ length: b.length + 1 }, (_, j) => j);
-  for (let i = 1; i <= a.length; i++) {
-    const next = [i];
-    for (let j = 1; j <= b.length; j++) {
-      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-      next.push(Math.min(row[j]! + 1, next[j - 1]! + 1, row[j - 1]! + cost));
-    }
-    row = next;
-  }
-  return row[b.length]!;
-}
-
-function nearestSection(word: string): string {
-  const clean = word.toLowerCase().replace(/[^a-z]/g, '');
-  let best = SECTION_KEYS[0]!;
-  let bestDistance = Number.POSITIVE_INFINITY;
-  for (const key of SECTION_KEYS) {
-    const distance = editDistance(clean, key);
-    if (distance < bestDistance) {
-      best = key;
-      bestDistance = distance;
-    }
-  }
-  return best;
-}
 
 type MutableSwot = Omit<Writable<ParsedSwot>, 'xLabels' | 'yLabels'> & {
   xLabels: readonly [string, string];
@@ -362,7 +331,7 @@ function parseSwotRaw(content: string, palette?: PaletteColors): ParsedSwot {
 
       report(SWOT_DX.UNKNOWN_SECTION, lineNumber, {
         word,
-        nearest: nearestSection(word),
+        nearest: nearestKeyword(word, SECTION_KEYS),
       });
       // The items under it belong to the mistyped section; do not also report
       // each one as an orphan.

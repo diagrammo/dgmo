@@ -23,6 +23,7 @@ import {
   warnUnknownMetaKeys,
 } from '../utils/parsing';
 import type { Writable } from '../utils/brand';
+import { nearestKeyword } from '../utils/nearest-keyword';
 import {
   parseChartFrameLine,
   takeFootnoteBlock,
@@ -134,37 +135,6 @@ const ALL_HIGH_MIN_FACTORS = 3;
 
 const BOOLEAN_OPTIONS = new Set(['no-title']);
 const VALUE_OPTIONS = new Set(['palette']);
-
-/**
- * Edit distance, for the unknown-section ruling, which names the nearest
- * keyword always; `suggest()` stays silent when nothing is close.
- */
-function editDistance(a: string, b: string): number {
-  let row = Array.from({ length: b.length + 1 }, (_, j) => j);
-  for (let i = 1; i <= a.length; i++) {
-    const next = [i];
-    for (let j = 1; j <= b.length; j++) {
-      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-      next.push(Math.min(row[j]! + 1, next[j - 1]! + 1, row[j - 1]! + cost));
-    }
-    row = next;
-  }
-  return row[b.length]!;
-}
-
-function nearestSection(word: string): string {
-  const clean = word.toLowerCase().replace(/[^a-z]/g, '');
-  let best = SECTION_KEYS[0]!;
-  let bestDistance = Number.POSITIVE_INFINITY;
-  for (const key of SECTION_KEYS) {
-    const distance = editDistance(clean, key);
-    if (distance < bestDistance) {
-      best = key;
-      bestDistance = distance;
-    }
-  }
-  return best;
-}
 
 /** The acronym for a set of sections: a named one, else the initials. */
 export function pestleAcronym(keys: readonly PestleSectionKey[]): string {
@@ -421,7 +391,7 @@ function parsePestleRaw(
 
       report(PESTLE_DX.UNKNOWN_SECTION, lineNumber, {
         word,
-        nearest: nearestSection(word),
+        nearest: nearestKeyword(word, SECTION_KEYS),
       });
       // The factors under it belong to the mistyped section; do not also
       // report each one as an orphan.
