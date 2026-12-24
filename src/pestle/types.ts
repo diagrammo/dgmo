@@ -21,7 +21,7 @@ export type PestleWhen = 'now' | '1-3y' | '3-5y';
 /** `trend:` — as `tech-radar`'s blips. */
 export type PestleTrend = 'new' | 'up' | 'down' | 'stable';
 
-/** The views `view:` names. `grid`, `matrix` and `radar` draw; the rest draw the grid. */
+/** The views `view:` names. `grid`, `matrix`, `radar` and `swot` draw; `ranked` draws the grid. */
 export type PestleView = 'grid' | 'matrix' | 'radar' | 'swot' | 'ranked';
 
 export interface PestleFactor {

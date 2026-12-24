@@ -1,6 +1,6 @@
 // ============================================================
 // PESTLE — what every view draws the same way: the title with its acronym,
-// and the ▲/▼ direction mark
+// the ▲/▼ direction mark and a factor's meta line
 // ============================================================
 
 import type * as d3Selection from 'd3-selection';
@@ -11,7 +11,12 @@ import {
   TITLE_FONT_WEIGHT,
   TITLE_Y,
 } from '../utils/title-constants';
-import type { ParsedPestle } from './types';
+import type {
+  ParsedPestle,
+  PestleFactor,
+  PestleTrend,
+  PestleWhen,
+} from './types';
 
 export const DIAGRAM_PADDING = 20;
 export const MARK_SIZE = 9;
@@ -92,4 +97,25 @@ export function markPath(
   return direction === 'up'
     ? `M${cx},${cy - h / 2}L${cx + half},${cy + h / 2}L${cx - half},${cy + h / 2}Z`
     : `M${cx},${cy + h / 2}L${cx + half},${cy - h / 2}L${cx - half},${cy - h / 2}Z`;
+}
+
+const WHEN_TEXT: Readonly<Record<PestleWhen, string>> = {
+  now: 'now',
+  '1-3y': 'in 1–3 years',
+  '3-5y': 'in 3–5 years',
+};
+const TREND_TEXT: Readonly<Record<PestleTrend, string>> = {
+  new: 'new',
+  up: 'rising',
+  down: 'easing',
+  stable: 'steady',
+};
+
+/** A factor's meta line: `score 4 · in 1–3 years · new`, or null. */
+export function factorMeta(factor: PestleFactor): string | null {
+  const parts: string[] = [];
+  if (factor.score !== null) parts.push(`score ${factor.score}`);
+  if (factor.when !== null) parts.push(WHEN_TEXT[factor.when]);
+  if (factor.trend !== null) parts.push(TREND_TEXT[factor.trend]);
+  return parts.length > 0 ? parts.join(' · ') : null;
 }

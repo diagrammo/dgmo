@@ -1,6 +1,7 @@
 // ============================================================
 // PESTLE SVG Renderer — the grid view: one headed panel per section.
-// `view: matrix` draws in matrix-renderer.ts, `view: radar` in radar-renderer.ts.
+// `view: matrix` draws in matrix-renderer.ts, `view: radar` in radar-renderer.ts,
+// `view: swot` in swot-renderer.ts.
 // ============================================================
 //
 // 4 sections draw 2×2, 5–6 draw 3 across, 7–8 draw 4 across. Each panel sorts
@@ -20,20 +21,16 @@ import {
   DIAGRAM_PADDING,
   MARK_SIZE,
   drawPestleTitle,
+  factorMeta,
   markPath,
   pestleTitle,
   type PestleSvg,
 } from './chrome';
 import { renderPestleMatrix } from './matrix-renderer';
 import { renderPestleRadar } from './radar-renderer';
+import { renderPestleSwot } from './swot-renderer';
 import { sectionPressure, sortByScore, topFactors } from './rank';
-import type {
-  ParsedPestle,
-  PestleFactor,
-  PestleSection,
-  PestleTrend,
-  PestleWhen,
-} from './types';
+import type { ParsedPestle, PestleFactor, PestleSection } from './types';
 
 export interface PestleRenderOptions {
   exportMode?: boolean;
@@ -74,18 +71,6 @@ const KEY_HEIGHT = 18;
 const KEY_GAP = 14;
 const EMPTY_TEXT = 'None listed';
 
-const WHEN_TEXT: Readonly<Record<PestleWhen, string>> = {
-  now: 'now',
-  '1-3y': 'in 1–3 years',
-  '3-5y': 'in 3–5 years',
-};
-const TREND_TEXT: Readonly<Record<PestleTrend, string>> = {
-  new: 'new',
-  up: 'rising',
-  down: 'easing',
-  stable: 'steady',
-};
-
 interface FactorLayout {
   readonly factor: PestleFactor;
   readonly textLines: readonly string[];
@@ -111,14 +96,6 @@ export function pestleColumns(count: number): number {
   return 4;
 }
 
-function metaText(factor: PestleFactor): string | null {
-  const parts: string[] = [];
-  if (factor.score !== null) parts.push(`score ${factor.score}`);
-  if (factor.when !== null) parts.push(WHEN_TEXT[factor.when]);
-  if (factor.trend !== null) parts.push(TREND_TEXT[factor.trend]);
-  return parts.length > 0 ? parts.join(' · ') : null;
-}
-
 function layoutFactor(factor: PestleFactor): FactorLayout {
   const wrapOpts = { hardBreak: true };
   const textLines = wrapTextToWidth(
@@ -127,7 +104,7 @@ function layoutFactor(factor: PestleFactor): FactorLayout {
     TEXT_WIDTH,
     wrapOpts
   );
-  const meta = metaText(factor);
+  const meta = factorMeta(factor);
   const noteLines = factor.notes.flatMap((note) =>
     wrapTextToWidth(note, NOTE_FONT_SIZE, TEXT_WIDTH, wrapOpts)
   );
@@ -185,6 +162,10 @@ export function renderPestle(
   }
   if (parsed.view === 'radar') {
     renderPestleRadar(container, parsed, palette, isDark, options);
+    return;
+  }
+  if (parsed.view === 'swot') {
+    renderPestleSwot(container, parsed, palette, isDark, options);
     return;
   }
   const title = pestleTitle(parsed);

@@ -1,0 +1,18 @@
+pestle E-bike subscriptions, UK, 2027
+// view: swot — O and T hold the factors scoring 6 or more, by score, each tagged by its section's letter; S and W are internal, so empty.
+view: swot
+
+political
+  + Cycle-to-work cap raised  impact: high, likely: high, when: now
+    Consultation closes in March
+  - Low-traffic zones rolled back  impact: medium, likely: medium, when: 1-3y, trend: new
+economic
+  - Household budgets squeezed  impact: high, likely: medium, when: now, trend: up
+social
+  + Commuters want to skip the car  impact: medium, likely: high, when: now
+technological
+  + Swappable batteries get cheaper  impact: high, likely: medium, when: 1-3y
+legal
+  - E-bike insurance becomes mandatory  impact: medium, likely: medium, when: 3-5y
+environmental Climate green
+  + City clean-air targets tighten  impact: medium, likely: high, when: 1-3y, trend: up

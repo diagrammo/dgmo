@@ -2,10 +2,13 @@
 // PESTLE ranking — the score sort every view shares
 // ============================================================
 
-import type { PestleFactor, PestleSection } from './types';
+import type { PestleDirection, PestleFactor, PestleSection } from './types';
 
 /** How many factors the grid marks as the top overall. */
 export const PESTLE_TOP_COUNT = 3;
+
+/** The lowest score (impact × likely) `view: swot` carries into O and T. */
+export const PESTLE_SWOT_CUTOFF = 6;
 
 /**
  * Highest score first; a factor with no score after every scored one; ties
@@ -53,4 +56,24 @@ export function sectionPressure(section: PestleSection): {
     else if (factor.direction === 'threat') againstWeight += weight;
   }
   return { forWeight, againstWeight };
+}
+
+/**
+ * The factors `view: swot` puts in its Opportunities or Threats panel: every
+ * factor of that direction scoring `PESTLE_SWOT_CUTOFF` or more, across all
+ * sections, in score order. An unscored factor never makes the cut.
+ */
+export function swotFactors(
+  sections: readonly PestleSection[],
+  direction: Exclude<PestleDirection, 'neutral'>
+): readonly PestleFactor[] {
+  return sections
+    .flatMap((s) => s.factors)
+    .filter(
+      (f) =>
+        f.direction === direction &&
+        f.score !== null &&
+        f.score >= PESTLE_SWOT_CUTOFF
+    )
+    .sort(compareByScore);
 }

@@ -119,6 +119,7 @@ const DRAWN_VIEWS: ReadonlySet<PestleView> = new Set([
   'grid',
   'matrix',
   'radar',
+  'swot',
 ]);
 const WHENS: readonly PestleWhen[] = ['now', '1-3y', '3-5y'];
 const TRENDS: readonly PestleTrend[] = ['new', 'up', 'down', 'stable'];

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { renderForExport } from '../src/d3';
 import { getPalette } from '../src/palettes';
 import { parsePestle } from '../src/pestle/parser';
+import { PESTLE_SWOT_CUTOFF } from '../src/pestle/rank';
 import { pestleColumns, renderPestle } from '../src/pestle/renderer';
 
 const palette = getPalette('nord').light;
@@ -453,6 +454,165 @@ political
       const svg = await renderForExport(RADAR_UNSCHEDULED, theme, palette);
       expect(svg).toContain('pestle-radar');
       expect(svg).toContain('Unscheduled');
+      expect(svg).not.toMatch(/="[^"]*\b(NaN|undefined)\b/);
+    }
+  });
+});
+
+// The spec §46.2 sample, plus a neutral factor, an unscored threat and a
+// threat scoring 9 so both panels sort.
+const SWOT = `pestle E-bike subscriptions, UK, 2027
+view: swot
+
+political
+  + Cycle-to-work cap raised  impact: high, likely: high, when: now
+    Consultation closes in March
+  - Low-traffic zones rolled back  impact: medium, likely: medium, when: 1-3y, trend: new
+economic
+  - Household budgets squeezed  impact: high, likely: medium, when: now, trend: up
+social
+  + Commuters want to skip the car  impact: medium, likely: high, when: now
+  Cargo bikes in fashion  impact: high, likely: high
+technological
+  + Swappable batteries get cheaper  impact: high, likely: medium, when: 1-3y
+legal
+  - E-bike insurance becomes mandatory  impact: medium, likely: medium, when: 3-5y
+  - Helmet law  impact: high
+  - Battery fire rules tighten  impact: high, likely: high
+environmental Climate green
+  + City clean-air targets tighten  impact: medium, likely: high, when: 1-3y, trend: up
+`;
+
+describe('renderPestle — view: swot', () => {
+  const panel = (c: HTMLElement, q: string) =>
+    c.querySelector(`.pestle-swot-panel[data-quadrant="${q}"]`)!;
+  const texts = (el: Element) =>
+    [...el.querySelectorAll('.pestle-factor')].map(
+      (f) => f.querySelector(':scope > text:not(.pestle-meta)')!.textContent
+    );
+  const letters = (el: Element) =>
+    [...el.querySelectorAll('.pestle-factor .pestle-letter text')].map(
+      (t) => t.textContent
+    );
+
+  it('draws four panels, S W on top and O T below', () => {
+    const c = draw(SWOT);
+    const at = (q: string) => {
+      const r = panel(c, q).querySelector('rect')!;
+      return [Number(r.getAttribute('x')), Number(r.getAttribute('y'))];
+    };
+    const [sx, sy] = at('strengths');
+    const [wx, wy] = at('weaknesses');
+    const [ox, oy] = at('opportunities');
+    const [tx, ty] = at('threats');
+    expect(sy).toBe(wy);
+    expect(oy).toBe(ty);
+    expect(oy).toBeGreaterThan(sy!);
+    expect(sx).toBe(ox);
+    expect(wx).toBe(tx);
+    expect(wx).toBeGreaterThan(sx!);
+    expect(c.querySelector('.pestle-panel')).toBeNull();
+  });
+
+  it('draws Strengths and Weaknesses empty, as internal', () => {
+    const c = draw(SWOT);
+    for (const q of ['strengths', 'weaknesses']) {
+      expect(panel(c, q).querySelectorAll('.pestle-factor')).toHaveLength(0);
+      expect(
+        panel(c, q).querySelector('.pestle-swot-internal')!.textContent
+      ).toBe('Internal: not in a PESTLE');
+      expect(
+        panel(c, q).querySelector('rect')!.getAttribute('stroke-dasharray')
+      ).toBeTruthy();
+    }
+  });
+
+  it(`fills O and T with factors scoring ${PESTLE_SWOT_CUTOFF} or more, by score`, () => {
+    expect(PESTLE_SWOT_CUTOFF).toBe(6);
+    const c = draw(SWOT);
+    // Ties keep source order; the neutral factor and the unscored threat are out.
+    expect(texts(panel(c, 'opportunities'))).toEqual([
+      'Cycle-to-work cap raised',
+      'Commuters want to skip the car',
+      'Swappable batteries get cheaper',
+      'City clean-air targets tighten',
+    ]);
+    expect(texts(panel(c, 'threats'))).toEqual([
+      'Battery fire rules tighten',
+      'Household budgets squeezed',
+    ]);
+    const scores = [
+      ...panel(c, 'opportunities').querySelectorAll('.pestle-factor'),
+    ].map((f) => Number(f.getAttribute('data-score')));
+    expect(scores).toEqual([9, 6, 6, 6]);
+  });
+
+  it('keeps a factor at the cut-off and drops one just under it', () => {
+    const c = draw(
+      'pestle\nview: swot\nlegal\n  + At  impact: 3, likely: 2\n  + Under  impact: 2, likely: 2\n  - Also under  impact: 1, likely: 3'
+    );
+    expect(texts(panel(c, 'opportunities'))).toEqual(['At']);
+    expect(
+      panel(c, 'threats').querySelector('.pestle-empty')!.textContent
+    ).toBe('None scoring 6 or more');
+    expect(c.querySelector('.pestle-swot-cutoff')!.textContent).toBe(
+      'Opportunities and threats scoring 6 or more (impact × likely); 2 below 6 left out'
+    );
+  });
+
+  it('tags each factor with its section letter, in its section colour', () => {
+    const c = draw(SWOT);
+    expect(letters(panel(c, 'opportunities'))).toEqual(['P', 'S', 'T', 'E']);
+    expect(letters(panel(c, 'threats'))).toEqual(['L', 'E']);
+    const parsed = parsePestle(SWOT, palette);
+    const green = parsed.sections.find((s) => s.key === 'environmental')!.color;
+    const tag = panel(c, 'opportunities').querySelector(
+      '.pestle-letter[data-section="environmental"] rect'
+    )!;
+    expect(tag.getAttribute('fill')).toBe(green);
+  });
+
+  it('keys the letters drawn, by section label, and counts what fell below', () => {
+    const c = draw(SWOT);
+    const key = c.querySelector('.pestle-key')!;
+    expect(
+      [...key.querySelectorAll('.pestle-letter')].map((l) =>
+        l.getAttribute('data-section')
+      )
+    ).toEqual([
+      'political',
+      'economic',
+      'social',
+      'technological',
+      'legal',
+      'environmental',
+    ]);
+    expect(key.textContent).toContain('Climate');
+    // 10 factors, 1 neutral: 6 of the 9 with a direction drawn, 3 below.
+    expect(c.querySelector('.pestle-swot-cutoff')!.textContent).toContain(
+      '; 3 below 6 left out'
+    );
+  });
+
+  it('every factor jumps to its line, and shows its meta line', () => {
+    const c = draw(SWOT);
+    const lines = SWOT.split('\n');
+    for (const f of c.querySelectorAll('.pestle-factor')) {
+      const n = Number(f.getAttribute('data-line-number'));
+      const text = f.querySelector(
+        ':scope > text:not(.pestle-meta)'
+      )!.textContent!;
+      expect(lines[n - 1]).toContain(text);
+    }
+    const first = panel(c, 'opportunities').querySelector('.pestle-meta')!;
+    expect(first.textContent).toBe('score 9 · now');
+  });
+
+  it('exports as SVG through renderForExport, light and dark', async () => {
+    for (const theme of ['light', 'dark'] as const) {
+      const svg = await renderForExport(SWOT, theme, palette);
+      expect(svg).toContain('pestle-swot');
+      expect(svg).toContain('Internal: not in a PESTLE');
       expect(svg).not.toMatch(/="[^"]*\b(NaN|undefined)\b/);
     }
   });
