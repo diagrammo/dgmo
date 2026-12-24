@@ -29,6 +29,7 @@ import { LABEL_REACH_WIDE, placeEdgeLabels } from './label-placement';
 import {
   clearBoxGrazes,
   clearTitleCrossings,
+  countTitleCrossings,
   type TitleStrip,
 } from './title-crossings';
 import {
@@ -469,7 +470,21 @@ async function layoutPlaced(
     // labels are still left, try each config alone in rank order, keep the first
     // that places the most, and stop at one that places every label. A layout
     // the combined relayout already clears never reaches this.
-    if (placed.unresolved.length > 0 && topConfigs !== undefined)
+    //
+    // Among layouts that place as many labels, the one whose lines cross fewer
+    // group titles wins (#3372): the title pass leaves labelled edges alone,
+    // so a labelled edge through a title stays there. Under dagre 3.1.5 the
+    // OAUTH relayout's crossing winner places all thirteen labels but runs
+    // line 22 through [Client Environment]'s title, while the first of the
+    // same six configs, laid out alone, places all thirteen and crosses none.
+    // So the configs are also tried when the relayout's choice crosses a title.
+    const titles = (l: BLLayoutResult) =>
+      countTitleCrossings(l, titleStrips(l, parsed));
+    let chosenTitles = titles(placed.layout);
+    if (
+      (placed.unresolved.length > 0 || chosenTitles > 0) &&
+      topConfigs !== undefined
+    )
       for (const cfg of topConfigs) {
         const one = await layoutBoxesAndLinesSearch(parsed, collapseInfo, {
           ...searchOpts,
@@ -480,11 +495,17 @@ async function layoutPlaced(
           spreadCrowdedPorts(aligned(one))
         );
         const onePlaced = placeEdgeLabels(oneChosen, labelOpts);
-        if (onePlaced.unresolved.length < placed.unresolved.length) {
+        const oneTitles = titles(onePlaced.layout);
+        if (
+          onePlaced.unresolved.length < placed.unresolved.length ||
+          (onePlaced.unresolved.length === placed.unresolved.length &&
+            oneTitles < chosenTitles)
+        ) {
           placed = onePlaced;
           chosen = oneChosen;
+          chosenTitles = oneTitles;
         }
-        if (placed.unresolved.length === 0) break;
+        if (placed.unresolved.length === 0 && chosenTitles === 0) break;
       }
   }
   // Last resort, AFTER the relayout decision (#703): a label still on a box in

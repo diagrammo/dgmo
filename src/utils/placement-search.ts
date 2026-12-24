@@ -120,9 +120,12 @@ const SEARCH_SEEDS = 6;
 // winning seed on the flowchart, state, class and ER gallery and example
 // fixtures came first or straight after one losing seed. Under 3.1.4 (which
 // also sorts the last rank) the class and ER gallery fixtures reach zero
-// crossings only at the fourth seed, after three that lose (#2871). The
-// rankers always run.
-const SEED_PATIENCE = 4;
+// crossings only at the fourth seed, after three that lose (#2871). Under
+// 3.1.5 (sweep bias fixed per sweep) the full flowchart fixture reaches zero
+// crossings only at the sixth seed, after five that lose (#3372), so the
+// patience now equals `SEARCH_SEEDS` and no longer stops the search early.
+// The rankers always run.
+const SEED_PATIENCE = 6;
 // Above this many nodes plus edges the plain placement is drawn as is, with no
 // search and no scoring (#1890). Every candidate is scored by an all-pairs
 // crossing count, so the search grew with about the square of the diagram:

@@ -377,8 +377,11 @@ export function layoutGraph(
         );
 
   // One dagre placement. `shuffle` (a seeded search candidate) varies the
-  // insertion order of nodes and edges, which is what dagre's within-rank
-  // ordering starts from; without it the order is the source-order bias above.
+  // insertion order of the edges, which is what dagre's within-rank ordering
+  // starts from; without it the order is the source-order bias above. Nodes
+  // keep their source order, as in class and ER (#2871): under dagre 3.1.5 no
+  // node shuffle of the full flowchart fixture reached zero crossings in 12
+  // seeds, and an edge shuffle did at the sixth (#3372).
   const place = (
     ranker: NonNullable<GraphLabel['ranker']>,
     shuffle?: Shuffle
@@ -405,7 +408,7 @@ export function layoutGraph(
     }
 
     // Add nodes with their natural dimensions (notes never inflate them).
-    for (const node of ord(allNodes)) {
+    for (const node of sourceOrder(allNodes)) {
       // Only flowcharts wrap; the state renderer draws one line.
       const lines =
         graph.type === 'flowchart' ? wrapNodeLabel(node.label) : [node.label];

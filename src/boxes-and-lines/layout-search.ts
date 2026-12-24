@@ -1049,6 +1049,14 @@ function detectForeignGroupCrossings(
   return out;
 }
 
+/** Polyline length of `pts`. */
+function pathLength(pts: readonly Pt[]): number {
+  let d = 0;
+  for (let k = 1; k < pts.length; k++)
+    d += Math.hypot(pts[k]!.x - pts[k - 1]!.x, pts[k]!.y - pts[k - 1]!.y);
+  return d;
+}
+
 /**
  * Re-routed copy of a layout that bends each edge around every expanded group
  * box it runs through while holding neither of its endpoints — the pairs
@@ -1103,7 +1111,7 @@ export function derouteForeignGroups(
 function bendAroundForeignGroups(
   layout: BLLayoutResult,
   groups: readonly BLGroup[],
-  opts?: { minDepth?: number }
+  opts?: { minDepth?: number; capDetour?: ReadonlySet<number> }
 ): BLLayoutResult {
   const depth = opts?.minDepth ?? FOREIGN_GROUP_MIN_DEPTH;
   const passes = detectForeignGroupCrossings(layout, groups, {
@@ -1144,9 +1152,26 @@ function bendAroundForeignGroups(
       labels.length > 1 ? [labels, ...labels.map((l) => [l])] : [labels];
     let pick: { next: BLLayoutResult; foreign: number; bad: number } | null =
       null;
+    // `capDetour` (the frozen collapse path, #3372): the arrows already bent
+    // off a box (bendFrozenPierces). Bent again here, one runs no longer than
+    // DETOUR_RATIO × its chord unless the old route already did (rubric rule
+    // 5). Under dagre 3.1.5 box-office's Middleware (folded) → ScheduleQueue,
+    // once bent off a box, swung round [Ticketing Core] at 1.5× its chord.
+    const maxLen = opts?.capDetour?.has(idx)
+      ? Math.max(
+          DETOUR_RATIO *
+            Math.hypot(
+              e.points[e.points.length - 1]!.x - e.points[0]!.x,
+              e.points[e.points.length - 1]!.y - e.points[0]!.y
+            ),
+          pathLength(e.points)
+        )
+      : Infinity;
     for (const ls of options) {
+      const pts = bend(e.points, ls);
+      if (pathLength(pts) > maxLen) continue;
       const edges = cur.edges.slice();
-      edges[idx] = { ...e, points: bend(e.points, ls) };
+      edges[idx] = { ...e, points: pts };
       const next = { ...cur, edges };
       const foreign = foreignOf(next);
       if (foreign >= (pick?.foreign ?? curForeign)) continue;
@@ -1875,28 +1900,33 @@ function bendFrozenPierces(
         if (pts !== base) variants.push(pts);
       }
     // A bend may not cut across a group the arrow neither leaves nor enters,
-    // even at a corner the depth allowance above would forgive.
+    // even at a corner the depth allowance above would forgive — unless the
+    // arrow's own line already cuts across that group (#3372). Lines may pass
+    // through other groups (owner, #3371), so a bend that only keeps such a
+    // pass adds none. Under dagre 3.1.5 box-office's BoxOffice → Ticketing
+    // Core (folded) runs straight up through Wallet and across [Ingress], and
+    // every bend round Wallet still crosses [Ingress], so all were refused.
+    const cuts = (pts: readonly Pt[], g: (typeof cur.groups)[number]) =>
+      pts.some(
+        (p, k) =>
+          k > 0 &&
+          segmentEntersRect(
+            pts[k - 1]!,
+            p,
+            g.x - g.width / 2,
+            g.y - g.height / 2,
+            g.x + g.width / 2,
+            g.y + g.height / 2
+          )
+      );
     const foreignFrames = cur.groups.filter(
       (g) =>
         !g.collapsed &&
         !holds.get(g.label)?.has(e.source) &&
-        !holds.get(g.label)?.has(e.target)
+        !holds.get(g.label)?.has(e.target) &&
+        !cuts(e.points, g)
     );
-    const cutsForeign = (pts: Pt[]) =>
-      foreignFrames.some((g) =>
-        pts.some(
-          (p, k) =>
-            k > 0 &&
-            segmentEntersRect(
-              pts[k - 1]!,
-              p,
-              g.x - g.width / 2,
-              g.y - g.height / 2,
-              g.x + g.width / 2,
-              g.y + g.height / 2
-            )
-        )
-      );
+    const cutsForeign = (pts: Pt[]) => foreignFrames.some((g) => cuts(pts, g));
     for (const pts of variants) {
       if (cutsForeign(pts)) continue;
       const edges = cur.edges.slice();
@@ -2326,15 +2356,21 @@ export async function layoutBoxesAndLinesSearch(
       sizes,
       rankdir,
     });
+    const unpierced = frozen && bendFrozenPierces(frozen, parsed.groups);
+    const samePoints = (a: readonly Pt[], b: readonly Pt[]) =>
+      a.length === b.length &&
+      a.every((p, k) => p.x === b[k]!.x && p.y === b[k]!.y);
     const stable =
       frozen &&
-      bendAroundForeignGroups(
-        bendFrozenPierces(frozen, parsed.groups),
-        parsed.groups,
-        {
-          minDepth: STABLE_BEND_MIN_DEPTH,
-        }
-      );
+      unpierced &&
+      bendAroundForeignGroups(unpierced, parsed.groups, {
+        minDepth: STABLE_BEND_MIN_DEPTH,
+        capDetour: new Set(
+          unpierced.edges.flatMap((e, i) =>
+            samePoints(e.points, frozen.edges[i]!.points) ? [] : [i]
+          )
+        ),
+      });
     if (stable) {
       // Freezing keeps the expanded geometry, so a collapse that empties most
       // of the canvas leaves pills stranded across it with long diagonals

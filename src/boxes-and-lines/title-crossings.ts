@@ -318,6 +318,24 @@ function bends(
 }
 
 /**
+ * How many (edge, title) pairs cross: each edge's drawn curve against every
+ * strip. The label-reserving relayout (layout.ts) breaks a tie on placed
+ * labels with it, since the pass below leaves labelled edges where they are.
+ */
+export function countTitleCrossings(
+  layout: BLLayoutResult,
+  strips: readonly TitleStrip[]
+): number {
+  if (strips.length === 0) return 0;
+  let n = 0;
+  for (const e of layout.edges) {
+    if (e.points.length < 2 || e.source === e.target) continue;
+    n += hitStrips(drawn(e, e.points), strips).size;
+  }
+  return n;
+}
+
+/**
  * Move every edge's drawn curve off the expanded group titles it crosses
  * anywhere along its path. Runs on the final layout, after
  * `clearGroupTitles`, so every engine gets it.

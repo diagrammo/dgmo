@@ -32,8 +32,12 @@ const FIXTURES = {
  *  collapsed-state pierces (Ticketing Core, Media) went 1 to 0. Rule 7 made
  *  blocking at its 2026-11-24 count, 5: box-office Admin Console in every
  *  state, plus Ticketing Core with Middleware folded (its partner folds
- *  away and a fold moves nothing). Lower a
- *  number when a fix lowers it; never raise one. */
+ *  away and a fold moves nothing). 2026-12-24, dagre 3.1.5 (#3372):
+ *  box-office's rule 2 raised to 1 / 2 / 1 / 1 (expanded, Ticketing Core,
+ *  Middleware, Media collapsed) by the owner's decision on #3371 that lines
+ *  may pass through other groups; rule 7 lowered to 0 / 0 / 1 / 0. Lower a
+ *  number when a fix lowers it; never raise one without the owner's
+ *  decision. */
 const BASELINE: Record<
   string,
   Record<string, Partial<Record<number, number>>>
