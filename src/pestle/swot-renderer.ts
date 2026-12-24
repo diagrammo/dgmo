@@ -21,18 +21,16 @@ import { FRAME_BODY_TOP } from '../utils/title-constants';
 import { naturalCanvasWidth } from '../utils/fit-canvas';
 import {
   DIAGRAM_PADDING,
+  drawLetterTag,
   drawPestleTitle,
   factorMeta,
   pestleTitle,
+  TAG_HEIGHT,
+  TAG_WIDTH,
   type PestleSvg,
 } from './chrome';
 import { PESTLE_SWOT_CUTOFF, swotFactors } from './rank';
-import type {
-  ParsedPestle,
-  PestleFactor,
-  PestleSection,
-  PestleSectionKey,
-} from './types';
+import type { ParsedPestle, PestleFactor, PestleSection } from './types';
 
 export interface PestleSwotRenderOptions {
   exportMode?: boolean;
@@ -52,18 +50,6 @@ const QUADRANTS: readonly {
   { key: 'threats', label: 'Threats', color: 'red' },
 ];
 
-/** The letter each section stands for in the acronym. */
-const SECTION_LETTER: Readonly<Record<PestleSectionKey, string>> = {
-  political: 'P',
-  economic: 'E',
-  social: 'S',
-  technological: 'T',
-  legal: 'L',
-  environmental: 'E',
-  ethical: 'E',
-  demographic: 'D',
-};
-
 const INTERNAL_TEXT = 'Internal: not in a PESTLE';
 const EMPTY_TEXT = `None scoring ${PESTLE_SWOT_CUTOFF} or more`;
 
@@ -82,11 +68,6 @@ const FACTOR_LINE_HEIGHT = 18;
 const FACTOR_GAP = 10;
 const META_FONT_SIZE = 11;
 const META_LINE_HEIGHT = 15;
-// The section letter, a small rounded tag left of the factor text.
-const TAG_WIDTH = 18;
-const TAG_HEIGHT = 16;
-const TAG_RADIUS = 4;
-const TAG_FONT_SIZE = 10;
 const TAG_GAP = 8;
 const TEXT_WIDTH = PANEL_WIDTH - 2 * PANEL_PADDING - TAG_WIDTH - TAG_GAP;
 const KEY_FONT_SIZE = 11;
@@ -349,47 +330,6 @@ export function renderPestleSwot(
 
   // Chart frame (#1827): subtitle under the title, footer under the chart.
   growChartFrame(svg.node(), parsed.frame, palette, { size: 'grow' });
-}
-
-type Group = d3Selection.Selection<SVGGElement, unknown, null, undefined>;
-
-/** The section's letter in a small tag of its colour, left edge at `x`. */
-function drawLetterTag(
-  g: Group,
-  x: number,
-  cy: number,
-  section: PestleSection,
-  palette: PaletteColors
-): void {
-  const tag = g
-    .append('g')
-    .attr('class', 'pestle-letter')
-    .attr('data-section', section.key);
-  tag
-    .append('rect')
-    .attr('x', x)
-    .attr('y', cy - TAG_HEIGHT / 2)
-    .attr('width', TAG_WIDTH)
-    .attr('height', TAG_HEIGHT)
-    .attr('rx', TAG_RADIUS)
-    .attr('fill', section.color);
-  tag
-    .append('text')
-    .attr('x', x + TAG_WIDTH / 2)
-    .attr('y', cy)
-    .attr('text-anchor', 'middle')
-    .attr('dominant-baseline', 'central')
-    .attr('font-size', TAG_FONT_SIZE)
-    .attr('font-weight', 'bold')
-    .attr(
-      'fill',
-      contrastText(
-        section.color,
-        palette.textOnFillLight,
-        palette.textOnFillDark
-      )
-    )
-    .text(SECTION_LETTER[section.key]);
 }
 
 /**

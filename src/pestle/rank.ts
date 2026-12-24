@@ -77,3 +77,32 @@ export function swotFactors(
     )
     .sort(compareByScore);
 }
+
+/** One row of `view: ranked`: a factor and its rank, null when unscored. */
+export interface RankedFactor {
+  readonly factor: PestleFactor;
+  readonly rank: number | null;
+}
+
+/**
+ * Every factor across all sections in score order, for `view: ranked`. Tied
+ * scores share a rank and the next rank skips past them (9, 6, 6, 4 rank
+ * 1, 2, 2, 4); an unscored factor comes last and is never ranked.
+ */
+export function rankedFactors(
+  sections: readonly PestleSection[]
+): readonly RankedFactor[] {
+  const sorted = sections.flatMap((s) => s.factors).sort(compareByScore);
+  const rows: RankedFactor[] = [];
+  sorted.forEach((factor, i) => {
+    const prev = rows[i - 1];
+    const rank =
+      factor.score === null
+        ? null
+        : prev?.factor.score === factor.score
+          ? prev.rank
+          : i + 1;
+    rows.push({ factor, rank });
+  });
+  return rows;
+}

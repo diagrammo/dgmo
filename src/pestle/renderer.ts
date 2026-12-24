@@ -1,7 +1,7 @@
 // ============================================================
 // PESTLE SVG Renderer — the grid view: one headed panel per section.
 // `view: matrix` draws in matrix-renderer.ts, `view: radar` in radar-renderer.ts,
-// `view: swot` in swot-renderer.ts.
+// `view: swot` in swot-renderer.ts, `view: ranked` in ranked-renderer.ts.
 // ============================================================
 //
 // 4 sections draw 2×2, 5–6 draw 3 across, 7–8 draw 4 across. Each panel sorts
@@ -28,6 +28,7 @@ import {
 } from './chrome';
 import { renderPestleMatrix } from './matrix-renderer';
 import { renderPestleRadar } from './radar-renderer';
+import { renderPestleRanked } from './ranked-renderer';
 import { renderPestleSwot } from './swot-renderer';
 import { sectionPressure, sortByScore, topFactors } from './rank';
 import type { ParsedPestle, PestleFactor, PestleSection } from './types';
@@ -166,6 +167,10 @@ export function renderPestle(
   }
   if (parsed.view === 'swot') {
     renderPestleSwot(container, parsed, palette, isDark, options);
+    return;
+  }
+  if (parsed.view === 'ranked') {
+    renderPestleRanked(container, parsed, palette, isDark, options);
     return;
   }
   const title = pestleTitle(parsed);

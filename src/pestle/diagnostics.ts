@@ -79,16 +79,6 @@ export const PESTLE_DX = {
     hint: 'Write `view: grid`, or leave the line out for the grid.',
     example: `pestle\nview: table\n\npolitical\n  + Grant scheme extended`,
   },
-  VIEW_NOT_DRAWN: {
-    code: 'W_PESTLE_VIEW_NOT_DRAWN',
-    severity: 'warning',
-    chartType: 'pestle',
-    title: 'View not available yet',
-    message: (p) =>
-      `The '${(p.view as string) ?? 'ranked'}' view is not drawn yet. Drawing the grid.`,
-    hint: 'Only `view: grid`, `view: matrix`, `view: radar` and `view: swot` draw today; `view: ranked` is coming.',
-    example: `pestle\nview: ranked\n\npolitical\n  + Grant scheme extended`,
-  },
   EMPTY_SECTION: {
     code: 'W_PESTLE_EMPTY_SECTION',
     severity: 'warning',

@@ -115,12 +115,6 @@ const VIEWS: readonly PestleView[] = [
   'swot',
   'ranked',
 ];
-const DRAWN_VIEWS: ReadonlySet<PestleView> = new Set([
-  'grid',
-  'matrix',
-  'radar',
-  'swot',
-]);
 const WHENS: readonly PestleWhen[] = ['now', '1-3y', '3-5y'];
 const TRENDS: readonly PestleTrend[] = ['new', 'up', 'down', 'stable'];
 const LEVELS: Readonly<Record<string, number>> = {
@@ -342,8 +336,6 @@ function parsePestleRaw(
         const view = raw.toLowerCase() as PestleView;
         if (!VIEWS.includes(view)) {
           report(PESTLE_DX.UNKNOWN_VIEW, lineNumber, { view: raw });
-        } else if (!DRAWN_VIEWS.has(view)) {
-          report(PESTLE_DX.VIEW_NOT_DRAWN, lineNumber, { view });
         } else {
           result.view = view;
         }

@@ -617,3 +617,150 @@ describe('renderPestle — view: swot', () => {
     }
   });
 });
+
+const RANKED = `pestle E-bike subscriptions, UK, 2027
+view: ranked
+
+political
+  + Cycle-to-work cap raised  impact: high, likely: high, when: now
+    Consultation closes in March
+  - Low-traffic zones rolled back  impact: medium, likely: medium, when: 1-3y, trend: new
+economic
+  - Household budgets squeezed  impact: high, likely: medium, when: now, trend: up
+social
+  + Commuters want to skip the car  impact: medium, likely: high, when: now
+  Cargo bikes in fashion
+technological
+  + Swappable batteries get cheaper  impact: high, likely: medium, when: 1-3y
+legal
+  - E-bike insurance becomes mandatory  impact: medium, likely: medium, when: 3-5y
+environmental Climate green
+  + City clean-air targets tighten  impact: medium, likely: high, when: 1-3y, trend: up
+`;
+
+describe('renderPestle — view: ranked', () => {
+  const rows = (c: HTMLElement) => [...c.querySelectorAll('.pestle-factor')];
+  const cell = (row: Element, cls: string) =>
+    row.querySelector(`.${cls}`)!.textContent;
+  const factorText = (row: Element) =>
+    [...row.querySelectorAll('.pestle-ranked-text')]
+      .map((t) => t.textContent)
+      .join(' ');
+
+  it('draws one table, not panels, with the seven columns', () => {
+    const c = draw(RANKED);
+    expect(c.querySelector('.pestle-ranked')).not.toBeNull();
+    expect(c.querySelector('.pestle-panel')).toBeNull();
+    expect(
+      [...c.querySelectorAll('.pestle-ranked-head text')].map(
+        (t) => t.textContent
+      )
+    ).toEqual(['Rank', 'Score', 'Factor', 'Direction', 'When', 'Trend']);
+    expect(rows(c)).toHaveLength(8);
+  });
+
+  it('lists every factor across sections by score, ties sharing a rank', () => {
+    const c = draw(RANKED);
+    expect(
+      rows(c).map((r) => [
+        factorText(r),
+        cell(r, 'pestle-ranked-rank'),
+        cell(r, 'pestle-ranked-score'),
+      ])
+    ).toEqual([
+      ['Cycle-to-work cap raised', '1', '9'],
+      ['Household budgets squeezed', '2', '6'],
+      ['Commuters want to skip the car', '2', '6'],
+      ['Swappable batteries get cheaper', '2', '6'],
+      ['City clean-air targets tighten', '2', '6'],
+      ['Low-traffic zones rolled back', '6', '4'],
+      ['E-bike insurance becomes mandatory', '6', '4'],
+      ['Cargo bikes in fashion', '—', '—'],
+    ]);
+    // The unscored factor is last and carries no data-rank.
+    const last = rows(c).at(-1)!;
+    expect(factorText(last)).toBe('Cargo bikes in fashion');
+    expect(last.hasAttribute('data-rank')).toBe(false);
+  });
+
+  it('tags each row with its section letter, in the section colour', () => {
+    const c = draw(RANKED);
+    expect(
+      rows(c).map((r) => r.querySelector('.pestle-letter text')!.textContent)
+    ).toEqual(['P', 'E', 'S', 'T', 'E', 'P', 'L', 'S']);
+    const parsed = parsePestle(RANKED, palette);
+    const green = parsed.sections.find((s) => s.key === 'environmental')!.color;
+    expect(
+      c
+        .querySelector(
+          '.pestle-factor .pestle-letter[data-section="environmental"] rect'
+        )!
+        .getAttribute('fill')
+    ).toBe(green);
+  });
+
+  it('reads direction, when and trend in words, a dash when not given', () => {
+    const c = draw(RANKED);
+    const [top] = rows(c);
+    expect(cell(top!, 'pestle-ranked-direction')).toBe('Opportunity');
+    expect(top!.querySelector('.pestle-mark')).not.toBeNull();
+    expect(cell(top!, 'pestle-ranked-when')).toBe('Now');
+    expect(cell(top!, 'pestle-ranked-trend')).toBe('—');
+    const budgets = rows(c)[1]!;
+    expect(cell(budgets, 'pestle-ranked-direction')).toBe('Threat');
+    expect(cell(budgets, 'pestle-ranked-trend')).toBe('Rising');
+    const cargo = rows(c).at(-1)!;
+    expect(cell(cargo, 'pestle-ranked-direction')).toBe('Neutral');
+    expect(cargo.querySelector('.pestle-mark')).toBeNull();
+    expect(cell(cargo, 'pestle-ranked-when')).toBe('—');
+    expect(
+      rows(c)
+        .map((r) => cell(r, 'pestle-ranked-when'))
+        .slice(0, 7)
+    ).toEqual([
+      'Now',
+      'Now',
+      'Now',
+      '1–3 years',
+      '1–3 years',
+      '1–3 years',
+      '3–5 years',
+    ]);
+  });
+
+  it("draws a factor's notes under it, and every row jumps to its line", () => {
+    const c = draw(RANKED);
+    expect(rows(c)[0]!.querySelector('.pestle-note')!.textContent).toBe(
+      'Consultation closes in March'
+    );
+    const lines = RANKED.split('\n');
+    for (const r of rows(c)) {
+      const n = Number(r.getAttribute('data-line-number'));
+      expect(lines[n - 1]).toContain(factorText(r));
+    }
+  });
+
+  it('keys the letters drawn by section label, and says how it sorts', () => {
+    const c = draw(RANKED);
+    const key = c.querySelector('.pestle-key')!;
+    expect(key.textContent).toContain('Climate');
+    expect(c.querySelector('.pestle-ranked-order')!.textContent).toBe(
+      'Sorted by score (impact × likely), highest first; tied scores share a rank, unscored factors come last'
+    );
+  });
+
+  it('says None listed when no section has a factor', () => {
+    const c = draw('pestle\nview: ranked\nlegal\nsocial');
+    expect(rows(c)).toHaveLength(0);
+    expect(c.querySelector('.pestle-empty')!.textContent).toBe('None listed');
+  });
+
+  it('exports as SVG through renderForExport, light and dark', async () => {
+    for (const theme of ['light', 'dark'] as const) {
+      const svg = await renderForExport(RANKED, theme, palette);
+      expect(svg).toContain('pestle-ranked');
+      expect(svg).toContain('Cycle-to-work cap raised');
+      expect(svg).not.toMatch(/="[^"]*\b(NaN|undefined)\b/);
+    }
+  });
+});

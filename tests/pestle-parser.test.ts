@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { parsePestle, pestleAcronym } from '../src/pestle/parser';
-import { sectionPressure, sortByScore, topFactors } from '../src/pestle/rank';
+import {
+  rankedFactors,
+  sectionPressure,
+  sortByScore,
+  topFactors,
+} from '../src/pestle/rank';
 import type { PestleSectionKey } from '../src/pestle/types';
 
 const codes = (src: string): (string | undefined)[] =>
@@ -203,13 +208,19 @@ describe('parsePestle — diagnostics', () => {
     expect(parsePestle('pestle\nview: SWOT\nlegal\n  A').view).toBe('swot');
   });
 
-  it('a view not drawn yet warns and draws the grid', () => {
-    const parsed = parsePestle('pestle\nview: ranked\nlegal\n  A');
+  it('view: ranked parses and draws as itself, with no warning', () => {
+    const src = 'pestle\nview: ranked\nlegal\n  A  impact: high, likely: low';
+    const parsed = parsePestle(src);
+    expect(parsed.view).toBe('ranked');
+    expect(parsed.error).toBeNull();
+    expect(parsed.diagnostics).toEqual([]);
+    expect(parsePestle('pestle\nview: Ranked\nlegal\n  A').view).toBe('ranked');
+  });
+
+  it('an unknown view warns and draws the grid', () => {
+    const parsed = parsePestle('pestle\nview: table\nlegal\n  A');
     expect(parsed.view).toBe('grid');
     expect(parsed.error).toBeNull();
-    expect(codes('pestle\nview: ranked\nlegal\n  A')).toContain(
-      'W_PESTLE_VIEW_NOT_DRAWN'
-    );
     expect(codes('pestle\nview: table\nlegal\n  A')).toContain(
       'W_PESTLE_UNKNOWN_VIEW'
     );
@@ -250,6 +261,35 @@ economic
     expect(top.get(byText.get('D')!)).toBe(3);
     expect(top.has(byText.get('F')!)).toBe(false);
     expect(top.size).toBe(3);
+  });
+
+  it('ranks every factor for view: ranked, ties sharing a rank', () => {
+    const rows = rankedFactors(parsePestle(src).sections);
+    // D and F both score 4: they share rank 3, D first (source order), and
+    // the next rank skips to 5. C is unscored: last, and never ranked.
+    expect(rows.map((r) => [r.factor.text, r.factor.score, r.rank])).toEqual([
+      ['B', 9, 1],
+      ['E', 6, 2],
+      ['D', 4, 3],
+      ['F', 4, 3],
+      ['A', 3, 5],
+      ['C', null, null],
+    ]);
+  });
+
+  it('gives a tie at the top rank 1 to both, in source order across sections', () => {
+    // Legal draws after social, but L is written first, so it lists first.
+    const rows = rankedFactors(
+      parsePestle(
+        'pestle\nlegal\n  + L  impact: 3, likely: 3\n  X\nsocial\n  - S  impact: 3, likely: 3\n  + T  impact: 1, likely: 1'
+      ).sections
+    );
+    expect(rows.map((r) => [r.factor.text, r.rank])).toEqual([
+      ['L', 1],
+      ['S', 1],
+      ['T', 3],
+      ['X', null],
+    ]);
   });
 
   it('weighs for against by score, an unscored factor as 1', () => {

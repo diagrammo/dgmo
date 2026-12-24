@@ -1,10 +1,11 @@
 // ============================================================
 // PESTLE — what every view draws the same way: the title with its acronym,
-// the ▲/▼ direction mark and a factor's meta line
+// the ▲/▼ direction mark, a factor's meta line and its section-letter tag
 // ============================================================
 
 import type * as d3Selection from 'd3-selection';
 import type { PaletteColors } from '../palettes';
+import { contrastText } from '../palettes/color-utils';
 import { measureText } from '../utils/text-measure';
 import {
   TITLE_FONT_SIZE,
@@ -14,6 +15,8 @@ import {
 import type {
   ParsedPestle,
   PestleFactor,
+  PestleSection,
+  PestleSectionKey,
   PestleTrend,
   PestleWhen,
 } from './types';
@@ -118,4 +121,63 @@ export function factorMeta(factor: PestleFactor): string | null {
   if (factor.when !== null) parts.push(WHEN_TEXT[factor.when]);
   if (factor.trend !== null) parts.push(TREND_TEXT[factor.trend]);
   return parts.length > 0 ? parts.join(' · ') : null;
+}
+
+/** The letter each section stands for in the acronym. */
+export const SECTION_LETTER: Readonly<Record<PestleSectionKey, string>> = {
+  political: 'P',
+  economic: 'E',
+  social: 'S',
+  technological: 'T',
+  legal: 'L',
+  environmental: 'E',
+  ethical: 'E',
+  demographic: 'D',
+};
+
+// The section letter, a small rounded tag in the section's colour.
+export const TAG_WIDTH = 18;
+export const TAG_HEIGHT = 16;
+const TAG_RADIUS = 4;
+const TAG_FONT_SIZE = 10;
+
+type Group = d3Selection.Selection<SVGGElement, unknown, null, undefined>;
+
+/** The section's letter in a small tag of its colour, left edge at `x`. */
+export function drawLetterTag(
+  g: Group,
+  x: number,
+  cy: number,
+  section: PestleSection,
+  palette: PaletteColors
+): void {
+  const tag = g
+    .append('g')
+    .attr('class', 'pestle-letter')
+    .attr('data-section', section.key);
+  tag
+    .append('rect')
+    .attr('x', x)
+    .attr('y', cy - TAG_HEIGHT / 2)
+    .attr('width', TAG_WIDTH)
+    .attr('height', TAG_HEIGHT)
+    .attr('rx', TAG_RADIUS)
+    .attr('fill', section.color);
+  tag
+    .append('text')
+    .attr('x', x + TAG_WIDTH / 2)
+    .attr('y', cy)
+    .attr('text-anchor', 'middle')
+    .attr('dominant-baseline', 'central')
+    .attr('font-size', TAG_FONT_SIZE)
+    .attr('font-weight', 'bold')
+    .attr(
+      'fill',
+      contrastText(
+        section.color,
+        palette.textOnFillLight,
+        palette.textOnFillDark
+      )
+    )
+    .text(SECTION_LETTER[section.key]);
 }
