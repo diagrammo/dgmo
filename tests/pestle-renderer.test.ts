@@ -124,3 +124,136 @@ describe('renderPestle — grid', () => {
     }
   });
 });
+
+// The spec §46.2 sample, as a matrix.
+const MATRIX = `pestle E-bike subscriptions, UK, 2027
+view: matrix
+
+political
+  + Cycle-to-work cap raised  impact: high, likely: high, when: now
+    Consultation closes in March
+  - Low-traffic zones rolled back  impact: medium, likely: medium, when: 1-3y, trend: new
+economic
+  - Household budgets squeezed  impact: high, likely: medium, when: now, trend: up
+social
+  + Commuters want to skip the car  impact: medium, likely: high, when: now
+technological
+  + Swappable batteries get cheaper  impact: high, likely: medium, when: 1-3y
+  Battery recycling rules  impact: high
+legal
+  - E-bike insurance becomes mandatory  impact: medium, likely: medium, when: 3-5y
+environmental Climate green
+  + City clean-air targets tighten  impact: medium, likely: high, when: 1-3y, trend: up
+`;
+
+describe('renderPestle — view: matrix', () => {
+  const cellOf = (c: HTMLElement, impact: number, likely: number) =>
+    c.querySelector(
+      `.pestle-cell[data-impact="${impact}"][data-likely="${likely}"]`
+    )!;
+  const numbersIn = (el: Element) =>
+    [...el.querySelectorAll('.pestle-dot')].map((d) =>
+      Number(d.getAttribute('data-number'))
+    );
+
+  it('draws a 3×3 grid with one "Act now" cell, high impact and high likelihood', () => {
+    const c = draw(MATRIX);
+    expect(c.querySelectorAll('.pestle-panel')).toHaveLength(0);
+    expect(c.querySelectorAll('.pestle-cell')).toHaveLength(9);
+    const actNow = c.querySelectorAll('.pestle-act-now');
+    expect(actNow).toHaveLength(1);
+    expect(actNow[0]!.getAttribute('data-impact')).toBe('3');
+    expect(actNow[0]!.getAttribute('data-likely')).toBe('3');
+    expect(actNow[0]!.textContent).toContain('Act now');
+    // High impact sits above low impact; high likelihood right of low.
+    const rect = (impact: number, likely: number) =>
+      cellOf(c, impact, likely).querySelector('rect')!;
+    expect(Number(rect(3, 1).getAttribute('y'))).toBeLessThan(
+      Number(rect(1, 1).getAttribute('y'))
+    );
+    expect(Number(rect(1, 3).getAttribute('x'))).toBeGreaterThan(
+      Number(rect(1, 1).getAttribute('x'))
+    );
+  });
+
+  it('numbers the dots by score, highest first, ties in source order', () => {
+    const c = draw(MATRIX);
+    // Scores: cap 9; budgets 6, commuters 6, batteries 6, clean-air 6
+    // (source order: budgets, commuters, batteries, clean-air); zones 4, insurance 4.
+    const keyText = [...c.querySelectorAll('.pestle-key-entry')].map(
+      (e) =>
+        `${e.getAttribute('data-number')} ${e.textContent!.replace(/^\d+/, '')}`
+    );
+    expect(keyText).toEqual([
+      '1 Cycle-to-work cap raised',
+      '2 Household budgets squeezed',
+      '3 Commuters want to skip the car',
+      '4 Swappable batteries get cheaper',
+      '5 City clean-air targets tighten',
+      '6 Low-traffic zones rolled back',
+      '7 E-bike insurance becomes mandatory',
+    ]);
+  });
+
+  it('puts each factor in the cell its impact and likely name', () => {
+    const c = draw(MATRIX);
+    expect(numbersIn(cellOf(c, 3, 3))).toEqual([1]);
+    expect(numbersIn(cellOf(c, 3, 2))).toEqual([2, 4]);
+    expect(numbersIn(cellOf(c, 2, 3))).toEqual([3, 5]);
+    expect(numbersIn(cellOf(c, 2, 2))).toEqual([6, 7]);
+    expect(numbersIn(cellOf(c, 1, 1))).toEqual([]);
+  });
+
+  it('colours a dot by its section and rings only the threats, dashed', () => {
+    const c = draw(MATRIX);
+    const parsed = parsePestle(MATRIX, palette);
+    const colorOf = (key: string) =>
+      parsed.sections.find((s) => s.key === key)!.color;
+    const dots = [...c.querySelectorAll('.pestle-matrix .pestle-dot')];
+    expect(dots).toHaveLength(7);
+    for (const dot of dots) {
+      expect(dot.querySelector('circle')!.getAttribute('fill')).toBe(
+        colorOf(dot.getAttribute('data-section')!)
+      );
+      const ring = dot.querySelector('.pestle-threat-ring');
+      if (dot.getAttribute('data-direction') === 'threat') {
+        expect(ring).not.toBeNull();
+        expect(ring!.getAttribute('stroke-dasharray')).toBeTruthy();
+      } else {
+        expect(ring).toBeNull();
+      }
+    }
+  });
+
+  it('lists a factor with no likely under the key, with no number', () => {
+    const c = draw(MATRIX);
+    const unplaced = [...c.querySelectorAll('.pestle-unplaced')];
+    expect(unplaced.map((u) => u.textContent)).toEqual([
+      'Battery recycling rules',
+    ]);
+    expect(c.querySelector('.pestle-unplaced-heading')).not.toBeNull();
+  });
+
+  it('every dot and key entry jumps to its factor line', () => {
+    const c = draw(MATRIX);
+    const lines = MATRIX.split('\n');
+    for (const el of c.querySelectorAll('.pestle-dot, .pestle-key-entry')) {
+      const n = Number(el.getAttribute('data-line-number'));
+      const number = Number(el.getAttribute('data-number'));
+      const entry = c.querySelector(
+        `.pestle-key-entry[data-number="${number}"]`
+      )!;
+      const text = entry.textContent!.replace(/^\d+/, '');
+      expect(lines[n - 1]).toContain(text);
+    }
+  });
+
+  it('exports as SVG through renderForExport, light and dark', async () => {
+    for (const theme of ['light', 'dark'] as const) {
+      const svg = await renderForExport(MATRIX, theme, palette);
+      expect(svg).toContain('pestle-act-now');
+      expect(svg).toContain('Likelihood');
+      expect(svg).not.toMatch(/="[^"]*\b(NaN|undefined)\b/);
+    }
+  });
+});

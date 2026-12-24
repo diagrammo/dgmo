@@ -1,5 +1,6 @@
 // ============================================================
-// PESTLE SVG Renderer — the grid view: one headed panel per section
+// PESTLE SVG Renderer — the grid view: one headed panel per section.
+// `view: matrix` draws in matrix-renderer.ts.
 // ============================================================
 //
 // 4 sections draw 2×2, 5–6 draw 3 across, 7–8 draw 4 across. Each panel sorts
@@ -13,13 +14,17 @@ import { growChartFrame } from '../utils/chart-frame';
 import type { PaletteColors } from '../palettes';
 import { contrastText, mix } from '../palettes/color-utils';
 import { measureText, wrapTextToWidth } from '../utils/text-measure';
-import {
-  FRAME_BODY_TOP,
-  TITLE_FONT_SIZE,
-  TITLE_FONT_WEIGHT,
-  TITLE_Y,
-} from '../utils/title-constants';
+import { FRAME_BODY_TOP } from '../utils/title-constants';
 import { naturalCanvasWidth } from '../utils/fit-canvas';
+import {
+  DIAGRAM_PADDING,
+  MARK_SIZE,
+  drawPestleTitle,
+  markPath,
+  pestleTitle,
+  type PestleSvg,
+} from './chrome';
+import { renderPestleMatrix } from './matrix-renderer';
 import { sectionPressure, sortByScore, topFactors } from './rank';
 import type {
   ParsedPestle,
@@ -33,7 +38,6 @@ export interface PestleRenderOptions {
   exportMode?: boolean;
 }
 
-const DIAGRAM_PADDING = 20;
 const PANEL_WIDTH = 280;
 const PANEL_GAP = 12;
 const PANEL_RADIUS = 8;
@@ -42,9 +46,6 @@ const HEADER_HEIGHT = 34;
 const HEADER_FONT_SIZE = 13;
 const HEADER_LINE_HEIGHT = 16;
 const HEADER_COLOR_PCT = 38;
-const ACRONYM_FONT_SIZE = 12;
-const ACRONYM_GAP = 12;
-const ACRONYM_LETTER_SPACING = 1.5;
 // The for-against bar under each header.
 const PRESSURE_HEIGHT = 6;
 const PRESSURE_CAPTION_SIZE = 10;
@@ -58,7 +59,6 @@ const META_LINE_HEIGHT = 15;
 const NOTE_FONT_SIZE = 11;
 const NOTE_LINE_HEIGHT = 15;
 // Left gutter: the ▲/▼ mark; right gutter: impact dots then the rank badge.
-const MARK_SIZE = 9;
 const MARK_GUTTER = 16;
 const DOT_RADIUS = 2.6;
 const DOT_STEP = 7;
@@ -171,15 +171,6 @@ function layoutPanel(section: PestleSection): PanelLayout {
   };
 }
 
-/** ▲ pointing up for an opportunity, ▼ for a threat, centred on (cx, cy). */
-function markPath(direction: 'up' | 'down', cx: number, cy: number): string {
-  const h = MARK_SIZE * 0.87;
-  const half = MARK_SIZE / 2;
-  return direction === 'up'
-    ? `M${cx},${cy - h / 2}L${cx + half},${cy + h / 2}L${cx - half},${cy + h / 2}Z`
-    : `M${cx},${cy + h / 2}L${cx + half},${cy - h / 2}L${cx - half},${cy - h / 2}Z`;
-}
-
 export function renderPestle(
   container: HTMLElement,
   parsed: ParsedPestle,
@@ -187,24 +178,16 @@ export function renderPestle(
   isDark: boolean,
   options?: PestleRenderOptions
 ): void {
-  const hideTitle = parsed.options['no-title'] === 'on';
-  // With no title written, the acronym is the title.
-  const titleText = hideTitle ? null : (parsed.title ?? parsed.acronym);
-  const acronymText =
-    !hideTitle && parsed.title !== undefined ? parsed.acronym : null;
+  if (parsed.view === 'matrix') {
+    renderPestleMatrix(container, parsed, palette, isDark, options);
+    return;
+  }
+  const title = pestleTitle(parsed);
 
   const columns = pestleColumns(parsed.sections.length);
   const gridWidth = columns * PANEL_WIDTH + (columns - 1) * PANEL_GAP;
-  const titleWidth = titleText
-    ? measureText(titleText, TITLE_FONT_SIZE, { bold: true }) +
-      (acronymText
-        ? ACRONYM_GAP +
-          measureText(acronymText, ACRONYM_FONT_SIZE, { bold: true }) +
-          acronymText.length * ACRONYM_LETTER_SPACING
-        : 0)
-    : 0;
   const naturalWidth = Math.ceil(
-    2 * DIAGRAM_PADDING + Math.max(gridWidth, titleWidth)
+    2 * DIAGRAM_PADDING + Math.max(gridWidth, title.width)
   );
   // A wider pane takes the pane's width so the grid centres in it (#2569).
   const width = naturalCanvasWidth(
@@ -213,7 +196,7 @@ export function renderPestle(
     options?.exportMode ?? false
   );
   const bodyShift = Math.floor((width - naturalWidth) / 2);
-  const gridTop = titleText ? FRAME_BODY_TOP : DIAGRAM_PADDING;
+  const gridTop = title.text ? FRAME_BODY_TOP : DIAGRAM_PADDING;
   const gridLeft = DIAGRAM_PADDING + bodyShift;
 
   const panels = parsed.sections.map(layoutPanel);
@@ -254,29 +237,7 @@ export function renderPestle(
     svg.attr('width', '100%').attr('height', null);
   }
 
-  if (titleText) {
-    const title = svg
-      .append('text')
-      .attr('class', 'chart-title')
-      .attr('data-line-number', parsed.titleLineNumber ?? 0)
-      .attr('x', DIAGRAM_PADDING)
-      .attr('y', TITLE_Y)
-      .attr('font-size', TITLE_FONT_SIZE)
-      .attr('font-weight', TITLE_FONT_WEIGHT)
-      .attr('fill', palette.text)
-      .text(titleText);
-    if (acronymText) {
-      title
-        .append('tspan')
-        .attr('class', 'pestle-acronym')
-        .attr('dx', ACRONYM_GAP)
-        .attr('font-size', ACRONYM_FONT_SIZE)
-        .attr('font-weight', 'bold')
-        .attr('letter-spacing', ACRONYM_LETTER_SPACING)
-        .attr('fill', palette.textMuted)
-        .text(acronymText);
-    }
-  }
+  drawPestleTitle(svg, parsed, title, palette);
 
   const panelFill = isDark
     ? mix(palette.surface, palette.bg, 50)
@@ -504,7 +465,7 @@ export function renderPestle(
 
 /** One line under the grid saying what the marks mean. */
 function drawKey(
-  svg: d3Selection.Selection<SVGSVGElement, unknown, null, undefined>,
+  svg: PestleSvg,
   left: number,
   cy: number,
   palette: PaletteColors,

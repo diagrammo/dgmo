@@ -7001,29 +7001,31 @@ technological
 
 ### 25H.3 Options
 
-| Option       | Effect                                                                                       |
-| ------------ | -------------------------------------------------------------------------------------------- |
-| `view: grid` | The grid, the default. `matrix`, `radar`, `swot` and `ranked` are reserved and draw the grid |
-| `no-title`   | Hide the title and the acronym                                                               |
-| `palette`    | Draw in a built-in palette                                                                   |
+| Option                                      | Effect                                                                                                                                                                                                                                                                                                                                       |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `view: grid`                                | The grid, the default                                                                                                                                                                                                                                                                                                                        |
+| `view: matrix`                              | A 3×3 grid of impact (up) against likelihood (across), with "Act now" in the high-high cell. Each scored factor is a numbered dot in its section colour, numbered by score (1 is the highest); a threat gets a dashed ring. A numbered key sits below; a factor without both `impact:` and `likely:` has no cell and is listed under the key |
+| `view: radar`, `view: swot`, `view: ranked` | Reserved: each parses, warns `W_PESTLE_VIEW_NOT_DRAWN` and draws the grid                                                                                                                                                                                                                                                                    |
+| `no-title`                                  | Hide the title and the acronym                                                                                                                                                                                                                                                                                                               |
+| `palette`                                   | Draw in a built-in palette                                                                                                                                                                                                                                                                                                                   |
 
 PESTLE takes no tag group.
 
 ### 25H.4 Diagnostics
 
-| Code                         | Fires on                                                        |
-| ---------------------------- | --------------------------------------------------------------- |
-| `E_PESTLE_NO_SECTIONS`       | no section at all                                               |
-| `E_PESTLE_UNKNOWN_SECTION`   | an unknown word at indent 0; the message names the nearest one  |
-| `E_PESTLE_DUPLICATE_SECTION` | the same section twice                                          |
-| `E_PESTLE_ORPHAN_FACTOR`     | a factor before any section                                     |
-| `E_PESTLE_TOO_DEEP`          | nesting below the note level                                    |
-| `W_PESTLE_BAD_VALUE`         | a value `impact:`, `likely:`, `when:` or `trend:` does not take |
-| `W_PESTLE_UNKNOWN_VIEW`      | a `view:` that is not one of the five                           |
-| `W_PESTLE_VIEW_NOT_DRAWN`    | a view other than `grid`, which does not draw yet               |
-| `W_PESTLE_EMPTY_SECTION`     | a section with no factors                                       |
-| `W_PESTLE_ALL_HIGH`          | more than half the factors are high impact                      |
-| `W_PESTLE_LOW_SCORE`         | a factor scoring 2 or less: a candidate to drop                 |
+| Code                         | Fires on                                                              |
+| ---------------------------- | --------------------------------------------------------------------- |
+| `E_PESTLE_NO_SECTIONS`       | no section at all                                                     |
+| `E_PESTLE_UNKNOWN_SECTION`   | an unknown word at indent 0; the message names the nearest one        |
+| `E_PESTLE_DUPLICATE_SECTION` | the same section twice                                                |
+| `E_PESTLE_ORPHAN_FACTOR`     | a factor before any section                                           |
+| `E_PESTLE_TOO_DEEP`          | nesting below the note level                                          |
+| `W_PESTLE_BAD_VALUE`         | a value `impact:`, `likely:`, `when:` or `trend:` does not take       |
+| `W_PESTLE_UNKNOWN_VIEW`      | a `view:` that is not one of the five                                 |
+| `W_PESTLE_VIEW_NOT_DRAWN`    | `radar`, `swot` or `ranked`, which do not draw yet; the grid is drawn |
+| `W_PESTLE_EMPTY_SECTION`     | a section with no factors                                             |
+| `W_PESTLE_ALL_HIGH`          | more than half the factors are high impact                            |
+| `W_PESTLE_LOW_SCORE`         | a factor scoring 2 or less: a candidate to drop                       |
 
 ## 26. Colon Usage Summary
 

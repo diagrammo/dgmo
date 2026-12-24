@@ -844,7 +844,7 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
     'pestle',
     withGlobals({
       view: {
-        description: 'Which picture to draw; only the grid draws today',
+        description: 'Which picture to draw; grid and matrix draw today',
         values: ['grid', 'matrix', 'radar', 'swot', 'ranked'],
       },
     }),

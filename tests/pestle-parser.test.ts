@@ -182,11 +182,18 @@ describe('parsePestle — diagnostics', () => {
     ).not.toContain('W_PESTLE_LOW_SCORE');
   });
 
+  it('view: matrix parses and draws as itself, with no warning', () => {
+    const src = 'pestle\nview: matrix\nlegal\n  A  impact: high, likely: low';
+    expect(parsePestle(src).view).toBe('matrix');
+    expect(codes(src)).not.toContain('W_PESTLE_VIEW_NOT_DRAWN');
+    expect(parsePestle('pestle\nview: MATRIX\nlegal\n  A').view).toBe('matrix');
+  });
+
   it('a view not drawn yet warns and draws the grid', () => {
-    const parsed = parsePestle('pestle\nview: matrix\nlegal\n  A');
+    const parsed = parsePestle('pestle\nview: radar\nlegal\n  A');
     expect(parsed.view).toBe('grid');
     expect(parsed.error).toBeNull();
-    expect(codes('pestle\nview: matrix\nlegal\n  A')).toContain(
+    expect(codes('pestle\nview: radar\nlegal\n  A')).toContain(
       'W_PESTLE_VIEW_NOT_DRAWN'
     );
     expect(codes('pestle\nview: table\nlegal\n  A')).toContain(
