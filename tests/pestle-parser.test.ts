@@ -189,11 +189,18 @@ describe('parsePestle — diagnostics', () => {
     expect(parsePestle('pestle\nview: MATRIX\nlegal\n  A').view).toBe('matrix');
   });
 
+  it('view: radar parses and draws as itself, with no warning', () => {
+    const src = 'pestle\nview: radar\nlegal\n  A  impact: high, when: now';
+    expect(parsePestle(src).view).toBe('radar');
+    expect(codes(src)).not.toContain('W_PESTLE_VIEW_NOT_DRAWN');
+    expect(parsePestle('pestle\nview: Radar\nlegal\n  A').view).toBe('radar');
+  });
+
   it('a view not drawn yet warns and draws the grid', () => {
-    const parsed = parsePestle('pestle\nview: radar\nlegal\n  A');
+    const parsed = parsePestle('pestle\nview: swot\nlegal\n  A');
     expect(parsed.view).toBe('grid');
     expect(parsed.error).toBeNull();
-    expect(codes('pestle\nview: radar\nlegal\n  A')).toContain(
+    expect(codes('pestle\nview: swot\nlegal\n  A')).toContain(
       'W_PESTLE_VIEW_NOT_DRAWN'
     );
     expect(codes('pestle\nview: table\nlegal\n  A')).toContain(

@@ -657,7 +657,7 @@ pestle	legend-align	{"description":"Put the legend left, center or right","value
 pestle	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
 pestle	legend-box	{"description":"Draw a thin box round the exported legend"}
 pestle	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
-pestle	view	{"description":"Which picture to draw; grid and matrix draw today","values":["grid","matrix","radar","swot","ranked"]}
+pestle	view	{"description":"Which picture to draw; grid, matrix and radar draw today","values":["grid","matrix","radar","swot","ranked"]}
 ownership	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
 ownership	no-title	{"description":"Hide the diagram title"}
 ownership	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}

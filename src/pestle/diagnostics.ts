@@ -85,9 +85,9 @@ export const PESTLE_DX = {
     chartType: 'pestle',
     title: 'View not available yet',
     message: (p) =>
-      `The '${(p.view as string) ?? 'radar'}' view is not drawn yet. Drawing the grid.`,
-    hint: 'Only `view: grid` and `view: matrix` draw today; the other views are coming.',
-    example: `pestle\nview: matrix\n\npolitical\n  + Grant scheme extended`,
+      `The '${(p.view as string) ?? 'swot'}' view is not drawn yet. Drawing the grid.`,
+    hint: 'Only `view: grid`, `view: matrix` and `view: radar` draw today; the other views are coming.',
+    example: `pestle\nview: swot\n\npolitical\n  + Grant scheme extended`,
   },
   EMPTY_SECTION: {
     code: 'W_PESTLE_EMPTY_SECTION',

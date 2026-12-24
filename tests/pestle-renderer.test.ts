@@ -257,3 +257,203 @@ describe('renderPestle — view: matrix', () => {
     }
   });
 });
+
+// The spec §46.2 sample, as a radar: every factor has a `when:`.
+const RADAR = `pestle E-bike subscriptions, UK, 2027
+view: radar
+
+political
+  + Cycle-to-work cap raised  impact: high, likely: high, when: now
+    Consultation closes in March
+  - Low-traffic zones rolled back  impact: medium, likely: medium, when: 1-3y, trend: new
+economic
+  - Household budgets squeezed  impact: high, likely: medium, when: now, trend: up
+social
+  + Commuters want to skip the car  impact: medium, likely: high, when: now
+technological
+  + Swappable batteries get cheaper  impact: high, likely: medium, when: 1-3y
+legal
+  - E-bike insurance becomes mandatory  impact: medium, likely: medium, when: 3-5y
+environmental Climate green
+  + City clean-air targets tighten  impact: medium, likely: high, when: 1-3y, trend: up
+`;
+
+// Two factors with no `when:`, one of them unscored too.
+const RADAR_UNSCHEDULED = `pestle
+view: radar
+
+political
+  + Grant scheme extended  impact: high, likely: high, when: now
+  - Planning rules tighten  impact: low, likely: medium
+technological
+  + Battery recycling rules
+`;
+
+describe('renderPestle — view: radar', () => {
+  const dotsIn = (el: Element) =>
+    [...el.querySelectorAll('.pestle-dot')].map((d) =>
+      Number(d.getAttribute('data-number'))
+    );
+  const wedge = (c: HTMLElement, section: string, band: string) =>
+    c.querySelector(
+      `.pestle-wedge[data-section="${section}"][data-band="${band}"]`
+    )!;
+  const ringLabels = (c: HTMLElement) =>
+    [...c.querySelectorAll('.pestle-ring-label')].map((l) => l.textContent);
+
+  it('draws one sector per section, cut into the three when: rings', () => {
+    const c = draw(RADAR);
+    expect(c.querySelectorAll('.pestle-panel')).toHaveLength(0);
+    expect(c.querySelectorAll('.pestle-cell')).toHaveLength(0);
+    expect(c.querySelectorAll('.pestle-wedge')).toHaveLength(6 * 3);
+    expect(
+      [...c.querySelectorAll('.pestle-sector-label')].map((l) => l.textContent)
+    ).toEqual([
+      'Political',
+      'Economic',
+      'Social',
+      'Technological',
+      'Legal',
+      'Climate',
+    ]);
+    // Every factor here has a when:, so there is no unscheduled band.
+    expect(ringLabels(c)).toEqual(['Now', '1–3 years', '3–5 years']);
+    expect(c.querySelector('[data-band="unscheduled"]')).toBeNull();
+  });
+
+  it('puts now at the centre, then 1–3 years, then 3–5 years', () => {
+    const c = draw(RADAR);
+    // The labels sit on the twelve o'clock line: the outer the ring, the higher.
+    const y = (band: string) =>
+      Number(
+        c
+          .querySelector(`.pestle-ring-label[data-band="${band}"]`)!
+          .getAttribute('y')
+      );
+    expect(y('now')).toBeGreaterThan(y('1-3y'));
+    expect(y('1-3y')).toBeGreaterThan(y('3-5y'));
+  });
+
+  it('puts each factor in its section sector and its when: ring', () => {
+    const c = draw(RADAR);
+    // Numbers as the matrix: cap 1; budgets 2, commuters 3, batteries 4,
+    // clean-air 5; zones 6, insurance 7.
+    expect(dotsIn(wedge(c, 'political', 'now'))).toEqual([1]);
+    expect(dotsIn(wedge(c, 'political', '1-3y'))).toEqual([6]);
+    expect(dotsIn(wedge(c, 'economic', 'now'))).toEqual([2]);
+    expect(dotsIn(wedge(c, 'social', 'now'))).toEqual([3]);
+    expect(dotsIn(wedge(c, 'technological', '1-3y'))).toEqual([4]);
+    expect(dotsIn(wedge(c, 'legal', '3-5y'))).toEqual([7]);
+    expect(dotsIn(wedge(c, 'environmental', '1-3y'))).toEqual([5]);
+    expect(dotsIn(wedge(c, 'legal', 'now'))).toEqual([]);
+    expect(c.querySelectorAll('.pestle-radar .pestle-dot')).toHaveLength(7);
+  });
+
+  it('puts a factor with no when: in an outer unscheduled band', () => {
+    const c = draw(RADAR_UNSCHEDULED);
+    expect(ringLabels(c)).toEqual([
+      'Now',
+      '1–3 years',
+      '3–5 years',
+      'Unscheduled',
+    ]);
+    expect(c.querySelectorAll('.pestle-wedge')).toHaveLength(2 * 4);
+    // Grant 9 is 1, Planning 2 is 2, the unscored Battery last at 3.
+    expect(dotsIn(wedge(c, 'political', 'now'))).toEqual([1]);
+    expect(dotsIn(wedge(c, 'political', 'unscheduled'))).toEqual([2]);
+    expect(dotsIn(wedge(c, 'technological', 'unscheduled'))).toEqual([3]);
+    // The band is drawn dashed and unfilled, outside every other ring.
+    const band = wedge(c, 'political', 'unscheduled').querySelector('path')!;
+    expect(band.getAttribute('fill')).toBe('none');
+    expect(band.getAttribute('stroke-dasharray')).toBeTruthy();
+    const y = (b: string) =>
+      Number(
+        c
+          .querySelector(`.pestle-ring-label[data-band="${b}"]`)!
+          .getAttribute('y')
+      );
+    expect(y('unscheduled')).toBeLessThan(y('3-5y'));
+    // Every factor is on the radar: the key lists none as not placed.
+    expect(c.querySelectorAll('.pestle-unplaced')).toHaveLength(0);
+    expect(c.querySelector('.pestle-unplaced-heading')).toBeNull();
+  });
+
+  it('sizes a dot by impact: high over medium over low and none', () => {
+    const c = draw(`pestle
+view: radar
+political
+  A  impact: high, when: now
+  B  impact: medium, when: now
+  C  impact: low, when: now
+  D  when: now
+`);
+    // A is on line 4, B on 5, C on 6, D on 7.
+    const r = (text: string) =>
+      Number(
+        c
+          .querySelector(
+            `.pestle-radar .pestle-dot[data-line-number="${
+              ['A', 'B', 'C', 'D'].indexOf(text) + 4
+            }"] circle`
+          )!
+          .getAttribute('r')
+      );
+    expect(r('A')).toBeGreaterThan(r('B'));
+    expect(r('B')).toBeGreaterThan(r('C'));
+    expect(r('D')).toBe(r('C'));
+  });
+
+  it('keys every dot with the matrix view’s numbered key, threats ringed', () => {
+    const c = draw(RADAR);
+    const keyText = [...c.querySelectorAll('.pestle-key-entry')].map(
+      (e) =>
+        `${e.getAttribute('data-number')} ${e.textContent!.replace(/^\d+/, '')}`
+    );
+    expect(keyText).toEqual([
+      '1 Cycle-to-work cap raised',
+      '2 Household budgets squeezed',
+      '3 Commuters want to skip the car',
+      '4 Swappable batteries get cheaper',
+      '5 City clean-air targets tighten',
+      '6 Low-traffic zones rolled back',
+      '7 E-bike insurance becomes mandatory',
+    ]);
+    for (const dot of c.querySelectorAll('.pestle-radar .pestle-dot')) {
+      const ring = dot.querySelector('.pestle-threat-ring');
+      expect(ring !== null).toBe(
+        dot.getAttribute('data-direction') === 'threat'
+      );
+    }
+  });
+
+  it('every dot and key entry jumps to its factor line', () => {
+    const c = draw(RADAR);
+    const lines = RADAR.split('\n');
+    for (const el of c.querySelectorAll('.pestle-dot, .pestle-key-entry')) {
+      const n = Number(el.getAttribute('data-line-number'));
+      const number = Number(el.getAttribute('data-number'));
+      const entry = c.querySelector(
+        `.pestle-key-entry[data-number="${number}"]`
+      )!;
+      expect(lines[n - 1]).toContain(entry.textContent!.replace(/^\d+/, ''));
+    }
+  });
+
+  it('draws a single section as a whole disc', () => {
+    const c = draw(
+      'pestle\nview: radar\nlegal\n  - A  impact: high, when: 3-5y'
+    );
+    expect(c.querySelectorAll('.pestle-wedge')).toHaveLength(3);
+    expect(dotsIn(wedge(c, 'legal', '3-5y'))).toEqual([1]);
+    expect(c.innerHTML).not.toMatch(/="[^"]*\b(NaN|undefined)\b/);
+  });
+
+  it('exports as SVG through renderForExport, light and dark', async () => {
+    for (const theme of ['light', 'dark'] as const) {
+      const svg = await renderForExport(RADAR_UNSCHEDULED, theme, palette);
+      expect(svg).toContain('pestle-radar');
+      expect(svg).toContain('Unscheduled');
+      expect(svg).not.toMatch(/="[^"]*\b(NaN|undefined)\b/);
+    }
+  });
+});
