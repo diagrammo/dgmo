@@ -5,7 +5,7 @@
 // A table for reports: one row per factor across all sections, sorted by
 // score (impact × likely), highest first. Columns: rank, score, the section's
 // letter, the factor (with its notes), its direction, when it bites and its
-// trend. Tied scores share a rank; an unscored factor comes last, unranked.
+// trend. Tied scores share a rank; an unscored factor comes last, with no rank.
 // A key under the table names the letters drawn.
 
 import * as d3Selection from 'd3-selection';
