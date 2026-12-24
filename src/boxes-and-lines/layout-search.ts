@@ -2356,17 +2356,17 @@ export async function layoutBoxesAndLinesSearch(
       sizes,
       rankdir,
     });
-    const unpierced = frozen && bendFrozenPierces(frozen, parsed.groups);
+    const offBoxes = frozen && bendFrozenPierces(frozen, parsed.groups);
     const samePoints = (a: readonly Pt[], b: readonly Pt[]) =>
       a.length === b.length &&
       a.every((p, k) => p.x === b[k]!.x && p.y === b[k]!.y);
     const stable =
       frozen &&
-      unpierced &&
-      bendAroundForeignGroups(unpierced, parsed.groups, {
+      offBoxes &&
+      bendAroundForeignGroups(offBoxes, parsed.groups, {
         minDepth: STABLE_BEND_MIN_DEPTH,
         capDetour: new Set(
-          unpierced.edges.flatMap((e, i) =>
+          offBoxes.edges.flatMap((e, i) =>
             samePoints(e.points, frozen.edges[i]!.points) ? [] : [i]
           )
         ),
