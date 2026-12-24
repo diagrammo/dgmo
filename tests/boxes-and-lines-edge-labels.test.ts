@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeAll } from 'vitest';
 import { parseBoxesAndLines } from '../src/boxes-and-lines/parser';
 import { layoutBoxesAndLines } from '../src/boxes-and-lines/layout';
 import { layoutBoxesAndLinesSearch } from '../src/boxes-and-lines/layout-search';
@@ -81,6 +81,29 @@ async function renderSvg(src: string): Promise<SVGSVGElement> {
   return el.querySelector('svg')!;
 }
 
+// One full OAUTH layout costs ~17 s, so it is laid out and drawn ONCE for the
+// whole file (#3410). Tests only read the shared result; one that mutates
+// builds its own copy (see 'draws a label the layout marks unresolved'). Each
+// describe awaits it in beforeAll, whose timeout is the "must not hang" guard.
+const OAUTH_TIMEOUT = 300_000;
+let oauthShared: Promise<{
+  parsed: ReturnType<typeof parseBoxesAndLines>;
+  layout: Awaited<ReturnType<typeof layoutBoxesAndLines>>;
+  svg: SVGSVGElement;
+}> | null = null;
+function oauth() {
+  oauthShared ??= (async () => {
+    const parsed = parseBoxesAndLines(OAUTH);
+    const layout = await layoutBoxesAndLines(parsed);
+    const el = document.createElement('div');
+    renderBoxesAndLines(el, parsed, layout, P, false, {
+      exportDims: { width: 800, height: 600 },
+    });
+    return { parsed, layout, svg: el.querySelector('svg')! };
+  })();
+  return oauthShared;
+}
+
 type Pt = { x: number; y: number };
 
 function pathPoints(d: string): Pt[] {
@@ -156,13 +179,17 @@ function labelDistances(svg: SVGSVGElement): { line: string; d: number }[] {
 // does, which is why the snapshot suite could not see any of this.
 // ------------------------------------------------------------
 describe('boxes-and-lines — an edge label stays with its edge', () => {
+  beforeAll(async () => {
+    await oauth();
+  }, OAUTH_TIMEOUT);
+
   // The pathology was 216px. Legitimate displacement — dodging a node box,
   // separating from a neighbouring label — runs to ~56px on this diagram, so
   // the bound sits above that and far below a label on an abandoned route.
   const MAX_DETACHMENT = 80;
 
   it('keeps every label near the line it names, fanned edges included', async () => {
-    const svg = await renderSvg(OAUTH);
+    const { svg } = await oauth();
     const ds = labelDistances(svg);
     expect(ds).toHaveLength(13);
     const far = ds.filter((r) => r.d > MAX_DETACHMENT);
@@ -173,7 +200,7 @@ describe('boxes-and-lines — an edge label stays with its edge', () => {
     // Lines 27 and 30 are the two worst offenders — both in the four-edge
     // Client Application ↔ Authorization Server group. They measured 216px and
     // 214px before the geometry moved into layout.
-    const svg = await renderSvg(OAUTH);
+    const { svg } = await oauth();
     const byLine = new Map(labelDistances(svg).map((r) => [r.line, r.d]));
     expect(byLine.get('27')).toBeLessThan(MAX_DETACHMENT);
     expect(byLine.get('30')).toBeLessThan(MAX_DETACHMENT);
@@ -202,6 +229,10 @@ describe('boxes-and-lines — an edge label stays with its edge', () => {
 // lines 22 and 26 still cannot be placed without leaving their line by more.
 // ------------------------------------------------------------
 describe('boxes-and-lines — an edge label clears the boxes it names', () => {
+  beforeAll(async () => {
+    await oauth();
+  }, OAUTH_TIMEOUT);
+
   type Box = { x: number; y: number; width: number; height: number };
 
   /** Node boxes a label rect covers with non-zero area. */
@@ -223,7 +254,7 @@ describe('boxes-and-lines — an edge label clears the boxes it names', () => {
   }
 
   async function labelsOnBoxes(): Promise<Map<number, string[]>> {
-    const layout = await layoutBoxesAndLines(parseBoxesAndLines(OAUTH));
+    const { layout } = await oauth();
     const out = new Map<number, string[]>();
     for (const e of layout.edges) {
       if (e.labelX === undefined || e.labelY === undefined) continue;
@@ -476,6 +507,10 @@ describe('boxes-and-lines — an edge label clears groups it does not live in', 
 // EDGE_LABEL_UNRESOLVED_KNOCKOUT_OPACITY for the trade-off).
 // ------------------------------------------------------------
 describe('boxes-and-lines — a label with no clear spot gets an opaque knockout', () => {
+  beforeAll(async () => {
+    await oauth();
+  }, OAUTH_TIMEOUT);
+
   function knockouts(svg: SVGSVGElement): Map<string, string | null> {
     const out = new Map<string, string | null>();
     for (const g of Array.from(svg.querySelectorAll('g.bl-edge-label'))) {
@@ -496,7 +531,7 @@ describe('boxes-and-lines — a label with no clear spot gets an opaque knockout
   const UNRESOLVED: string[] = [];
 
   it('draws every OAUTH label at 0.9 now none is unresolved', async () => {
-    const ops = knockouts(await renderSvg(OAUTH));
+    const ops = knockouts((await oauth()).svg);
     expect(ops.size).toBe(13);
     for (const [, o] of ops) expect(o).toBe('0.9');
   });
@@ -504,8 +539,7 @@ describe('boxes-and-lines — a label with no clear spot gets an opaque knockout
   it('draws a label the layout marks unresolved on an opaque knockout', async () => {
     // No fixture here strands a label any more, so the renderer's half of the
     // contract is checked on a layout with one flag flipped by hand.
-    const parsed = parseBoxesAndLines(OAUTH);
-    const layout = await layoutBoxesAndLines(parsed);
+    const { parsed, layout } = await oauth();
     const forced = {
       ...layout,
       edges: layout.edges.map((e) =>
@@ -522,11 +556,11 @@ describe('boxes-and-lines — a label with no clear spot gets an opaque knockout
   });
 
   it('keeps "Signs tokens with" (line 29), which the wide search clears, at 0.9', async () => {
-    expect(knockouts(await renderSvg(OAUTH)).get('29')).toBe('0.9');
+    expect(knockouts((await oauth()).svg).get('29')).toBe('0.9');
   });
 
   it('marks the same label unresolved in the layout the renderer reads', async () => {
-    const layout = await layoutBoxesAndLines(parseBoxesAndLines(OAUTH));
+    const { layout } = await oauth();
     const unresolved = layout.edges
       .filter((e) => e.labelResolved === false)
       .map((e) => String(e.lineNumber))
@@ -684,6 +718,10 @@ Client Application -6. Code + PKCE verifier-> Authorization Server
 // curve, OAUTH had 3, 4, 1, 5 and 2 of them; each is now zero.
 // ------------------------------------------------------------
 describe('boxes-and-lines — OAUTH draws without collisions (#932)', () => {
+  beforeAll(async () => {
+    await oauth();
+  }, OAUTH_TIMEOUT);
+
   type R = { l: number; t: number; r: number; b: number };
   const rc = (x: number, y: number, w: number, h: number): R => ({
     l: x - w / 2,
@@ -749,8 +787,7 @@ describe('boxes-and-lines — OAUTH draws without collisions (#932)', () => {
   };
 
   const setup = async () => {
-    const parsed = parseBoxesAndLines(OAUTH);
-    const layout = await layoutBoxesAndLines(parsed);
+    const { parsed, layout } = await oauth();
     const member = new Map<string, Set<string>>();
     for (const g of parsed.groups)
       for (const c of g.children)
