@@ -5,7 +5,7 @@
 //
 // Four panels, 2×2, in SWOT's order: Strengths and Weaknesses on top,
 // Opportunities and Threats below. A PESTLE looks only outside the
-// organisation, so Strengths and Weaknesses draw empty, saying so. The
+// organization, so Strengths and Weaknesses draw empty, saying so. The
 // Opportunities panel takes every `+` factor scoring PESTLE_SWOT_CUTOFF or
 // more across all sections, the Threats panel every `-` factor that does,
 // each sorted by score. Each factor is tagged by its section's letter, in the
