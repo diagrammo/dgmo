@@ -274,13 +274,20 @@ export function renderPestleRanked(
 
     const last = index === rows.length - 1;
     if (index % 2 === 1) {
-      // Inset so a stripe on the last row stays inside the rounded corners.
-      g.append('rect')
+      // Inset by the outline; on the last row its bottom corners follow the
+      // table's rounded ones.
+      const sl = tableLeft + 1;
+      const sr = right - 1;
+      const sb = rowTop + layout.height - 1;
+      const cr = r - 1;
+      g.append('path')
         .attr('class', 'pestle-ranked-stripe')
-        .attr('x', tableLeft + 1)
-        .attr('y', rowTop)
-        .attr('width', TABLE_WIDTH - 2)
-        .attr('height', layout.height - (last ? r : 0))
+        .attr(
+          'd',
+          last
+            ? `M${sl},${rowTop}H${sr}V${sb - cr}Q${sr},${sb} ${sr - cr},${sb}H${sl + cr}Q${sl},${sb} ${sl},${sb - cr}Z`
+            : `M${sl},${rowTop}H${sr}V${rowTop + layout.height}H${sl}Z`
+        )
         .attr('fill', stripe);
     }
     if (index > 0) {

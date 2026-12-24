@@ -749,6 +749,24 @@ describe('renderPestle — view: ranked', () => {
     );
   });
 
+  it('stripes every second row, the last one down to the table edge', () => {
+    const c = draw(RANKED);
+    const striped = rows(c).map((r) =>
+      r.querySelector('.pestle-ranked-stripe') ? 1 : 0
+    );
+    expect(striped).toEqual([0, 1, 0, 1, 0, 1, 0, 1]);
+    const frame = c.querySelector('.pestle-ranked-frame')!;
+    const bottom =
+      Number(frame.getAttribute('y')) + Number(frame.getAttribute('height'));
+    const d = rows(c)
+      .at(-1)!
+      .querySelector('.pestle-ranked-stripe')!
+      .getAttribute('d')!;
+    // Its rounded bottom corners end on the 1px outline's inner edge.
+    expect(d).toContain(`,${bottom - 1}H`);
+    expect(d).not.toMatch(new RegExp(`V${bottom - 1}`));
+  });
+
   it('says None listed when no section has a factor', () => {
     const c = draw('pestle\nview: ranked\nlegal\nsocial');
     expect(rows(c)).toHaveLength(0);
