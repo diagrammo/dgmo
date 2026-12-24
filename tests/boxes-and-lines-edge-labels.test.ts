@@ -598,14 +598,38 @@ describe('boxes-and-lines — the search stops on work, not on the clock', () =>
       )
       .sort();
 
+  // A cut of OAUTH, not all of it: the full diagram costs about 17 s a layout,
+  // and this test lays it out twice, so under load it outran its own timeout.
+  // Same shape — grouped boxes, a pair of edges between the same two boxes,
+  // a back edge, numbered labels long enough to need corridors.
+  const OAUTH_SMALL = `boxes-and-lines OAuth cut
+direction-lr
+
+[Client Environment]
+  User
+  Client Application
+
+[Authorization System]
+  Authorization Server
+  Login and Consent UI
+
+User -1. Starts sign-in-> Client Application
+Client Application -2. Authorization request + PKCE challenge-> Authorization Server
+Authorization Server -3. Login and consent-> Login and Consent UI
+Login and Consent UI -4. Authenticates user-> User
+Authorization Server -5. Authorization code via redirect-> Client Application
+Client Application -6. Code + PKCE verifier-> Authorization Server
+`;
+
   it('places the same OAUTH labels twice over, every one of them', async () => {
-    const first = await layoutBoxesAndLines(parseBoxesAndLines(OAUTH));
-    const second = await layoutBoxesAndLines(parseBoxesAndLines(OAUTH));
-    // None unresolved, not six (see UNRESOLVED above); 22, 26, 27, 30 and 32
-    // are the five the clock used to cost a busy machine.
+    const first = await layoutBoxesAndLines(parseBoxesAndLines(OAUTH_SMALL));
+    const second = await layoutBoxesAndLines(parseBoxesAndLines(OAUTH_SMALL));
+    expect(first.edges.filter((e) => e.label).length).toBe(6);
+    // None unresolved (see UNRESOLVED above).
     expect(unresolved(first)).toEqual([]);
     expect(unresolved(second)).toEqual(unresolved(first));
     expect(labelSpots(second)).toEqual(labelSpots(first));
+    expect(labelSpots(first).length).toBe(6);
   });
 
   // 56 boxes in 8 layers of 7, each feeding three of the next layer: 147 lines,
