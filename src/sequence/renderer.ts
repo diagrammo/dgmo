@@ -5637,6 +5637,36 @@ function fadeOutMask(
 }
 
 /**
+ * The transparent rect that makes a message arrow clickable. Carries the
+ * source line, message index, step index and (when a tag group is active and
+ * the message has a value) the `data-tag-*` attribute.
+ */
+export function appendMessageHitArea(
+  parent: d3Selection.Selection<SVGSVGElement, unknown, null, undefined>,
+  box: { x: number; y: number; width: number; height: number },
+  lineNumber: number,
+  messageIndex: number,
+  stepIndex: number,
+  tagKey: string | undefined,
+  tagValue: string | undefined
+): void {
+  const hitArea = parent
+    .append('rect')
+    .attr('x', box.x)
+    .attr('y', box.y)
+    .attr('width', box.width)
+    .attr('height', box.height)
+    .attr('fill', 'transparent')
+    .attr('class', 'message-hit-area')
+    .attr('data-line-number', String(lineNumber))
+    .attr('data-msg-index', String(messageIndex))
+    .attr('data-step-index', String(stepIndex));
+  if (tagKey && tagValue) {
+    hitArea.attr(`data-tag-${tagAttrKey(tagKey)}`, tagValue.toLowerCase());
+  }
+}
+
+/**
  * Render a sequence diagram into the given container element.
  */
 export function renderSequenceDiagram(
@@ -7018,23 +7048,20 @@ export function renderSequenceDiagram(
         const hitX = x;
 
         // Hit area for self-call
-        const hitArea = svg
-          .append('rect')
-          .attr('x', hitX)
-          .attr('y', y - 5)
-          .attr('width', sSelfCallWidth)
-          .attr('height', sSelfCallHeight + 10)
-          .attr('fill', 'transparent')
-          .attr('class', 'message-hit-area')
-          .attr('data-line-number', String(msg.lineNumber))
-          .attr('data-msg-index', String(step.messageIndex))
-          .attr('data-step-index', String(i));
-        if (tagKey && msgTagValue) {
-          hitArea.attr(
-            `data-tag-${tagAttrKey(tagKey)}`,
-            msgTagValue.toLowerCase()
-          );
-        }
+        appendMessageHitArea(
+          svg,
+          {
+            x: hitX,
+            y: y - 5,
+            width: sSelfCallWidth,
+            height: sSelfCallHeight + 10,
+          },
+          msg.lineNumber,
+          step.messageIndex,
+          i,
+          tagKey,
+          msgTagValue
+        );
 
         const selfCallEl = svg
           .append('path')
@@ -7098,23 +7125,20 @@ export function renderSequenceDiagram(
         const { x1, x2 } = arrow;
 
         // Hit area for call arrow
-        const hitArea = svg
-          .append('rect')
-          .attr('x', Math.min(x1, x2))
-          .attr('y', y - HIT_H / 2)
-          .attr('width', Math.abs(x2 - x1))
-          .attr('height', HIT_H)
-          .attr('fill', 'transparent')
-          .attr('class', 'message-hit-area')
-          .attr('data-line-number', String(msg.lineNumber))
-          .attr('data-msg-index', String(step.messageIndex))
-          .attr('data-step-index', String(i));
-        if (tagKey && msgTagValue) {
-          hitArea.attr(
-            `data-tag-${tagAttrKey(tagKey)}`,
-            msgTagValue.toLowerCase()
-          );
-        }
+        appendMessageHitArea(
+          svg,
+          {
+            x: Math.min(x1, x2),
+            y: y - HIT_H / 2,
+            width: Math.abs(x2 - x1),
+            height: HIT_H,
+          },
+          msg.lineNumber,
+          step.messageIndex,
+          i,
+          tagKey,
+          msgTagValue
+        );
 
         const markerRef = step.async
           ? coloredMarker('async', msgTagColor, receded)
@@ -7188,23 +7212,20 @@ export function renderSequenceDiagram(
         : (msgTagColor ?? palette.textMuted);
 
       // Hit area for return arrow
-      const hitArea = svg
-        .append('rect')
-        .attr('x', Math.min(x1, x2))
-        .attr('y', y - HIT_H / 2)
-        .attr('width', Math.abs(x2 - x1))
-        .attr('height', HIT_H)
-        .attr('fill', 'transparent')
-        .attr('class', 'message-hit-area')
-        .attr('data-line-number', String(msg.lineNumber))
-        .attr('data-msg-index', String(step.messageIndex))
-        .attr('data-step-index', String(i));
-      if (tagKey && msgTagValue) {
-        hitArea.attr(
-          `data-tag-${tagAttrKey(tagKey)}`,
-          msgTagValue.toLowerCase()
-        );
-      }
+      appendMessageHitArea(
+        svg,
+        {
+          x: Math.min(x1, x2),
+          y: y - HIT_H / 2,
+          width: Math.abs(x2 - x1),
+          height: HIT_H,
+        },
+        msg.lineNumber,
+        step.messageIndex,
+        i,
+        tagKey,
+        msgTagValue
+      );
 
       const returnEl = svg
         .append('line')
