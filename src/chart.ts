@@ -507,6 +507,77 @@ export function parseChart(
   return withPaletteLifted(content, (lifted) => parseChartRaw(lifted, palette));
 }
 
+/**
+ * Parse one `series` / `stack` / `group` / `mirror` block header and its
+ * indented names into `result`. `value` is the text after the keyword; omit it
+ * for the bare form (names only on the indented lines). Returns the index of
+ * the last line consumed, which is consumed even when the header is rejected.
+ */
+export function parseSeriesHeader(
+  result: ParsedChart,
+  layoutHeaders: { keyword: string; lineNumber: number }[],
+  lines: string[],
+  i: number,
+  lineNumber: number,
+  keyword: string,
+  value: string | undefined,
+  palette?: PaletteColors
+): number {
+  const bare = value === undefined;
+  const rejected = rejectSeriesHeader(result, keyword, lineNumber);
+  // `stack diverging` (#1980) and `stack 100%` (#1846) are bare block
+  // headers with a mode, not an inline series named after the mode.
+  const diverging = !bare && keyword === 'stack' && value === 'diverging';
+  const percent = !bare && value === '100%' && keyword !== 'series';
+  if (percent && keyword === 'group')
+    result.diagnostics.push(
+      makeDgmoError(
+        lineNumber,
+        '`group 100%` is not a layout — side-by-side bars have no shares. Use `stack 100%` for bars that each add up to 100%.',
+        'error'
+      )
+    );
+  const reported = rejected ? undefined : result.diagnostics;
+  const parsed = bare
+    ? parseSeriesNames('', lines, i, palette, undefined, undefined, reported)
+    : parseSeriesNames(
+        diverging || percent ? '' : value,
+        lines,
+        i,
+        palette,
+        reported,
+        diverging ? 'neutral' : undefined
+      );
+  if (rejected) return parsed.newIndex;
+  result.series = parsed.series;
+  result.seriesLineNumber = lineNumber;
+  if (parsed.names.length > 1) {
+    result.seriesNames = parsed.names;
+    result.seriesNameLineNumbers = parsed.nameLineNumbers;
+  }
+  if (parsed.nameColors.some(Boolean))
+    result.seriesNameColors = parsed.nameColors;
+  applySeriesAxes(result, parsed);
+  if (keyword === 'stack' || keyword === 'group' || keyword === 'mirror')
+    result.barLayout = keyword;
+  layoutHeaders.push({ keyword, lineNumber });
+  delete result.diverging;
+  delete result.neutralSeries;
+  delete result.stackPercent;
+  if (percent && keyword === 'stack') result.stackPercent = true;
+  if (diverging && result.type === 'bar')
+    applyDivergingNeutral(result, parsed, lineNumber);
+  else if (diverging)
+    result.diagnostics.push(
+      makeDgmoError(
+        lineNumber,
+        `\`stack diverging\` applies only to bar charts; drawing an ordinary stack on "${result.type}".`,
+        'warning'
+      )
+    );
+  return parsed.newIndex;
+}
+
 function parseChartRaw(content: string, palette?: PaletteColors): ParsedChart {
   // `note`, `highlight` and a category `marker` sit indented under the row
   // they belong to (#2078, #2080); lifted here, resolved after the loop.
@@ -960,59 +1031,16 @@ function parseChartRaw(content: string, palette?: PaletteColors): ParsedChart {
         firstToken === 'group' ||
         firstToken === 'mirror'
       ) {
-        const rejected = rejectSeriesHeader(result, firstToken, lineNumber);
-        // `stack diverging` (#1980) and `stack 100%` (#1846) are bare block
-        // headers with a mode, not an inline series named after the mode.
-        const diverging = firstToken === 'stack' && value === 'diverging';
-        const percent = value === '100%' && firstToken !== 'series';
-        if (percent && firstToken === 'group')
-          result.diagnostics.push(
-            makeDgmoError(
-              lineNumber,
-              '`group 100%` is not a layout — side-by-side bars have no shares. Use `stack 100%` for bars that each add up to 100%.',
-              'error'
-            )
-          );
-        const parsed = parseSeriesNames(
-          diverging || percent ? '' : value,
+        i = parseSeriesHeader(
+          result,
+          layoutHeaders,
           lines,
           i,
-          palette,
-          rejected ? undefined : result.diagnostics,
-          diverging ? 'neutral' : undefined
+          lineNumber,
+          firstToken,
+          value,
+          palette
         );
-        i = parsed.newIndex; // consume the indented block even when rejected
-        if (rejected) continue;
-        result.series = parsed.series;
-        result.seriesLineNumber = lineNumber;
-        if (parsed.names.length > 1) {
-          result.seriesNames = parsed.names;
-          result.seriesNameLineNumbers = parsed.nameLineNumbers;
-        }
-        if (parsed.nameColors.some(Boolean))
-          result.seriesNameColors = parsed.nameColors;
-        applySeriesAxes(result, parsed);
-        if (
-          firstToken === 'stack' ||
-          firstToken === 'group' ||
-          firstToken === 'mirror'
-        )
-          result.barLayout = firstToken;
-        layoutHeaders.push({ keyword: firstToken, lineNumber });
-        delete result.diverging;
-        delete result.neutralSeries;
-        delete result.stackPercent;
-        if (percent && firstToken === 'stack') result.stackPercent = true;
-        if (diverging && result.type === 'bar')
-          applyDivergingNeutral(result, parsed, lineNumber);
-        else if (diverging)
-          result.diagnostics.push(
-            makeDgmoError(
-              lineNumber,
-              `\`stack diverging\` applies only to bar charts; drawing an ordinary stack on "${result.type}".`,
-              'warning'
-            )
-          );
         continue;
       }
     }
@@ -1062,37 +1090,16 @@ function parseChartRaw(content: string, palette?: PaletteColors): ParsedChart {
         firstToken === 'mirror') &&
       spaceIdx === -1
     ) {
-      const rejected = rejectSeriesHeader(result, firstToken, lineNumber);
-      const parsed = parseSeriesNames(
-        '',
+      i = parseSeriesHeader(
+        result,
+        layoutHeaders,
         lines,
         i,
-        palette,
+        lineNumber,
+        firstToken,
         undefined,
-        undefined,
-        rejected ? undefined : result.diagnostics
+        palette
       );
-      i = parsed.newIndex; // consume the indented block even when rejected
-      if (rejected) continue;
-      result.series = parsed.series;
-      result.seriesLineNumber = lineNumber;
-      if (parsed.names.length > 1) {
-        result.seriesNames = parsed.names;
-        result.seriesNameLineNumbers = parsed.nameLineNumbers;
-      }
-      if (parsed.nameColors.some(Boolean))
-        result.seriesNameColors = parsed.nameColors;
-      applySeriesAxes(result, parsed);
-      if (
-        firstToken === 'stack' ||
-        firstToken === 'group' ||
-        firstToken === 'mirror'
-      )
-        result.barLayout = firstToken;
-      layoutHeaders.push({ keyword: firstToken, lineNumber });
-      delete result.diverging;
-      delete result.neutralSeries;
-      delete result.stackPercent;
       continue;
     }
 
