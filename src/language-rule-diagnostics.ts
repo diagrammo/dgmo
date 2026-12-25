@@ -1,3 +1,4 @@
+// cspell:ignore frobnicate nfrobnicate descripton uncoded -- the probe lines and typos the examples show
 // ============================================================
 // The one rule for an unknown or malformed line (#3418)
 // ============================================================
