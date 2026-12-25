@@ -369,6 +369,7 @@ import {
   normalizeNumericToken,
   parseFirstLine,
   parseSeriesNames,
+  peelAsAlias,
 } from './utils/parsing';
 import { parseDataRowValues, surplusValueDiagnostic } from './chart';
 import {
@@ -674,15 +675,12 @@ function parseExtendedChartFull(
   /** Peel `as <alias>` and resolve bare alias references in one pass. */
   function resolveSlot(raw: string): string {
     const trimmed = raw.trim();
-    const m = trimmed.match(
-      /^(.*?)(?<!\s)\s+as\s+([A-Za-z][A-Za-z0-9_]{0,11})\s*$/
-    );
-    if (m) {
-      // Regex capture groups [1] and [2] are non-optional in the pattern.
-      const canonical = m[1]!.trim();
+    const peeled = peelAsAlias(trimmed);
+    if (peeled.alias !== undefined) {
+      const canonical = peeled.head;
       // No line in scope here — the registry's cursor, set once per line in
       // the main loop below, dates both the declaration and the reference.
-      nameAliasMap.declare(m[2]!, canonical);
+      nameAliasMap.declare(peeled.alias, canonical);
       nameAliasMap.noteCanonical(canonical);
       return canonical;
     }

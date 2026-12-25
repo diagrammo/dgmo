@@ -49,6 +49,7 @@ import {
   parseFirstLine,
   parseMetadataRegion,
   peelRampColors,
+  peelAsAlias,
 } from '../utils/parsing';
 import {
   type ReservedKeyRegistry,
@@ -120,8 +121,6 @@ const DAY_RE = /^\d{1,2}$/;
 const NUMBER_RE = /^[+]?(\d+(\.\d*)?|\.\d+)$/;
 /** A one-word value meant as a number but not a valid one: `-3`, `1e3`, `2,5`. */
 const NUMERIC_LOOKING_RE = /^[-+]?[\d.]/;
-/** `as <alias>` at the end of a `heat` name (§1.5). */
-const AS_ALIAS_RE = /(?<!\s)\s+as\s+([A-Za-z][A-Za-z0-9_]{0,11})$/;
 
 /** The key the implied number group stores its marks under. */
 export const IMPLIED_GROUP_KEY = 'value';
@@ -408,13 +407,8 @@ function parseCalendarRaw(content: string): ParsedCalendar {
         continue;
       }
       const ramp = peelRampColors(rest);
-      let name = ramp.label;
-      let alias: string | undefined;
-      const am = AS_ALIAS_RE.exec(name);
-      if (am) {
-        alias = am[1];
-        name = name.slice(0, am.index).trimEnd();
-      }
+      // `as <alias>` at the end of a `heat` name (§1.5).
+      const { head: name, alias } = peelAsAlias(ramp.label);
       currentHeat = {
         name,
         key: tagAttrKey(name),

@@ -33,6 +33,7 @@ import {
   peelTrailingCollapsedFlag,
   splitNameAndMeta,
   warnUnknownMetaKeys,
+  peelAsAlias,
 } from '../utils/parsing';
 import { PERT_REGISTRY, withTagAliases } from '../utils/reserved-key-registry';
 import { normalizeName } from '../utils/name-normalize';
@@ -229,9 +230,6 @@ function isValidDurationUnit(u: string): u is Duration['unit'] {
   return VALID_DURATION_UNITS.has(u);
 }
 
-/** Trailing `as <ident>` (alias) suffix; `<ident>` ≤ 12 chars. */
-const ALIAS_SUFFIX_RE = /(?<!\s)\s+as\s+([A-Za-z][A-Za-z0-9_]{0,11})\s*$/;
-
 /**
  * Numeric-with-optional-unit token. The unit set matches `parseDuration()`
  * (h/min/d/bd/w/m/q/y/sp). A bare number falls back to `timeUnit`.
@@ -317,16 +315,6 @@ export function stripTrailingComment(line: string): string {
  * Rule 8 — names containing the literal `as` parse cleanly when no
  * alias is actually appended.
  */
-function peelAlias(text: string): { head: string; alias?: string } {
-  const trimmed = text.trim();
-  const m = trimmed.match(ALIAS_SUFFIX_RE);
-  if (!m) return { head: trimmed };
-  const alias = m[1];
-  return {
-    head: trimmed.slice(0, m.index).trim(),
-    ...(alias !== undefined && { alias }),
-  };
-}
 
 /**
  * Split a line into name and duration-token portions, plus an optional
@@ -375,7 +363,7 @@ function tokenizeActivityLine(
     }
     if (Object.keys(split.meta).length > 0) {
       // Restore body with color and alias re-appended so the downstream
-      // PERT tokenizer (peelAlias, duration token scan) sees the same
+      // PERT tokenizer (peelAsAlias, duration token scan) sees the same
       // shape as a pre-0.18.0 `name 5 10 15 as id` body.
       let restored = split.name;
       if (split.color) restored = `${restored} ${split.color}`;
@@ -393,7 +381,7 @@ function tokenizeActivityLine(
   // Peel alias suffix (must come after numeric tail; the alias regex
   // requires whitespace + `as` + ident so it cleanly avoids names that
   // contain `as` as a literal token).
-  const peeled = peelAlias(body);
+  const peeled = peelAsAlias(body.trim());
 
   // Now scan tokens left-to-right (whitespace OR commas separate),
   // splitting on the first numeric-looking token.

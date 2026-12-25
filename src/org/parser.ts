@@ -42,6 +42,7 @@ import {
   OPTION_NOCOLON_RE,
   warnUnknownMetaKeys,
   unknownLineWarning,
+  peelAsAlias,
 } from '../utils/parsing';
 import { normalizeName } from '../utils/name-normalize';
 import {
@@ -523,16 +524,14 @@ function parseOrgRaw(content: string, palette?: PaletteColors): ParsedOrg {
       // It's a container node — supports `as <alias>` postfix per TD-18.
       // Capture group 1 guaranteed by CONTAINER_RE match.
       const rawLabel = containerMatch[1]!.trim();
-      const asMatch = rawLabel.match(
-        /^(.*?)(?<!\s)\s+as\s+([A-Za-z][A-Za-z0-9_]{0,11})\s*$/
-      );
-      // Capture groups 1 and 2 guaranteed by the regex above when asMatch is truthy.
+      const asPeel = peelAsAlias(rawLabel);
       // §2.2 quotes are delimiters, not label text.
-      const label = peelQuotedName(asMatch ? asMatch[1]!.trim() : rawLabel);
+      const label = peelQuotedName(asPeel.head);
 
       containerCounter++;
       const containerId = `container-${containerCounter}`;
-      if (asMatch) nameAliasMap.declare(asMatch[2]!, containerId, lineNumber);
+      if (asPeel.alias !== undefined)
+        nameAliasMap.declare(asPeel.alias, containerId, lineNumber);
       nameAliasMap.noteCanonical(containerId, lineNumber);
       const node: Writable<OrgNode> = {
         id: containerId,

@@ -34,6 +34,7 @@ import {
   splitNameAndMeta,
   tryParseSharedOption,
   warnUnknownMetaKeys,
+  peelAsAlias,
 } from '../utils/parsing';
 import {
   BOXES_AND_LINES_REGISTRY,
@@ -246,15 +247,6 @@ export function parseBoxesAndLines(
   // rebinding, shadows-name, alias-of-alias, before-decl, after-canonical —
   // are decided over the whole source and reported (§2A.2, issue #200).
   const nameAliasMap = new AliasRegistry();
-  function peelAlias(label: string): { label: string; alias?: string } {
-    const trimmed = label.trim();
-    const m = trimmed.match(
-      /^(.*?)(?<!\s)\s+as\s+([A-Za-z][A-Za-z0-9_]{0,11})\s*$/
-    );
-    if (!m) return { label: trimmed };
-    // Regex capture groups present after successful match.
-    return { label: m[1]!.trim(), alias: m[2]! };
-  }
   const pushWarning = (lineNumber: number, message: string, code?: string) => {
     result.diagnostics.push(
       makeDgmoError(lineNumber, message, 'warning', code)
@@ -727,8 +719,8 @@ export function parseBoxesAndLines(
       flushDescription();
       // TD-18: peel optional `as <alias>` from the group label.
       // Regex capture group present after successful match.
-      const groupPeeled = peelAlias(groupMatch[1]!);
-      const label = groupPeeled.label;
+      const groupPeeled = peelAsAlias(groupMatch[1]!.trim());
+      const label = groupPeeled.head;
       if (groupPeeled.alias)
         nameAliasMap.declare(groupPeeled.alias, groupId(label), lineNum);
       nameAliasMap.noteCanonical(groupId(label), lineNum);

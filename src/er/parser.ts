@@ -22,6 +22,7 @@ import {
   stripQuotes,
   tokenizeQuoteAware,
   warnUnknownMetaKeys,
+  peelAsAlias,
 } from '../utils/parsing';
 import {
   matchTagBlockHeading,
@@ -305,15 +306,6 @@ function parseERDiagramRaw(
   const metaAliasMap = new Map<string, string>();
   // nameAliasMap: TD-18 entity-name aliases (`u` → `users`). Per C8.
   const nameAliasMap = new AliasRegistry();
-  function peelAlias(label: string): { label: string; alias?: string } {
-    const trimmed = label.trim();
-    const m = trimmed.match(
-      /^(.*?)(?<!\s)\s+as\s+([A-Za-z][A-Za-z0-9_]{0,11})\s*$/
-    );
-    if (!m) return { label: trimmed };
-    // Groups 1 and 2 are non-optional — always defined on match.
-    return { label: m[1]!.trim(), alias: m[2]! };
-  }
   function resolveAliasName(token: string): string {
     return nameAliasMap.resolve(token.trim()) ?? token;
   }
@@ -629,8 +621,8 @@ function parseERDiagramRaw(
     const tableDecl = split.name.match(TABLE_DECL_RE);
     if (tableDecl) {
       const rawName = (tableDecl[1] ?? tableDecl[2] ?? '').trim();
-      const peeled = peelAlias(rawName);
-      const name = peeled.label;
+      const peeled = peelAsAlias(rawName.trim());
+      const name = peeled.head;
       // The alias can arrive from either peel: `splitNameAndMeta` takes it
       // when the line has no pipe metadata, and the local one when the legacy
       // pipe form left it in the name region. Registering only the local one

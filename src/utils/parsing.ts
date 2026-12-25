@@ -928,6 +928,19 @@ const RESERVED_KEY_RE = /^[A-Za-z][A-Za-z0-9_-]*$/;
 const AS_ALIAS_RE = /(?<!\s)\s+as\s+([A-Za-z][A-Za-z0-9_]{0,11})$/;
 
 /**
+ * Peel a trailing `as <alias>` postfix (§2A.2) off `text`: one word, a letter
+ * then at most 11 letters, digits or `_`, after whitespace. `head` is the text
+ * before it with trailing whitespace dropped; with no postfix, `head` is
+ * `text` unchanged. The one peel every parser uses (#3432).
+ */
+export function peelAsAlias(text: string): { head: string; alias?: string } {
+  const m = AS_ALIAS_RE.exec(text);
+  if (!m) return { head: text };
+  // Group 1 is non-optional — always defined on a match.
+  return { head: text.slice(0, m.index).trimEnd(), alias: m[1]! };
+}
+
+/**
  * Tokenize a line for the §1.4 metadata-cut scan:
  * preserves quoted strings (`"..."` / `'...'`) as single tokens and
  * tracks the byte offset of each token's start in the original line
@@ -1253,10 +1266,10 @@ export function splitNameAndMeta(
 
   let alias: string | undefined;
   if (options.peelAlias !== false) {
-    const aliasMatch = postColorName.match(AS_ALIAS_RE);
-    if (aliasMatch) {
-      alias = aliasMatch[1];
-      postColorName = postColorName.substring(0, aliasMatch.index).trimEnd();
+    const aliasPeel = peelAsAlias(postColorName);
+    if (aliasPeel.alias !== undefined) {
+      alias = aliasPeel.alias;
+      postColorName = aliasPeel.head;
     }
     // The two alias rules that need only the token: a reserved keyword, and a
     // malformed one. The malformed case is why this check reads the name

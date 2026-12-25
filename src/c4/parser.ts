@@ -39,6 +39,7 @@ import {
   peelQuotedName,
   OPTION_NOCOLON_RE,
   warnUnknownMetaKeys,
+  peelAsAlias,
 } from '../utils/parsing';
 import { C4_REGISTRY, withTagAliases } from '../utils/reserved-key-registry';
 import { tryStripDescriptionKeyword } from '../utils/description-helpers';
@@ -857,13 +858,10 @@ function parseC4Raw(content: string, palette?: PaletteColors): ParsedC4 {
         remainder = (asPostfix[1]! + (asPostfix[3] ?? '')).trim();
       } else {
         // Or peel from the namePart itself in `Name as <alias> is a TYPE` form.
-        const asInName = namePart.match(
-          /^(.*?)(?<!\s)\s+as\s+([A-Za-z][A-Za-z0-9_]{0,11})\s*$/
-        );
-        if (asInName) {
-          // Capture groups [1] and [2] guaranteed by regex match.
-          namePart = asInName[1]!.trim();
-          declaredAlias = asInName[2]!;
+        const asInName = peelAsAlias(namePart.trim());
+        if (asInName.alias !== undefined) {
+          namePart = asInName.head;
+          declaredAlias = asInName.alias;
         }
       }
 

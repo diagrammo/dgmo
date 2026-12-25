@@ -22,6 +22,7 @@ import {
   extractColor,
   cutUnionMetadata,
   parseMetadataRegion,
+  peelAsAlias,
 } from '../utils/parsing';
 import {
   STATE_REGISTRY,
@@ -228,15 +229,6 @@ function parseStateRaw(content: string, palette?: PaletteColors): ParsedGraph {
 
   // Per-parse alias literal → canonical node id (TD-18). Per C8.
   const nameAliasMap = new Map<string, string>();
-  function peelAlias(seg: string): { seg: string; alias?: string } {
-    const trimmed = seg.trim();
-    const m = trimmed.match(
-      /^(.*?)(?<!\s)\s+as\s+([A-Za-z][A-Za-z0-9_]{0,11})\s*$/
-    );
-    if (!m) return { seg: trimmed };
-    // Regex capture groups 1 and 2 are guaranteed by the match above.
-    return { seg: m[1]!.trim(), alias: m[2]! };
-  }
 
   function getOrCreateNode(
     ref: NodeRef,
@@ -584,8 +576,8 @@ function parseStateRaw(content: string, palette?: PaletteColors): ParsedGraph {
       // below (tags describe STATES, not transitions).
       // In-bounds by length check above.
       const withMeta = peelStateMeta(segments[0]!, lineNumber);
-      const peeled = peelAlias(withMeta.text);
-      const ref = parseStateNodeRef(peeled.seg);
+      const peeled = peelAsAlias(withMeta.text.trim());
+      const ref = parseStateNodeRef(peeled.head);
       if (ref) {
         const node = getOrCreateNode(ref, lineNumber, withMeta.meta);
         if (peeled.alias) nameAliasMap.set(peeled.alias, node.id);
@@ -596,7 +588,7 @@ function parseStateRaw(content: string, palette?: PaletteColors): ParsedGraph {
         indentStack.push({ nodeId: node.id, indent });
       } else {
         // Bare alias-only line: `os` resolves to a previously declared node.
-        const aliasResolved = nameAliasMap.get(peeled.seg.trim());
+        const aliasResolved = nameAliasMap.get(peeled.head.trim());
         if (aliasResolved !== undefined) {
           indentStack.push({ nodeId: aliasResolved, indent });
         }
@@ -625,10 +617,10 @@ function parseStateRaw(content: string, palette?: PaletteColors): ParsedGraph {
       // Same-line tag metadata may ride on any state segment, declaration
       // or reference (flowchart rule, #2498): peel it before the alias.
       const withMeta = peelStateMeta(seg, lineNumber);
-      const peeled = peelAlias(withMeta.text);
-      let ref = parseStateNodeRef(peeled.seg);
+      const peeled = peelAsAlias(withMeta.text.trim());
+      let ref = parseStateNodeRef(peeled.head);
       if (!ref) {
-        const aliasResolved = nameAliasMap.get(peeled.seg.trim());
+        const aliasResolved = nameAliasMap.get(peeled.head.trim());
         if (aliasResolved !== undefined) {
           const existing = nodeMap.get(aliasResolved);
           if (existing) {

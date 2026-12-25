@@ -17,6 +17,7 @@ import {
   ALL_CHART_TYPES,
   tryParseSharedOption,
   FILL_FAMILY_TOKENS,
+  peelAsAlias,
 } from '../utils/parsing';
 import { normalizeName, displayName } from '../utils/name-normalize';
 import type { Writable } from '../utils/brand';
@@ -203,15 +204,6 @@ export function parseFlowchart(
    * segment plus the alias literal if one was found. The caller is
    * expected to register the alias once it knows the canonical node id.
    */
-  function peelAlias(seg: string): { seg: string; alias?: string } {
-    const trimmed = seg.trim();
-    const m = trimmed.match(
-      /^(.*?)(?<!\s)\s+as\s+([A-Za-z][A-Za-z0-9_]{0,11})\s*$/
-    );
-    if (!m) return { seg: trimmed };
-    // Capture groups 1 and 2 guaranteed present by successful regex match.
-    return { seg: m[1]!.trim(), alias: m[2]! };
-  }
 
   // Lines we've already warned about an unsupported node suffix on, so a chain
   // with several salvaged nodes doesn't emit duplicate warnings per line.
@@ -319,8 +311,8 @@ export function parseFlowchart(
       // Single node reference, no arrows. May carry an `as <alias>`
       // postfix per TD-18.
       // In-bounds: length === 1 guarded above.
-      const peeled = peelAlias(segments[0]!);
-      const ref = parseNodeRef(peeled.seg);
+      const peeled = peelAsAlias(segments[0]!.trim());
+      const ref = parseNodeRef(peeled.head);
       if (ref) {
         const node = getOrCreateNode(ref, lineNumber);
         if (peeled.alias) nameAliasMap.set(peeled.alias, node.id);
@@ -329,7 +321,7 @@ export function parseFlowchart(
       }
       // Salvage a shape with an unsupported trailing suffix (e.g. a tag/
       // metadata assignment `(Denied) s: Denied`) — keep the node, warn.
-      const loose = parseNodeRefLoose(peeled.seg);
+      const loose = parseNodeRefLoose(peeled.head);
       if (loose) {
         warnUnsupportedSuffix(lineNumber, loose.trailing);
         const node = getOrCreateNode(loose.ref, lineNumber);
@@ -338,7 +330,7 @@ export function parseFlowchart(
       }
       // Bare-token alias reference: `os` (no brackets) on its own line
       // resolves to the canonical id and pushes onto the indent stack.
-      const aliasResolved = nameAliasMap.get(peeled.seg.trim());
+      const aliasResolved = nameAliasMap.get(peeled.head.trim());
       if (aliasResolved !== undefined) {
         indentStack.push({ nodeId: aliasResolved, indent });
         return aliasResolved;
@@ -366,11 +358,11 @@ export function parseFlowchart(
       }
 
       // This is a node text segment. May carry an `as <alias>` postfix.
-      const peeled = peelAlias(seg);
-      let ref = parseNodeRef(peeled.seg);
+      const peeled = peelAsAlias(seg.trim());
+      let ref = parseNodeRef(peeled.head);
       if (!ref) {
         // Bare alias reference inside a chain: `os -> ps`.
-        const aliasResolved = nameAliasMap.get(peeled.seg.trim());
+        const aliasResolved = nameAliasMap.get(peeled.head.trim());
         if (aliasResolved !== undefined) {
           // Synthesize a NodeRef shape that exactly matches the bound
           // canonical entry — fed to getOrCreateNode (which dedups by id).
@@ -388,7 +380,7 @@ export function parseFlowchart(
         // Salvage a shape with an unsupported trailing suffix (most often a
         // tag/metadata assignment like `(Denied) s: Denied`) so the node AND
         // its edge survive instead of being silently dropped.
-        const loose = parseNodeRefLoose(peeled.seg);
+        const loose = parseNodeRefLoose(peeled.head);
         if (loose) {
           warnUnsupportedSuffix(lineNumber, loose.trailing);
           ref = loose.ref;

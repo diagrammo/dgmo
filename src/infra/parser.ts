@@ -28,6 +28,7 @@ import {
   tryParseSharedOption,
   warnUnknownMetaKeys,
   peelQuotedName,
+  peelAsAlias,
 } from '../utils/parsing';
 import { isRecognizedColorName } from '../colors';
 import { normalizeName, displayName } from '../utils/name-normalize';
@@ -384,15 +385,6 @@ function parseInfraRaw(content: string): ParsedInfra {
 
   // Per-parse alias literal → canonical node id (TD-18). Per C8.
   const nameAliasMap = new AliasRegistry();
-  function peelAlias(label: string): { label: string; alias?: string } {
-    const trimmed = label.trim();
-    const m = trimmed.match(
-      /^(.*?)(?<!\s)\s+as\s+([A-Za-z][A-Za-z0-9_]{0,11})\s*$/
-    );
-    if (!m) return { label: trimmed };
-    // Capture groups 1 & 2 in-bounds after successful match.
-    return { label: m[1]!.trim(), ...(m[2] !== undefined && { alias: m[2] }) };
-  }
 
   // Infra nodes have no "is a <type>" declaration — capability comes from
   // properties (cache-hit, buffer, drain-rate, …). Strip the suffix if a
@@ -402,9 +394,13 @@ function parseInfraRaw(content: string): ParsedInfra {
     rawName: string,
     lineNumber: number
   ): { label: string; alias?: string } {
-    const peeled = peelAlias(rawName);
-    const m = peeled.label.match(IS_A_SUFFIX);
-    if (!m) return peeled;
+    const peeled = peelAsAlias(rawName.trim());
+    const m = peeled.head.match(IS_A_SUFFIX);
+    if (!m)
+      return {
+        label: peeled.head,
+        ...(peeled.alias !== undefined && { alias: peeled.alias }),
+      };
     warn(
       lineNumber,
       `Infra nodes don't use 'is a <type>' — types are inferred from properties (cache-hit, buffer, drain-rate, …). Drop the 'is a' suffix.`

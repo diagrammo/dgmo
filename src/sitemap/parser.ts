@@ -44,6 +44,7 @@ import {
   tryParseSharedOption,
   warnUnknownMetaKeys,
   peelTrailingCollapsedFlag,
+  peelAsAlias,
 } from '../utils/parsing';
 import type { SitemapNode, ParsedSitemap } from './types';
 import { RECOGNIZED_COLOR_NAMES, resolveColorWithDiagnostic } from '../colors';
@@ -448,11 +449,8 @@ function parseSitemapRaw(
         lineNumber
       );
       const rawLabel = colorPeel.label.trim();
-      const asMatch = rawLabel.match(
-        /^(.*?)(?<!\s)\s+as\s+([A-Za-z][A-Za-z0-9_]{0,11})\s*$/
-      );
-      // Capture groups 1 and 2 present by regex shape.
-      const label = peelQuotedName(asMatch ? asMatch[1]!.trim() : rawLabel);
+      const asPeel = peelAsAlias(rawLabel);
+      const label = peelQuotedName(asPeel.head);
 
       // Parse the tail after `]`: an optional trailing bare `collapsed` flag
       // (§1.8, decision #48: `[Shop] collapsed`, `[Shop] owner: Ann collapsed`),
@@ -492,7 +490,8 @@ function parseSitemapRaw(
 
       containerCounter++;
       const containerId = `container-${containerCounter}`;
-      if (asMatch) nameAliasMap.declare(asMatch[2]!, containerId, lineNumber);
+      if (asPeel.alias !== undefined)
+        nameAliasMap.declare(asPeel.alias, containerId, lineNumber);
       nameAliasMap.noteCanonical(containerId, lineNumber);
       const node: Writable<SitemapNode> = {
         id: containerId,

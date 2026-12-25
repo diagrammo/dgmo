@@ -19,6 +19,7 @@ import {
   peelTrailingCollapsedFlag,
   splitNameAndMeta,
   warnUnknownMetaKeys,
+  peelAsAlias,
 } from '../utils/parsing';
 import { GANTT_OPTION_SET, GANTT_BOOLEAN_SET } from '../directives-registry';
 import { NOW_MARKER_KEYWORD, parseNowMarker } from '../utils/now-marker';
@@ -346,15 +347,6 @@ function parseGanttRaw(content: string, palette?: PaletteColors): ParsedGantt {
   const metaAliasMap = new Map<string, string>();
   // ── nameAliasMap: TD-18 entity-name aliases (per C8) ────
   const nameAliasMap = new AliasRegistry();
-  function peelAlias(label: string): { label: string; alias?: string } {
-    const trimmed = label.trim();
-    const m = trimmed.match(
-      /^(.*?)(?<!\s)\s+as\s+([A-Za-z][A-Za-z0-9_]{0,11})\s*$/
-    );
-    if (!m) return { label: trimmed };
-    // Capture groups 1 and 2 are guaranteed by successful regex match.
-    return { label: m[1]!.trim(), alias: m[2]! };
-  }
   function resolveAliasTarget(token: string): string {
     return nameAliasMap.resolve(token.trim()) ?? token;
   }
@@ -1435,11 +1427,11 @@ function parseGanttRaw(content: string, palette?: PaletteColors): ParsedGantt {
           collapsed = true;
           delete metadata['collapsed'];
         }
-        const groupPeeled = peelAlias(gm[1]!);
+        const groupPeeled = peelAsAlias(gm[1]!.trim());
         // §2.2 quoting escapes reserved characters in the group name; the
         // bracket contents carry no other token decisions, and the metadata
         // tail was split off above, so this is the late point for the peel.
-        const groupName = peelQuotedName(groupPeeled.label);
+        const groupName = peelQuotedName(groupPeeled.head);
         if (groupPeeled.alias)
           nameAliasMap.declare(groupPeeled.alias, groupName);
         nameAliasMap.noteCanonical(groupName);
@@ -1680,7 +1672,7 @@ function parseGanttRaw(content: string, palette?: PaletteColors): ParsedGantt {
      * bind it once the task's final label is known — dropping it here is what
      * made `Hull Repairs 12bd as hr` accept the alias and then resolve `-> hr`
      * to nothing, deleting the dependency with no diagnostic. The alias never
-     * survives to `makeTask`'s own `peelAlias`, because the positional-duration
+     * survives to `makeTask`'s peel (`peelAsAlias`), because the positional-duration
      * scan has already rewritten the name by then.
      */
     alias?: string | undefined;
@@ -1803,8 +1795,8 @@ function parseGanttRaw(content: string, palette?: PaletteColors): ParsedGantt {
     preExtractedMeta?: Record<string, string>
   ): GanttTask {
     // TD-18: peel optional `as <alias>` from the label.
-    const peeled = peelAlias(labelRaw);
-    let label = peeled.label;
+    const peeled = peelAsAlias(labelRaw.trim());
+    let label = peeled.head;
 
     // Check for reserved keyword
     if (label.toLowerCase() === 'parallel') {
