@@ -22,7 +22,7 @@ import { ALL_MARKERS } from './raci/variants';
 import {
   STATE_KEYWORDS as WIREFRAME_STATE_KEYWORDS,
   GROUP_ONLY_METADATA as WIREFRAME_GROUP_ONLY_METADATA,
-} from './wireframe/parser';
+} from './wireframe/keywords';
 // Read chart-type descriptions directly from the source-of-truth data
 // module instead of via dgmo-router.ts — chart-types.ts is a leaf module
 // with zero imports, so this entry stays cycle-free and renderer-free.

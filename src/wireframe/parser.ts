@@ -25,6 +25,7 @@ import type {
   ParsedWireframe,
 } from './types';
 import { normalizeLineSeparators } from '../utils/line-separators';
+import { GROUP_ONLY_METADATA, STATE_KEYWORDS } from './keywords';
 
 // ============================================================
 // Internal mutable view of WireframeElement for parser construction.
@@ -61,35 +62,6 @@ const INERT_OPTIONS: Record<string, string> = {
 };
 const NO_TAG_GROUPS_MESSAGE =
   'A wireframe has no tag groups — this block is ignored. Element appearance comes from the trailing state keywords (primary, disabled, selected, …).';
-
-/** Keywords that only make sense on groups — force group interpretation (EC1).
- *  Exported so editor completion can drop them for non-group elements. */
-export const GROUP_ONLY_METADATA = new Set([
-  'horizontal',
-  'scrollable',
-  'collapsed',
-]);
-
-/** Recognized state keywords for pipe metadata. Exported so editor completion
- *  can consume the closed set directly instead of hand-copying it (one-oracle). */
-export const STATE_KEYWORDS = new Set([
-  'disabled',
-  'active',
-  'selected',
-  'empty',
-  'ghost',
-  'destructive',
-  'success',
-  'warning',
-  'info',
-  'scrollable',
-  'collapsed',
-  'toggle',
-  'password',
-  'textarea',
-  'horizontal',
-  'primary',
-]);
 
 /** Element keywords — matched when sole content or followed by recognized params */
 const ELEMENT_KEYWORDS: Record<
