@@ -109,11 +109,7 @@ const NO_PREFIX_ONLY_BOOLEANS = new Set(['activations']);
  * rectangle. Any other type word falls back to `default`.
  */
 export type ParticipantType =
-  | 'default'
-  | 'database'
-  | 'actor'
-  | 'queue'
-  | 'cache';
+  'default' | 'database' | 'actor' | 'queue' | 'cache';
 
 const VALID_PARTICIPANT_TYPES: ReadonlySet<string> = new Set([
   'database',
@@ -231,10 +227,7 @@ export interface SequenceNote {
 }
 
 export type SequenceElement =
-  | SequenceMessage
-  | SequenceBlock
-  | SequenceSection
-  | SequenceNote;
+  SequenceMessage | SequenceBlock | SequenceSection | SequenceNote;
 
 export { isSequenceBlock, isSequenceSection, isSequenceNote };
 
