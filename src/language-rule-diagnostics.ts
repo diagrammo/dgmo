@@ -1,0 +1,129 @@
+// ============================================================
+// The one rule for an unknown or malformed line (#3418)
+// ============================================================
+//
+// DGMO 1.0 gives the same mistake the same outcome on every chart type: the
+// same severity, the same code, the same wording. Spec §26.9 states the rule;
+// decision #67 in the decisions log records why each severity was chosen.
+//
+// `LANGUAGE_RULE` is the table `tests/language-conformance.test.ts` drives
+// over every registered chart type. A parser conforms when the construct's
+// probe gives exactly this code at this severity and nothing else new.
+// Parsers that do not conform yet are listed in that test's
+// KNOWN_NONCONFORMING table; rows #3419–#3425 convert them.
+//
+// Four codes below are NEW and are not emitted by any parser yet. Each
+// replaces an older code the follow-up row retires:
+//   E_UNRECOGNIZED_LINE   ← W_UNRECOGNIZED_LINE and the uncoded
+//                           "Unexpected line" / "Unrecognized line" texts (#3420)
+//   W_UNKNOWN_METADATA_KEY ← the uncoded "Unknown metadata key" texts (#3421)
+//   W_INVALID_COLOR       ← E_INVALID_COLOR, which already runs at warning (#3422)
+//   E_UNSUPPORTED_ARROW   ← the per-parser bidirectional texts (#3423)
+//   E_UNCLOSED_BRACKET    ← W_UNCLOSED_BRACKET (#3424)
+// W_UNKNOWN_DIRECTIVE (#3419) and W_DIRECTIVE_AFTER_CONTENT (#3425) keep
+// their codes and live in diagnostics.ts.
+
+import type { DiagnosticSpec, DgmoSeverity } from './diagnostics';
+import { RECOGNIZED_COLOR_NAMES } from './colors';
+
+const text = (v: unknown, fallback: string): string =>
+  typeof v === 'string' && v.length > 0 ? v : fallback;
+
+/** `Did you mean 'x'?` when a near keyword exists, else nothing. */
+const didYouMean = (v: unknown): string =>
+  typeof v === 'string' && v.length > 0 ? ` Did you mean '${v}'?` : '';
+
+const UNRECOGNIZED_LINE_ERROR_DX: DiagnosticSpec = {
+  code: 'E_UNRECOGNIZED_LINE',
+  severity: 'error',
+  chartType: null,
+  title: 'Line not understood',
+  message: (p) =>
+    `Line not understood: "${text(p.text, 'frobnicate')}".` +
+    didYouMean(p.suggestion),
+  hint: "Correct the line or delete it. The chart type's guide shows the lines it reads.",
+  example: 'gantt Plan\nstart-date 2026-01-05\nfrobnicate\nBuild 5d',
+};
+
+const UNKNOWN_METADATA_KEY_DX: DiagnosticSpec = {
+  code: 'W_UNKNOWN_METADATA_KEY',
+  severity: 'warning',
+  chartType: null,
+  title: 'Unknown metadata key',
+  message: (p) =>
+    `Unknown metadata key "${text(p.key, 'descripton')}"; the pair is dropped.` +
+    didYouMean(p.suggestion ?? (p.key === undefined ? 'description' : '')),
+  hint: 'Correct the key. Section 1.4 of the language reference lists the reserved keys, and a declared tag group adds its own.',
+  example: 'org\nAlice descripton: Founder',
+};
+
+const INVALID_COLOR_WARNING_DX: DiagnosticSpec = {
+  code: 'W_INVALID_COLOR',
+  severity: 'warning',
+  chartType: null,
+  title: 'Not a DGMO colour',
+  message: (p) =>
+    `"${text(p.token, 'crimson')}" is not a DGMO colour, so the element keeps its default colour. Use one of: ${RECOGNIZED_COLOR_NAMES.join(', ')}.` +
+    (typeof p.nearest === 'string' ? ` Nearest: ${p.nearest}.` : ''),
+  hint: 'Use one of the 11 named colours. Hex, rgb(), hsl() and CSS colour names work only inside a palette block.',
+  example: 'cycle\nScout crimson\nBoard',
+};
+
+const UNSUPPORTED_ARROW_DX: DiagnosticSpec = {
+  code: 'E_UNSUPPORTED_ARROW',
+  severity: 'error',
+  chartType: null,
+  title: 'Arrow not supported here',
+  message: (p) =>
+    `"${text(p.token, '=>')}" is not an arrow in ${text(p.chart, 'this chart type')}. Use ${text(p.allowed, "'->'")}.`,
+  hint: "Write the edge with an arrow this chart type reads. Section 1.7 of the language reference lists each chart type's arrows.",
+  example: 'boxes-and-lines\nA\nB\nA => B',
+};
+
+const UNCLOSED_BRACKET_ERROR_DX: DiagnosticSpec = {
+  code: 'E_UNCLOSED_BRACKET',
+  severity: 'error',
+  chartType: null,
+  title: 'Unclosed bracket',
+  message: (p) => `The "[" in "${text(p.text, '[Outer')}" is never closed.`,
+  hint: 'Add the closing "]".',
+  example: 'kanban\n[Backlog\n  Task',
+};
+
+/** The specs above, for the diagnostic registry. */
+export const LANGUAGE_RULE_DIAGNOSTICS: DiagnosticSpec[] = [
+  UNRECOGNIZED_LINE_ERROR_DX,
+  UNKNOWN_METADATA_KEY_DX,
+  INVALID_COLOR_WARNING_DX,
+  UNSUPPORTED_ARROW_DX,
+  UNCLOSED_BRACKET_ERROR_DX,
+];
+
+/** The constructs the rule covers. */
+export type RuleConstruct =
+  | 'unrecognized-line'
+  | 'unknown-option'
+  | 'unknown-metadata-key'
+  | 'invalid-color'
+  | 'unsupported-arrow'
+  | 'unclosed-bracket'
+  | 'option-after-content';
+
+/** The rule: one outcome per construct, on every chart type (spec §26.9). */
+export const LANGUAGE_RULE: Readonly<
+  Record<RuleConstruct, { code: string; severity: DgmoSeverity }>
+> = {
+  'unrecognized-line': { code: 'E_UNRECOGNIZED_LINE', severity: 'error' },
+  'unknown-option': { code: 'W_UNKNOWN_DIRECTIVE', severity: 'warning' },
+  'unknown-metadata-key': {
+    code: 'W_UNKNOWN_METADATA_KEY',
+    severity: 'warning',
+  },
+  'invalid-color': { code: 'W_INVALID_COLOR', severity: 'warning' },
+  'unsupported-arrow': { code: 'E_UNSUPPORTED_ARROW', severity: 'error' },
+  'unclosed-bracket': { code: 'E_UNCLOSED_BRACKET', severity: 'error' },
+  'option-after-content': {
+    code: 'W_DIRECTIVE_AFTER_CONTENT',
+    severity: 'warning',
+  },
+};

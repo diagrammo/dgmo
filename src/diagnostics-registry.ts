@@ -83,6 +83,7 @@ import { PERT_DIAGNOSTICS } from './pert/diagnostics';
 import { GRAPH_DIAGNOSTICS } from './graph/diagnostics';
 import { BOXES_AND_LINES_DIAGNOSTICS } from './boxes-and-lines/diagnostics';
 import { COLOR_DIAGNOSTICS } from './colors-diagnostics';
+import { LANGUAGE_RULE_DIAGNOSTICS } from './language-rule-diagnostics';
 import { SEQUENCE_DIAGNOSTICS } from './sequence/diagnostics';
 import { WHITEBOARD_DIAGNOSTICS } from './whiteboard/diagnostics';
 import { FAMILY_DIAGNOSTICS } from './family/diagnostics';
@@ -365,6 +366,7 @@ const REGISTRY: DiagnosticSpec[] = [
   ...GRAPH_DIAGNOSTICS,
   ...BOXES_AND_LINES_DIAGNOSTICS,
   ...COLOR_DIAGNOSTICS,
+  ...LANGUAGE_RULE_DIAGNOSTICS,
   ...SEQUENCE_DIAGNOSTICS,
   ...WHITEBOARD_DIAGNOSTICS,
   ...FAMILY_DIAGNOSTICS,

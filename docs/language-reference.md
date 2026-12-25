@@ -366,7 +366,9 @@ no-option-name       // off
 ```
 
 - Bare keyword = on; `no-` prefix = off
-- Must appear before diagram content
+- Must appear before diagram content (an option after content still applies, with a warning; `palette`, `subtitle`, `footnote` and `size` may go anywhere)
+
+**A bad line gets one outcome on every chart type** (spec §26.9). An unrecognized line, an unsupported arrow (`A => B`) and an unclosed `[` are **errors**, so the chart does not draw. A misspelt option or metadata key, a colour outside the 11 names, and an option after content are **warnings**, so the chart draws without them. Some chart types still report these differently until they are converted.
 
 **Cross-cutting boolean directives** (recognized in every chart type that has the corresponding rendering surface):
 
