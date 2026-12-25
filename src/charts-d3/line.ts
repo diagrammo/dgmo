@@ -1,7 +1,7 @@
 // ============================================================
 // Hand-built line / multi-line / area renderer.
 // Series-tinted value labels, 0-baseline, era bands (markArea parity),
-// dual y-axis (§15.1.1: y-axis / y-right-axis grouped series).
+// dual y-axis (§16.1.1: y-axis / y-right-axis grouped series).
 // ============================================================
 
 import { axisNumberFormat } from '../utils/axis-format';
@@ -255,7 +255,7 @@ export function renderLine(
   const breaksOf = (s: number): boolean[] | null =>
     markOf(s) === 'step' ? null : gapBreaks;
 
-  // Dual-axis (§15.1): per-series left/right assignment; absent ⇒ all left.
+  // Dual-axis (§16.1): per-series left/right assignment; absent ⇒ all left.
   const axisOf = (s: number): 'left' | 'right' =>
     chart.seriesAxes?.[s] ?? 'left';
   const dual = (chart.seriesAxes ?? []).includes('right');
@@ -280,7 +280,7 @@ export function renderLine(
 
   // Per-axis value extent. Default: fit a padded data-min→max window so detail
   // isn't crushed against a forced 0 baseline — line charts float (unlike
-  // magnitude-encoding bars). `no-auto-y` restores the 0 floor (§15.1).
+  // magnitude-encoding bars). `no-auto-y` restores the 0 floor (§16.1).
   const extentFor = (side: 'left' | 'right'): [number, number] => {
     if (percent) return [0, 100];
     let lo = Infinity;

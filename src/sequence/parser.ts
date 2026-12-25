@@ -109,7 +109,11 @@ const NO_PREFIX_ONLY_BOOLEANS = new Set(['activations']);
  * rectangle. Any other type word falls back to `default`.
  */
 export type ParticipantType =
-  'default' | 'database' | 'actor' | 'queue' | 'cache';
+  | 'default'
+  | 'database'
+  | 'actor'
+  | 'queue'
+  | 'cache';
 
 const VALID_PARTICIPANT_TYPES: ReadonlySet<string> = new Set([
   'database',
@@ -227,7 +231,10 @@ export interface SequenceNote {
 }
 
 export type SequenceElement =
-  SequenceMessage | SequenceBlock | SequenceSection | SequenceNote;
+  | SequenceMessage
+  | SequenceBlock
+  | SequenceSection
+  | SequenceNote;
 
 export { isSequenceBlock, isSequenceSection, isSequenceNote };
 
@@ -352,7 +359,7 @@ const COLORED_PARTICIPANT_PATTERN =
 // Group heading pattern — "[Backend]", "[Backend] | t: Product"
 // Group 1: name (no ] or | inside brackets), Group 2: color in parens, Group 3: after-bracket text
 /**
- * How many levels of `[Group]` a sequence diagram nests (§2.3). Two: a group
+ * How many levels of `[Group]` a sequence diagram nests (§3.3). Two: a group
  * and one group inside it. Past that the picture stops paying for itself —
  * each level costs another label band above the participant row, and the
  * frames converge on the columns they wrap.
@@ -823,7 +830,7 @@ export function parseSequenceDgmo(
 
   // Group parsing state — the open [Group] headings, outermost first.
   // A `[Linux]` indented under `[Monolith]` NESTS rather than replacing it
-  // (§2.3), so the owning group of a participant line is the deepest heading
+  // (§3.3), so the owning group of a participant line is the deepest heading
   // less indented than that line; a heading or participant at indent N closes
   // every open group whose own heading sits at indent N or deeper. Mutated
   // during parse (participantIds.push); typed Writable so the local
@@ -1029,7 +1036,7 @@ export function parseSequenceDgmo(
 
   /**
    * Pull the layout-order `position:` key out of a participant's
-   * parsed metadata (§2.2). Position is a layout directive, not display
+   * parsed metadata (§3.2). Position is a layout directive, not display
    * metadata, so it is *removed* from the record after extraction. A
    * non-integer value raises an error and yields no position.
    */
@@ -1199,7 +1206,7 @@ export function parseSequenceDgmo(
       }
       contentStarted = true;
 
-      // §2.3 — a heading at indent N closes every group opened at N or
+      // §3.3 — a heading at indent N closes every group opened at N or
       // deeper, so `[Linux]` at indent 2 nests inside `[Monolith]` at 0 while
       // a sibling `[NEC Cloud]` back at 0 does not.
       const headingIndent = measureIndent(raw);
@@ -1531,7 +1538,7 @@ export function parseSequenceDgmo(
         nameAliasMap.declare(asInRemainder[2]!, id, lineNumber);
       }
 
-      // Position is colon-keyed metadata (§2.2) — pull it from the parsed meta.
+      // Position is colon-keyed metadata (§3.2) — pull it from the parsed meta.
       const position = takePosition(isAMeta, lineNumber);
 
       // Avoid duplicate participant declarations
@@ -1597,7 +1604,7 @@ export function parseSequenceDgmo(
         if (bareAlias !== undefined)
           nameAliasMap.declare(bareAlias, id, lineNumber);
         nameAliasMap.noteCanonical(id, lineNumber);
-        // Colon-keyed `position: N` (§2.2) arrives as metadata here.
+        // Colon-keyed `position: N` (§3.2) arrives as metadata here.
         const position = takePosition(bareMeta, lineNumber);
         const key = addParticipant(id, lineNumber, {
           ...(position !== undefined && { position }),

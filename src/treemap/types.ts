@@ -71,7 +71,7 @@ export interface ParsedTreemap {
   activeTagLineNumber?: number;
   /** Source-declared default color mode. Resolution (decision #48): the
    *  `active-tag` directive when it names a known dimension, else the
-   *  universal heat > tag > branch precedence (map §24B.4 / b&l §13.9). */
+   *  universal heat > tag > branch precedence (map §24B.4 / b&l §14.9). */
   readonly defaultColorMode: TreemapColorMode;
   readonly options: TreemapOptions;
   readonly diagnostics: DgmoError[];

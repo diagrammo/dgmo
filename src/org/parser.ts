@@ -67,7 +67,7 @@ export interface OrgNode {
   readonly color?: string;
   /**
    * Seeded collapsed by source — `collapsed: true` on the node's own line, or
-   * as an indented key under it / under a `[Container]` header (§6.5).
+   * as an indented key under it / under a `[Container]` header (§7.5).
    * Lifted out of `metadata` at end of parse so it drives render and export
    * rather than being drawn as an attribute row.
    */
@@ -171,7 +171,7 @@ export function resolveOrgHighlight(
 // ============================================================
 
 // A container header, optionally carrying the same-line collapse marker
-// (§6.4.1): `collapsed: <val>` or the bare `collapsed` flag (#1741). Deliberately
+// (§7.4.1): `collapsed: <val>` or the bare `collapsed` flag (#1741). Deliberately
 // narrow: nothing else may follow the bracket, so no other trailing text
 // becomes legal on a container line. The bare flag is safe HERE because the
 // `]` ends the name; a PERSON line stays colon-form only, since a trailing
@@ -536,7 +536,7 @@ function parseOrgRaw(content: string, palette?: PaletteColors): ParsedOrg {
       const node: Writable<OrgNode> = {
         id: containerId,
         label,
-        // The same-line collapse marker (capture 2, §6.4.1). Goes into metadata
+        // The same-line collapse marker (capture 2, §7.4.1). Goes into metadata
         // rather than the typed field so the one post-parse lift handles every
         // route — same-line here, indented under the header, or under a person.
         metadata:
@@ -640,7 +640,7 @@ function parseOrgRaw(content: string, palette?: PaletteColors): ParsedOrg {
   }
 
   // Lift the `collapsed` view-state marker out of metadata into a typed field
-  // (§6.5). One pass at the end covers every way it can arrive — same-line on a
+  // (§7.5). One pass at the end covers every way it can arrive — same-line on a
   // node, an indented key under a node, an indented key under a `[Container]`
   // header — because all three land in the same `metadata` bag. Dropped from
   // metadata so it never draws as an attribute row on the card.

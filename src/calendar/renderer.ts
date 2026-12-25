@@ -157,7 +157,7 @@ function tagFills(
 
 /**
  * The five shades: grey for zero, then four steps. `heat <Label> [low]
- * [high]` sets them the way every value ramp does (§13.9): one colour
+ * [high]` sets them the way every value ramp does (§14.9): one colour
  * replaces the green, two run the four steps from `low` to `high`.
  */
 function shadeFills(
@@ -258,7 +258,7 @@ function weeksGeometry(
         bold: true,
       });
     let lastMonthRight = -Infinity;
-    for (let day = band.first; day <= band.last;) {
+    for (let day = band.first; day <= band.last; ) {
       const p = parts(day);
       const next = Math.round(Date.UTC(p.year, p.month, 1) / 86_400_000);
       // The name centres over the weeks its month spans in this band, kept

@@ -86,7 +86,7 @@ export const SEQUENCE_REGISTRY: ReservedKeyRegistry = staticRegistry([
   'description',
   'role',
   'collapsed',
-  // Participant layout-order override (§2.2). Colon-keyed `position: N`.
+  // Participant layout-order override (§3.2). Colon-keyed `position: N`.
   'position',
 ]);
 
@@ -225,7 +225,7 @@ export const BOXES_AND_LINES_REGISTRY: ReservedKeyRegistry = staticRegistry([
 ]);
 
 /**
- * State diagrams (spec §5.7). Decision #48 granted state the standard tag
+ * State diagrams (spec §6.7). Decision #48 granted state the standard tag
  * system; it has no OTHER metadata keys, so the static set is empty on
  * purpose — only `tag <Group> as <alias>` declarations (overlaid via
  * `withTagAliases`) can trigger the §1.4 metadata cut. That keeps every

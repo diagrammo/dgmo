@@ -2,7 +2,7 @@
 // sankey alluvial mode — parse half (#1858).
 //
 // A `period` line switches `sankey` into alluvial mode and names its
-// columns, as on `slope` (§16.1). Each row is then one full path with its
+// columns, as on `slope` (§17.1). Each row is then one full path with its
 // count — `Free -> Free -> Pro 80`, one category per period. Bare lines
 // (`Free blue`) declare a category once, with its colour. The same name in
 // every column is the same category.

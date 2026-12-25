@@ -1226,7 +1226,7 @@ function dropInlineDescription(meta: string): string {
 }
 
 /**
- * Set the node's description (§17.4), or remove it with `null` or nothing
+ * Set the node's description (§18.4), or remove it with `null` or nothing
  * but blanks. A string may hold line breaks; an array is one entry a line.
  * Always written as indented `description:` lines straight after the node
  * line: they read verbatim, so a comma or a quote in the text is kept,

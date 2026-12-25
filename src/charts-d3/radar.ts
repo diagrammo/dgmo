@@ -1,7 +1,7 @@
 // ============================================================
 // Hand-built radar renderer — SPIKE (Tier 2).
 // One filled polygon per series over N value-axes; polygon grid rings + spokes.
-// Multi-series (§15.1): a `series` block draws one polygon + markers per series,
+// Multi-series (§16.1): a `series` block draws one polygon + markers per series,
 // colored by series index from the palette, with the shared series legend
 // injected by the dispatcher (charts-d3/index.ts). Single-series is unchanged.
 // ============================================================

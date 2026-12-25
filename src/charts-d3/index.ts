@@ -391,7 +391,7 @@ function renderPlot(
         );
         return true;
       case 'radar': {
-        // Multi-series radar (§15.1) gets the shared series legend; single-series
+        // Multi-series radar (§16.1) gets the shared series legend; single-series
         // yields no groups, so injectLegendGroups returns the same top inset as
         // before (52 with title, 24 without) — no regression.
         const groups = std.noLegend

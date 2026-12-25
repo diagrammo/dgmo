@@ -1292,11 +1292,13 @@ export const DIRECTIVES_REGISTRY: readonly RegistryEntry[] = [
   // glyph highlights with no edit here. `mobile` is wireframe's too; the
   // chart-type lists take the union.
   { token: 'shapes', category: 'directive', chartTypes: ['whiteboard'] },
-  ...GLYPH_NAMES.map((token): RegistryEntry => ({
-    token,
-    category: 'control',
-    chartTypes: ['whiteboard'],
-  })),
+  ...GLYPH_NAMES.map(
+    (token): RegistryEntry => ({
+      token,
+      category: 'control',
+      chartTypes: ['whiteboard'],
+    })
+  ),
 
   // ── Calendar header options (#1855, #1877) ──────────────
   { token: 'from', category: 'directive', chartTypes: ['calendar'] },
@@ -1317,7 +1319,7 @@ export const DIRECTIVES_REGISTRY: readonly RegistryEntry[] = [
     chartTypes: ['calendar'],
   },
   { token: 'empty', category: 'directive', chartTypes: ['calendar'] },
-  // The shared value-ramp line (§13.9): `heat <Label> [low] [high]`.
+  // The shared value-ramp line (§14.9): `heat <Label> [low] [high]`.
   {
     token: 'heat',
     category: 'directive',

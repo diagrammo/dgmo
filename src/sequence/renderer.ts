@@ -1219,7 +1219,7 @@ export function foldCollapsedParticipants(
  * Order participants by first appearance in messages, then pull grouped
  * members adjacent.
  *
- * The baseline is first-occurrence order (spec §2.2 priority 3): the first
+ * The baseline is first-occurrence order (spec §3.2 priority 3): the first
  * participant referenced by a message gets the leftmost column, regardless of
  * declaration order. A bare declaration line assigns a tag/type only — it does
  * NOT pin a column. Participants that never appear in any message fall back to
@@ -4029,7 +4029,7 @@ function layoutSequencePass(
   // Use parsed.groups (not projected groups) to keep vertical space consistent
   // even when all groups are collapsed into virtual participants.
   //
-  // §2.3 nesting: every level of containment stacks one more label strip above
+  // §3.3 nesting: every level of containment stacks one more label strip above
   // the participant row, because the lifelines all start together and so the
   // header has to grow upward instead. A flat diagram is `maxGroupDepth === 0`
   // and reserves exactly what it always did.

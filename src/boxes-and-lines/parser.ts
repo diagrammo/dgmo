@@ -985,7 +985,7 @@ export function parseBoxesAndLines(
   const activeTagWarning = activeTagNoMatchMessage(
     options['active-tag'],
     result.tagGroups,
-    // The value metric is a legitimate `active-tag` target here (§13.9), named
+    // The value metric is a legitimate `active-tag` target here (§14.9), named
     // by `box-metric` and defaulting to `Value` — but only when some box
     // actually carries a value, which is what the renderer gates on.
     result.nodes.some((n) => n.value !== undefined)

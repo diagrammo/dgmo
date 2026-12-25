@@ -659,7 +659,7 @@ export function parseSeriesNames(
 
   // Grouped (dual-axis) form: the indented block contains `y-axis` /
   // `y-right-axis` header lines that partition the series across two y-axes
-  // (§15.1.1). Detected by the presence of any header line. Order is
+  // (§16.1.1). Detected by the presence of any header line. Order is
   // preserved: series accumulate under the most recent header (default
   // left). A header is a whole axis line — title, range and scale.
   const isHeader = (s: string): 'left' | 'right' | 'old' | null => {

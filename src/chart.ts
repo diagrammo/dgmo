@@ -128,7 +128,7 @@ export interface ParsedChart {
   ylabel?: string;
   ylabelLineNumber?: number;
   /** Right (secondary) y-axis label — set by a `y-right-axis` line or a
-   *  grouped-series axis header (§15.1 dual-axis line charts). */
+   *  grouped-series axis header (§16.1 dual-axis line charts). */
   yrlabel?: string;
   yrlabelLineNumber?: number;
   seriesNames?: string[];
@@ -233,7 +233,7 @@ export interface ParsedChart {
   legendInline?: boolean;
   /** Line only: opt out of the data-driven y-axis auto-fit and anchor the
    *  baseline at 0 (magnitude honesty / old ECharts-parity behavior). By
-   *  default a line chart fits a padded data-min→max window (§15.1). */
+   *  default a line chart fits a padded data-min→max window (§16.1). */
   noAutoY?: boolean;
   /** Line and bar (#2208): on a time axis, keep joining the line across a
    *  gap longer than three median intervals instead of breaking it. */
@@ -1627,7 +1627,7 @@ function parseChartRaw(content: string, palette?: PaletteColors): ParsedChart {
     });
   }
 
-  // Dual-axis (§15.1) is only honored by line / multi-line charts. Drop the
+  // Dual-axis (§16.1) is only honored by line / multi-line charts. Drop the
   // axis assignment elsewhere so other renderers see plain single-axis data.
   // A bar combo (#1852) hosts lines, and a line may take the right axis.
   const barCombo =
@@ -1656,7 +1656,7 @@ function parseChartRaw(content: string, palette?: PaletteColors): ParsedChart {
   ) {
     warn(
       result.yrlabelLineNumber ?? 1,
-      `y-right-axis is set but no series is assigned to the right axis. Group the series under a "y-right-axis" header (see §15.1.1).`
+      `y-right-axis is set but no series is assigned to the right axis. Group the series under a "y-right-axis" header (see §16.1.1).`
     );
   }
 
@@ -2136,7 +2136,7 @@ function settleStack(
   }
   if (!area && !result.stackPercent) return;
   // A stacked area or a share of a total has no honest place for a negative
-  // value. (A plain stacked bar draws negatives below zero, §15.1.)
+  // value. (A plain stacked bar draws negatives below zero, §16.1.)
   const names = result.seriesNames ?? [result.series ?? ''];
   const channel = result.stackPercent ? '100% stacks' : 'stacked areas';
   result.data = result.data.filter((d) => {

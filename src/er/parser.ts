@@ -544,7 +544,7 @@ function parseERDiagramRaw(
         // A comma is the one worth naming outright: every other chart type in
         // the language takes comma-separated metadata, so `fk, nullable` is the
         // natural thing to type here, and ER's space-separated columns are the
-        // documented carve-out (§8.3).
+        // documented carve-out (§9.3).
         pushError(
           lineNumber,
           colResult.token.includes(',')

@@ -25,7 +25,7 @@ export interface CalendarNumberGroup {
   readonly unit?: string;
   /** Pins the top band at this value. */
   readonly max?: number;
-  /** Up to two palette colour names (§13.9). */
+  /** Up to two palette colour names (§14.9). */
   readonly low?: string;
   readonly high?: string;
   /** True for the group bare numbers form with no `heat` line. */

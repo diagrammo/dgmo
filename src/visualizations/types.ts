@@ -54,7 +54,7 @@ export interface WordCloudWord {
 }
 
 /** `color-by word` (default): each word takes the next palette colour.
- * `color-by none`: every word in the palette's primary (§16.2). */
+ * `color-by none`: every word in the palette's primary (§17.2). */
 export type WordCloudColorBy = 'word' | 'none';
 
 export type WordCloudRotate = 'none' | 'mixed' | 'angled';

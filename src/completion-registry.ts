@@ -729,7 +729,7 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
   ],
   [
     'flowchart',
-    // Spec §5 §4.6: direction-lr, fill family, no-notes. The phantom
+    // Spec §5 §5.6: direction-lr, fill family, no-notes. The phantom
     // `orientation-vertical` (never implemented) was deleted in decision #48.
     withGlobals({
       'direction-lr': SHARED_DIRECTIVES.directionLr,
@@ -745,7 +745,7 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
   ],
   [
     'er',
-    // Spec §9 §8.5: notation (labels only; crow's-foot is the default), active-tag.
+    // Spec §9 §9.5: notation (labels only; crow's-foot is the default), active-tag.
     withGlobals({
       'no-legend': SHARED_DIRECTIVES.noLegend,
       notation: {
@@ -758,7 +758,7 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
   ],
   [
     'org',
-    // Spec §7 §6.5: direction-tb, sub-node-label, show-sub-node-count,
+    // Spec §7 §7.5: direction-tb, sub-node-label, show-sub-node-count,
     // hide, active-tag, focus. fill family via FILL_FAMILY_CAPABLE.
     withGlobals({
       'no-legend': SHARED_DIRECTIVES.noLegend,
@@ -794,7 +794,7 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
   ],
   [
     'kanban',
-    // Spec §11 §10.4: hide, active-tag.
+    // Spec §11 §11.4: hide, active-tag.
     withGlobals({
       'no-legend': SHARED_DIRECTIVES.noLegend,
       hide: SHARED_DIRECTIVES.hide,
@@ -974,7 +974,7 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
   ],
   [
     'c4',
-    // Spec §8 §7.7: direction booleans, active-tag, level (#2328).
+    // Spec §8 §8.7: direction booleans, active-tag, level (#2328).
     withGlobals({
       'no-legend': SHARED_DIRECTIVES.noLegend,
       'direction-tb': SHARED_DIRECTIVES.directionTbDefault,
@@ -988,7 +988,7 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
   ],
   [
     'state',
-    // Spec §6 §5.6: direction booleans, fill family, no-notes, active-tag
+    // Spec §6 §6.6: direction booleans, fill family, no-notes, active-tag
     // (decision #48 — state gained the standard tag system).
     withGlobals({
       'no-legend': SHARED_DIRECTIVES.noLegend,

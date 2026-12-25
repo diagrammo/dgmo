@@ -519,11 +519,11 @@ function parseC4Raw(content: string, palette?: PaletteColors): ParsedC4 {
         // layered layout engine and no algorithm to switch to. Reject it so the
         // author gets a real diagnostic instead of a silent no-op. Orientation
         // is controlled by the `direction-tb` (default) / `direction-lr`
-        // booleans (§7.7).
+        // booleans (§8.7).
         if (key === 'layout') {
           pushError(
             lineNumber,
-            `'layout' is not a valid C4 option — C4 diagrams have a single layered layout with no algorithm to select. Use the 'direction-tb' (default) or 'direction-lr' booleans to change orientation (§7.7).`
+            `'layout' is not a valid C4 option — C4 diagrams have a single layered layout with no algorithm to select. Use the 'direction-tb' (default) or 'direction-lr' booleans to change orientation (§8.7).`
           );
           continue;
         }
@@ -639,7 +639,8 @@ function parseC4Raw(content: string, palette?: PaletteColors): ParsedC4 {
       const parentEntry = findParentElement(indent, stack);
       if (parentEntry) {
         parentEntry.element.sectionHeader = sectionType as
-          'containers' | 'components';
+          | 'containers'
+          | 'components';
         parentEntry.element.sectionHeaderLineNumber = lineNumber;
         stack.push({
           kind: 'section',

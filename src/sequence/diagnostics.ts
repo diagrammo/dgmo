@@ -1,5 +1,5 @@
 // ============================================================
-// Sequence diagram — Diagnostic codes (spec §2.3)
+// Sequence diagram — Diagnostic codes (spec §3.3)
 // ============================================================
 
 import type { DiagnosticMessageParams, DiagnosticSpec } from '../diagnostics';

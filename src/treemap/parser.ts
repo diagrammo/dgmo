@@ -476,7 +476,7 @@ function handleDirective(
  * falls through to the default.
  *
  * Default: the universal heat → tag → branch precedence shared with map
- * (§24B.4) and boxes-and-lines (§13.9).
+ * (§24B.4) and boxes-and-lines (§14.9).
  */
 function resolveDefaultColorMode(
   result: ParsedTreemap,

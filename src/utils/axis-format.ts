@@ -7,7 +7,7 @@
 //     unit bbl
 //
 // The children are the chart-wide `format` / `unit` / `locale` lines
-// (§15.1.4), read by the same parser, but they set only that axis. A child
+// (§16.1.4), read by the same parser, but they set only that axis. A child
 // replaces the matching part of the chart-wide format: its `format` replaces
 // the chart's format, its `unit` the chart's unit, its `locale` the locale.
 // Decision #60: a per-axis setting is an indented child of the axis line,
@@ -29,7 +29,7 @@ export type AxisFormats = Partial<Record<AxisName, NumberFormatSpec>>;
 /** Where a chart type prints numbers along an axis, and which axis the
  *  chart-wide `format` belongs to. `inherit` lists the other axes that start
  *  from the chart-wide format; an axis not in it starts plain (scatter and
- *  function x, §15.1.4). */
+ *  function x, §16.1.4). */
 export interface AxisFormatPlan {
   axes: ReadonlySet<AxisName>;
   primary: AxisName;
@@ -57,7 +57,7 @@ export const AXIS_FORMAT_DX: DiagnosticSpec = {
   title: 'Axis setting not applied',
   message: (p: { directive?: string; reason?: string }) =>
     `${p.directive ?? 'y-axis'}: ${p.reason ?? 'not an axis setting'} — the line is ignored.`,
-  hint: 'Under an axis line, indent `format …`, `unit …` or `locale …` (§15.1.4). They set that axis only; the range and scale stay on the axis line.',
+  hint: 'Under an axis line, indent `format …`, `unit …` or `locale …` (§16.1.4). They set that axis only; the range and scale stay on the axis line.',
   example: 'line Sales\ny-axis Revenue\n  ticks 5\nQ1 100',
 };
 

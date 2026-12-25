@@ -41,7 +41,7 @@ interface HeatRamp {
  * cannot disagree. Default: four hues, primary → cyan → yellow → orange,
  * spread evenly over the data's range. `scale diverging <mid>`: blue below
  * `mid`, red above, through a neutral at `mid`; each side spans its own
- * distance from `mid` (the treemap heat ramp's rule, §15.3). Under
+ * distance from `mid` (the treemap heat ramp's rule, §16.3). Under
  * `fill-outline` the stops are full intent, so low values stay visible as a
  * border.
  */
