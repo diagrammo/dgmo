@@ -52,6 +52,7 @@ import type {
   PoiPos,
 } from './types';
 import type { TagGroup } from '../utils/tag-groups';
+import { normalizeLineSeparators } from '../utils/line-separators';
 
 const COORD_RE = /^[+-]?\d+(?:\.\d+)?\s+[+-]?\d+(?:\.\d+)?$/;
 const NUMERIC_LEAD_RE = /^[+-]?\d/; // a name region that starts like a number
@@ -111,6 +112,8 @@ export function stripInlineComment(line: string): string {
 }
 
 export function parseMap(content: string, palette?: PaletteColors): ParsedMap {
+  // A public entry: U+2028 / U+2029 / lone CR make line regexes backtrack (#3415, #3514).
+  content = normalizeLineSeparators(content);
   const result: Writable<ParsedMap> = {
     title: null,
     titleLineNumber: null,

@@ -78,6 +78,7 @@ import {
   isGlyphName,
   type GlyphName,
 } from '../glyphs/registry';
+import { normalizeLineSeparators } from '../utils/line-separators';
 
 /**
  * Coordinates and sizes stay within this many px of the origin. Far past any
@@ -232,6 +233,8 @@ export function parseWhiteboard(
   content: string,
   _palette?: PaletteColors
 ): ParsedWhiteboard {
+  // A public entry: U+2028 / U+2029 / lone CR make line regexes backtrack (#3415, #3514).
+  content = normalizeLineSeparators(content);
   const options = { noTitle: false, noNotes: false };
   const elements: WhiteboardElement[] = [];
   const result: Writable<ParsedWhiteboard> = {

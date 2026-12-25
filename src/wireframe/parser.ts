@@ -24,6 +24,7 @@ import type {
   WireframeFormFactor,
   ParsedWireframe,
 } from './types';
+import { normalizeLineSeparators } from '../utils/line-separators';
 
 // ============================================================
 // Internal mutable view of WireframeElement for parser construction.
@@ -664,6 +665,8 @@ function splitLineSegments(line: string): string[] {
 // ============================================================
 
 export function parseWireframe(content: string): ParsedWireframe {
+  // A public entry: U+2028 / U+2029 / lone CR make line regexes backtrack (#3415, #3514).
+  content = normalizeLineSeparators(content);
   resetWireframeIds();
 
   const diagnostics: DgmoError[] = [];

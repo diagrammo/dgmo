@@ -51,6 +51,7 @@ import type {
   RaciTask,
 } from './types';
 import type { Writable } from '../utils/brand';
+import { normalizeLineSeparators } from '../utils/line-separators';
 
 /** Header options that take a value (`key value`). */
 /** Header options that are bare booleans (presence = on). */
@@ -144,6 +145,8 @@ export function parseRaci(
   content: string,
   palette?: PaletteColors
 ): ParsedRaci {
+  // A public entry: U+2028 / U+2029 / lone CR make line regexes backtrack (#3415, #3514).
+  content = normalizeLineSeparators(content);
   const options: Record<string, string> = {};
   const result: Writable<ParsedRaci> = {
     type: 'raci',

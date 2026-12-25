@@ -18,6 +18,7 @@ import {
 } from '../utils/parsing';
 import { PYRAMID_REGISTRY } from '../utils/reserved-key-registry';
 import type { ParsedPyramid, PyramidLayer } from './types';
+import { normalizeLineSeparators } from '../utils/line-separators';
 
 const MAX_LAYERS = 15;
 
@@ -44,6 +45,8 @@ const MAX_LAYERS = 15;
  * ```
  */
 export function parsePyramid(content: string): ParsedPyramid {
+  // A public entry: U+2028 / U+2029 / lone CR make line regexes backtrack (#3415, #3514).
+  content = normalizeLineSeparators(content);
   const options: Record<string, string> = {};
   const result: Writable<ParsedPyramid> = {
     type: 'pyramid',

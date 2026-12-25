@@ -34,6 +34,7 @@ import {
 import { CYCLE_REGISTRY, withTagAliases } from '../utils/reserved-key-registry';
 import type { Writable } from '../utils/brand';
 import type { ParsedCycle, CycleNode, CycleEdge } from './types';
+import { normalizeLineSeparators } from '../utils/line-separators';
 
 // ── Edge pattern: `->`, `-label->` with optional target tail ──
 // Bare: `-> [Target] [meta]`
@@ -74,6 +75,8 @@ export function parseCycle(
   content: string,
   palette?: PaletteColors
 ): ParsedCycle {
+  // A public entry: U+2028 / U+2029 / lone CR make line regexes backtrack (#3415, #3514).
+  content = normalizeLineSeparators(content);
   const options: Record<string, string> = {};
   const result: Writable<ParsedCycle> = {
     type: 'cycle',

@@ -30,6 +30,7 @@ import { COLOR_KEYS, SEMANTIC_KEYS } from './registry';
 import { BUILT_IN_PALETTE_IDS } from './built-in-ids';
 import { validateThemeFile } from './theme-file';
 import type { PaletteConfig } from './types';
+import { normalizeLineSeparators } from '../utils/line-separators';
 
 export type PaletteMode = 'light' | 'dark';
 
@@ -339,6 +340,8 @@ export function extractPaletteDirective(content: string): PaletteDirective {
 export function withPaletteLifted<
   R extends { readonly diagnostics?: readonly DgmoError[] },
 >(content: string, parse: (content: string) => R): R {
+  // A public entry: U+2028 / U+2029 / lone CR make line regexes backtrack (#3415, #3514).
+  content = normalizeLineSeparators(content);
   const directive = extractPaletteDirective(content);
   if (directive.content === content) return parse(content);
   const result = parse(directive.content);

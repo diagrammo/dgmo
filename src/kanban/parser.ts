@@ -45,6 +45,7 @@ import type {
   KanbanCard,
   KanbanTagGroup,
 } from './types';
+import { normalizeLineSeparators } from '../utils/line-separators';
 
 // ============================================================
 // Regex patterns
@@ -93,6 +94,8 @@ export function parseKanban(
   content: string,
   palette?: PaletteColors
 ): ParsedKanban {
+  // A public entry: U+2028 / U+2029 / lone CR make line regexes backtrack (#3415, #3514).
+  content = normalizeLineSeparators(content);
   const options: Record<string, string> = {};
   const result: Writable<ParsedKanban> = {
     type: 'kanban',

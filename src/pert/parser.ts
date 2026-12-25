@@ -67,6 +67,7 @@ import type {
   ReferenceSite,
 } from './internal';
 import type { DiagramSymbols } from '../completion-types';
+import { normalizeLineSeparators } from '../utils/line-separators';
 
 // ============================================================
 // Regexes / constants
@@ -583,6 +584,8 @@ export function parsePert(
   content: string,
   parseOpts: ParsePertOptions = {}
 ): ParsedPert {
+  // A public entry: U+2028 / U+2029 / lone CR make line regexes backtrack (#3415, #3514).
+  content = normalizeLineSeparators(content);
   const lines = content.split('\n');
   const diagnostics: DgmoError[] = [];
   // The chart frame (#1827): subtitle, source, footnote, byline.

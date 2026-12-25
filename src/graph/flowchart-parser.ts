@@ -35,6 +35,7 @@ import {
 } from '../utils/chart-frame-parse';
 import { parseEmphasisDirective } from '../utils/emphasis';
 import { resolveGraphHighlight, graphHighlightWarnings } from './highlight';
+import { normalizeLineSeparators } from '../utils/line-separators';
 
 // ============================================================
 // Helpers
@@ -166,6 +167,8 @@ export function parseFlowchart(
   content: string,
   palette?: PaletteColors
 ): ParsedGraph {
+  // A public entry: U+2028 / U+2029 / lone CR make line regexes backtrack (#3415, #3514).
+  content = normalizeLineSeparators(content);
   const lines = content.split('\n');
   const options: Record<string, string> = {};
   const result: Writable<ParsedGraph> = {

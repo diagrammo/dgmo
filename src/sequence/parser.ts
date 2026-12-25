@@ -69,6 +69,7 @@ import {
   activeTagNoMatchMessage,
   tagAttrKey,
 } from '../utils/tag-groups';
+import { normalizeLineSeparators } from '../utils/line-separators';
 
 /** The tag treatments sequence draws (#2964). `dashed` is refused: dashes
  *  already mean a reply or an async message. */
@@ -702,6 +703,8 @@ export function parseSequenceDgmo(
   content: string,
   palette?: PaletteColors
 ): ParsedSequenceDgmo {
+  // A public entry: U+2028 / U+2029 / lone CR make line regexes backtrack (#3415, #3514).
+  content = normalizeLineSeparators(content);
   // Diagram-level options accumulator (Readonly<Record<...>> on the public
   // type; mutated locally during parse and assigned back via `result.options`).
   const optionsAccumulator: Record<string, string> = {};

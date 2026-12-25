@@ -19,6 +19,7 @@ import {
 import { RING_REGISTRY } from '../utils/reserved-key-registry';
 import type { Writable } from '../utils/brand';
 import type { ParsedRing, RingLayer } from './types';
+import { normalizeLineSeparators } from '../utils/line-separators';
 
 const MAX_LAYERS = 15;
 /** Pipe-metadata keys ring layers recognize. Anything else emits a warning. */
@@ -31,6 +32,8 @@ const KNOWN_PIPE_KEYS = new Set(['color', 'description']);
  * Last layer in source = outermost ring.
  */
 export function parseRing(content: string): ParsedRing {
+  // A public entry: U+2028 / U+2029 / lone CR make line regexes backtrack (#3415, #3514).
+  content = normalizeLineSeparators(content);
   const options: Record<string, string> = {};
   const result: Writable<ParsedRing> = {
     type: 'ring',

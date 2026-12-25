@@ -52,6 +52,7 @@ import {
   parseChartFrameLine,
   takeFootnoteBlock,
 } from '../utils/chart-frame-parse';
+import { normalizeLineSeparators } from '../utils/line-separators';
 
 // Deep enough for account → VPC → subnet → service (#1840).
 const MAX_GROUP_DEPTH = 4;
@@ -165,6 +166,8 @@ export function parseBoxesAndLines(
   content: string,
   palette?: PaletteColors
 ): ParsedBoxesAndLines {
+  // A public entry: U+2028 / U+2029 / lone CR make line regexes backtrack (#3415, #3514).
+  content = normalizeLineSeparators(content);
   const options: Record<string, string> = {};
   const notes: DiagramNote[] = [];
   const initialHiddenTagValues = new Map<string, Set<string>>();

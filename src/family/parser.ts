@@ -67,6 +67,7 @@ import type {
   FamilyChild,
   FamilySex,
 } from './types';
+import { normalizeLineSeparators } from '../utils/line-separators';
 
 /** Mutable person accumulator (frozen into FamilyPerson at the end). */
 interface MutablePerson {
@@ -135,6 +136,8 @@ export function parseFamily(
   content: string,
   palette?: PaletteColors
 ): ParsedFamily {
+  // A public entry: U+2028 / U+2029 / lone CR make line regexes backtrack (#3415, #3514).
+  content = normalizeLineSeparators(content);
   const diagnostics: DgmoError[] = [];
   const persons = new Map<string, MutablePerson>();
   const unions: FamilyUnion[] = [];

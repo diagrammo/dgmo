@@ -20,6 +20,7 @@ import type {
   QuadrantPosition,
   BlipTrend,
 } from './types';
+import { normalizeLineSeparators } from '../utils/line-separators';
 
 type WritableQuadrant = Omit<Writable<TechRadarQuadrant>, 'blips'> & {
   blips: Writable<TechRadarBlip>[];
@@ -73,6 +74,8 @@ const RADAR_KEYWORDS: readonly string[] = [
 ];
 
 export function parseTechRadar(content: string): ParsedTechRadar {
+  // A public entry: U+2028 / U+2029 / lone CR make line regexes backtrack (#3415, #3514).
+  content = normalizeLineSeparators(content);
   const result: WritableResult = {
     type: 'tech-radar',
     title: '',
