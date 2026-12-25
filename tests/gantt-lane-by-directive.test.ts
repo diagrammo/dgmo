@@ -15,13 +15,13 @@ describe('gantt `lane-by <group>` directive', () => {
     expect(parsed.options.defaultSwimlaneGroup).toBe('Team');
   });
 
-  it('is equivalent to the back-compat `sort tag:<group>` spelling', () => {
+  it('the removed `sort tag:<group>` spelling warns and has no effect', () => {
     const base = 'tag Team\n  A blue\n  B green\nTask 1 team: A 3d';
-    const viaLaneBy = parseGantt(`gantt\nlane-by Team\n${base}`, palette);
     const viaSort = parseGantt(`gantt\nsort tag:Team\n${base}`, palette);
-    expect(viaLaneBy.options.sort).toBe(viaSort.options.sort);
-    expect(viaLaneBy.options.defaultSwimlaneGroup).toBe(
-      viaSort.options.defaultSwimlaneGroup
+    expect(viaSort.options.sort).toBe('default');
+    expect(viaSort.options.defaultSwimlaneGroup).toBeNull();
+    expect(viaSort.diagnostics.map((d) => d.code)).toContain(
+      'W_UNKNOWN_DIRECTIVE'
     );
   });
 });

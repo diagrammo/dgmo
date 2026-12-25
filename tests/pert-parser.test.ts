@@ -425,13 +425,16 @@ A 1 2 4
     expect(lastWins.options.direction).toBe('LR');
   });
 
-  it('keeps the legacy key+value `direction TB` form', () => {
+  it('warns on the removed key+value `direction TB` form (#3430)', () => {
     const parsed = parsePert(`pert
 direction TB
 A 1 2 4
 `);
     expect(parsed.error).toBeNull();
-    expect(parsed.options.direction).toBe('TB');
+    expect(parsed.options.direction).toBe('LR');
+    expect(parsed.diagnostics.map((d) => d.code)).toContain(
+      'W_UNKNOWN_DIRECTIVE'
+    );
   });
 });
 
@@ -622,7 +625,7 @@ describe('pert parser — date anchoring', () => {
 describe('pert parser — sprint mode', () => {
   it('time-unit s auto-activates sprint mode with default sprint-length', () => {
     const r = parsePert(`pert
-time-unit s
+time-unit sp
 A 1 2 3
 B 1 1 1
 A
@@ -653,9 +656,7 @@ A 1 2 3
     expect(e!.message).toContain('sp');
   });
 
-  it('sp estimate suffix parses like the legacy s suffix', () => {
-    // Per-activity sprint suffixes fall back to the diagram time-unit
-    // (sprints have no calendar in PERT) — canonical `sp` must mirror `s`.
+  it('sp estimate suffix parses; the removed s suffix does not', () => {
     const sp = parsePert(`pert
 time-unit w
 A 3sp
@@ -665,11 +666,11 @@ time-unit w
 A 3s
 `);
     expect(sp.error).toBeNull();
-    expect(sp.activities[0]?.duration).toEqual(s.activities[0]?.duration);
     expect(sp.activities[0]?.duration).not.toBeNull();
+    expect(s.activities[0]?.duration).not.toEqual(sp.activities[0]?.duration);
   });
 
-  it('sp lag suffix on an edge parses like the legacy s suffix', () => {
+  it('sp lag suffix on an edge parses; the removed s suffix does not', () => {
     const sp = parsePert(`pert
 A 1 2 3
 B 1 2 3
@@ -683,12 +684,13 @@ A
   -FS+2s-> B
 `);
     expect(sp.error).toBeNull();
-    expect(sp.edges).toEqual(s.edges);
+    expect(sp.edges[0]?.lag).toBeDefined();
+    expect(s.edges).not.toEqual(sp.edges);
   });
 
   it('explicit sprint-length triggers explicit mode and overrides default', () => {
     const r = parsePert(`pert
-time-unit s
+time-unit sp
 sprint-length 3w
 sprint-number 5
 A 1 2 3
@@ -700,7 +702,7 @@ A 1 2 3
 
   it('sprint-start is parsed as ISO date', () => {
     const r = parsePert(`pert
-time-unit s
+time-unit sp
 sprint-start 2026-06-01
 A 1 1 1
 `);

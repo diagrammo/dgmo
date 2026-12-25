@@ -37,7 +37,7 @@ describe('applyCollapseProjection', () => {
   describe('basic collapse', () => {
     it('replaces group members with virtual group participant', () => {
       const { view } = collapseFixture(
-        '[Backend] collapsed: true\n  API\n  DB\nUser -request-> API'
+        '[Backend] collapsed\n  API\n  DB\nUser -request-> API'
       );
       const ids = view.participants.map((p) => p.id);
       expect(ids).toContain('Backend');
@@ -48,7 +48,7 @@ describe('applyCollapseProjection', () => {
 
     it('virtual participant has correct properties', () => {
       const { view } = collapseFixture(
-        '[Backend] collapsed: true\n  API\n  DB\nUser -request-> API'
+        '[Backend] collapsed\n  API\n  DB\nUser -request-> API'
       );
       const vp = view.participants.find((p) => p.id === 'Backend')!;
       expect(vp.label).toBe('Backend');
@@ -57,7 +57,7 @@ describe('applyCollapseProjection', () => {
 
     it('remaps message target to group', () => {
       const { view } = collapseFixture(
-        '[Backend] collapsed: true\n  API\n  DB\nUser -request-> API'
+        '[Backend] collapsed\n  API\n  DB\nUser -request-> API'
       );
       expect(view.messages[0].from).toBe('User');
       expect(view.messages[0].to).toBe('Backend');
@@ -67,7 +67,7 @@ describe('applyCollapseProjection', () => {
   describe('internal messages', () => {
     it('internal message becomes self-referential', () => {
       const { view } = collapseFixture(
-        '[Backend] collapsed: true\n  API\n  DB\nAPI -query-> DB'
+        '[Backend] collapsed\n  API\n  DB\nAPI -query-> DB'
       );
       expect(view.messages[0].from).toBe('Backend');
       expect(view.messages[0].to).toBe('Backend');
@@ -75,7 +75,7 @@ describe('applyCollapseProjection', () => {
 
     it('internal unlabeled return is suppressed', () => {
       const dgmo = [
-        '[Backend] collapsed: true',
+        '[Backend] collapsed',
         '  API',
         '  DB',
         'User -request-> API',
@@ -93,7 +93,7 @@ describe('applyCollapseProjection', () => {
 
     it('internal labeled message is kept as self-ref', () => {
       const dgmo = [
-        '[Backend] collapsed: true',
+        '[Backend] collapsed',
         '  API',
         '  DB',
         'API -query-> DB',
@@ -113,7 +113,7 @@ describe('applyCollapseProjection', () => {
   describe('external return preserved', () => {
     it('return from collapsed member to external is remapped, not suppressed', () => {
       const dgmo = [
-        '[Backend] collapsed: true',
+        '[Backend] collapsed',
         '  API',
         '  DB',
         'User -request-> API',
@@ -130,7 +130,7 @@ describe('applyCollapseProjection', () => {
   describe('note remapping', () => {
     it('remaps note participant to group', () => {
       const dgmo = [
-        '[Backend] collapsed: true',
+        '[Backend] collapsed',
         '  API',
         '  DB',
         'User -request-> API',
@@ -149,7 +149,7 @@ describe('applyCollapseProjection', () => {
   describe('mixed collapsed/expanded', () => {
     it('only collapsed group members are replaced', () => {
       const dgmo = [
-        '[Backend] collapsed: true',
+        '[Backend] collapsed',
         '  API',
         '  DB',
         '[Frontend]',
@@ -168,7 +168,7 @@ describe('applyCollapseProjection', () => {
 
     it('expanded group remains in groups list', () => {
       const dgmo = [
-        '[Backend] collapsed: true',
+        '[Backend] collapsed',
         '  API',
         '  DB',
         '[Frontend]',
@@ -184,10 +184,10 @@ describe('applyCollapseProjection', () => {
   describe('multiple collapsed groups', () => {
     it('two collapsed groups messaging each other', () => {
       const dgmo = [
-        '[Backend] collapsed: true',
+        '[Backend] collapsed',
         '  API',
         '  DB',
-        '[Frontend] collapsed: true',
+        '[Frontend] collapsed',
         '  App',
         '  Web',
         'App -request-> API',
@@ -201,11 +201,9 @@ describe('applyCollapseProjection', () => {
 
   describe('single-member group', () => {
     it('group with one member does not collapse', () => {
-      const dgmo = [
-        '[Backend] collapsed: true',
-        '  API',
-        'User -request-> API',
-      ].join('\n');
+      const dgmo = ['[Backend] collapsed', '  API', 'User -request-> API'].join(
+        '\n'
+      );
       const { view } = collapseFixture(dgmo);
       const ids = view.participants.map((p) => p.id);
       expect(ids).not.toContain('Backend');
@@ -217,7 +215,7 @@ describe('applyCollapseProjection', () => {
   describe('message ordering invariant', () => {
     it('output message order matches input order', () => {
       const dgmo = [
-        '[Backend] collapsed: true',
+        '[Backend] collapsed',
         '  API',
         '  DB',
         'User -request-> API',
@@ -236,7 +234,7 @@ describe('applyCollapseProjection', () => {
   describe('immutability', () => {
     it('original ParsedSequenceDgmo is not mutated', () => {
       const dgmo = [
-        '[Backend] collapsed: true',
+        '[Backend] collapsed',
         '  API',
         '  DB',
         'User -request-> API',
@@ -264,7 +262,7 @@ describe('applyCollapseProjection', () => {
   describe('sections pass through unchanged', () => {
     it('section dividers are not corrupted by remapping', () => {
       const dgmo = [
-        '[Backend] collapsed: true',
+        '[Backend] collapsed',
         '  API',
         '  DB',
         'User -request-> API',
@@ -286,7 +284,7 @@ describe('applyCollapseProjection', () => {
   describe('name collision handling', () => {
     it('participant with same name as collapsed group is absorbed', () => {
       const dgmo = [
-        '[Backend] collapsed: true',
+        '[Backend] collapsed',
         '  API',
         '  DB',
         'Backend -request-> API',
@@ -363,7 +361,7 @@ function renderToSvg(
 
 describe('Collapse rendering', () => {
   const collapseDiagram = [
-    '[Backend] collapsed: true',
+    '[Backend] collapsed',
     '  API',
     '  DB',
     'User -request-> API',
@@ -433,12 +431,9 @@ describe('Collapse rendering', () => {
     // The skip is keyed on the collapsed group alone; a participant beside
     // it keeps its own rect at the ordinary rx 2.
     const svg = renderToSvg(
-      [
-        '[Backend] collapsed: true',
-        '  API',
-        '  DB',
-        'Gateway -request-> API',
-      ].join('\n')
+      ['[Backend] collapsed', '  API', '  DB', 'Gateway -request-> API'].join(
+        '\n'
+      )
     )!;
     const sibling = svg.querySelector(
       '.participant[data-participant-id="Gateway"]'
@@ -536,12 +531,9 @@ describe('Collapse rendering', () => {
     // at all (#456), it being the thing whose rx-2 corners leaked past the
     // overlay's rx-6 ones.
     const svg = renderToSvg(
-      [
-        '[Backend] collapsed: true',
-        '  API',
-        '  DB',
-        'Gateway -request-> API',
-      ].join('\n')
+      ['[Backend] collapsed', '  API', '  DB', 'Gateway -request-> API'].join(
+        '\n'
+      )
     )!;
     const g = svg.querySelector('.participant[data-participant-id="Backend"]')!;
     // Local coords: y=0 is the participant box top.
@@ -561,7 +553,7 @@ describe('Collapse rendering', () => {
     // ways, so they line up exactly — top edge and bottom edge.
     const svg = renderToSvg(
       [
-        '[Backend] collapsed: true',
+        '[Backend] collapsed',
         '  API',
         '  DB',
         '[Frontend]',
@@ -616,7 +608,7 @@ describe('Collapse rendering', () => {
     const tagged = [
       'tag Area as a',
       '  Storage blue',
-      '[Backend] collapsed: true, a: Storage',
+      '[Backend] a: Storage, collapsed',
       '  API',
       '  DB',
       'User -request-> API',
@@ -657,7 +649,7 @@ describe('Collapse rendering', () => {
 
   it('mixed collapsed and expanded groups render correctly', () => {
     const mixedDiagram = [
-      '[Backend] collapsed: true',
+      '[Backend] collapsed',
       '  API',
       '  DB',
       '[Frontend]',
@@ -780,7 +772,7 @@ describe('Collapse rendering', () => {
 describe('collapse keyword', () => {
   it('"collapsed: true" metadata does not emit warning', () => {
     const parsed = parseSequenceDgmo(
-      '[Backend] collapsed: true\n  API\n  DB\nUser -> API'
+      '[Backend] collapsed\n  API\n  DB\nUser -> API'
     );
     expect(parsed.groups[0].collapsed).toBe(true);
     expect(
@@ -841,11 +833,11 @@ describe('renderForExport applies sequence share-link viewState', () => {
     const src = [
       'sequence Repro',
       '',
-      '[Edge] collapsed: true',
+      '[Edge] collapsed',
       '  EdgeA',
       '  EdgeB',
       '',
-      '== Phase == collapsed: true',
+      '== Phase == collapsed',
       'User -> EdgeA',
       'EdgeA -> EdgeB',
       'EdgeB -> User',
@@ -1400,10 +1392,10 @@ ProVenue -> ACP/NIDP
 describe('a one-member group cannot collapse', () => {
   const SRC = [
     '[Cloud]',
-    '  [NEC] collapsed: true',
+    '  [NEC] collapsed',
     '    ACP',
     '  ProVenue',
-    '[Edge] collapsed: true',
+    '[Edge] collapsed',
     '  [Inner]',
     '    Camera',
     '    ZMQ',
@@ -1440,7 +1432,7 @@ describe('a one-member group cannot collapse', () => {
 describe('collapsing a group keeps block frames (#2823)', () => {
   const diagram = [
     'sequence Checkout',
-    '[Backend] collapsed: true',
+    '[Backend] collapsed',
     '  API',
     '  DB',
     'User -browse-> Shop',
@@ -1469,7 +1461,7 @@ describe('collapsing a group keeps block frames (#2823)', () => {
       }
     );
     const expanded = await renderForExport(
-      diagram.replace(' collapsed: true', ''),
+      diagram.replace(' collapsed', ''),
       'light',
       palette,
       undefined,

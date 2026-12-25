@@ -6,7 +6,7 @@ export const fixture: HighlightFixture = {
   source: `pert Voyage
 time-unit w
 default-confidence medium
-direction LR
+direction-lr
 node-detail compact
 trials 10000
 seed 42
@@ -28,7 +28,7 @@ Review the roles list
     { text: 'pert', role: 'chartType' },
     { text: 'time-unit', role: 'keyword' },
     { text: 'default-confidence', role: 'keyword' },
-    { text: 'direction', role: 'keyword' },
+    { text: 'direction-lr', role: 'keyword' },
     { text: 'node-detail', role: 'keyword' },
     { text: 'trials', role: 'keyword' },
     { text: 'seed', role: 'keyword' },

@@ -343,7 +343,7 @@ describe('formatGanttDate — datetime support', () => {
 describe('sprint duration (s unit)', () => {
   const emptyHolidaySet = new Set<string>();
 
-  it('2s with sprint-length 2w = 28 calendar days', () => {
+  it('2sp with sprint-length 2w = 28 calendar days', () => {
     const start = makeDate(2026, 1, 5);
     const end = addGanttDuration(
       start,
@@ -356,7 +356,7 @@ describe('sprint duration (s unit)', () => {
     expect(fmt(end)).toBe('2026-02-02');
   });
 
-  it('0.5s with sprint-length 2w = 7 calendar days', () => {
+  it('0.5sp with sprint-length 2w = 7 calendar days', () => {
     const start = makeDate(2026, 1, 5);
     const end = addGanttDuration(
       start,
@@ -369,7 +369,7 @@ describe('sprint duration (s unit)', () => {
     expect(fmt(end)).toBe('2026-01-12');
   });
 
-  it('1.5s with sprint-length 3w = 32 calendar days (rounding)', () => {
+  it('1.5sp with sprint-length 3w = 32 calendar days (rounding)', () => {
     const start = makeDate(2026, 1, 5);
     const end = addGanttDuration(
       start,
@@ -395,12 +395,12 @@ describe('sprint duration (s unit)', () => {
     ).toThrow('sprintLength');
   });
 
-  it('parseDuration parses 2s', () => {
-    expect(parseDuration('2s')).toEqual({ amount: 2, unit: 's' });
+  it('parseDuration parses 2sp', () => {
+    expect(parseDuration('2sp')).toEqual({ amount: 2, unit: 's' });
   });
 
-  it('parseDuration parses 0.5s', () => {
-    expect(parseDuration('0.5s')).toEqual({ amount: 0.5, unit: 's' });
+  it('parseDuration parses 0.5sp', () => {
+    expect(parseDuration('0.5sp')).toEqual({ amount: 0.5, unit: 's' });
   });
 
   it('parseDuration parses canonical sp as sprints (decision #48)', () => {
@@ -408,7 +408,7 @@ describe('sprint duration (s unit)', () => {
     expect(parseDuration('0.5sp')).toEqual({ amount: 0.5, unit: 's' });
   });
 
-  it('2s with sprint-length 10d = 20 calendar days', () => {
+  it('2sp with sprint-length 10d = 20 calendar days', () => {
     const start = makeDate(2026, 1, 5);
     const end = addGanttDuration(
       start,

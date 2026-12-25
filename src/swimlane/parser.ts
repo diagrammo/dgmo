@@ -44,6 +44,7 @@ import {
   extractColor,
   parseFirstLine,
   FILL_FAMILY_TOKENS,
+  removedSpellingWarning,
 } from '../utils/parsing';
 import {
   matchTagBlockHeading,
@@ -425,8 +426,9 @@ function parseSwimlaneRaw(
       continue;
     }
 
-    // Layout direction — canonical booleans `direction-lr` / `direction-tb`
-    // (§1.9, last one wins); key+value `direction LR|TB` accepted legacy.
+    // Layout direction — booleans `direction-lr` / `direction-tb` (§1.9,
+    // last one wins). The removed key+value `direction LR` gets a
+    // did-you-mean (#3430).
     const dirBool = indent === 0 ? trimmed.match(/^direction-(lr|tb)$/i) : null;
     if (dirBool) {
       direction = dirBool[1]!.toUpperCase() as SwimDirection;
@@ -437,11 +439,12 @@ function parseSwimlaneRaw(
       const val = trimmed
         .replace(/^direction\s+/i, '')
         .trim()
-        .toUpperCase();
-      if (val === 'LR' || val === 'TB') {
-        direction = val;
-        options['direction'] = val;
-      }
+        .toLowerCase();
+      diagnostics.push(
+        removedSpellingWarning(trimmed, lineNum, {
+          suggestion: val === 'tb' ? 'direction-tb' : 'direction-lr',
+        })
+      );
       continue;
     }
 

@@ -1036,8 +1036,7 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
         description: 'Confidence factor for M-only durations',
         values: ['high', 'medium', 'low'],
       },
-      // Canonical direction booleans (§1.9); key+value `direction LR|TB`
-      // parses as legacy but is no longer offered.
+      // Direction booleans (§1.9).
       'direction-tb': SHARED_DIRECTIVES.directionTb,
       'direction-lr': SHARED_DIRECTIVES.directionLrDefault,
       'node-detail': {
@@ -1089,8 +1088,7 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
     'boxes-and-lines',
     withGlobals({
       'no-legend': SHARED_DIRECTIVES.noLegend,
-      // Canonical direction booleans (§1.9); key+value `direction LR|TB`
-      // parses as legacy but is no longer offered.
+      // Direction booleans (§1.9).
       // Indented inside a `[Group]` it sets that group's axis only (#2001).
       'direction-tb': {
         description: 'Top-to-bottom layout (inside a group: that group only)',
@@ -1107,16 +1105,14 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
         description:
           'Label for the value→colour ramp, with an optional trailing [low] [high] color pair (pairs with the `heat:` key)',
       },
-      // Values render by default (decision #48); legacy `show-values` is a
-      // parse-accepted no-op.
+      // Values render by default (decision #48).
       'no-value': { description: 'Hide the per-box numeric value labels' },
     }),
   ],
   [
     'swimlane',
     withGlobals({
-      // Canonical direction booleans (§1.9); key+value `direction LR|TB`
-      // parses as legacy but is no longer offered.
+      // Direction booleans (§1.9).
       'direction-tb': { description: 'Switch to vertical column lanes' },
       'direction-lr': { description: 'Horizontal band lanes (the default)' },
       lane: { description: 'Declare a lane (row) with an optional color' },
@@ -1130,8 +1126,7 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
   [
     'version-control',
     withGlobals({
-      // Canonical direction booleans (§1.9); key+value `direction LR|TB`
-      // parses as legacy but is no longer offered.
+      // Direction booleans (§1.9).
       'direction-tb': {
         description: 'Column lanes, newest down (the git-log view)',
       },
@@ -1175,8 +1170,7 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
   [
     'tech-radar',
     // Spec §20 documents one directive: `no-blip-legend` (the listing is
-    // default-on everywhere per decision #48; legacy `show-blip-legend` is a
-    // parse-accepted no-op). `rings` is a structural block keyword;
+    // default-on everywhere per decision #48). `rings` is a structural block keyword;
     // quadrant/ring/trend/color are pipe metadata that live in PIPE_METADATA.
     withGlobals({
       'no-legend': SHARED_DIRECTIVES.noLegend,
@@ -2155,10 +2149,6 @@ export const PIPE_METADATA = new Map<string, PipeContextMap>([
     {
       node: {
         description: { description: 'Node description text' },
-        collapsed: {
-          description:
-            'Legacy `collapsed: true` — canonical is the bare trailing `collapsed` flag on the node line',
-        },
       },
       edge: {},
     },
@@ -2368,10 +2358,6 @@ export const PIPE_METADATA = new Map<string, PipeContextMap>([
       node: {
         description: { description: 'Page description' },
         status: { description: 'Page status' },
-        collapsed: {
-          description:
-            'Legacy `collapsed: true` — canonical is the bare trailing `collapsed` flag on the line',
-        },
       },
     },
   ],
@@ -2383,10 +2369,6 @@ export const PIPE_METADATA = new Map<string, PipeContextMap>([
         confidence: {
           description: 'Confidence factor',
           values: ['high', 'medium', 'low'],
-        },
-        collapsed: {
-          description:
-            'Collapse detail (legacy `collapsed: true`; on group lines the bare trailing `collapsed` flag is canonical)',
         },
       },
     },
@@ -2410,9 +2392,8 @@ export const PIPE_METADATA = new Map<string, PipeContextMap>([
 export const METADATA_KEY_SET: ReadonlySet<string> = new Set([
   'chart',
   'title', // implicit directives recognized as metadata
-  // Legacy key+value direction form (`direction LR|TB`) — no longer offered
-  // by completion (the §1.9 booleans are canonical) but still parse-accepted,
-  // so extractors must keep skipping it as a directive line.
+  // `direction <x>`: waterfall's directive, and the removed `direction LR|TB`
+  // (#3430) that warns elsewhere — extractors keep skipping it either way.
   'direction',
   // No longer offered (#1036) but still read by raci and wireframe, and still
   // in existing files, so extractors keep skipping them as directive lines.

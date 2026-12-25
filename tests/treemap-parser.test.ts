@@ -231,11 +231,14 @@ describe('parseTreemap — directives & defaults (AC9)', () => {
     expect(r.options.noValues).toBe(false);
   });
 
-  it('parses canonical no-value (decision #48; plural no-values stays legacy)', () => {
+  it('parses canonical no-value (decision #48)', () => {
     const canonical = parseTreemap('treemap T\nno-value\n\nA\n  X 1');
     expect(canonical.options.noValues).toBe(true);
     const legacy = parseTreemap('treemap T\nno-values\n\nA\n  X 1');
-    expect(legacy.options.noValues).toBe(true);
+    expect(legacy.options.noValues).toBeFalsy();
+    expect(legacy.diagnostics.map((d) => d.code)).toContain(
+      'W_UNKNOWN_DIRECTIVE'
+    );
     // Neither spelling leaks into the tree as a node.
     expect(canonical.roots.map((n) => n.label)).toEqual(['A']);
   });

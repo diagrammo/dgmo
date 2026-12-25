@@ -94,13 +94,6 @@ const CASES: Record<string, Case> = {
     line: 4,
     kind: 'data-node-toggle',
     handFolded:
-      'org Crew\n\nCaptain\n  [Deck] collapsed: true\n    Mate\n    Deckhand',
-  },
-  'org container, bare flag': {
-    source: 'org Crew\n\nCaptain\n  [Deck]\n    Mate\n    Deckhand',
-    line: 4,
-    kind: 'data-node-toggle',
-    handFolded:
       'org Crew\n\nCaptain\n  [Deck] collapsed\n    Mate\n    Deckhand',
   },
   sitemap: {
@@ -122,7 +115,7 @@ const CASES: Record<string, Case> = {
     line: 6,
     kind: 'data-node-toggle',
     handFolded:
-      'infra Net\n\nEdge\n  -> Api\n\n[Backend]\n  collapsed: true\n  Api\n    -> Db\n  Db',
+      'infra Net\n\nEdge\n  -> Api\n\n[Backend] collapsed\n  Api\n    -> Db\n  Db',
   },
   state: {
     source:
@@ -200,11 +193,11 @@ const CASES: Record<string, Case> = {
   },
   'gantt group with a start offset': {
     source:
-      'gantt\nstart 2024-01-01\n[Backend]\n  API 5d\n+2d [Frontend]\n  UI 3d',
+      'gantt\nstart-date 2024-01-01\n[Backend]\n  API 5d\n+2d [Frontend]\n  UI 3d',
     line: 5,
     kind: 'data-group-toggle',
     handFolded:
-      'gantt\nstart 2024-01-01\n[Backend]\n  API 5d\n+2d [Frontend] collapsed\n  UI 3d',
+      'gantt\nstart-date 2024-01-01\n[Backend]\n  API 5d\n+2d [Frontend] collapsed\n  UI 3d',
   },
   kanban: {
     source: 'kanban\n[To Do]\n  Task 1\n[Done]\n  Task 2',
@@ -286,28 +279,12 @@ describe('foldAtLine folds and unfolds every toggle kind (#1741)', () => {
   }
 });
 
+// Only an org PERSON still takes the indented colon marker (#3430).
 describe('unfold removes an indented `collapsed: true` line (#1741)', () => {
   const INDENTED: Record<string, { source: string; line: number }> = {
     org: {
       source: 'org Crew\n\nCaptain\n  Mate\n    Deckhand\n  Cook',
       line: 4,
-    },
-    'org container': {
-      source: 'org Crew\n\nCaptain\n  [Deck]\n    Mate\n    Deckhand',
-      line: 4,
-    },
-    sitemap: {
-      source: 'sitemap Site\n\nHome\n  Products\n    Widgets\n  About',
-      line: 4,
-    },
-    'sitemap container': {
-      source: 'sitemap Site\n\nHome\n  [Shop]\n    Cart\n    Checkout',
-      line: 4,
-    },
-    infra: {
-      source:
-        'infra Net\n\nEdge\n  -> Api\n\n[Backend]\n  Api\n    -> Db\n  Db',
-      line: 6,
     },
   };
   for (const [name, c] of Object.entries(INDENTED)) {
@@ -333,9 +310,9 @@ describe('unfold removes an indented `collapsed: true` line (#1741)', () => {
 
   it('removes both forms when a line carries both', () => {
     const src =
-      'sitemap Site\n\nHome\n  Products collapsed\n    collapsed: true\n    Widgets';
+      'org Crew\n\nCaptain\n  Mate collapsed: true\n    collapsed: true\n    Deckhand';
     expect(foldAtLine(src, 4, false)).toBe(
-      'sitemap Site\n\nHome\n  Products\n    Widgets'
+      'org Crew\n\nCaptain\n  Mate\n    Deckhand'
     );
   });
 });
@@ -444,7 +421,7 @@ describe('foldAtLine refuses what folds nothing', () => {
   it('== collapsed == is a section named "collapsed"', () => {
     const src = 'sequence Flow\nA -hi-> B\n== collapsed ==\nA -one-> B';
     expect(foldAtLine(src, 3, true)).toBe(
-      'sequence Flow\nA -hi-> B\n== collapsed == collapsed: true\nA -one-> B'
+      'sequence Flow\nA -hi-> B\n== collapsed == collapsed\nA -one-> B'
     );
   });
 });

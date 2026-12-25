@@ -148,7 +148,8 @@ describe('palette line — the mode word and the caller theme', () => {
   });
 
   it('the error card is drawn in the palette the diagram would have had', async () => {
-    const broken = 'gantt Launch\nstart 2026-01-01\n\n???\n\npalette nord dark';
+    const broken =
+      'gantt Launch\nstart-date 2026-01-01\n\n???\n\npalette nord dark';
     const got = await render(broken);
     const slate = await render(broken.replace('palette nord dark', ''));
     // The card quotes the source, so the two cards differ in text; the
@@ -193,7 +194,7 @@ describe('palette line — the embed block draws from the same choice', () => {
 
   it("the embed's error card is drawn in the file's palette", async () => {
     const { html } = await renderDgmoBlock(
-      'gantt Launch\nstart 2026-01-01\n\n???\n\npalette nord dark',
+      'gantt Launch\nstart-date 2026-01-01\n\n???\n\npalette nord dark',
       { colorMode: 'light' }
     );
     expect(html).toContain(nordDark);
@@ -381,10 +382,10 @@ describe('palette line — what is not drawn warns on its own line', () => {
 describe('palette line — lifting keeps every line number', () => {
   it('a later diagnostic still names the line the author wrote', () => {
     const withLine = validate(
-      'gantt Launch\npalette nord\nstart 2026-01-01\nDesign 5d\n???'
+      'gantt Launch\npalette nord\nstart-date 2026-01-01\nDesign 5d\n???'
     );
     const without = validate(
-      'gantt Launch\n\nstart 2026-01-01\nDesign 5d\n???'
+      'gantt Launch\n\nstart-date 2026-01-01\nDesign 5d\n???'
     );
     expect(without.diagnostics.length).toBeGreaterThan(0);
     expect(withLine.diagnostics).toEqual(without.diagnostics);
@@ -392,7 +393,7 @@ describe('palette line — lifting keeps every line number', () => {
 
   it('validate() reports nothing for a palette line on gantt, org, mindmap and flowchart', () => {
     const cases = [
-      'gantt Launch\nstart 2026-01-01\n\nDesign 5d\nBuild 10d\n\npalette nord dark',
+      'gantt Launch\nstart-date 2026-01-01\n\nDesign 5d\nBuild 10d\n\npalette nord dark',
       'org Team\nCEO\n  CTO\n  CFO\n\npalette nord dark',
       'mindmap\nRoot\n  A\n  B\n\npalette nord dark',
       'flowchart Demo\n(Start) -> [Step] -> (End)\n\npalette nord dark',

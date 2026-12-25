@@ -2,7 +2,7 @@ import type { ConformanceFixture } from './_types';
 import { FRAME_DIRECTIVES } from './_frame';
 
 // Spec §21 (PERT Charts). Directives: time-unit, confidence, direction
-// booleans (§1.9; key+value `direction LR|TB` parses as legacy),
+// booleans (§1.9),
 // node-detail, trials, seed, scrubber-trials, start-date, end-date,
 // sprint-length, sprint-number, sprint-start, active-tag.
 export const fixture: ConformanceFixture = {
@@ -36,7 +36,7 @@ export const fixture: ConformanceFixture = {
     'no-current-year',
   ],
   pipeKeys: {
-    node: ['description', 'confidence', 'collapsed'],
+    node: ['description', 'confidence'],
   },
   enumChecks: [
     {

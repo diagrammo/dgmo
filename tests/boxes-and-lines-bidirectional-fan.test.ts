@@ -92,7 +92,7 @@ Anthropic r: AI lab
     name: 'a two-way pair in a TB layout, where the fan offsets along the flow',
     src: `boxes-and-lines Ecosystem
 
-direction TB
+direction-tb
 
 User
   -uses-> Desktop App
@@ -114,7 +114,7 @@ npm Registry
     name: 'four two-way pairs around one orchestrator',
     src: `boxes-and-lines Order Saga
 
-direction LR
+direction-lr
 
 Gateway
   -routes-> OrderSvc

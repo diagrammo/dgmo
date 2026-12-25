@@ -18,7 +18,7 @@ describe('gantt calculator', () => {
   describe('sequential tasks', () => {
     it('chains sequential tasks', () => {
       const result = calc(
-        'gantt\nstart 2024-01-15\nTask A 10d\n  -> Task B 5d'
+        'gantt\nstart-date 2024-01-15\nTask A 10d\n  -> Task B 5d'
       );
       expect(result.error).toBeNull();
       expect(result.tasks).toHaveLength(2);
@@ -30,7 +30,7 @@ describe('gantt calculator', () => {
     });
 
     it('handles milestone at end', () => {
-      const result = calc('gantt\nstart 2024-01-15\nWork 10d\nDone 0d');
+      const result = calc('gantt\nstart-date 2024-01-15\nWork 10d\nDone 0d');
       expect(result.tasks).toHaveLength(2);
       expect(result.tasks[1].isMilestone).toBe(true);
       expect(fmt(result.tasks[1].startDate)).toBe(fmt(result.tasks[1].endDate));
@@ -39,7 +39,7 @@ describe('gantt calculator', () => {
 
   describe('parallel blocks', () => {
     it('parallel children start at same time', () => {
-      const result = calc('gantt\nstart 2024-01-15\nX 5d\nY 3d');
+      const result = calc('gantt\nstart-date 2024-01-15\nX 5d\nY 3d');
       expect(result.error).toBeNull();
       expect(result.tasks).toHaveLength(2);
       expect(fmt(result.tasks[0].startDate)).toBe('2024-01-15');
@@ -48,7 +48,7 @@ describe('gantt calculator', () => {
 
     it('task after parallel starts at max end', () => {
       const result = calc(
-        'gantt\nstart 2024-01-15\nX 5d\n  -> After\nY 3d\n  -> After\nAfter 2d'
+        'gantt\nstart-date 2024-01-15\nX 5d\n  -> After\nY 3d\n  -> After\nAfter 2d'
       );
       expect(result.error).toBeNull();
       expect(result.tasks).toHaveLength(3);
@@ -61,7 +61,7 @@ describe('gantt calculator', () => {
   describe('cross-branch dependencies', () => {
     it('-> dependency delays target start', () => {
       const input = `gantt
-start 2024-01-15
+start-date 2024-01-15
 [Backend]
   API 10d
     -> Frontend.Integration
@@ -88,7 +88,7 @@ start 2024-01-15
   describe('cycle detection', () => {
     it('detects circular dependency and breaks it gracefully', () => {
       const input = `gantt
-start 2024-01-15
+start-date 2024-01-15
 A 10d
   -> B
 B 10d
@@ -107,7 +107,7 @@ B 10d
 
   describe('business days', () => {
     it('10bd starting Monday Jan 15 ends Fri Jan 26', () => {
-      const result = calc('gantt\nstart 2024-01-15\nTask 10bd');
+      const result = calc('gantt\nstart-date 2024-01-15\nTask 10bd');
       expect(result.error).toBeNull();
       // Jan 15 = Monday
       // 10bd = skip 2 weekends (4 days)
@@ -121,7 +121,7 @@ B 10d
   describe('explicit date anchors', () => {
     it('uses explicit date as start', () => {
       const result = calc(
-        'gantt\nstart 2024-01-15\nMilestone start: 2024-02-15'
+        'gantt\nstart-date 2024-01-15\nMilestone start: 2024-02-15'
       );
       expect(result.error).toBeNull();
       expect(fmt(result.tasks[0].startDate)).toBe('2024-02-15');
@@ -131,7 +131,7 @@ B 10d
   describe('groups', () => {
     it('builds resolved groups with date ranges', () => {
       const result = calc(
-        'gantt\nstart 2024-01-15\n[Backend]\n  Task A 10d\n  Task B 5d'
+        'gantt\nstart-date 2024-01-15\n[Backend]\n  Task A 10d\n  Task B 5d'
       );
       expect(result.groups).toHaveLength(1);
       expect(result.groups[0].name).toBe('Backend');
@@ -140,7 +140,7 @@ B 10d
 
     it('computes aggregate progress', () => {
       const result = calc(
-        'gantt\nstart 2024-01-15\n[Backend]\n  Task A duration: 10d, progress: 100\n  Task B duration: 10d, progress: 50'
+        'gantt\nstart-date 2024-01-15\n[Backend]\n  Task A duration: 10d, progress: 100\n  Task B duration: 10d, progress: 50'
       );
       expect(result.groups[0].progress).not.toBeNull();
       // Duration-weighted: (100 * dur + 50 * dur) / (dur + dur) = 75
@@ -151,7 +151,7 @@ B 10d
   describe('top-level groups run in parallel (v2 default)', () => {
     it('2+ top-level groups start together, no sequential warning', () => {
       const input =
-        'gantt\nstart 2024-01-15\n[A]\n  Task 1 5d\n[B]\n  Task 2 5d';
+        'gantt\nstart-date 2024-01-15\n[A]\n  Task 1 5d\n[B]\n  Task 2 5d';
       const result = calc(input);
       // v2: bare siblings (incl. top-level groups) are parallel — both
       // tasks start at the chart start, and there is no legacy
@@ -167,7 +167,7 @@ B 10d
 
   describe('empty chart', () => {
     it('returns empty result with no tasks', () => {
-      const result = calc('gantt\nstart 2024-01-15');
+      const result = calc('gantt\nstart-date 2024-01-15');
       expect(result.error).toBeNull();
       expect(result.tasks).toHaveLength(0);
     });
@@ -190,7 +190,7 @@ B 10d
   describe('holidays affect bd tasks', () => {
     it('skips declared holidays', () => {
       const input = `gantt
-start 2024-01-15
+start-date 2024-01-15
 holiday
   2024-01-16 Holiday
 Task 5bd`;
@@ -206,7 +206,7 @@ Task 5bd`;
     describe('task-level offset', () => {
       it('no deps, positive — starts after project start', () => {
         const result = calc(
-          'gantt\nstart 2024-01-15\nTask duration: 10bd, offset: 5bd'
+          'gantt\nstart-date 2024-01-15\nTask duration: 10bd, offset: 5bd'
         );
         expect(result.error).toBeNull();
         // Jan 15 (Mon) + 5bd = Jan 22 (Mon)
@@ -215,7 +215,7 @@ Task 5bd`;
 
       it('no deps, negative — clamped to project start', () => {
         const result = calc(
-          'gantt\nstart 2024-01-15\nTask duration: 10bd, offset: -3bd'
+          'gantt\nstart-date 2024-01-15\nTask duration: 10bd, offset: -3bd'
         );
         expect(result.error).toBeNull();
         expect(fmt(result.tasks[0].startDate)).toBe('2024-01-15');
@@ -228,7 +228,7 @@ Task 5bd`;
 
       it('no deps, zero — starts at project start', () => {
         const result = calc(
-          'gantt\nstart 2024-01-15\nTask duration: 10bd, offset: 0bd'
+          'gantt\nstart-date 2024-01-15\nTask duration: 10bd, offset: 0bd'
         );
         expect(result.error).toBeNull();
         expect(fmt(result.tasks[0].startDate)).toBe('2024-01-15');
@@ -236,7 +236,7 @@ Task 5bd`;
 
       it('with deps, positive — starts after predecessor + offset', () => {
         const result = calc(
-          'gantt\nstart 2024-01-15\nFirst 10d\n  -3d-> Second 5d'
+          'gantt\nstart-date 2024-01-15\nFirst 10d\n  -3d-> Second 5d'
         );
         expect(result.error).toBeNull();
         // First: Jan 15 -> Jan 25. Second starts at Jan 25 + 3d = Jan 28
@@ -245,7 +245,7 @@ Task 5bd`;
 
       it('with deps, negative — overlaps predecessor', () => {
         const result = calc(
-          'gantt\nstart 2024-01-15\nFirst 10d\n  --2d-> Second 5d'
+          'gantt\nstart-date 2024-01-15\nFirst 10d\n  --2d-> Second 5d'
         );
         expect(result.error).toBeNull();
         // First: Jan 15 -> Jan 25. Second starts at Jan 25 - 2d = Jan 23
@@ -256,7 +256,7 @@ Task 5bd`;
     describe('dep-level offset', () => {
       it('positive offset delays target', () => {
         const input = `gantt
-start 2024-01-15
+start-date 2024-01-15
 Source 10d
   -> Target offset: 3d
 Target 10d`;
@@ -273,7 +273,7 @@ Target 10d`;
 
       it('negative offset creates overlap', () => {
         const input = `gantt
-start 2024-01-15
+start-date 2024-01-15
 Source 10d
   -> Target offset: -3d
 Target 10d`;
@@ -289,7 +289,7 @@ Target 10d`;
 
       it('zero offset has no effect', () => {
         const input = `gantt
-start 2024-01-15
+start-date 2024-01-15
 Source 10d
   -> Target offset: 0d
 Target 10d`;
@@ -304,7 +304,7 @@ Target 10d`;
     describe('stacking', () => {
       it('dep offset + task offset are additive', () => {
         const input = `gantt
-start 2024-01-15
+start-date 2024-01-15
 Source 10d
   -> Target offset: 5d
 Target duration: 10d, offset: 3d`;
@@ -322,7 +322,7 @@ Target duration: 10d, offset: 3d`;
     describe('clamping', () => {
       it('negative dep offset clamped to project start', () => {
         const input = `gantt
-start 2024-01-15
+start-date 2024-01-15
 Source 2d
   -> Target offset: -10d
 Target 10d`;
@@ -337,7 +337,7 @@ Target 10d`;
     describe('parallel block with offset', () => {
       it('offset task in parallel shifts correctly', () => {
         const input = `gantt
-start 2024-01-15
+start-date 2024-01-15
 Normal 5d
 Offset duration: 5d, offset: 3d`;
         const result = calc(input);
@@ -353,7 +353,7 @@ Offset duration: 5d, offset: 3d`;
     describe('business days with holidays', () => {
       it('offset skips holidays', () => {
         const input = `gantt
-start 2024-01-15
+start-date 2024-01-15
 holiday
   2024-01-16 Holiday
 Task duration: 10bd, offset: 2bd`;
@@ -367,7 +367,7 @@ Task duration: 10bd, offset: 2bd`;
 
       it('negative dep offset with bd skips holidays backward', () => {
         const input = `gantt
-start 2024-01-15
+start-date 2024-01-15
 holiday
   2024-01-24 Holiday
 Source 10d
@@ -384,7 +384,7 @@ Target 10d`;
     describe('explicit date with offset', () => {
       it('offset shifts explicit date forward', () => {
         const result = calc(
-          'gantt\nstart 2024-01-15\nReview start: 2024-03-01, offset: 5d'
+          'gantt\nstart-date 2024-01-15\nReview start: 2024-03-01, offset: 5d'
         );
         expect(result.error).toBeNull();
         expect(fmt(result.tasks[0].startDate)).toBe('2024-03-06');
@@ -394,7 +394,7 @@ Target 10d`;
     describe('critical path with offset', () => {
       it('offset shifts task onto critical path', () => {
         const input = `gantt
-start 2024-01-15
+start-date 2024-01-15
 critical-path
 Short 10d
 Long duration: 5d, offset: 10d`;
@@ -409,7 +409,7 @@ Long duration: 5d, offset: 10d`;
     describe('multiple predecessors with mixed offsets', () => {
       it('max rule applies across predecessors with offsets', () => {
         const input = `gantt
-start 2024-01-15
+start-date 2024-01-15
 Fast 10d
   -> Result offset: -3d
 Slow 20d
@@ -431,7 +431,7 @@ Result 10d`;
   describe('critical path identification', () => {
     it('marks tasks on critical path', () => {
       const result = calc(`gantt
-start 2024-01-15
+start-date 2024-01-15
 critical-path
 Long Task 10d
 Short Follow-up 5d`);
@@ -444,24 +444,24 @@ Short Follow-up 5d`);
 
   describe('cascading uncertainty', () => {
     it('direct uncertain task is uncertain', () => {
-      const result = calc('gantt\nstart 2024-01-15\nTask 10d?');
+      const result = calc('gantt\nstart-date 2024-01-15\nTask 10d?');
       expect(result.tasks[0].isUncertain).toBe(true);
     });
 
     it('certain task with no deps is not uncertain', () => {
-      const result = calc('gantt\nstart 2024-01-15\nTask 10d');
+      const result = calc('gantt\nstart-date 2024-01-15\nTask 10d');
       expect(result.tasks[0].isUncertain).toBe(false);
     });
 
     it('cascades to sequential successor', () => {
-      const result = calc('gantt\nstart 2024-01-15\nA 10d?\n  -> B 5d');
+      const result = calc('gantt\nstart-date 2024-01-15\nA 10d?\n  -> B 5d');
       const b = result.tasks.find((t) => t.task.label === 'B');
       expect(b!.isUncertain).toBe(true);
     });
 
     it('cascades transitively', () => {
       const result = calc(
-        'gantt\nstart 2024-01-15\nA 10d?\n  -> B 5d\n    -> C 3d'
+        'gantt\nstart-date 2024-01-15\nA 10d?\n  -> B 5d\n    -> C 3d'
       );
       const c = result.tasks.find((t) => t.task.label === 'C');
       expect(c!.isUncertain).toBe(true);
@@ -469,7 +469,7 @@ Short Follow-up 5d`);
 
     it('does not cascade across parallel branches', () => {
       const result = calc(`gantt
-start 2024-01-15
+start-date 2024-01-15
 Uncertain Branch 10d?
 Certain Branch 10d`);
       const certain = result.tasks.find(
@@ -480,7 +480,7 @@ Certain Branch 10d`);
 
     it('cascades if any predecessor is uncertain', () => {
       const input = `gantt
-start 2024-01-15
+start-date 2024-01-15
 Risky 10d?
   -> Result
 Safe 10d
@@ -495,7 +495,7 @@ Result 5d`;
   describe('sprint bands', () => {
     it('generates sprint bands for tasks spanning 6 weeks with sprint-length 2w', () => {
       const input =
-        'gantt\nstart 2026-01-05\nsprint-length 2w\nTask A 2w\n  -> Task B 2w\n    -> Task C 2w';
+        'gantt\nstart-date 2026-01-05\nsprint-length 2w\nTask A 2w\n  -> Task B 2w\n    -> Task C 2w';
       const result = calc(input);
       expect(result.sprints.length).toBeGreaterThanOrEqual(3);
       expect(result.sprints[0].number).toBe(1); // default sprint-number
@@ -503,7 +503,7 @@ Result 5d`;
 
     it('numbers sprints starting from sprint-number', () => {
       const input =
-        'gantt\nstart 2026-01-05\nsprint-length 2w\nsprint-number 5\nTask A 2w\n  -> Task B 2w';
+        'gantt\nstart-date 2026-01-05\nsprint-length 2w\nsprint-number 5\nTask A 2w\n  -> Task B 2w';
       const result = calc(input);
       expect(result.sprints[0].number).toBe(5);
       expect(result.sprints[1].number).toBe(6);
@@ -514,7 +514,7 @@ Result 5d`;
       // Days from Jan 5 to Mar 1 = 55 days, 55/14 = 3.93 → sprint 4 starts at day 42 (Feb 16), sprint 5 at day 56 (Mar 2)
       // So Mar 1 falls in sprint 4 (anchor sprint 1 + 3 elapsed)
       const input =
-        'gantt\nstart 2026-03-01\nsprint-length 2w\nsprint-number 1\nsprint-start 2026-01-05\nTask A 4w';
+        'gantt\nstart-date 2026-03-01\nsprint-length 2w\nsprint-number 1\nsprint-start 2026-01-05\nTask A 4w';
       const result = calc(input);
       expect(result.sprints.length).toBeGreaterThan(0);
       // First visible sprint should contain Mar 1
@@ -529,7 +529,7 @@ Result 5d`;
     it('uses start-inclusive, end-exclusive boundary', () => {
       // Sprint boundary at day 14 from start — task starting on that boundary belongs to next sprint
       const input =
-        'gantt\nstart 2026-01-05\nsprint-length 2w\nTask A 14d\n  -> Task B 7d';
+        'gantt\nstart-date 2026-01-05\nsprint-length 2w\nTask A 14d\n  -> Task B 7d';
       const result = calc(input);
       // Task A: Jan 5 → Jan 19 (14 days)
       // Sprint 1: Jan 5 to Jan 19, Sprint 2: Jan 19 to Feb 2
@@ -541,7 +541,7 @@ Result 5d`;
 
     it('draws no sprint after a plan that ends exactly on a sprint boundary (#2384)', () => {
       const result = calc(
-        'gantt\nstart 2026-01-05\nsprint-length 2w\nA 2w\n  -> B 2w'
+        'gantt\nstart-date 2026-01-05\nsprint-length 2w\nA 2w\n  -> B 2w'
       );
       expect(result.sprints.map((s) => s.number)).toEqual([1, 2]);
       expect(fmt(result.endDate)).toBe('2026-02-02');
@@ -549,14 +549,14 @@ Result 5d`;
 
     it('still draws the sprint a plan ends inside of (#2384)', () => {
       const result = calc(
-        'gantt\nstart 2026-01-05\nsprint-length 2w\nA 2w\n  -> B 15d'
+        'gantt\nstart-date 2026-01-05\nsprint-length 2w\nA 2w\n  -> B 15d'
       );
       expect(result.sprints.map((s) => s.number)).toEqual([1, 2, 3]);
     });
 
     it('draws the sprint a milestone on the boundary falls in (#2384)', () => {
       const result = calc(
-        'gantt\nstart 2026-01-05\nsprint-length 2w\nA 2w\n  -> B 2w\n    -> Launch 0d'
+        'gantt\nstart-date 2026-01-05\nsprint-length 2w\nA 2w\n  -> B 2w\n    -> Launch 0d'
       );
       expect(result.sprints.map((s) => s.number)).toEqual([1, 2, 3]);
     });
@@ -564,7 +564,7 @@ Result 5d`;
     it('generates partial band when chart start falls mid-sprint', () => {
       // Sprint starts Jan 5, chart starts Jan 10 with 2w sprints
       const input =
-        'gantt\nstart 2026-01-10\nsprint-length 2w\nsprint-start 2026-01-05\nTask A 4w';
+        'gantt\nstart-date 2026-01-10\nsprint-length 2w\nsprint-start 2026-01-05\nTask A 4w';
       const result = calc(input);
       expect(result.sprints.length).toBeGreaterThan(0);
       // First sprint should start before chart start (partial band)
@@ -574,15 +574,16 @@ Result 5d`;
     });
 
     it('auto-enables sprint mode when s unit used without options', () => {
-      const input = 'gantt\nstart 2026-01-05\nTask A 2s\nTask B 1s';
+      const input = 'gantt\nstart-date 2026-01-05\nTask A 2sp\nTask B 1sp';
       const result = calc(input);
-      // Default sprint-length 2w: 2s = 28 days, 1s = 14 days = 42 days total
+      // Default sprint-length 2w: 2sp = 28 days, 1sp = 14 days = 42 days total
       expect(result.sprints.length).toBeGreaterThan(0);
       expect(fmt(result.tasks[0].endDate)).toBe('2026-02-02'); // Jan 5 + 28 days
     });
 
-    it('resolves 0.5s with sprint-length 2w to 7 days', () => {
-      const input = 'gantt\nstart 2026-01-05\nsprint-length 2w\nTask A 0.5s';
+    it('resolves 0.5sp with sprint-length 2w to 7 days', () => {
+      const input =
+        'gantt\nstart-date 2026-01-05\nsprint-length 2w\nTask A 0.5sp';
       const result = calc(input);
       expect(fmt(result.tasks[0].startDate)).toBe('2026-01-05');
       expect(fmt(result.tasks[0].endDate)).toBe('2026-01-12'); // Jan 5 + 7 days
@@ -592,7 +593,7 @@ Result 5d`;
       // Sprint 10 starts 2027-01-01, chart starts 2026-01-05 with 2w sprints
       // That's ~361 days before anchor, so sprints will have lower numbers
       const input =
-        'gantt\nstart 2026-01-05\nsprint-length 2w\nsprint-number 10\nsprint-start 2027-01-01\nTask A 4w';
+        'gantt\nstart-date 2026-01-05\nsprint-length 2w\nsprint-number 10\nsprint-start 2027-01-01\nTask A 4w';
       const result = calc(input);
       expect(result.sprints.length).toBeGreaterThan(0);
       // Sprint numbers can go below sprintNumber when chart is before anchor
@@ -602,7 +603,7 @@ Result 5d`;
 
     it('generates sprint bands even without s unit when sprint options present', () => {
       const input =
-        'gantt\nstart 2026-01-05\nsprint-length 2w\nsprint-number 3\nTask A 4w';
+        'gantt\nstart-date 2026-01-05\nsprint-length 2w\nsprint-number 3\nTask A 4w';
       const result = calc(input);
       expect(result.sprints.length).toBeGreaterThan(0);
       expect(result.sprints[0].number).toBe(3);
@@ -614,7 +615,7 @@ Result 5d`;
   describe('new syntax scheduling', () => {
     it('sequential arrow chain schedules correctly', () => {
       const result = calc(
-        'gantt\nstart 2024-01-15\n\nResearch 2w\n  -> Design 1w\n  -> Dev 3w'
+        'gantt\nstart-date 2024-01-15\n\nResearch 2w\n  -> Design 1w\n  -> Dev 3w'
       );
       expect(result.error).toBeNull();
       expect(result.tasks).toHaveLength(3);
@@ -624,7 +625,9 @@ Result 5d`;
     });
 
     it('bare siblings are parallel (same start date)', () => {
-      const result = calc('gantt\nstart 2024-01-15\n\nTask A 10d\nTask B 5d');
+      const result = calc(
+        'gantt\nstart-date 2024-01-15\n\nTask A 10d\nTask B 5d'
+      );
       expect(result.error).toBeNull();
       expect(result.tasks).toHaveLength(2);
       expect(fmt(result.tasks[0].startDate)).toBe('2024-01-15');
@@ -632,7 +635,9 @@ Result 5d`;
     });
 
     it('group offset acts as floor for contained tasks (AC 13)', () => {
-      const result = calc('gantt\nstart 2024-01-15\n\n+3w [Backend]\n  API 5d');
+      const result = calc(
+        'gantt\nstart-date 2024-01-15\n\n+3w [Backend]\n  API 5d'
+      );
       expect(result.error).toBeNull();
       expect(result.tasks).toHaveLength(1);
       // +3w from 2024-01-15 = 2024-02-05
@@ -640,7 +645,7 @@ Result 5d`;
     });
 
     it('task offset +4w delays task from project start (AC 2)', () => {
-      const result = calc('gantt\nstart 2024-01-15\n\n+4w Task 30bd');
+      const result = calc('gantt\nstart-date 2024-01-15\n\n+4w Task 30bd');
       expect(result.error).toBeNull();
       expect(result.tasks).toHaveLength(1);
       // +4w from 2024-01-15 = 2024-02-12
@@ -648,7 +653,7 @@ Result 5d`;
     });
 
     it('milestone as 0d has same start and end', () => {
-      const result = calc('gantt\nstart 2024-01-15\n\nLaunch 0d');
+      const result = calc('gantt\nstart-date 2024-01-15\n\nLaunch 0d');
       expect(result.error).toBeNull();
       expect(result.tasks).toHaveLength(1);
       expect(fmt(result.tasks[0].startDate)).toBe('2024-01-15');
@@ -657,7 +662,7 @@ Result 5d`;
     });
 
     it('lag arrow delays target start (AC 6)', () => {
-      const result = calc('gantt\nstart 2024-01-15\n\nA 2w\n  -3w-> B 1w');
+      const result = calc('gantt\nstart-date 2024-01-15\n\nA 2w\n  -3w-> B 1w');
       expect(result.error).toBeNull();
       expect(result.tasks).toHaveLength(2);
       // A ends 2024-01-29, +3w lag = 2024-02-19

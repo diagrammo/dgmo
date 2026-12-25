@@ -35,6 +35,9 @@ import {
   tryParseSharedOption,
   warnUnknownMetaKeys,
   peelAsAlias,
+  removedDirectionWarning,
+  removedSpellingWarning,
+  removedCollapsedWarning,
 } from '../utils/parsing';
 import {
   BOXES_AND_LINES_REGISTRY,
@@ -334,12 +337,18 @@ export function parseBoxesAndLines(
         continue;
       }
 
-      // Layout direction — canonical booleans `direction-lr` / `direction-tb`
-      // (§1.9, last one wins); key+value `direction LR|TB` accepted legacy.
-      const dirMatch = trimmed.match(/^direction[-\s]+(TB|LR)$/i);
+      // Layout direction — booleans `direction-lr` / `direction-tb` (§1.9,
+      // last one wins). The removed key+value `direction LR` gets a
+      // did-you-mean (#3430).
+      const dirMatch = trimmed.match(/^direction-(TB|LR)$/i);
       if (dirMatch) {
         // Regex capture group present after successful match.
         result.direction = dirMatch[1]!.toUpperCase() as 'LR' | 'TB';
+        continue;
+      }
+      const removedDir = removedDirectionWarning(trimmed, lineNum);
+      if (removedDir) {
+        result.diagnostics.push(removedDir);
         continue;
       }
 
@@ -435,15 +444,18 @@ export function parseBoxesAndLines(
           if (low !== undefined) result.boxMetricLowColor = low;
           continue;
         }
-        // Values render by default (decision #48): `no-value` suppresses;
-        // legacy `show-values` is accepted as a no-op (it requests the
-        // now-default state).
+        // Values render by default (decision #48): `no-value` suppresses.
+        // The removed `show-values` asked for the default (#3430).
         if (/^no-value$/i.test(trimmed)) {
           result.showValues = false;
           continue;
         }
         if (/^show-values$/i.test(trimmed)) {
-          result.showValues = true;
+          result.diagnostics.push(
+            removedSpellingWarning(trimmed, lineNum, {
+              detail: 'Values show by default, so delete the line.',
+            })
+          );
           continue;
         }
       }
@@ -637,15 +649,20 @@ export function parseBoxesAndLines(
       closeGroupsToIndent(indent);
     }
 
-    // Per-group layout direction (#2001): `direction-tb` / `direction-lr` (or
-    // the key+value `direction TB|LR`) indented inside a group lays out that
-    // group's members on that axis, as a sub-layout inside the outer one.
+    // Per-group layout direction (#2001): `direction-tb` / `direction-lr`
+    // indented inside a group lays out that group's members on that axis, as
+    // a sub-layout inside the outer one. The removed `direction TB` warns.
     {
       const gs = currentGroupState();
-      const groupDir =
-        gs && indent > gs.indent
-          ? trimmed.match(/^direction[-\s]+(TB|LR)$/i)
-          : null;
+      const inGroup = gs !== null && gs !== undefined && indent > gs.indent;
+      const removedDir = inGroup
+        ? removedDirectionWarning(trimmed, lineNum)
+        : null;
+      if (removedDir) {
+        result.diagnostics.push(removedDir);
+        continue;
+      }
+      const groupDir = inGroup ? trimmed.match(/^direction-(TB|LR)$/i) : null;
       if (gs && groupDir) {
         contentStarted = true;
         currentTagGroup = null;
@@ -742,16 +759,20 @@ export function parseBoxesAndLines(
       }
 
       // `collapsed` fold marker (#1741): the bare trailing flag
-      // (`[Core] collapsed`, `[Core] color: blue, collapsed`) or the
-      // `collapsed: true` metadata form. Removed from the metadata so it
+      // (`[Core] collapsed`, `[Core] color: blue, collapsed`). The removed
+      // `collapsed: true` metadata (#3430) warns and is dropped, so it
       // neither cascades to members nor draws as a value.
       const groupPeel = peelTrailingCollapsedFlag(groupMatch[2] ?? '');
       const groupMeta = parseTailMeta(groupPeel.rest, metaAliasMap, (msg) =>
         pushWarning(lineNum, msg)
       ).metadata;
-      const groupCollapsed =
-        groupPeel.collapsed || groupMeta['collapsed'] === 'true';
-      delete groupMeta['collapsed'];
+      const groupCollapsed = groupPeel.collapsed;
+      if (groupMeta['collapsed'] !== undefined) {
+        result.diagnostics.push(
+          removedCollapsedWarning(groupMeta['collapsed'], lineNum)
+        );
+        delete groupMeta['collapsed'];
+      }
 
       const parentGs = currentGroupState();
       const group: MutBLGroup = {

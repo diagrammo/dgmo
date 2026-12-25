@@ -18,6 +18,7 @@ import {
   tryParseSharedOption,
   FILL_FAMILY_TOKENS,
   peelAsAlias,
+  removedDirectionWarning,
 } from '../utils/parsing';
 import { normalizeName, displayName } from '../utils/name-normalize';
 import type { Writable } from '../utils/brand';
@@ -500,12 +501,16 @@ export function parseFlowchart(
 
     // Options (space-separated, before content)
     if (!contentStarted) {
-      // Direction: canonical booleans `direction-lr`/`direction-tb` (§1.9,
-      // last one wins) or the legacy key+value form (`direction LR`/
-      // `direction TB`). Only LR/TB supported.
-      const dirMatch = trimmed.match(/^direction[-\s]+(lr|tb)$/i);
+      // Direction: booleans `direction-lr`/`direction-tb` (§1.9, last one
+      // wins). The removed key+value `direction LR` gets a did-you-mean.
+      const dirMatch = trimmed.match(/^direction-(lr|tb)$/i);
       if (dirMatch) {
         result.direction = dirMatch[1]!.toUpperCase() as 'LR' | 'TB';
+        continue;
+      }
+      const removedDir = removedDirectionWarning(trimmed, lineNumber);
+      if (removedDir) {
+        result.diagnostics.push(removedDir);
         continue;
       }
 

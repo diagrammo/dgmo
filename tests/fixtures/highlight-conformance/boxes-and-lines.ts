@@ -4,7 +4,7 @@ export const fixture: HighlightFixture = {
   chartType: 'boxes-and-lines',
   specSection: '14',
   source: `boxes-and-lines
-direction LR
+direction-lr
 active-tag X
 hide tag:Past
 
@@ -18,7 +18,7 @@ Review the roles list
     // A keyword in another chart type stays text here (#1734).
     { text: 'roles', role: 'default' },
     { text: 'boxes-and-lines', role: 'chartType' },
-    { text: 'direction', role: 'keyword' },
+    { text: 'direction-lr', role: 'keyword' },
     { text: 'active-tag', role: 'keyword' },
     { text: 'hide', role: 'keyword' },
     { text: 'description', role: 'propertyName' },

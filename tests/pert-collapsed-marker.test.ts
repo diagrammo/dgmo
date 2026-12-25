@@ -56,9 +56,6 @@ describe('pert group collapsed marker — parser', () => {
     ['[outfit] collapsed', true],
     ['[outfit] c: Bosun collapsed', true],
     ['[outfit] c: Bosun, collapsed', true],
-    ['[outfit] collapsed: true', true],
-    ['[outfit] c: Bosun, collapsed: true', true],
-    ['[outfit] collapsed: false', false],
     ['[outfit]', false],
     ['[outfit] c: Bosun', false],
   ])('%s → collapsed %s', (header, folded) => {
@@ -66,6 +63,19 @@ describe('pert group collapsed marker — parser', () => {
     expect(g.id).toBe(ID);
     expect(g.collapsed).toBe(folded);
     expect(g.tags?.['collapsed']).toBeUndefined();
+  });
+
+  it.each([
+    '[outfit] collapsed: true',
+    '[outfit] c: Bosun, collapsed: true',
+    '[outfit] collapsed: false',
+  ])('the removed colon form `%s` warns and does not fold', (header) => {
+    expect(group(header).collapsed).toBe(false);
+    expect(
+      parsePert(doc(header)).diagnostics.some(
+        (d) => d.code === 'W_UNKNOWN_DIRECTIVE'
+      )
+    ).toBe(true);
   });
 
   it('keeps the tag beside the marker', () => {

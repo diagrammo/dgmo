@@ -46,9 +46,6 @@ describe('sitemap page `collapsed` marker', () => {
     ['Products collapsed', true],
     ['Products blue collapsed', true],
     ['Products status: live collapsed', true],
-    ['Products collapsed: true', true],
-    ['Products status: live, collapsed: true', true],
-    ['Products collapsed: false', false],
     ['Products', undefined],
   ])('%s → collapsed %s', (line, want) => {
     const n = find(parseSitemap(page(line)), 'Products');
@@ -80,13 +77,26 @@ describe('sitemap page `collapsed` marker', () => {
     expect(find(p, 'Home').collapsed).toBe(true);
   });
 
-  it('indented `collapsed: true` under a page folds it and is not drawn as metadata', () => {
+  it.each([
+    'Products collapsed: true',
+    'Products status: live, collapsed: true',
+    'Products collapsed: false',
+  ])('the removed colon form `%s` warns and does not fold', (line) => {
+    const p = parseSitemap(page(line));
+    expect(find(p, 'Products').collapsed).toBeUndefined();
+    expect(p.diagnostics.some((d) => d.code === 'W_UNKNOWN_DIRECTIVE')).toBe(
+      true
+    );
+  });
+
+  it('an indented `collapsed: true` under a page warns and does not fold', () => {
     const p = parseSitemap(
       'sitemap\nHome\n  Products\n    collapsed: true\n    Widgets\n'
     );
-    const n = find(p, 'Products');
-    expect(n.collapsed).toBe(true);
-    expect(n.metadata).not.toHaveProperty('collapsed');
+    expect(find(p, 'Products').collapsed).toBeUndefined();
+    expect(p.diagnostics.some((d) => d.code === 'W_UNKNOWN_DIRECTIVE')).toBe(
+      true
+    );
   });
 
   it('quoted names and `as <alias>` keep their marker', () => {
@@ -101,9 +111,6 @@ describe('sitemap container `collapsed` marker', () => {
   it.each([
     ['[Shop] collapsed', true],
     ['[Shop] owner: Ann collapsed', true],
-    ['[Shop] collapsed: true', true],
-    ['[Shop] owner: Ann, collapsed: true', true],
-    ['[Shop] collapsed: false', false],
     ['[Shop]', undefined],
     ['["Shop | Cart"] collapsed', true],
     ['[Shop as sh] collapsed', true],
@@ -120,14 +127,27 @@ describe('sitemap container `collapsed` marker', () => {
     }
   });
 
-  it('indented `collapsed: true` under a container folds it and does not cascade', () => {
+  it.each([
+    '[Shop] collapsed: true',
+    '[Shop] owner: Ann, collapsed: true',
+    '[Shop] collapsed: false',
+  ])('the removed colon form `%s` warns and does not fold', (line) => {
+    const p = parseSitemap(container(line));
+    expect(p.roots[0]!.children[0]!.collapsed).toBeUndefined();
+    expect(p.diagnostics.some((d) => d.code === 'W_UNKNOWN_DIRECTIVE')).toBe(
+      true
+    );
+  });
+
+  it('an indented `collapsed: true` under a container warns and does not fold', () => {
     const p = parseSitemap(
       'sitemap\nHome\n  [Shop]\n    collapsed: true\n    Cart\n'
     );
     const c = p.roots[0]!.children[0]!;
-    expect(c.collapsed).toBe(true);
-    expect(c.metadata).not.toHaveProperty('collapsed');
-    expect(c.children[0]!.metadata).not.toHaveProperty('collapsed');
+    expect(c.collapsed).toBeUndefined();
+    expect(p.diagnostics.some((d) => d.code === 'W_UNKNOWN_DIRECTIVE')).toBe(
+      true
+    );
   });
 
   it('capitalised Collapsed is not a flag', () => {

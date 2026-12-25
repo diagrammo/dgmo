@@ -17,6 +17,6 @@ Development p: High
     Auth System
       description: Handle login, signup, OAuth flows
     Dashboard
-  Nice-to-haves p: Low, collapsed: true
+  Nice-to-haves p: Low, collapsed
     Dark Mode
     Export PDF

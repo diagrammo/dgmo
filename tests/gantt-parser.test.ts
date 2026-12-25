@@ -21,7 +21,7 @@ describe('gantt parser', () => {
   describe('options', () => {
     it('parses start date', () => {
       const result = parseGantt(
-        'gantt\nstart 2024-01-15\nTask duration: 10d',
+        'gantt\nstart-date 2024-01-15\nTask duration: 10d',
         palette
       );
       expect(result.options.start).toBe('2024-01-15');
@@ -889,7 +889,7 @@ describe('gantt parser', () => {
 
     it('parses start option with datetime', () => {
       const result = parseGantt(
-        'gantt\nstart 2024-06-15 08:00\nTask duration: 2h',
+        'gantt\nstart-date 2024-06-15 08:00\nTask duration: 2h',
         palette
       );
       expect(result.options.start).toBe('2024-06-15 08:00');
@@ -932,53 +932,66 @@ describe('gantt parser', () => {
   });
 
   describe('sort tag directive', () => {
-    it('parses sort tag', () => {
+    it('removed `sort tag` warns W_UNKNOWN_DIRECTIVE and has no effect', () => {
       const input = [
         'gantt',
         'sort tag',
         'tag Team',
         '  Eng blue',
-        'start 2024-01-15',
+        'start-date 2024-01-15',
         'Task duration: 10d',
       ].join('\n');
       const result = parseGantt(input, palette);
       expect(result.error).toBeNull();
-      expect(result.options.sort).toBe('tag');
-      expect(result.options.defaultSwimlaneGroup).toBeNull();
+      expect(result.options.sort).toBe('default');
+      expect(result.diagnostics.map((d) => d.code)).toContain(
+        'W_UNKNOWN_DIRECTIVE'
+      );
     });
 
-    it('parses sort tag:Team', () => {
-      const input = [
-        'gantt',
-        'sort tag:Team',
+    it('removed `sort tag:Team` warns W_UNKNOWN_DIRECTIVE; `lane-by Team` is canonical', () => {
+      const body = [
         'tag Team',
         '  Eng blue',
-        'start 2024-01-15',
+        'start-date 2024-01-15',
         'Task duration: 10d',
-      ].join('\n');
-      const result = parseGantt(input, palette);
+      ];
+      const removed = parseGantt(
+        ['gantt', 'sort tag:Team', ...body].join('\n'),
+        palette
+      );
+      expect(removed.options.sort).toBe('default');
+      expect(removed.options.defaultSwimlaneGroup).toBeNull();
+      expect(removed.diagnostics.map((d) => d.code)).toContain(
+        'W_UNKNOWN_DIRECTIVE'
+      );
+      const result = parseGantt(
+        ['gantt', 'lane-by Team', ...body].join('\n'),
+        palette
+      );
       expect(result.error).toBeNull();
       expect(result.options.sort).toBe('tag');
       expect(result.options.defaultSwimlaneGroup).toBe('Team');
     });
 
     it('warns and falls back when no tag groups defined', () => {
-      const input = 'gantt\nsort tag\nstart 2024-01-15\nTask duration: 10d';
+      const input =
+        'gantt\nlane-by Team\nstart-date 2024-01-15\nTask duration: 10d';
       const result = parseGantt(input, palette);
       expect(result.options.sort).toBe('default');
       expect(
         result.diagnostics.some((d) =>
-          d.message.includes('sort tag has no effect')
+          d.message.includes('lane-by has no effect')
         )
       ).toBe(true);
     });
 
-    it('warns on invalid sort value', () => {
-      const input = 'gantt\nsort date\nstart 2024-01-15\nTask duration: 10d';
+    it('`sort date` is no directive: it reads as a task line', () => {
+      const input = 'gantt\nstart-date 2024-01-15\nsort date 5d';
       const result = parseGantt(input, palette);
-      expect(
-        result.diagnostics.some((d) => d.message.includes('Invalid sort value'))
-      ).toBe(true);
+      const task = result.nodes.find((n) => n.kind === 'task');
+      expect(task?.kind === 'task' && task.label).toBe('sort date');
+      expect(result.options.sort).toBe('default');
     });
   });
 
@@ -1019,9 +1032,9 @@ describe('gantt parser', () => {
       ).toBe(true);
     });
 
-    it('rejects sprint-length 2s (circular)', () => {
+    it('rejects sprint-length 2sp (circular)', () => {
       const result = parseGantt(
-        'gantt\nsprint-length 2s\nTask duration: 10d',
+        'gantt\nsprint-length 2sp\nTask duration: 10d',
         palette
       );
       expect(
@@ -1127,15 +1140,15 @@ describe('gantt parser', () => {
 
     it('sets sprintMode explicit when sprint option present without s unit', () => {
       const result = parseGantt(
-        'gantt\nsprint-number 3\nstart 2026-01-01\nTask duration: 10d',
+        'gantt\nsprint-number 3\nstart-date 2026-01-01\nTask duration: 10d',
         palette
       );
       expect(result.options.sprintMode).toBe('explicit');
       expect(result.options.sprintLength).toEqual({ amount: 2, unit: 'w' });
     });
 
-    it('parses 2s as sprint duration', () => {
-      const result = parseGantt('gantt\nTask A duration: 2s', palette);
+    it('parses 2sp as sprint duration', () => {
+      const result = parseGantt('gantt\nTask A duration: 2sp', palette);
       const task = result.nodes.find((n) => n.kind === 'task');
       expect(task).toBeDefined();
       if (task?.kind === 'task') {
@@ -1143,8 +1156,8 @@ describe('gantt parser', () => {
       }
     });
 
-    it('parses 0.5s as fractional sprint duration', () => {
-      const result = parseGantt('gantt\nTask A duration: 0.5s', palette);
+    it('parses 0.5sp as fractional sprint duration', () => {
+      const result = parseGantt('gantt\nTask A duration: 0.5sp', palette);
       const task = result.nodes.find((n) => n.kind === 'task');
       if (task?.kind === 'task') {
         expect(task.duration).toEqual({ amount: 0.5, unit: 's' });
@@ -1152,7 +1165,7 @@ describe('gantt parser', () => {
     });
 
     it('auto-enables sprint mode when s unit used without options', () => {
-      const result = parseGantt('gantt\nTask A duration: 2s', palette);
+      const result = parseGantt('gantt\nTask A duration: 2sp', palette);
       expect(result.options.sprintMode).toBe('auto');
       expect(result.options.sprintLength).toEqual({ amount: 2, unit: 'w' });
       expect(result.options.sprintNumber).toBe(1);
@@ -1184,7 +1197,7 @@ describe('gantt parser', () => {
 
     it('parses start + duration with s unit', () => {
       const result = parseGantt(
-        'gantt\nTask A start: 2026-01-15, duration: 2s',
+        'gantt\nTask A start: 2026-01-15, duration: 2sp',
         palette
       );
       const task = result.nodes.find((n) => n.kind === 'task');
@@ -1200,9 +1213,9 @@ describe('gantt parser', () => {
         'sprint-length 3w',
         'sprint-number 5',
         'sprint-start 2026-01-05',
-        'start 2026-03-01',
-        'Task A duration: 2s',
-        'Task B duration: 1s',
+        'start-date 2026-03-01',
+        'Task A duration: 2sp',
+        'Task B duration: 1sp',
       ].join('\n');
       const result = parseGantt(input, palette);
       expect(result.options.sprintLength).toEqual({ amount: 3, unit: 'w' });
@@ -1213,7 +1226,7 @@ describe('gantt parser', () => {
 
     it('preserves s unit in AST as first-class unit', () => {
       const result = parseGantt(
-        'gantt\nsprint-length 2w\nDesign duration: 2s\nBuild duration: 1s',
+        'gantt\nsprint-length 2w\nDesign duration: 2sp\nBuild duration: 1sp',
         palette
       );
       const tasks = result.nodes.filter((n) => n.kind === 'task');
@@ -1337,7 +1350,7 @@ describe('gantt parser', () => {
 
     it('start option not confused with task start: metadata', () => {
       const result = parseGantt(
-        'gantt\nstart 2024-01-15\nTask duration: 5d',
+        'gantt\nstart-date 2024-01-15\nTask duration: 5d',
         palette
       );
       expect(result.options.start).toBe('2024-01-15');
@@ -1423,7 +1436,7 @@ describe('gantt parser', () => {
     describe('positional duration', () => {
       it('parses bare task with positional duration', () => {
         const result = parseGantt(
-          'gantt\nstart 2024-01-15\n\nResearch 2w',
+          'gantt\nstart-date 2024-01-15\n\nResearch 2w',
           palette
         );
         expect(result.error).toBeNull();
@@ -1439,7 +1452,7 @@ describe('gantt parser', () => {
 
       it('parses milestone as 0d duration', () => {
         const result = parseGantt(
-          'gantt\nstart 2024-01-15\n\nLaunch 0d',
+          'gantt\nstart-date 2024-01-15\n\nLaunch 0d',
           palette
         );
         expect(result.error).toBeNull();
@@ -1452,7 +1465,7 @@ describe('gantt parser', () => {
 
       it('parses uncertain duration with ? suffix', () => {
         const result = parseGantt(
-          'gantt\nstart 2024-01-15\n\nDesign 30bd?',
+          'gantt\nstart-date 2024-01-15\n\nDesign 30bd?',
           palette
         );
         expect(result.error).toBeNull();
@@ -1466,7 +1479,7 @@ describe('gantt parser', () => {
 
       it('handles multi-word names with duration-like tokens (AC 24)', () => {
         const result = parseGantt(
-          'gantt\nstart 2024-01-15\n\nPhase 2w Review 30bd',
+          'gantt\nstart-date 2024-01-15\n\nPhase 2w Review 30bd',
           palette
         );
         expect(result.error).toBeNull();
@@ -1479,7 +1492,7 @@ describe('gantt parser', () => {
 
       it('parses trailing metadata after duration', () => {
         const result = parseGantt(
-          'gantt\nstart 2024-01-15\n\ntag Team as t\n  Platform blue\n\nAPI Redesign 30bd t: Platform, progress: 60',
+          'gantt\nstart-date 2024-01-15\n\ntag Team as t\n  Platform blue\n\nAPI Redesign 30bd t: Platform, progress: 60',
           palette
         );
         expect(result.error).toBeNull();
@@ -1493,7 +1506,7 @@ describe('gantt parser', () => {
 
       it('falls back to duration: key when positional is ambiguous', () => {
         const result = parseGantt(
-          'gantt\nstart 2024-01-15\n\nPhase 2w Review duration: 30bd',
+          'gantt\nstart-date 2024-01-15\n\nPhase 2w Review duration: 30bd',
           palette
         );
         expect(result.error).toBeNull();
@@ -1508,7 +1521,7 @@ describe('gantt parser', () => {
     describe('arrow syntax', () => {
       it('parses simple sequential chain', () => {
         const result = parseGantt(
-          'gantt\nstart 2024-01-15\n\nResearch 2w\n  -> Wireframes 1w\n  -> Design 3w',
+          'gantt\nstart-date 2024-01-15\n\nResearch 2w\n  -> Wireframes 1w\n  -> Design 3w',
           palette
         );
         expect(result.error).toBeNull();
@@ -1531,7 +1544,7 @@ describe('gantt parser', () => {
 
       it('arrow definition creates task with isDefinition true', () => {
         const result = parseGantt(
-          'gantt\nstart 2024-01-15\n\nA 5d\n  -> B 3d',
+          'gantt\nstart-date 2024-01-15\n\nA 5d\n  -> B 3d',
           palette
         );
         expect(result.error).toBeNull();
@@ -1546,7 +1559,7 @@ describe('gantt parser', () => {
 
       it('arrow reference (no duration) creates dependency only', () => {
         const result = parseGantt(
-          'gantt\nstart 2024-01-15\n\nA 5d\n  -> B',
+          'gantt\nstart-date 2024-01-15\n\nA 5d\n  -> B',
           palette
         );
         expect(result.error).toBeNull();
@@ -1561,7 +1574,7 @@ describe('gantt parser', () => {
 
       it('parses lag arrow -3w->', () => {
         const result = parseGantt(
-          'gantt\nstart 2024-01-15\n\nA 5d\n  -3w-> B 3d',
+          'gantt\nstart-date 2024-01-15\n\nA 5d\n  -3w-> B 3d',
           palette
         );
         expect(result.error).toBeNull();
@@ -1577,7 +1590,7 @@ describe('gantt parser', () => {
 
       it('parses lead arrow --2w->', () => {
         const result = parseGantt(
-          'gantt\nstart 2024-01-15\n\nA 8w\n  --2w-> B 3d',
+          'gantt\nstart-date 2024-01-15\n\nA 8w\n  --2w-> B 3d',
           palette
         );
         expect(result.error).toBeNull();
@@ -1593,7 +1606,7 @@ describe('gantt parser', () => {
 
       it('parses cross-group reference with brackets', () => {
         const result = parseGantt(
-          'gantt\nstart 2024-01-15\n\n[Design]\n  Wireframes 2w\n    -> [Backend].API Design',
+          'gantt\nstart-date 2024-01-15\n\n[Design]\n  Wireframes 2w\n    -> [Backend].API Design',
           palette
         );
         expect(result.error).toBeNull();
@@ -1613,7 +1626,7 @@ describe('gantt parser', () => {
     describe('offset prefix', () => {
       it('parses task with offset prefix +4w', () => {
         const result = parseGantt(
-          'gantt\nstart 2024-01-15\n\n+4w Task 30bd',
+          'gantt\nstart-date 2024-01-15\n\n+4w Task 30bd',
           palette
         );
         expect(result.error).toBeNull();
@@ -1630,7 +1643,7 @@ describe('gantt parser', () => {
 
       it('parses group with offset prefix +2w [Mobile]', () => {
         const result = parseGantt(
-          'gantt\nstart 2024-01-15\n\n+2w [Mobile]\n  App Shell 2w',
+          'gantt\nstart-date 2024-01-15\n\n+2w [Mobile]\n  App Shell 2w',
           palette
         );
         expect(result.error).toBeNull();
@@ -1648,7 +1661,7 @@ describe('gantt parser', () => {
     describe('scope-based metadata', () => {
       it('attaches indented key: value to parent task', () => {
         const result = parseGantt(
-          'gantt\nstart 2024-01-15\n\ntag Team as t\n  Platform blue\n\nAPI Redesign 30bd\n  t: Platform\n  progress: 60',
+          'gantt\nstart-date 2024-01-15\n\ntag Team as t\n  Platform blue\n\nAPI Redesign 30bd\n  t: Platform\n  progress: 60',
           palette
         );
         expect(result.error).toBeNull();
@@ -1663,7 +1676,7 @@ describe('gantt parser', () => {
     describe('era and marker offsets', () => {
       it('parses era with offset form', () => {
         const result = parseGantt(
-          'gantt\nstart 2024-01-01\n\nera +4w -> +8w Build Phase green\n\nTask 1w',
+          'gantt\nstart-date 2024-01-01\n\nera +4w -> +8w Build Phase green\n\nTask 1w',
           palette
         );
         expect(result.error).toBeNull();
@@ -1675,7 +1688,7 @@ describe('gantt parser', () => {
 
       it('parses marker with offset form', () => {
         const result = parseGantt(
-          'gantt\nstart 2024-01-01\n\nmarker +10w Release red\n\nTask 1w',
+          'gantt\nstart-date 2024-01-01\n\nmarker +10w Release red\n\nTask 1w',
           palette
         );
         expect(result.error).toBeNull();
@@ -1688,7 +1701,7 @@ describe('gantt parser', () => {
     describe('groups', () => {
       it('bare siblings in a group are parallel (no deps between them)', () => {
         const result = parseGantt(
-          'gantt\nstart 2024-01-15\n\n[Backend]\n  API Design 2w\n  Auth Service 4w',
+          'gantt\nstart-date 2024-01-15\n\n[Backend]\n  API Design 2w\n  Auth Service 4w',
           palette
         );
         expect(result.error).toBeNull();
@@ -1708,7 +1721,7 @@ describe('gantt parser', () => {
     describe('always new-mode (legacy detection removed at 1.0)', () => {
       it('positional duration parses with no legacy error', () => {
         const result = parseGantt(
-          'gantt\nstart 2024-01-15\n\nTask A 10d',
+          'gantt\nstart-date 2024-01-15\n\nTask A 10d',
           palette
         );
         expect(result.syntaxMode).toBe('new');
@@ -1755,32 +1768,32 @@ describe('gantt parser', () => {
   // ── Universal date handling (BL-121) — liberal input + directives ──
   describe('liberal date input (BL-121)', () => {
     it('start accepts month-name form', () => {
-      const result = parseGantt('gantt\nstart July 4, 2026', palette);
+      const result = parseGantt('gantt\nstart-date July 4, 2026', palette);
       expect(result.error).toBeNull();
       expect(result.options.start).toBe('2026-07-04');
     });
 
     it('start accepts US month-first slash form', () => {
-      const result = parseGantt('gantt\nstart 7/4/2026', palette);
+      const result = parseGantt('gantt\nstart-date 7/4/2026', palette);
       expect(result.options.start).toBe('2026-07-04');
     });
 
     it('date-order dmy flips the slash reading', () => {
       const result = parseGantt(
-        'gantt\ndate-order dmy\nstart 7/4/2026',
+        'gantt\ndate-order dmy\nstart-date 7/4/2026',
         palette
       );
       expect(result.options.start).toBe('2026-04-07');
     });
 
     it('year directive anchors a bare month-day start', () => {
-      const result = parseGantt('gantt\nyear 2026\nstart 07-04', palette);
+      const result = parseGantt('gantt\nyear 2026\nstart-date 07-04', palette);
       expect(result.options.start).toBe('2026-07-04');
     });
 
     it('bare task start: derives its year from the full start option (prescan)', () => {
       const result = parseGantt(
-        'gantt\nstart 2026-01-01\nDesign Review start: 3/15',
+        'gantt\nstart-date 2026-01-01\nDesign Review start: 3/15',
         palette
       );
       expect(result.error).toBeNull();
@@ -1791,7 +1804,7 @@ describe('gantt parser', () => {
     });
 
     it('directives are position-independent (year may follow the date)', () => {
-      const result = parseGantt('gantt\nstart 07-04\nyear 2026', palette);
+      const result = parseGantt('gantt\nstart-date 07-04\nyear 2026', palette);
       expect(result.options.start).toBe('2026-07-04');
     });
 
@@ -1871,7 +1884,7 @@ describe('gantt parser', () => {
 
     it('ISO input is unchanged (regression)', () => {
       const result = parseGantt(
-        'gantt\nstart 2024-01-15\nDesign start: 2024-02-15',
+        'gantt\nstart-date 2024-01-15\nDesign start: 2024-02-15',
         palette
       );
       expect(result.options.start).toBe('2024-01-15');

@@ -29,6 +29,9 @@ import {
   warnUnknownMetaKeys,
   peelQuotedName,
   peelAsAlias,
+  removedDirectionWarning,
+  removedSpellingWarning,
+  removedCollapsedWarning,
 } from '../utils/parsing';
 import { isRecognizedColorName } from '../colors';
 import { normalizeName, displayName } from '../utils/name-normalize';
@@ -82,9 +85,9 @@ const DEPRECATED_FANOUT_RE = /\bx(\d+)\s*$/;
 
 // Group declaration: [Group Name] with optional `as <alias>`, optional bare
 // `collapsed` trailing flag (§1.8, decision #48 — canonical collapse
-// spelling; case-sensitive lowercase, colon-less so `collapsed: true` falls
-// through to the metadata tail as legacy), and optional metadata (legacy
-// `| ...` or same-line `key: value` per §1.4).
+// spelling; case-sensitive lowercase, colon-less so the removed
+// `collapsed: true` falls through to the metadata tail and warns), and
+// optional metadata (legacy `| ...` or same-line `key: value` per §1.4).
 // Capture order: 1=label, 2=alias, 3=bare collapsed flag, 4=metadata tail.
 const GROUP_RE =
   /^\[([^\]]+)\]\s*(?:as\s+([A-Za-z][A-Za-z0-9_]{0,11})\s*)?(?:(collapsed)(?!\s*:)\s*)?((?:\|.*)|(?:[a-zA-Z_]\w*\s*:.*))?$/;
@@ -646,6 +649,12 @@ function parseInfraRaw(content: string): ParsedInfra {
         result.direction = dirBool[1]!.toUpperCase() as 'LR' | 'TB';
         continue;
       }
+      // The removed key+value `direction LR` (#3430).
+      const removedDir = removedDirectionWarning(trimmed, lineNumber);
+      if (removedDir) {
+        result.diagnostics.push(removedDir);
+        continue;
+      }
 
       if (trimmed === 'animate' || trimmed === 'no-animate') {
         warn(
@@ -694,18 +703,17 @@ function parseInfraRaw(content: string): ParsedInfra {
         if (groupAlias) nameAliasMap.declare(groupAlias, gId, lineNumber);
         nameAliasMap.noteCanonical(gId, lineNumber);
         // Canonical bare `collapsed` trailing flag (capture 3).
-        let groupCollapsed = groupMatch[3] !== undefined;
+        const groupCollapsed = groupMatch[3] !== undefined;
         const groupMeta = groupMatch[4]
           ? extractPipeMetadata(groupMatch[4]).tags
           : undefined;
         if (groupMeta) {
-          // Legacy same-line `collapsed: true` metadata — lift into the
-          // typed flag and drop from metadata so it doesn't cascade into
-          // child node tags.
+          // The removed same-line `collapsed: true` (#3430): warn and drop it
+          // so it doesn't cascade into child node tags.
           if (groupMeta['collapsed'] !== undefined) {
-            if (groupMeta['collapsed'].toLowerCase() === 'true') {
-              groupCollapsed = true;
-            }
+            result.diagnostics.push(
+              removedCollapsedWarning(groupMeta['collapsed'], lineNumber)
+            );
             delete groupMeta['collapsed'];
           }
           warnUnknownMetaKeys(
@@ -850,34 +858,37 @@ function parseInfraRaw(content: string): ParsedInfra {
           continue;
         }
         if (key === 'collapsed') {
-          currentGroup.collapsed = val.toLowerCase() === 'true';
+          result.diagnostics.push(
+            removedCollapsedWarning(val, lineNumber, true)
+          );
           continue;
         }
         // Fall through to component matching — could be a component name
         // that happens to match PROPERTY_RE (e.g., "MyService: v2")
       }
 
-      // Legacy space-form group properties (decision #48: colon forms
-      // `instances: N` / `collapsed: true` are canonical; the old
-      // space-separated spellings stay parse-accepted). Value shapes are
-      // validated tightly so a component named e.g. "instances tracker"
-      // still falls through to the component branch.
+      // The removed space-form group properties (#3430): `instances N` names
+      // `instances: N`; `collapsed true` names the bare group-line flag.
+      // Value shapes are matched tightly so a component named e.g.
+      // "instances tracker" still falls through to the component branch.
       const spacePropMatch = trimmed.match(
         /^(instances|collapsed)\s+(\S+)\s*$/
       );
       if (spacePropMatch) {
         const key = spacePropMatch[1]!;
         const val = spacePropMatch[2]!;
-        if (key === 'instances' && RANGE_RE.test(val)) {
-          currentGroup.instances = val;
-          continue;
-        }
-        if (key === 'instances' && /^\d+$/.test(val)) {
-          currentGroup.instances = parseInt(val, 10);
+        if (key === 'instances' && (RANGE_RE.test(val) || /^\d+$/.test(val))) {
+          result.diagnostics.push(
+            removedSpellingWarning(trimmed, lineNumber, {
+              suggestion: `instances: ${val}`,
+            })
+          );
           continue;
         }
         if (key === 'collapsed' && /^(true|false)$/i.test(val)) {
-          currentGroup.collapsed = val.toLowerCase() === 'true';
+          result.diagnostics.push(
+            removedCollapsedWarning(val, lineNumber, true)
+          );
           continue;
         }
         // Anything else falls through to component matching.

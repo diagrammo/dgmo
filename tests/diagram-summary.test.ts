@@ -226,7 +226,7 @@ describe('root <desc> summary (#954)', () => {
     const src = [
       'gantt Build',
       '',
-      'start 2024-01-01',
+      'start-date 2024-01-01',
       '',
       '[Backend]',
       '  Design 3d',

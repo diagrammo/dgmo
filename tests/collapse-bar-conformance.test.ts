@@ -88,8 +88,7 @@ const STATIC: Record<string, StaticCase> = {
     expanded: 'org Crew\n\nCaptain\n  Mate\n    Deckhand\n  Cook',
   },
   'org container': {
-    folded:
-      'org Crew\n\nCaptain\n  [Deck] collapsed: true\n    Mate\n    Deckhand',
+    folded: 'org Crew\n\nCaptain\n  [Deck] collapsed\n    Mate\n    Deckhand',
     expanded: 'org Crew\n\nCaptain\n  [Deck]\n    Mate\n    Deckhand',
   },
   mindmap: {
@@ -148,8 +147,7 @@ const STATIC: Record<string, StaticCase> = {
     expanded: 'sitemap Site\n\nHome\n  Products\n    Widgets\n  About',
   },
   'sitemap container': {
-    folded:
-      'sitemap Site\n\nHome\n  [Shop] collapsed: true\n    Cart\n    Checkout',
+    folded: 'sitemap Site\n\nHome\n  [Shop] collapsed\n    Cart\n    Checkout',
     expanded: 'sitemap Site\n\nHome\n  [Shop]\n    Cart\n    Checkout',
   },
   'boxes-and-lines': {

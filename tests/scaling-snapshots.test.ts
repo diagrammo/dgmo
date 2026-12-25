@@ -50,7 +50,7 @@ describe('scaling baselines — ideal size (pre-renderer-change regression guard
     // group's name from two different code paths; this pins both (#242).
     const src = [
       'sequence Ship Ops',
-      '[Backend] collapsed: true',
+      '[Backend] collapsed',
       '  API',
       '  DB',
       '[Frontend]',

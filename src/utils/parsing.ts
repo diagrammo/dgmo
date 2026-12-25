@@ -1343,6 +1343,65 @@ export function warnUnknownMetaKeys(
 }
 
 /**
+ * One `W_UNKNOWN_DIRECTIVE` for a spelling removed before DGMO 1.0 (#3430,
+ * decision #69): `direction LR`, `show-values`, `days`, `sort tag:X`,
+ * `collapsed: true` and the rest. The parser no longer reads the old form;
+ * this names its replacement (`suggestion`) or says what to do instead
+ * (`detail`), and the caller skips the line. `tests/removed-spellings.test.ts`
+ * lists every removed form and the chart types that report it.
+ */
+export function removedSpellingWarning(
+  word: string,
+  lineNumber: number,
+  fix: { readonly suggestion: string } | { readonly detail: string }
+): DgmoError {
+  return emit(UNKNOWN_DIRECTIVE_DX, lineNumber, { word, ...fix });
+}
+
+/**
+ * The removed `collapsed: true` / `collapsed: false` metadata (#3430): the
+ * bare trailing `collapsed` flag on the group line is the one spelling
+ * (§1.8). `value` is what followed the key; `indented` says the key sat on
+ * its own line beneath the group.
+ */
+export function removedCollapsedWarning(
+  value: string,
+  lineNumber: number,
+  indented = false
+): DgmoError {
+  const v = value.trim();
+  return removedSpellingWarning(`collapsed: ${v}`, lineNumber, {
+    detail:
+      v.toLowerCase() !== 'true'
+        ? "Delete it: a line without 'collapsed' starts open."
+        : indented
+          ? "Write a bare 'collapsed' at the end of the line above instead."
+          : "Write a bare 'collapsed' at the end of the line instead.",
+  });
+}
+
+/** The `lane-by` line a removed `sort tag:Team` / `sort tag` names (#3430). */
+export function removedSortSuggestion(value: string): string {
+  const m = /^tag\s*:\s*(.+)$/i.exec(value.trim());
+  return m ? `lane-by ${m[1]!.trim()}` : 'lane-by';
+}
+
+/** `direction LR` / `direction TB`, the key+value form removed by #3430. */
+const REMOVED_DIRECTION_RE = /^direction\s+(lr|tb)$/i;
+
+/** The removed `direction LR|TB` line → its `direction-lr|tb` warning. */
+export function removedDirectionWarning(
+  trimmed: string,
+  lineNumber: number
+): DgmoError | null {
+  const m = REMOVED_DIRECTION_RE.exec(trimmed);
+  if (!m) return null;
+  return removedSpellingWarning(trimmed, lineNumber, {
+    suggestion: `direction-${m[1]!.toLowerCase()}`,
+  });
+}
+
+/**
  * Warn when a line's first word is a misspelled keyword of this chart
  * (`W_UNKNOWN_DIRECTIVE`, #2503), or null when the line should pass silently.
  *

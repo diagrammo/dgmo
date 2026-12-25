@@ -1,5 +1,5 @@
 swimlane Insurance Claim
-direction LR
+direction-lr
 
 tag Risk as r
   low green

@@ -153,20 +153,19 @@ target 4`);
     expect(r.options.noTitle).toBe(true);
   });
 
-  it('parses no-note flag (defaults false)', () => {
+  it('removed `no-note` warns W_UNKNOWN_DIRECTIVE and has no effect', () => {
     expect(parseGoal(`goal T\nactual 1\ntarget 4`).options.noNote).toBe(false);
     const r = parseGoal(`goal T\nno-note\nactual 1\ntarget 4\nnote\n  hi crew`);
-    expect(r.options.noNote).toBe(true);
-    expect(r.description).toBe('hi crew');
+    expect(r.options.noNote).toBe(false);
+    expect(r.diagnostics.map((d) => d.code)).toContain('W_UNKNOWN_DIRECTIVE');
   });
 
-  it('parses canonical no-notes flag (decision #48; no-note stays legacy)', () => {
+  it('parses canonical no-notes flag (decision #48)', () => {
     const r = parseGoal(
       `goal T\nno-notes\nactual 1\ntarget 4\nnote\n  hi crew`
     );
     expect(r.options.noNote).toBe(true);
     expect(r.description).toBe('hi crew');
-    // Neither spelling falls through to the unrecognized-line warning.
     expect(r.diagnostics).toHaveLength(0);
   });
 

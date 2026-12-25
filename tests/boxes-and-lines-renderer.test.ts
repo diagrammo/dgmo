@@ -80,7 +80,7 @@ describe('boxes-and-lines renderer — edge labels', () => {
   it('keeps a long label clear of the boxes in a tight LR chain', async () => {
     // The screenshot case: short hops in LR with a long label that used to clip.
     const svg = await render(
-      'boxes-and-lines\ndirection LR\nAI Assistant -get_language_reference-> Server'
+      'boxes-and-lines\ndirection-lr\nAI Assistant -get_language_reference-> Server'
     );
     const label = [...svg.querySelectorAll('.bl-edge-labels text')].find((t) =>
       (t.textContent ?? '').includes('language')

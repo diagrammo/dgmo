@@ -30,7 +30,7 @@ function run(src: string) {
 describe('gantt span limit (#2792)', () => {
   it('refuses the issue payload, 100000bd, at once', () => {
     const { resolved, errs } = run(
-      'gantt Forever\nstart 2026-01-05\n\nBuild 100000bd'
+      'gantt Forever\nstart-date 2026-01-05\n\nBuild 100000bd'
     );
     expect(errs).toHaveLength(1);
     expect(errs[0]!.severity).toBe('error');
@@ -41,13 +41,13 @@ describe('gantt span limit (#2792)', () => {
   });
 
   it('refuses 999999999bd at once', () => {
-    const { errs } = run('gantt\nstart 2026-01-05\n\nBuild 999999999bd');
+    const { errs } = run('gantt\nstart-date 2026-01-05\n\nBuild 999999999bd');
     expect(errs).toHaveLength(1);
   });
 
   it('refuses a holiday range from year 1000 to 9999 at once', () => {
     const { resolved, errs } = run(
-      'gantt\nstart 2026-01-05\nholiday\n  1000-01-01 -> 9999-12-31 Forever\n\nBuild 5bd'
+      'gantt\nstart-date 2026-01-05\nholiday\n  1000-01-01 -> 9999-12-31 Forever\n\nBuild 5bd'
     );
     expect(errs).toHaveLength(1);
     expect(errs[0]!.line).toBe(4);
@@ -61,7 +61,7 @@ describe('gantt span limit (#2792)', () => {
       (_, i) => `  ${2100 + i * 100}-01-01 -> ${2169 + i * 100}-12-31 R${i}`
     ).join('\n');
     const { errs } = run(
-      `gantt\nstart 2026-01-05\nholiday\n${ranges}\n\nBuild 5bd`
+      `gantt\nstart-date 2026-01-05\nholiday\n${ranges}\n\nBuild 5bd`
     );
     expect(errs).toHaveLength(1);
     expect(errs[0]!.line).toBe(5);
@@ -70,10 +70,10 @@ describe('gantt span limit (#2792)', () => {
 
   it('refuses a huge lag, task offset, group offset and era offset', () => {
     for (const src of [
-      'gantt\nstart 2026-01-05\n\nA 5d\n  -100000d-> B 3d',
-      'gantt\nstart 2026-01-05\n\n+200y Build 5d',
-      'gantt\nstart 2026-01-05\n\n+200y [Late]\n  App 2w',
-      'gantt\nstart 2026-01-05\n\nera +4w -> +200y Long\n\nTask 1w',
+      'gantt\nstart-date 2026-01-05\n\nA 5d\n  -100000d-> B 3d',
+      'gantt\nstart-date 2026-01-05\n\n+200y Build 5d',
+      'gantt\nstart-date 2026-01-05\n\n+200y [Late]\n  App 2w',
+      'gantt\nstart-date 2026-01-05\n\nera +4w -> +200y Long\n\nTask 1w',
     ]) {
       const { errs } = run(src);
       expect(errs, src).toHaveLength(1);
@@ -83,9 +83,9 @@ describe('gantt span limit (#2792)', () => {
   it('refuses a schedule whose tasks reach past the limit together', () => {
     for (const src of [
       // Chained: each 30 years, 120 together.
-      'gantt\nstart 2026-01-05\n\nA 30y\n  -> B 30y\n  -> C 30y\n  -> D 30y',
+      'gantt\nstart-date 2026-01-05\n\nA 30y\n  -> B 30y\n  -> C 30y\n  -> D 30y',
       // An explicit start two centuries on.
-      'gantt\nstart 2026-01-05\n\nA 5d\nB 5d start: 2226-01-05',
+      'gantt\nstart-date 2026-01-05\n\nA 5d\nB 5d start: 2226-01-05',
     ]) {
       const { resolved, errs } = run(src);
       expect(errs, src).toHaveLength(1);
@@ -97,7 +97,7 @@ describe('gantt span limit (#2792)', () => {
 
   it('draws a gantt right at the limit with no error', () => {
     const { resolved, errs } = run(
-      `gantt\nstart 2026-01-05\n\nBuild ${GANTT_MAX_SPAN_DAYS}d`
+      `gantt\nstart-date 2026-01-05\n\nBuild ${GANTT_MAX_SPAN_DAYS}d`
     );
     expect(errs).toHaveLength(0);
     expect(resolved.error).toBeNull();
@@ -106,14 +106,14 @@ describe('gantt span limit (#2792)', () => {
 
   it('refuses one day past the limit', () => {
     const { errs } = run(
-      `gantt\nstart 2026-01-05\n\nBuild ${GANTT_MAX_SPAN_DAYS + 1}d`
+      `gantt\nstart-date 2026-01-05\n\nBuild ${GANTT_MAX_SPAN_DAYS + 1}d`
     );
     expect(errs).toHaveLength(1);
   });
 
   it('ordinary business-day plans are untouched', () => {
     const { resolved, errs } = run(
-      'gantt\nstart 2026-01-05\nholiday\n  2026-12-24 -> 2026-12-26 Winter\n\nBuild 200bd\nShip 3w'
+      'gantt\nstart-date 2026-01-05\nholiday\n  2026-12-24 -> 2026-12-26 Winter\n\nBuild 200bd\nShip 3w'
     );
     expect(errs).toHaveLength(0);
     expect(resolved.error).toBeNull();
@@ -122,7 +122,7 @@ describe('gantt span limit (#2792)', () => {
 
   it('refuses a sprint length past the limit', () => {
     const { resolved, errs } = run(
-      'gantt\nstart 2026-01-05\nsprint-length 1000000w\n\nBuild 5d'
+      'gantt\nstart-date 2026-01-05\nsprint-length 1000000w\n\nBuild 5d'
     );
     expect(errs).toHaveLength(1);
     expect(errs[0]!.line).toBe(3);
@@ -133,7 +133,7 @@ describe('gantt span limit (#2792)', () => {
 
   it('refuses a chart the last sprint band stretches past the limit', () => {
     const { resolved, errs } = run(
-      `gantt\nstart 2026-01-05\nsprint-length 20000d\n\nBuild ${GANTT_MAX_SPAN_DAYS - 100}d`
+      `gantt\nstart-date 2026-01-05\nsprint-length 20000d\n\nBuild ${GANTT_MAX_SPAN_DAYS - 100}d`
     );
     expect(errs).toHaveLength(1);
     expect(errs[0]!.message).toContain('This gantt covers');
@@ -144,22 +144,26 @@ describe('gantt span limit (#2792)', () => {
   it('counts a business day by the workweek', () => {
     // Seven workdays a week: 30000bd spans 30000 days, under the limit.
     const { errs } = run(
-      'gantt\nstart 2026-01-05\nworkweek mon-sun\n\nBuild 30000bd'
+      'gantt\nstart-date 2026-01-05\nworkweek mon-sun\n\nBuild 30000bd'
     );
     expect(errs).toHaveLength(0);
     // Five a week: 30000bd spans about 42000 days, past it.
-    expect(run('gantt\nstart 2026-01-05\n\nBuild 30000bd').errs).toHaveLength(
-      1
-    );
+    expect(
+      run('gantt\nstart-date 2026-01-05\n\nBuild 30000bd').errs
+    ).toHaveLength(1);
   });
 
   it('draws 100 years in years, months or quarters', () => {
     for (const d of ['100y', '1200m', '400q']) {
-      const { resolved, errs } = run(`gantt\nstart 2026-01-05\n\nBuild ${d}`);
+      const { resolved, errs } = run(
+        `gantt\nstart-date 2026-01-05\n\nBuild ${d}`
+      );
       expect(errs, d).toHaveLength(0);
       expect(resolved.tasks, d).toHaveLength(1);
     }
-    expect(run('gantt\nstart 2026-01-05\n\nBuild 101y').errs).toHaveLength(1);
+    expect(run('gantt\nstart-date 2026-01-05\n\nBuild 101y').errs).toHaveLength(
+      1
+    );
   });
 
   it('addBusinessDays stops once the date runs past the last valid day', () => {
@@ -267,7 +271,7 @@ describe('addBusinessDays week jump (#2792)', () => {
 
   it('a gantt with an impossible holiday ends where it did', () => {
     const { resolved } = run(
-      'gantt\nstart 2027-02-22\nholiday 2027-02-29 Oops\n\nBuild 10bd'
+      'gantt\nstart-date 2027-02-22\nholiday 2027-02-29 Oops\n\nBuild 10bd'
     );
     expect(formatDateKey(resolved.tasks[0]!.endDate)).toBe('2027-03-08');
   });

@@ -1,5 +1,5 @@
 swimlane Onboarding
-direction TB
+direction-tb
 
 lane Candidate blue
 lane Recruiter green

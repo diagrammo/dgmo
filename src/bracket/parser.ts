@@ -35,6 +35,7 @@ import {
   measureIndent,
   parseFirstLine,
   splitNameAndMeta,
+  removedSpellingWarning,
 } from '../utils/parsing';
 import { preprocessDescriptionLine } from '../utils/description-helpers';
 import type { ReservedKeyRegistry } from '../utils/reserved-key-registry';
@@ -180,8 +181,6 @@ function parseBracketRaw(
   // The footnote block and its markdown body (#2093), before any line is read.
   takeFootnoteBlock(result, lines, result.diagnostics);
   let headerParsed = false;
-  /** True when the title line's trailing color set the winner accent (§1.5). */
-  let accentFromTitle = false;
   let currentSide: string | null = null;
   let currentTagGroup: Writable<TagGroup> | null = null;
   let commentaryTarget: MutMatch | null = null;
@@ -208,8 +207,7 @@ function parseBracketRaw(
       }
       if (first.title) {
         // §1.5 title-line accent slot (decision #48): a trailing color token
-        // sets the winner accent, mirroring goal/countdown. It WINS over the
-        // legacy `accent <color>` directive.
+        // sets the winner accent, mirroring goal/countdown.
         const { label, color } = extractColor(
           first.title,
           palette,
@@ -217,10 +215,7 @@ function parseBracketRaw(
           lineNum
         );
         result.title = label || null;
-        if (color !== undefined) {
-          result.accentColor = color;
-          accentFromTitle = true;
-        }
+        if (color !== undefined) result.accentColor = color;
       }
       result.titleLineNumber = lineNum;
       headerParsed = true;
@@ -348,17 +343,15 @@ function parseBracketRaw(
       continue;
     }
 
-    // ── `accent <color>` — legacy alias for the title-line trailing color
-    // (decision #48). Still parse-accepted; the title-line token wins. ──
+    // ── The removed `accent <color>` (#3430): the winner accent is the
+    // title-line trailing color (decision #48). ──
     const accentM = trimmed.match(/^accent\s+(.+)$/i);
     if (accentM) {
-      const { color } = extractColor(
-        `x ${accentM[1]!.trim()}`,
-        palette,
-        result.diagnostics,
-        lineNum
+      result.diagnostics.push(
+        removedSpellingWarning(trimmed, lineNum, {
+          detail: `Put the color at the end of the title line: 'bracket <Title> ${accentM[1]!.trim()}'.`,
+        })
       );
-      if (color !== undefined && !accentFromTitle) result.accentColor = color;
       continue;
     }
 

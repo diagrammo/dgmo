@@ -105,7 +105,7 @@ describe('highlight roles — Lezer/app path (B)', () => {
     },
     {
       node: 'DirectiveKeyword',
-      source: 'gantt\nstart 2024-01-01\n',
+      source: 'gantt\nstart-date 2024-01-01\n',
       text: 'start',
       cls: 'tok-keyword',
     },

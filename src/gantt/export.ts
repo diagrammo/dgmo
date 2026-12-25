@@ -35,7 +35,7 @@ export async function exportGantt(ctx: ExportContext): Promise<string> {
     viewState?.cg || sourceCollapsedGroups.length > 0
       ? new Set([...sourceCollapsedGroups, ...(viewState?.cg ?? [])])
       : undefined;
-  // Swimlane axis from source (`lane-by <group>` / `sort tag:<group>` →
+  // Swimlane axis from source (`lane-by <group>` →
   // defaultSwimlaneGroup when sort is 'tag'), with a viewState.swim override.
   const sourceSwimlane =
     resolved.options.sort === 'tag'

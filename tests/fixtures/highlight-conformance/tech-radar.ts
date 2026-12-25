@@ -9,7 +9,6 @@ export const fixture: HighlightFixture = {
   chartType: 'tech-radar',
   specSection: '20',
   source: `tech-radar Engineering Radar
-show-blip-legend
 
 rings
   Adopt
@@ -23,7 +22,6 @@ Tools | quadrant: top-left
     // A keyword in another chart type stays text here (#1734).
     { text: 'roles', role: 'default' },
     { text: 'tech-radar', role: 'chartType' },
-    { text: 'show-blip-legend', role: 'keyword' },
     { text: 'rings', role: 'keyword' },
     { text: 'top-left', role: 'keyword' },
     { text: 'trend', role: 'keyword' },

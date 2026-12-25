@@ -55,6 +55,8 @@ import {
   peelTrailingCollapsedFlag,
   stripQuotes,
   tryParseSharedOption,
+  removedDirectionWarning,
+  removedCollapsedWarning,
 } from '../utils/parsing';
 import {
   activeTagNoMatchMessage,
@@ -298,13 +300,13 @@ function parseComparisonRaw(
         const g = GROUP_RE.exec(trimmed);
         if (g) {
           // `[People] purple collapsed`: the group starts folded (#2875).
-          // `foldAtLine` writes the property form, `collapsed: true`.
+          // The removed `collapsed: true` (#3430) warns and folds nothing.
           const peel = peelTrailingCollapsedFlag(g[2]!.trim());
           let tail = peel.rest.trim();
-          let collapsed = peel.collapsed;
+          const collapsed = peel.collapsed;
           const prop = /(?:^|[\s,])collapsed\s*:\s*(\S+)$/i.exec(tail);
           if (prop) {
-            collapsed = prop[1]!.toLowerCase() === 'true';
+            diagnostics.push(removedCollapsedWarning(prop[1]!, lineNumber));
             tail = tail.slice(0, prop.index).trim().replace(/,$/, '').trim();
           }
           const color = COLOR_WORDS.has(tail) ? tail : undefined;
@@ -387,6 +389,12 @@ function parseComparisonRaw(
     if (word === 'scale' && rest) {
       scaleLine = { name: stripQuotes(rest), lineNumber };
       mode = { kind: 'none' };
+      continue;
+    }
+    // The removed key+value `direction LR` (#3430).
+    const removedDir = removedDirectionWarning(trimmed, lineNumber);
+    if (removedDir) {
+      diagnostics.push(removedDir);
       continue;
     }
     if ((word === 'direction-tb' || word === 'direction-lr') && !rest) {

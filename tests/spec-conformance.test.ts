@@ -626,7 +626,7 @@ describe('1. Valid syntax', () => {
   describe('gantt (parseGantt)', () => {
     it('minimal gantt chart', () => {
       const r = parseGantt(
-        'gantt Product Launch\nstart 2026-03-15\n\nDesign 10bd\nBuild 5bd\n  -> Design',
+        'gantt Product Launch\nstart-date 2026-03-15\n\nDesign 10bd\nBuild 5bd\n  -> Design',
         palette
       );
       expect(hasNoErrors(r)).toBe(true);
@@ -692,15 +692,13 @@ describe('2. Rejected syntax', () => {
     expect(r.options['direction']).toBeUndefined();
   });
 
-  it('direction LR (space form) sets direction in flowchart', () => {
+  it('direction LR (space form) is removed in flowchart (#3430)', () => {
     const r = parseFlowchart(
       'flowchart Test\ndirection LR\n\n(Start) -> [End]',
       palette
     );
-    // Space form `direction LR` is the house convention (shared with
-    // boxes-and-lines/swimlane/state) and overrides the TB default. The
-    // legacy bare-boolean `direction-lr` still works too.
-    expect(r.direction).toBe('LR');
+    expect(r.direction).toBe('TB');
+    expect(r.diagnostics.map((d) => d.code)).toContain('W_UNKNOWN_DIRECTIVE');
   });
 
   it('orientation horizontal (space form) is not the boolean form for bar charts', () => {
@@ -962,7 +960,7 @@ describe('3. Boolean options', () => {
 describe('4. New features', () => {
   it('gantt era block form', () => {
     const r = parseGantt(
-      'gantt Test\nstart 2026-03-15\n\nera\n  2026-04-06 -> 2026-04-10 Conference\n  2026-06-01 -> 2026-06-05 Sprint Review\n\nTask A 5bd',
+      'gantt Test\nstart-date 2026-03-15\n\nera\n  2026-04-06 -> 2026-04-10 Conference\n  2026-06-01 -> 2026-06-05 Sprint Review\n\nTask A 5bd',
       palette
     );
     expect(hasNoErrors(r)).toBe(true);
@@ -973,7 +971,7 @@ describe('4. New features', () => {
 
   it('gantt marker block form', () => {
     const r = parseGantt(
-      'gantt Test\nstart 2026-03-15\n\nmarker\n  2026-03-27 Board Review\n  2026-06-15 Release\n\nTask A 5bd',
+      'gantt Test\nstart-date 2026-03-15\n\nmarker\n  2026-03-27 Board Review\n  2026-06-15 Release\n\nTask A 5bd',
       palette
     );
     expect(hasNoErrors(r)).toBe(true);
@@ -984,7 +982,7 @@ describe('4. New features', () => {
 
   it('gantt top-level workweek', () => {
     const r = parseGantt(
-      'gantt Test\nstart 2026-03-15\nworkweek sun-thu\n\nTask A 5bd',
+      'gantt Test\nstart-date 2026-03-15\nworkweek sun-thu\n\nTask A 5bd',
       palette
     );
     expect(hasNoErrors(r)).toBe(true);

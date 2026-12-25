@@ -1,6 +1,6 @@
 boxes-and-lines Sync Pipeline
 
-direction LR
+direction-lr
 
 // Two services with parallel edges between them
 Producer -emits-> Queue

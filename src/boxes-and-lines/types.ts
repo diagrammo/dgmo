@@ -73,7 +73,7 @@ export interface ParsedBoxesAndLines {
   readonly boxMetricLowColor?: string;
   /**
    * Box numeric value labels. Default ON (decision #48) — `no-value` sets
-   * `false`; legacy `show-values` sets `true` (a no-op). `undefined` = on.
+   * `false`. `undefined` = on.
    */
   readonly showValues?: boolean;
   /** `highlight <Box>` / `highlight A -> B` line (#2041); resolved in the

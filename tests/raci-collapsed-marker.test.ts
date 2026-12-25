@@ -51,11 +51,8 @@ const toggles = (svg: string): Element[] => [
 describe('raci phase collapsed marker — parsing', () => {
   it.each([
     ['[Plan] collapsed', true],
-    ['[Plan] collapsed: true', true],
-    ['[Plan] collapsed: false', false],
     ['[Plan] blue collapsed', true],
-    ['[Plan] blue collapsed: true', true],
-    ['[Plan] blue, collapsed: true', true],
+    ['[Plan] blue, collapsed', true],
     ['[Plan]', false],
     ['[Plan] Collapsed', false],
   ])('%s → collapsed %s', (header, folded) => {
@@ -63,6 +60,17 @@ describe('raci phase collapsed marker — parsing', () => {
     expect(p?.displayName).toBe('Plan');
     expect(p?.collapsed ?? false).toBe(folded);
   });
+
+  it.each(['[Plan] collapsed: true', '[Plan] blue, collapsed: true'])(
+    'the removed colon form `%s` warns and does not fold',
+    (header) => {
+      const parsed = parseRaci(src(header));
+      expect(parsed.phases[0]?.collapsed ?? false).toBe(false);
+      expect(
+        parsed.diagnostics.some((d) => d.code === 'W_UNKNOWN_DIRECTIVE')
+      ).toBe(true);
+    }
+  );
 
   it('keeps the colour alongside the marker', () => {
     expect(plan(src('[Plan] blue collapsed'))?.color).toBe(
@@ -106,7 +114,7 @@ describe('raci phase collapsed marker — static render', () => {
     '%s: folds by marker (one bar), none without',
     async (variant) => {
       expect(bars(await svgOf(src('[Plan] collapsed', variant)))).toBe(1);
-      expect(bars(await svgOf(src('[Plan] collapsed: true', variant)))).toBe(1);
+      expect(bars(await svgOf(src('[Plan] collapsed: true', variant)))).toBe(0);
       expect(bars(await svgOf(src('[Plan]', variant)))).toBe(0);
     }
   );

@@ -31,6 +31,7 @@ import {
   peelQuotedName,
   OPTION_NOCOLON_RE,
   warnUnknownMetaKeys,
+  removedCollapsedWarning,
 } from '../utils/parsing';
 import { normalizeName } from '../utils/name-normalize';
 import type { Writable } from '../utils/brand';
@@ -385,12 +386,12 @@ export function parseKanban(
         if (!isNaN(wipVal)) wipLimit = wipVal;
       }
 
-      // Legacy `[Column] collapsed: true` metadata form (canonical is the
-      // bare trailing flag peeled above): a reserved same-line key seeding
-      // the column collapsed, extracted into a typed field and dropped
-      // from metadata.
-      if (columnMetadata['collapsed']?.toLowerCase() === 'true') {
-        colCollapsed = true;
+      // The removed `[Column] collapsed: true` metadata (#3430; the bare
+      // trailing flag peeled above is the one spelling): warn and drop it.
+      if (columnMetadata['collapsed'] !== undefined) {
+        result.diagnostics.push(
+          removedCollapsedWarning(columnMetadata['collapsed'], lineNumber)
+        );
         delete columnMetadata['collapsed'];
       }
 

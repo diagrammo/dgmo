@@ -64,7 +64,7 @@ describe('root aria-label names the diagram (#948)', () => {
 
   it('a title option line names a gantt as well as line 1 does', async () => {
     const { svg } = await render(
-      'gantt\ntitle Harbour Refit\nstart 2026-01-05\n\nHull 5d\nMasts 3d'
+      'gantt\ntitle Harbour Refit\nstart-date 2026-01-05\n\nHull 5d\nMasts 3d'
     );
     expect(rootLabel(svg)).toBe('Harbour Refit — Gantt diagram');
   });

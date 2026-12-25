@@ -151,14 +151,10 @@ function foldBlock(
 
 /**
  * Chart types that also read an indented `collapsed: true` property line under
- * the folded thing — a node or a `[group]` header alike. The same-line edit
+ * the folded thing — only an org person since #3430. The same-line edit
  * cannot see that form, so unfolding removes it as well.
  */
-const INDENTED_MARKER_TYPES: ReadonlySet<string> = new Set([
-  'infra',
-  'org',
-  'sitemap',
-]);
+const INDENTED_MARKER_TYPES: ReadonlySet<string> = new Set(['org']);
 
 function foldGroupHeader(
   source: string,
@@ -205,7 +201,10 @@ export function foldAtLine(
     const tree = NODE_TREES[chartType];
     const label = tree ? labelAtLine(tree(source), line) : null;
     if (label !== null) {
-      next = applyCollapsedMarkerAtLine(source, line, label, collapse);
+      // An org person keeps the colon form: a bare trailing word could be
+      // part of its name (decision #55).
+      const form = chartType === 'org' ? 'colon' : 'bare';
+      next = applyCollapsedMarkerAtLine(source, line, label, collapse, form);
     }
   }
   // Unfold also drops an indented marker line, for the types that read one.

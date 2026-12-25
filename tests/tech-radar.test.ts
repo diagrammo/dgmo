@@ -124,7 +124,7 @@ describe('tech-radar parser — basic', () => {
 });
 
 describe('tech-radar parser — directives', () => {
-  it('parses show-blip-legend directive into options', () => {
+  it('removed show-blip-legend warns W_UNKNOWN_DIRECTIVE and has no effect', () => {
     const radar = `tech-radar With Legend
 show-blip-legend
 
@@ -142,7 +142,10 @@ Languages quadrant: bottom-right
   TS ring: Adopt
 `;
     const result = parseTechRadar(radar);
-    expect(result.options['show-blip-legend']).toBe('on');
+    expect(result.options['show-blip-legend']).toBeUndefined();
+    expect(result.diagnostics.map((d) => d.code)).toContain(
+      'W_UNKNOWN_DIRECTIVE'
+    );
     expect(result.error).toBeNull();
   });
 

@@ -143,9 +143,9 @@ no-legend
     expect(p.options.noLegend).toBe(true);
   });
 
-  it('accepts `direction LR` but flags `direction TB` as fast-follow', () => {
+  it('accepts `direction-lr` but flags `direction-tb` as fast-follow', () => {
     const lr = parseEventLine(`event-line X
-direction LR
+direction-lr
 
 2020 A
   one`);
@@ -153,7 +153,7 @@ direction LR
       lr.diagnostics.some((d) => d.code === 'W_EVENT_LINE_UNSUPPORTED')
     ).toBe(false);
     const tb = parseEventLine(`event-line X
-direction TB
+direction-tb
 
 2020 A
   one`);
@@ -500,11 +500,11 @@ no-scale
       expect(p.events[1]!.description).toEqual(['after the era']);
     });
 
-    it('parses `collapsed: true` and an optional era color', () => {
+    it('parses the bare `collapsed` flag and an optional era color', () => {
       const p = parseEventLine(`event-line X
 no-scale
 
-[Phase One] collapsed: true blue
+[Phase One] blue collapsed
   2020 A
     one
 

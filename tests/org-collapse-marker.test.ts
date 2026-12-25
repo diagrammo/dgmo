@@ -59,18 +59,26 @@ describe('org collapse marker — parsing', () => {
     expect(anne.metadata).not.toHaveProperty('collapsed');
   });
 
-  it('lifts a marker on a [Container] header, both forms', () => {
+  it('lifts the bare flag on a [Container] header', () => {
     const sameLine = parseOrg(
-      'org X\n\nBlackbeard\n  [Gun Deck] collapsed: true\n    Powder Monkey\n'
+      'org X\n\nBlackbeard\n  [Gun Deck] collapsed\n    Powder Monkey\n'
     );
     const deck = nodeByLabel(sameLine.roots, 'Gun Deck')!;
     expect(deck.isContainer).toBe(true);
     expect(deck.collapsed).toBe(true);
+  });
 
-    const indented = parseOrg(
-      'org X\n\nBlackbeard\n  [Gun Deck]\n    collapsed: true\n    Powder Monkey\n'
-    );
-    expect(nodeByLabel(indented.roots, 'Gun Deck')!.collapsed).toBe(true);
+  it('a colon marker on a [Container] is a removed form: warns, does not fold', () => {
+    for (const src of [
+      'org X\n\nBlackbeard\n  [Gun Deck] collapsed: true\n    Powder Monkey\n',
+      'org X\n\nBlackbeard\n  [Gun Deck]\n    collapsed: true\n    Powder Monkey\n',
+    ]) {
+      const parsed = parseOrg(src);
+      expect(nodeByLabel(parsed.roots, 'Gun Deck')!.collapsed).toBeUndefined();
+      expect(
+        parsed.diagnostics.some((d) => d.code === 'W_UNKNOWN_DIRECTIVE')
+      ).toBe(true);
+    }
   });
 
   it('treats only the literal `true` as collapsed, and drops the key regardless', () => {

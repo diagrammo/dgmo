@@ -61,15 +61,15 @@ tag Who
   Maintainer yellow
 active-tag Who
 
-[Needs triage] collapsed: true
+[Needs triage] collapsed
   Alpha Who: Maintainer
   Beta Who: Maintainer
   Gamma Who: Maintainer
 
-[Needs info] collapsed: true
+[Needs info] collapsed
   Delta Who: Maintainer
 
-[Ready] collapsed: true
+[Ready] collapsed
   E1 Who: Human
   E2 Who: Human
   E3 Who: Human
@@ -108,7 +108,7 @@ tag Who
   Human blue
 active-tag Who
 
-[Ready] collapsed: true
+[Ready] collapsed
   A1 Who: Human
   A2 Who: Agent
 
@@ -168,7 +168,7 @@ tag Who
   F teal
 active-tag Who
 
-[Ready] collapsed: true
+[Ready] collapsed
   C1 Who: A
   C2 Who: B
   C3 Who: C

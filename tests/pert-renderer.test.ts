@@ -371,14 +371,14 @@ describe('pert renderer — structural assertions', () => {
 
   it('AC21: TB and LR layouts produce a byte-identical project subtitle', () => {
     const lr = `pert
-direction LR
+direction-lr
 A 1 2 4
 B 1 2 4
 A
   -> B
 `;
     const tb = `pert
-direction TB
+direction-tb
 A 1 2 4
 B 1 2 4
 A

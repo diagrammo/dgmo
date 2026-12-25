@@ -4,7 +4,7 @@ export const fixture: HighlightFixture = {
   chartType: 'version-control',
   specSection: '29',
   source: `version-control Feature Branch Workflow
-direction LR
+direction-lr
 
 main
   Initial commit
@@ -21,6 +21,6 @@ main
     // A keyword in another chart type stays text here (#1734).
     { text: 'roles', role: 'default' },
     { text: 'version-control', role: 'chartType' },
-    { text: 'direction', role: 'keyword' },
+    { text: 'direction-lr', role: 'keyword' },
   ],
 };

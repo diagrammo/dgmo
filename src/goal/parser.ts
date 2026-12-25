@@ -36,6 +36,7 @@ import {
   tryParseSharedOption,
   fillModeFromOptions,
   normalizeNumericToken,
+  removedSpellingWarning,
 } from '../utils/parsing';
 import type { GoalBand, GoalMeasure, GoalOptions, ParsedGoal } from './types';
 
@@ -345,9 +346,15 @@ function parseGoalRaw(content: string, palette?: PaletteColors): ParsedGoal {
       sharedScaleLine = lineNum;
       continue;
     }
-    // `no-notes` is canonical (decision #48); `no-note` is the legacy alias.
-    if (lower === 'no-notes' || lower === 'no-note') {
+    // `no-notes` (decision #48). The removed `no-note` (#3430) names it.
+    if (lower === 'no-notes') {
       options.noNote = true;
+      continue;
+    }
+    if (lower === 'no-note') {
+      result.diagnostics.push(
+        removedSpellingWarning(trimmed, lineNum, { suggestion: 'no-notes' })
+      );
       continue;
     }
 

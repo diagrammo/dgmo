@@ -24,6 +24,6 @@ export const fixture: ConformanceFixture = {
   ],
 
   pipeKeys: {
-    node: ['description', 'collapsed'],
+    node: ['description'],
   },
 };

@@ -1,5 +1,5 @@
 swimlane Retry Loop
-direction LR
+direction-lr
 
 lane Ops gray
   Start -> Process

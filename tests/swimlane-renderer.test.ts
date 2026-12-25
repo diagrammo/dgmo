@@ -104,7 +104,7 @@ describe('swimlane renderer — snapshots', () => {
 
 describe('swimlane renderer — fill-outline (§1.9)', () => {
   const SRC = (directive: string): string => `swimlane Voyage
-direction LR
+direction-lr
 ${directive}
 [Prep]
   lane Crew blue

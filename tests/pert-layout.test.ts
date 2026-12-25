@@ -72,7 +72,7 @@ describe('pert layout', () => {
 
   it('AC5.7: direction TB produces a taller-than-wide layout for a long chain', () => {
     const linear = `pert
-direction TB
+direction-tb
 A 1 1 1
 B 1 1 1
 C 1 1 1
@@ -96,7 +96,7 @@ E
 
     // LR variant of the same chain — width-dominant.
     const { resolved: lrResolved } = pipeline(
-      linear.replace('direction TB', 'direction LR')
+      linear.replace('direction-tb', 'direction-lr')
     );
     const lrLayout = layoutPert(lrResolved);
     expect(lrLayout.width / lrLayout.height).toBeGreaterThan(1);

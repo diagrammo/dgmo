@@ -52,6 +52,8 @@ import {
   peelQuotedName,
   peelTrailingCollapsedFlag,
   splitNameAndMeta,
+  removedSpellingWarning,
+  removedSortSuggestion,
 } from '../utils/parsing';
 import type {
   TimelineEra,
@@ -991,17 +993,20 @@ function parseVisualizationFull(
       if (markerInline && tlMarker(markerInline[1]!, lineNumber)) continue;
     }
 
-    // Timeline sort directive: `sort time | group | tag:X`
+    // Timeline sort directive: `sort time | group`. The removed
+    // `sort tag:X` (#3430) names `lane-by X`.
     if (result.type === 'timeline') {
-      const sortMatch = line.match(/^sort\s+(time|group|tag:(.+))$/i);
+      const sortMatch = line.match(/^sort\s+(time|group|tag\b.*)$/i);
       if (sortMatch) {
         const kind = sortMatch[1]!.toLowerCase();
         if (kind === 'time') result.timelineSort = 'time';
         else if (kind === 'group') result.timelineSort = 'group';
-        else {
-          result.timelineSort = 'tag';
-          result.timelineDefaultSwimlaneTG = sortMatch[2]!.trim();
-        }
+        else
+          result.diagnostics.push(
+            removedSpellingWarning(line, lineNumber, {
+              suggestion: removedSortSuggestion(sortMatch[1]!),
+            })
+          );
         continue;
       }
     }
@@ -1020,9 +1025,8 @@ function parseVisualizationFull(
         result.timelineSwimlanes = true;
         continue;
       }
-      // `lane-by <group>`: the canonical swimlane-axis directive (view-state).
-      // Equivalent to `sort tag:<group>`. `swimlane` is a chart type, hence the
-      // `lane-by` keyword.
+      // `lane-by <group>`: the swimlane-axis directive (view-state).
+      // `swimlane` is a chart type, hence the `lane-by` keyword.
       const laneByMatch = line.match(/^lane-by\s+(.+)$/i);
       if (laneByMatch) {
         result.timelineSort = 'tag';

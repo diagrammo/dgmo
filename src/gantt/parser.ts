@@ -20,6 +20,9 @@ import {
   splitNameAndMeta,
   warnUnknownMetaKeys,
   peelAsAlias,
+  removedSpellingWarning,
+  removedSortSuggestion,
+  removedCollapsedWarning,
 } from '../utils/parsing';
 import { GANTT_OPTION_SET, GANTT_BOOLEAN_SET } from '../directives-registry';
 import { NOW_MARKER_KEYWORD, parseNowMarker } from '../utils/now-marker';
@@ -46,6 +49,7 @@ import {
   parseOffset,
   parseOffsetPrefix,
   parseDuration,
+  removedSprintSuffix,
 } from '../utils/duration';
 import {
   parseDateToken,
@@ -92,27 +96,27 @@ const WORKWEEK_RE = /^workweek\s+(.+)$/i;
 // ── New-syntax regexes (v2: positional duration, arrow graph) ─
 
 /** Offset prefix at line start: `+4w Task...` or `+10bd [Group]` */
-const OFFSET_PREFIX_RE = /^\+(\d+(?:\.\d+)?(?:min|bd|sp|d|w|m|q|y|h|s))\s+(.*)/;
+const OFFSET_PREFIX_RE = /^\+(\d+(?:\.\d+)?(?:min|bd|sp|d|w|m|q|y|h))\s+(.*)/;
 
 /** Duration token (for right-to-left positional scan) */
-const DURATION_TOKEN_RE = /^(\d+(?:\.\d+)?)(min|bd|sp|d|w|m|q|y|h|s)(\?)?$/;
+const DURATION_TOKEN_RE = /^(\d+(?:\.\d+)?)(min|bd|sp|d|w|m|q|y|h)(\?)?$/;
 
 /** Arrow with lag: `-3w-> Rest` */
-const LAG_ARROW_RE = /^-(\d+(?:\.\d+)?(?:min|bd|sp|d|w|m|q|y|h|s))->\s*(.*)/;
+const LAG_ARROW_RE = /^-(\d+(?:\.\d+)?(?:min|bd|sp|d|w|m|q|y|h))->\s*(.*)/;
 
 /** Arrow with lead (negative lag): `--2w-> Rest` */
-const LEAD_ARROW_RE = /^--(\d+(?:\.\d+)?(?:min|bd|sp|d|w|m|q|y|h|s))->\s*(.*)/;
+const LEAD_ARROW_RE = /^--(\d+(?:\.\d+)?(?:min|bd|sp|d|w|m|q|y|h))->\s*(.*)/;
 
 /** Basic arrow: `-> Rest` */
 const BASIC_ARROW_RE = /^->\s*(.*)/;
 
 /** Era with offset: `era +4w -> +8w Label [color]` */
 const ERA_OFFSET_RE =
-  /^era\s+\+(\d+(?:\.\d+)?(?:min|bd|sp|d|w|m|q|y|h|s))\s*(?:->|–>)\s*\+(\d+(?:\.\d+)?(?:min|bd|sp|d|w|m|q|y|h|s))\s+(.+)$/i;
+  /^era\s+\+(\d+(?:\.\d+)?(?:min|bd|sp|d|w|m|q|y|h))\s*(?:->|–>)\s*\+(\d+(?:\.\d+)?(?:min|bd|sp|d|w|m|q|y|h))\s+(.+)$/i;
 
 /** Marker with offset: `marker +10w Label [color]` */
 const MARKER_OFFSET_RE =
-  /^marker\s+\+(\d+(?:\.\d+)?(?:min|bd|sp|d|w|m|q|y|h|s))\s+(.+)$/i;
+  /^marker\s+\+(\d+(?:\.\d+)?(?:min|bd|sp|d|w|m|q|y|h))\s+(.+)$/i;
 
 // Valid weekday names
 const WEEKDAY_MAP: Record<string, Weekday> = {
@@ -382,8 +386,7 @@ function parseGanttRaw(content: string, palette?: PaletteColors): ParsedGantt {
   // or a task / `[Group]` name that the calculator resolves after scheduling,
   // so the band follows the task (§13.5, #2373). Returns false when the body
   // is not an era range, so the caller reports it.
-  const ERA_END_OFFSET_RE =
-    /^\+\d+(?:\.\d+)?(?:min|bd|sp|d|w|m|q|y|h|s)(?=\s|$)/;
+  const ERA_END_OFFSET_RE = /^\+\d+(?:\.\d+)?(?:min|bd|sp|d|w|m|q|y|h)(?=\s|$)/;
   // A trailing lowercase color word, alone or after a label (§1.5).
   const eraColor = (
     text: string,
@@ -1244,17 +1247,29 @@ function parseGanttRaw(content: string, palette?: PaletteColors): ParsedGantt {
       }
     }
 
-    // Capture groups 1-2 guaranteed by successful regex match.
-    if (optNoColonMatch && isKnownOption(optNoColonMatch[1]!.toLowerCase())) {
+    // Capture groups 1-2 guaranteed by successful regex match. The removed
+    // `start`/`sort` (#3430) claim a line only in their old shape, so a task
+    // named `Sort Plunder 1sp` or `Start Build 3d` stays a task.
+    if (
+      optNoColonMatch &&
+      isKnownOption(optNoColonMatch[1]!.toLowerCase()) &&
+      !isTaskNamedLikeRemovedOption(optNoColonMatch[1]!, optNoColonMatch[2]!)
+    ) {
       const key = optNoColonMatch[1]!.toLowerCase();
       const value = optNoColonMatch[2]!.trim();
       result.options.optionLineNumbers[key] = lineNumber;
 
       switch (key) {
-        // `start-date` is canonical (decision #48, pert parity); bare `start`
-        // stays as an undocumented legacy alias.
-        case 'start-date':
+        // `start-date` (decision #48, pert parity). The removed bare
+        // `start` (#3430) names it.
         case 'start':
+          diagnostics.push(
+            removedSpellingWarning(line.trim(), lineNumber, {
+              suggestion: `start-date ${value}`,
+            })
+          );
+          break;
+        case 'start-date':
           // Liberal input → canonical ISO (§ BL-121). Unparseable input falls
           // through verbatim so downstream diagnostics are unchanged.
           result.options.start = wholeDate(value)?.iso ?? value;
@@ -1277,24 +1292,16 @@ function parseGanttRaw(content: string, palette?: PaletteColors): ParsedGantt {
           // Boolean with value — but `dependencies` is now default ON, so only `no-dependencies` turns it off
           result.options.dependencies = true;
           break;
+        // The removed `sort tag:Group` / `sort tag` (#3430) names `lane-by`.
         case 'sort':
-          if (value === 'tag' || value.startsWith('tag:')) {
-            result.options.sort = 'tag';
-            const colonIdx = value.indexOf(':');
-            if (colonIdx !== -1) {
-              result.options.defaultSwimlaneGroup =
-                value.slice(colonIdx + 1).trim() || null;
-            }
-          } else {
-            warn(
-              lineNumber,
-              `Invalid sort value: "${value}". Expected "tag" or "tag:GroupName".`
-            );
-          }
+          diagnostics.push(
+            removedSpellingWarning(line.trim(), lineNumber, {
+              suggestion: removedSortSuggestion(value),
+            })
+          );
           break;
-        // `lane-by <group>`: the canonical swimlane-axis directive (view-state).
-        // Equivalent to `sort: tag:<group>` — enables tag swimlanes on the named
-        // group. `sort tag` remains a back-compat spelling.
+        // `lane-by <group>`: the swimlane-axis directive (view-state) —
+        // enables tag swimlanes on the named group.
         case 'lane-by':
           result.options.sort = 'tag';
           result.options.defaultSwimlaneGroup = value.trim() || null;
@@ -1419,12 +1426,12 @@ function parseGanttRaw(content: string, palette?: PaletteColors): ParsedGantt {
           );
           metadata = split.meta;
         }
-        // Legacy `[Group] collapsed: true` metadata form (canonical is the
-        // bare trailing flag peeled above): a reserved same-line key that
-        // seeds the group collapsed. Extracted into a typed field so it
-        // drives render/export; dropped from metadata.
-        if (metadata['collapsed']?.toLowerCase() === 'true') {
-          collapsed = true;
+        // The removed `[Group] collapsed: true` metadata (#3430; the bare
+        // trailing flag peeled above is the one spelling): warn and drop it.
+        if (metadata['collapsed'] !== undefined) {
+          diagnostics.push(
+            removedCollapsedWarning(metadata['collapsed'], lineNumber)
+          );
           delete metadata['collapsed'];
         }
         const groupPeeled = peelAsAlias(gm[1]!.trim());
@@ -1526,9 +1533,9 @@ function parseGanttRaw(content: string, palette?: PaletteColors): ParsedGantt {
 
   // If no chart type was declared, that's acceptable (inferred from context)
 
-  // Validate sort: tag requires tag groups
+  // Validate lane-by: it needs tag groups
   if (result.options.sort === 'tag' && result.tagGroups.length === 0) {
-    warn(0, 'sort tag has no effect — no tag groups defined.');
+    warn(0, 'lane-by has no effect — no tag groups defined.');
     result.options.sort = 'default';
   }
 
@@ -1739,9 +1746,18 @@ function parseGanttRaw(content: string, palette?: PaletteColors): ParsedGantt {
     if (!duration && !explicitStart) {
       const tokens = name.split(/\s+/).filter(Boolean);
       for (let j = tokens.length - 1; j >= 0; j--) {
+        // The removed bare `5s` sprint duration (#3430) names `5sp`.
+        const sprint = removedSprintSuffix(tokens[j]!);
+        if (sprint) {
+          diagnostics.push(
+            removedSpellingWarning(tokens[j]!, ln, { suggestion: sprint })
+          );
+          name = tokens.slice(0, j).join(' ');
+          break;
+        }
         const m = tokens[j]!.match(DURATION_TOKEN_RE);
         if (m) {
-          // `sp` is the canonical sprint suffix; bare `s` is the legacy alias.
+          // `sp` is the sprint suffix; internally a sprint is unit `s`.
           const unit = (m[2] === 'sp' ? 's' : m[2]) as DurationUnit;
           duration = { amount: parseFloat(m[1]!), unit };
           uncertain = !!m[3];
@@ -1982,6 +1998,14 @@ const KNOWN_OPTIONS = GANTT_KNOWN_OPTIONS;
 /** Boolean options that can appear as bare keywords or with `no-` prefix. */
 export const GANTT_KNOWN_BOOLEANS = GANTT_BOOLEAN_SET;
 const KNOWN_BOOLEANS = GANTT_KNOWN_BOOLEANS;
+
+/** A `start`/`sort` line whose value is not the removed form's (#3430). */
+function isTaskNamedLikeRemovedOption(key: string, value: string): boolean {
+  const k = key.toLowerCase();
+  if (k === 'sort') return !/^tag\b/i.test(value.trim());
+  if (k === 'start') return !/^\d{4}-\d{2}/.test(value.trim());
+  return false;
+}
 
 function isKnownOption(key: string): boolean {
   return KNOWN_OPTIONS.has(key);

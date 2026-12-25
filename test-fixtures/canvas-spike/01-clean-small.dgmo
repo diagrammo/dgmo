@@ -1,6 +1,6 @@
 boxes-and-lines Auth Flow
 
-direction LR
+direction-lr
 
 Login -> Validate
 Validate -> Session

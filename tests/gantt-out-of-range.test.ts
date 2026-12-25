@@ -11,7 +11,7 @@ import { getPalette } from '../src/palettes';
 const palette = getPalette('nord').light;
 
 const src = (extra: string) => `gantt
-start 2026-01-05
+start-date 2026-01-05
 
 Build 5d
 

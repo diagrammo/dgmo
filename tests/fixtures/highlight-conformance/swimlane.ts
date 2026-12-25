@@ -4,7 +4,7 @@ export const fixture: HighlightFixture = {
   chartType: 'swimlane',
   specSection: '27',
   source: `swimlane Weekly Publishing
-direction LR
+direction-lr
 
 lane Writer gray
 lane Editor blue
@@ -21,7 +21,7 @@ Review the roles list
     // A keyword in another chart type stays text here (#1734).
     { text: 'roles', role: 'default' },
     { text: 'swimlane', role: 'chartType' },
-    { text: 'direction', role: 'keyword' },
+    { text: 'direction-lr', role: 'keyword' },
     { text: 'lane', role: 'keyword' },
   ],
 };

@@ -179,7 +179,7 @@ export interface PertGroup {
   readonly name: string;
   /** Activity ids belonging to this group, populated in Pass 2. */
   readonly activityIds: readonly string[];
-  /** Whether the user authored `| collapsed: true`. */
+  /** Whether the user authored the bare `collapsed` flag. */
   readonly collapsed: boolean;
   /** Source line of the `[group-name]` header (1-based). */
   readonly lineNumber: number;

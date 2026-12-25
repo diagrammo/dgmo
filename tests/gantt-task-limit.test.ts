@@ -10,7 +10,7 @@ const palette = getPalette('nord').light;
 /** A gantt with `n` tasks in one group, like the 300-task pressure file (#2442). */
 function ganttWith(n: number, extra = ''): string {
   const rows = Array.from({ length: n }, (_, i) => `  Task ${i + 1} 2d`);
-  return `gantt Pressure\nstart 2026-01-05\n\n[Work]\n${rows.join('\n')}\n${extra}`;
+  return `gantt Pressure\nstart-date 2026-01-05\n\n[Work]\n${rows.join('\n')}\n${extra}`;
 }
 
 const tooMany = (src: string) =>
@@ -60,7 +60,7 @@ describe('gantt task limit (#2442)', () => {
         ? `  Task 1 2d\n    -> Task ${GANTT_MAX_TASKS + 3}\n    -> Task 2`
         : `  Task ${i + 1} 2d`
     );
-    const src = `gantt Deps\nstart 2026-01-05\n\n[Work]\n${lines.join('\n')}\n`;
+    const src = `gantt Deps\nstart-date 2026-01-05\n\n[Work]\n${lines.join('\n')}\n`;
     const parsed = parseGantt(src, palette);
     const first = collectTasks(parsed.nodes)[0]!;
     expect(first.dependencies.map((d) => d.targetName)).toEqual(['Task 2']);

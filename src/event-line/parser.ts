@@ -46,6 +46,8 @@ import {
   tryParseSharedOption,
   warnUnknownMetaKeys,
   fillModeFromToken,
+  removedSpellingWarning,
+  removedCollapsedWarning,
 } from '../utils/parsing';
 import {
   EVENT_LINE_REGISTRY,
@@ -80,13 +82,12 @@ const TBD_RE = /^TBD\b/i;
 const SIDE_RE = /^side\s+(above|below|alternate)\b/i;
 /** Era run delimiter `[Name]` (§28.6a) with optional trailing `collapsed`/color. */
 const ERA_RE = /^\[([^\]]+)\]\s*(.*)$/;
-/** `collapsed: true|false` inside an era's trailing metadata. */
+/** The removed `collapsed: true|false` era metadata (#3430). */
 const ERA_COLLAPSED_RE = /\bcollapsed:\s*(true|false)\b/i;
 /** Legacy `section <Name>` — superseded by `[Name]`; emits a guiding warning. */
 const SECTION_SEAM_RE = /^section\b/i;
-/** Legacy key+value `direction <X>` — only LR (horizontal) is supported;
- *  TB/BT are fast-follow. Canonical booleans (`direction-lr`/`direction-tb`,
- *  §1.9) are handled inline before this regex. */
+/** The removed key+value `direction <X>` (#3430). The booleans
+ *  (`direction-lr`/`direction-tb`, §1.9) are handled inline before it. */
 const DIRECTION_RE = /^direction\s+(\w+)/i;
 
 export function parseEventLine(
@@ -325,7 +326,7 @@ function parseEventLineRaw(
     // ── Era run delimiter: `[Name]` (§28.6a) — a section header whose member
     //    events are indented beneath it. Dedenting to (or past) the bracket's
     //    own indent leaves the era. Optional trailing bare `collapsed` flag
-    //    (canonical, §1.8; legacy `collapsed: true`) and/or
+    //    (§1.8) and/or
     //    a color name tint/fold the era.
     const eraMatch = trimmed.match(ERA_RE);
     if (eraMatch) {
@@ -335,11 +336,11 @@ function parseEventLineRaw(
       const name = eraMatch[1]!.trim();
       let rest = (eraMatch[2] ?? '').trim();
       let collapsed = false;
-      // Legacy `collapsed: true|false` metadata form — consumed first so
-      // the bare-token check below never grabs the key of `collapsed: x`.
+      // The removed `collapsed: true|false` metadata (#3430) — consumed
+      // first so the bare-token check below never grabs its key.
       const cm = rest.match(ERA_COLLAPSED_RE);
       if (cm) {
-        collapsed = cm[1]!.toLowerCase() === 'true';
+        result.diagnostics.push(removedCollapsedWarning(cm[1]!, lineNumber));
         rest = (
           rest.slice(0, cm.index) + rest.slice(cm.index! + cm[0].length)
         ).trim();
@@ -429,8 +430,7 @@ function parseEventLineRaw(
       }
       // §1.9 booleans: `direction-lr` restates the horizontal default (the
       // only supported mode — accepted no-op); `direction-tb` is the reserved
-      // vertical seam and gets the same unsupported diagnostic as the legacy
-      // `direction TB`.
+      // vertical seam and gets the unsupported diagnostic.
       if (/^direction-lr$/i.test(trimmed)) continue;
       if (/^direction-tb$/i.test(trimmed)) {
         result.diagnostics.push(
@@ -443,14 +443,12 @@ function parseEventLineRaw(
       }
       const dirMatch = trimmed.match(DIRECTION_RE);
       if (dirMatch) {
-        const dir = dirMatch[1]!.toUpperCase();
-        if (dir !== 'LR') {
-          result.diagnostics.push(
-            emit(EVENT_LINE_DX.UNSUPPORTED, lineNumber, {
-              reason: `event-line runs horizontally. \`direction ${dir}\` (vertical orientation) is not supported — remove it.`,
-            })
-          );
-        }
+        const dir = dirMatch[1]!.toLowerCase();
+        result.diagnostics.push(
+          removedSpellingWarning(trimmed, lineNumber, {
+            suggestion: dir === 'tb' ? 'direction-tb' : 'direction-lr',
+          })
+        );
         continue;
       }
       if (tryParseSharedOption(trimmed, sharedOptions)) continue;

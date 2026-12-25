@@ -11,6 +11,7 @@ import {
   splitNameAndMeta,
   OPTION_NOCOLON_RE,
   warnUnknownMetaKeys,
+  removedSpellingWarning,
 } from '../utils/parsing';
 import type { Writable } from '../utils/brand';
 import type {
@@ -54,10 +55,8 @@ const POSITION_ORDER: readonly QuadrantPosition[] = [
 const KNOWN_OPTIONS = new Set<string>([]);
 /** Known tech-radar boolean options (bare keyword). */
 const KNOWN_BOOLEANS = new Set<string>([
-  // Blip listing is default-on (decision #48): `no-blip-legend` suppresses it;
-  // `show-blip-legend` is the parse-accepted legacy no-op.
+  // Blip listing is default-on (decision #48): `no-blip-legend` suppresses it.
   'no-blip-legend',
-  'show-blip-legend',
   'fill-tint',
   'fill-solid',
   'fill-outline',
@@ -212,6 +211,16 @@ export function parseTechRadar(content: string): ParsedTechRadar {
       }
       if (KNOWN_BOOLEANS.has(trimmed.toLowerCase())) {
         result.options[trimmed.toLowerCase()] = 'on';
+        currentBlip = null;
+        continue;
+      }
+      // The removed `show-blip-legend` asked for the default (#3430).
+      if (trimmed.toLowerCase() === 'show-blip-legend') {
+        result.diagnostics.push(
+          removedSpellingWarning(trimmed, lineNumber, {
+            detail: 'The blip listing shows by default, so delete the line.',
+          })
+        );
         currentBlip = null;
         continue;
       }

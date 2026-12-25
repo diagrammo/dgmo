@@ -293,7 +293,7 @@ tag Team as t Backend blue, Frontend green, Platform purple
 
 active-tag Team
 
-direction LR
+direction-lr
 
 // --- Services ---
 API Gateway t: Backend

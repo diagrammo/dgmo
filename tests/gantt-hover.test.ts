@@ -55,7 +55,7 @@ Gamma 2w`;
 
 const LANES = `gantt
 title Lanes
-start 2024-01-15
+start-date 2024-01-15
 
 tag Team as t
   Engineering blue
@@ -121,7 +121,7 @@ describe('gantt hover handlers', () => {
 
   it('collapsed group summary hover keeps its group lit and fades a task outside it', () => {
     const c = render(
-      `gantt\nstart 2024-01-15\n\n[Build]\n  Alpha 2w\n  Beta 2w\n\n[Ship]\n  Gamma 2w\n  Delta 2w`,
+      `gantt\nstart-date 2024-01-15\n\n[Build]\n  Alpha 2w\n  Beta 2w\n\n[Ship]\n  Gamma 2w\n  Delta 2w`,
       { collapsedGroups: new Set(['Build']) }
     );
     const summary = c.querySelector(
@@ -138,7 +138,7 @@ describe('gantt hover handlers', () => {
 
   it('today marker hover fades the tasks and leave restores them', () => {
     const c = render(
-      `gantt\nstart 2024-01-15\nnow-marker 2024-01-22\n${TASKS}`
+      `gantt\nstart-date 2024-01-15\nnow-marker 2024-01-22\n${TASKS}`
     );
     const hover = c.querySelector('.gantt-today-hover')!;
     expect(hover).toBeTruthy();
@@ -151,7 +151,7 @@ describe('gantt hover handlers', () => {
 
   it('holiday band hover shows its header label and leave hides it', () => {
     const c = render(
-      `gantt\nstart 2024-01-15\nholiday\n  2024-01-24 Special Day\n${TASKS}`
+      `gantt\nstart-date 2024-01-15\nholiday\n  2024-01-24 Special Day\n${TASKS}`
     );
     const band = c.querySelector('.gantt-holiday-band')!;
     const label = c.querySelector('.gantt-holiday-hover-label')!;
@@ -164,7 +164,7 @@ describe('gantt hover handlers', () => {
 
   it('era hover keeps the era lit, fades tasks and leave restores them', () => {
     const c = render(
-      `gantt\nstart 2024-01-15\nera 2024-01-15 -> 2024-02-15 Phase One\n${TASKS}`
+      `gantt\nstart-date 2024-01-15\nera 2024-01-15 -> 2024-02-15 Phase One\n${TASKS}`
     );
     const eras = [...c.querySelectorAll('.gantt-era-group')];
     expect(eras.length).toBe(1);
@@ -179,7 +179,7 @@ describe('gantt hover handlers', () => {
   it('sprint hover keeps a task inside the sprint lit and fades one outside', () => {
     const c = render(
       `gantt
-start 2024-01-15
+start-date 2024-01-15
 sprint-length 1w
 Alpha 1w
   -> Beta

@@ -427,7 +427,7 @@ describe('boxes-and-lines parser', () => {
   describe('directives', () => {
     it('parses direction TB (legacy key+value)', () => {
       const result = parseBoxesAndLines(
-        'boxes-and-lines\ndirection TB\nA -> B'
+        'boxes-and-lines\ndirection-tb\nA -> B'
       );
       expect(result.direction).toBe('TB');
     });
@@ -879,10 +879,10 @@ describe('boxes-and-lines parser', () => {
       expect(off.showValues).toBe(false);
     });
 
-    it('legacy `show-values` still parses without diagnostic (no-op)', () => {
+    it('removed `show-values` warns W_UNKNOWN_DIRECTIVE and has no effect', () => {
       const r = parseBoxesAndLines('boxes-and-lines\nshow-values\nA heat: 1');
-      expect(r.showValues).toBe(true);
-      expect(r.diagnostics).toHaveLength(0);
+      expect(r.showValues).toBeFalsy();
+      expect(r.diagnostics.map((d) => d.code)).toContain('W_UNKNOWN_DIRECTIVE');
       expect(r.error).toBeNull();
     });
 

@@ -151,9 +151,9 @@ main
     expect(p.notes[0]!.text).toBe('Trunk starts here');
   });
 
-  it('direction TB + cherry-pick', () => {
+  it('direction-tb + cherry-pick', () => {
     const p = parseVersionControl(`version-control C
-direction TB
+direction-tb
 
 main
   Release

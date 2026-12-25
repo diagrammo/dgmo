@@ -280,8 +280,7 @@ infra
       const result = parseInfra(`
 infra
 
-[PVO]
-  collapsed: true
+[PVO] collapsed
   instances: 3
 
   PVONginx

@@ -22,7 +22,7 @@ describe('boxes-and-lines — undeclared metadata keys warn (#1929)', () => {
 
   it('keeps a declared tag alias and a reserved key on a group line', () => {
     const src =
-      'boxes-and-lines\ntag Kind as k\n  Store purple\n[Corp] k: Store, collapsed: true\n  DB\n';
+      'boxes-and-lines\ntag Kind as k\n  Store purple\n[Corp] k: Store, collapsed\n  DB\n';
     expect(warnings(src)).toEqual([]);
   });
 

@@ -270,6 +270,8 @@ export const DIRECTIVES_REGISTRY: readonly RegistryEntry[] = [
   { token: 'rps', colonKey: true, infra: ['edge'], chartTypes: ['infra'] },
 
   // ── Gantt ────────────────────────────────────────────────
+  // `start` is the bare spelling removed by #3430; it stays a gantt option
+  // only so the line reaches its did-you-mean (`start-date`).
   {
     token: 'start',
     category: 'directive',
@@ -604,6 +606,8 @@ export const DIRECTIVES_REGISTRY: readonly RegistryEntry[] = [
     map: true,
     chartTypes: ['clock', 'map'],
   },
+  // `days` was removed by #3430; it stays a map directive key only so the
+  // line reaches its did-you-mean (`workweek`).
   { token: 'days', category: 'directive', map: true, chartTypes: ['map'] },
 
   // ── Shared across types ──────────────────────────────────
@@ -654,7 +658,8 @@ export const DIRECTIVES_REGISTRY: readonly RegistryEntry[] = [
     gantt: ['option'],
     chartTypes: ['gantt'],
   },
-  // `sort`: gantt option (also general, hand-listed).
+  // `sort`: timeline `sort time|group`; on gantt it stays an option only so
+  // the removed `sort tag:X` (#3430) reaches its did-you-mean (`lane-by`).
   {
     token: 'sort',
     category: 'directive',
@@ -772,14 +777,9 @@ export const DIRECTIVES_REGISTRY: readonly RegistryEntry[] = [
   // ── Tech-radar ───────────────────────────────────────────
   { token: 'rings', category: 'directive', chartTypes: ['tech-radar'] },
   // Blip listing is default-on everywhere (decision #48): `no-blip-legend`
-  // suppresses it; `show-blip-legend` stays as the parse-accepted legacy no-op.
+  // suppresses it.
   {
     token: 'no-blip-legend',
-    category: 'directive',
-    chartTypes: ['tech-radar'],
-  },
-  {
-    token: 'show-blip-legend',
     category: 'directive',
     chartTypes: ['tech-radar'],
   },
@@ -809,7 +809,6 @@ export const DIRECTIVES_REGISTRY: readonly RegistryEntry[] = [
   // place|work|daylight|time|none) highlight as plain tokens.
   { token: 'analog', category: 'directive', chartTypes: ['clock'] },
   { token: 'hours', category: 'directive', chartTypes: ['clock'] },
-  { token: 'days', category: 'directive', chartTypes: ['clock'] },
   { token: 'no-sun', category: 'directive', chartTypes: ['clock'] },
   { token: 'time-24', category: 'directive', chartTypes: ['clock'] },
   {
@@ -824,23 +823,12 @@ export const DIRECTIVES_REGISTRY: readonly RegistryEntry[] = [
   // ATTRIBUTE_KEYS colon-gate from reclassifying `heat:` as a propertyName. So
   // `heat` lives only in the reserved-key registry + ATTRIBUTE_KEYS and highlights
   // as a property in both positions — exactly the treemap `heat` precedent.
-  // Box values render by default since decision #48; `show-values` stays as
-  // the parse-accepted legacy no-op (suppress with the shared `no-value`).
-  {
-    token: 'show-values',
-    category: 'directive',
-    chartTypes: ['boxes-and-lines'],
-  },
   // Rank hints (#1840): `same-rank A, B` and `order A, B`.
   {
     token: 'same-rank',
     category: 'directive',
     chartTypes: ['boxes-and-lines'],
   },
-  // Treemap's legacy plural spelling of the same suppression (decision #48
-  // made the shared singular `no-value` canonical). Registered so a legacy
-  // document still highlights it as a directive rather than plain text.
-  { token: 'no-values', category: 'directive', chartTypes: ['treemap'] },
   // ── Swimlane ─────────────────────────────────────────────
   { token: 'lane', category: 'directive', chartTypes: ['swimlane'] },
   { token: 'pool', category: 'directive', chartTypes: ['swimlane'] },
@@ -1227,7 +1215,6 @@ export const DIRECTIVES_REGISTRY: readonly RegistryEntry[] = [
     // `target N` is also a statistics overlay on bar and line (#1954).
     chartTypes: ['bar', 'countdown', 'goal', 'line'],
   },
-  { token: 'no-note', category: 'directive', chartTypes: ['goal'] },
   {
     token: 'no-auto-color',
     category: 'directive',

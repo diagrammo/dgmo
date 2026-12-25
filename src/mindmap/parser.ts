@@ -30,6 +30,7 @@ import {
   splitNameAndMeta,
   tryParseSharedOption,
   warnUnknownMetaKeys,
+  removedCollapsedWarning,
 } from '../utils/parsing';
 import {
   MINDMAP_REGISTRY,
@@ -622,11 +623,13 @@ function parseNodeLine(
     delete metadata['description'];
   }
 
-  // Legacy `collapsed: true` metadata form (canonical is the bare trailing
-  // flag peeled above).
-  let collapsed: boolean | undefined = bareCollapsed ? true : undefined;
+  // The bare trailing flag peeled above; the removed `collapsed: true`
+  // metadata (#3430) warns and is dropped.
+  const collapsed: boolean | undefined = bareCollapsed ? true : undefined;
   if ('collapsed' in metadata) {
-    collapsed ??= metadata['collapsed'].toLowerCase() === 'true';
+    diagnostics.push(
+      removedCollapsedWarning(metadata['collapsed'], lineNumber)
+    );
     delete metadata['collapsed'];
   }
 

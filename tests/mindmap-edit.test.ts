@@ -430,13 +430,11 @@ describe('renameMindmapNode', () => {
       'tag Priority as p',
       '  High red',
       '',
-      '  Product blue p: High, collapsed: true',
+      '  Product blue p: High, collapsed',
       '    Child'
     );
     const r = ok(renameMindmapNode(text, 6, 'Platform'));
-    expect(r.text.split('\n')[5]).toBe(
-      '  Platform blue p: High, collapsed: true'
-    );
+    expect(r.text.split('\n')[5]).toBe('  Platform blue p: High, collapsed');
   });
 
   it('keeps a bare trailing collapsed flag', () => {
@@ -674,9 +672,9 @@ describe('setMindmapNodeColor', () => {
   });
 
   it('puts the colour before metadata', () => {
-    const text = lines('mindmap R', '  A collapsed: true', '    B');
+    const text = lines('mindmap R', '  A collapsed', '    B');
     expect(ok(setMindmapNodeColor(text, 2, 'red')).text.split('\n')[1]).toBe(
-      '  A red collapsed: true'
+      '  A red collapsed'
     );
   });
 
@@ -903,7 +901,7 @@ describe('renameMindmapTagValue', () => {
     '  High red',
     '',
     '  Product p: High',
-    '  Other priority: High, collapsed: true',
+    '  Other priority: High, collapsed',
     '    Kid',
     '  Highway'
   );
@@ -919,7 +917,7 @@ describe('renameMindmapTagValue', () => {
         '  Urgent red',
         '',
         '  Product p: Urgent',
-        '  Other priority: Urgent, collapsed: true',
+        '  Other priority: Urgent, collapsed',
         '    Kid',
         '  Highway'
       )
@@ -939,7 +937,7 @@ describe('copy and paste (#2634)', () => {
     '  Priceless red', //                    4
     '  Prized orange', //                    5
     '', //                                   6
-    'Treasure w: Priceless, collapsed: true', // 7
+    'Treasure w: Priceless, collapsed', // 7
     '  Gold yellow', //                      8
     '  Gems', //                             9
     'Spirits w: Prized, side: right', //     10

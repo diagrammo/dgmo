@@ -94,7 +94,7 @@ describe('boxes-and-lines layout', () => {
 
   it('honors direction TB (top-to-bottom)', async () => {
     const parsed = parseBoxesAndLines(
-      'boxes-and-lines\ndirection TB\nA\n  -> B'
+      'boxes-and-lines\ndirection-tb\nA\n  -> B'
     );
     const layout = await layoutBoxesAndLines(parsed);
     const a = layout.nodes.find((n) => n.label === 'A')!;

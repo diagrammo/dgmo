@@ -26,6 +26,7 @@ import {
   splitNameAndMeta,
   extractColor,
   peelRampColors,
+  removedSpellingWarning,
 } from '../utils/parsing';
 import {
   MAP_REGISTRY,
@@ -557,14 +558,20 @@ export function parseMap(content: string, palette?: PaletteColors): ParsedMap {
         break;
       // ── Clock channel (BL-122). Activation is the per-POI `clock` flag (see
       //    handlePoi); `hours`/`workweek` are the global availability window,
-      //    stored raw and parsed at resolve. `days` is the legacy alias for
-      //    `workweek` (decision #48). ──
+      //    stored raw and parsed at resolve. The removed `days` (#3430)
+      //    names `workweek`. ──
       case 'hours':
         dup(d.clockHours);
         d.clockHours = value;
         break;
-      case 'workweek':
       case 'days':
+        diagnostics.push(
+          removedSpellingWarning(`days ${value}`.trim(), line, {
+            suggestion: `workweek ${value}`.trim(),
+          })
+        );
+        break;
+      case 'workweek':
         dup(d.clockDays);
         d.clockDays = value;
         break;

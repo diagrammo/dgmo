@@ -25,6 +25,7 @@ import {
   parseFirstLine,
   extractColor,
   unknownLineWarning,
+  removedDirectionWarning,
 } from '../utils/parsing';
 import type {
   ParsedVersionControl,
@@ -297,11 +298,17 @@ function parseVersionControlRaw(
       continue;
 
     // ── Directives ──
-    // Layout direction — canonical booleans `direction-lr` / `direction-tb`
-    // (§1.9, last one wins); key+value `direction LR|TB` accepted legacy.
-    const dir = /^direction[-\s]+(LR|TB)$/i.exec(trimmed);
+    // Layout direction — booleans `direction-lr` / `direction-tb` (§1.9,
+    // last one wins). The removed key+value `direction LR` gets a
+    // did-you-mean (#3430).
+    const dir = /^direction-(LR|TB)$/i.exec(trimmed);
     if (dir) {
       options.direction = dir[1]!.toUpperCase() as VCDirection;
+      continue;
+    }
+    const removedDir = removedDirectionWarning(trimmed, lineNumber);
+    if (removedDir) {
+      result.diagnostics.push(removedDir);
       continue;
     }
     if (trimmed === 'no-labels') {

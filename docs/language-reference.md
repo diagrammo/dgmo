@@ -1053,7 +1053,7 @@ tag Security as sec
 
 Trailing `==` is optional.
 
-- **Fold a section** with a bare `collapsed` flag (or `collapsed: true`) after the divider: `== Checkout == collapsed`. The messages under it fold away until the next divider. `== collapsed ==` is a section named "collapsed".
+- **Fold a section** with a bare `collapsed` flag after the divider: `== Checkout == collapsed`. The messages under it fold away until the next divider. `== collapsed ==` is a section named "collapsed".
 
 ### 3.5 Notes
 
@@ -1086,7 +1086,7 @@ Content formatting:
 - Every note takes its own space. Notes under one message stack in source order, even across the edge of a block.
 - Body lines join into one paragraph — a blank line or a trailing `\` keeps a break (§1.11).
 - A note draws as a yellow sticky note in the lane beside its participant, tied to the lifeline by a hairline leader. Every note in a lane shares one column; lanes never widen for a note, so its text wraps.
-- **Collapse any note** with a bare `collapsed` flag (or `collapsed: true`) at the end of its opening line: `note right of API collapsed`, or `note right of DB Retries on timeout collapsed` for a one-line note. It draws as a small `...` chip, the note shrunk to a mini sticky; clicking it opens the note. On a one-line note the flag counts only when text is left after it, so `note right of DB collapsed` is a note that reads "collapsed".
+- **Collapse any note** with a bare `collapsed` flag at the end of its opening line: `note right of API collapsed`, or `note right of DB Retries on timeout collapsed` for a one-line note. It draws as a small `...` chip, the note shrunk to a mini sticky; clicking it opens the note. On a one-line note the flag counts only when text is left after it, so `note right of DB collapsed` is a note that reads "collapsed".
 
 ### 3.6 Structural Blocks
 
@@ -1306,9 +1306,9 @@ tag Team as t
 
 - Optional `as <alias>` postfix and same-line metadata.
 - **No nesting.** A group cannot contain another `[...]` group; only indented components.
-- **Collapse:** a bare `collapsed` trailing flag on the group line (`[Backend] collapsed`, §1.8) starts the group collapsed — it renders as a single node showing the worst child health. (Legacy: indented `collapsed true` / `collapsed: true`.)
+- **Collapse:** a bare `collapsed` trailing flag on the group line (`[Backend] collapsed`, §1.8) starts the group collapsed — it renders as a single node showing the worst child health.
 - Group properties (indented under the bracket line, colon-keyed like node properties):
-  - `instances: N` or `instances: N-M` — capacity multiplier on children (auto-scaling). The space forms `instances N` / `instances N-M` are accepted legacy.
+  - `instances: N` or `instances: N-M` — capacity multiplier on children (auto-scaling).
 
 ### 4.7 Infra Options (Space-Separated, NO Colon)
 
@@ -1403,7 +1403,7 @@ Flowcharts have no groups. `[Name]` is always a Process node (see Node Shapes ab
 
 ### 5.6 Options
 
-- `direction-lr` / `direction-tb` (booleans, last one wins; default is TB). The key+value form `direction LR|TB` is accepted legacy.
+- `direction-lr` / `direction-tb` (booleans, last one wins; default is TB).
 - `fill-solid` / `fill-outline` (fill family; default is the 25% tint — `fill-solid` renders shapes at full intent color, `fill-outline` drops the fill and carries color on the outline alone)
 - `no-notes` (boolean; default off — suppress all note boxes, see §5.7)
 
@@ -1604,18 +1604,17 @@ Captain Blackbeard
 
 ### 7.4.1 Collapse
 
-`collapsed: true` on a person's line, or indented under a person or a `[Team]`, renders that subtree folded with a hidden-descendant count on the card.
+`collapsed: true` on a person's line or indented under a person, or the bare `collapsed` flag on a `[Team]` header, renders that subtree folded with a hidden-descendant count on the card.
 
 ```
 Blackbeard
   Anne Bonny collapsed: true
     Cannonball Pete
-  [Gun Deck]
-    collapsed: true
+  [Gun Deck] collapsed
     Powder Monkey
 ```
 
-**Colon form only on a person** — a person's line takes no bare trailing `collapsed` flag (mindmap/gantt/kanban do), because an org label is a person's name and a trailing bare word cannot be told from part of one. A `[Team]` header does take it (`[Gun Deck] collapsed`), since the `]` ends the name. Only the literal `true` collapses; the key is reserved, so it never becomes part of a label and never draws as an attribute row. Honoured by every render path, so a folded chart survives save, export, Snapshot link and embed; applied before `focus`.
+**Colon form only on a person** — a person's line takes no bare trailing `collapsed` flag (mindmap/gantt/kanban do), because an org label is a person's name and a trailing bare word cannot be told from part of one. A `[Team]` header takes only the bare flag, since the `]` ends the name; `collapsed: true` there warns and folds nothing. Only the literal `true` collapses; the key is reserved, so it never becomes part of a label and never draws as an attribute row. Honoured by every render path, so a folded chart survives save, export, Snapshot link and embed; applied before `focus`.
 
 ### 7.5 Options
 
@@ -2058,7 +2057,7 @@ Login global
 Logout global
 ```
 
-**Collapse:** a bare `collapsed` flag at the end of a page line or a `[Container]` line (`Products collapsed`, `[Shop] collapsed`; legacy `collapsed: true`) starts it folded. Every render path draws the fold with the collapse bar and a hidden-page count. Only a page with children or a container with pages folds.
+**Collapse:** a bare `collapsed` flag at the end of a page line or a `[Container]` line (`Products collapsed`, `[Shop] collapsed`) starts it folded. Every render path draws the fold with the collapse bar and a hidden-page count. Only a page with children or a container with pages folds.
 
 ### 12.5 Node Descriptions
 
@@ -2110,8 +2109,7 @@ start-date 2026-03-15
 now-marker now          # mark the present (§2B.1); or a date: now-marker 2026-03-27
 critical-path
 no-dependencies
-lane-by Team            # swimlane axis (canonical); equivalent to `sort tag:Team`
-sort tag:Team          # back-compat spelling of lane-by
+lane-by Team            # swimlane axis
 ```
 
 `start-date` is optional. Without it the axis reads `Week N` / `Month N` / `Quarter N` (unit chosen from the span), weekends are not shaded, and `now-marker`, dated `holiday` and dated `marker` warn and are dropped.
@@ -2270,7 +2268,7 @@ divvy shares 1 2 3
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `time-unit <unit>`              | Unit for bare-number durations (default `d`); accepts `min`, `h`, `d`, `bd`, `w`, `sp` (sprints)                                                                                                                                                                          |
 | `default-confidence <level>`    | M-only heuristic: `high`, `medium`, `low`, or a custom `O/P` factor pair (e.g. `0.6/2.5`)                                                                                                                                                                                 |
-| `direction-lr` / `direction-tb` | Layout direction booleans (last one wins; default `LR`); key+value `direction LR\|TB` accepted legacy                                                                                                                                                                     |
+| `direction-lr` / `direction-tb` | Layout direction booleans (last one wins; default `LR`)                                                                                                                                                                     |
 | `node-detail <compact\|full>`   | Visual density; `full` adds slack bars and σ-as-border-thickness                                                                                                                                                                                                          |
 | `no-analysis`                   | Bare flag — hide the analysis layer (tornado + S-curve). The layer renders by default whenever Monte Carlo ran; this suppresses it. An explicit `viewState.an` (app toggle / Snapshot link) overrides it. The project subtitle is not part of the layer and still renders |
 | `trials <N>`                    | Canonical Monte Carlo trial count, at most 100000 (`< 100` clamps to analytical)                                                                                                                                                                                          |
@@ -2350,14 +2348,14 @@ Bracketed `[group-name]` blocks cluster activities. Whether a group renders as a
 sail to atoll 3 5 8
 ```
 
-Groups can author a bare `collapsed` trailing flag (§1.8) to start collapsed (legacy: `collapsed: true`).
+Groups can author a bare `collapsed` trailing flag (§1.8) to start collapsed.
 
 ### Same-line metadata
 
 | Key                             | Where           | Meaning                                                                           |
 | ------------------------------- | --------------- | --------------------------------------------------------------------------------- |
 | `confidence`                    | activity        | Per-activity override of `default-confidence` (`high` / `medium` / `low` / `O/P`) |
-| `collapsed`                     | group           | bare trailing flag (§1.8) — start the group collapsed (legacy: `collapsed: true`) |
+| `collapsed`                     | group           | bare trailing flag (§1.8) — start the group collapsed |
 | tag aliases (e.g. `c: Captain`) | activity, group | Resolves to the declared tag group; drives node fill when the group is active     |
 
 ### Tags
@@ -2452,7 +2450,7 @@ Henry Turner + Carina Smyth m: 1751
 
 <!-- TIPS end -->
 
-Swimlane diagrams model a cross-functional process: actors/systems are **lanes**, the process flows along the flow axis (`direction-lr` default, `direction-tb` transposes; key+value `direction LR|TB` accepted legacy), and optional `[Phase]` columns group steps into stages. Nodes are tasks (bare), gateways (`<X>` exclusive, `<+ X>` parallel, `<o X>` inclusive, `<* X>` event-based), events (`(X)`), and subprocesses (`[[X]]`). BPMN's everyday elements are built in — pools, message flow, event triggers, task markers, boundary events, data and notes (see **BPMN** below). A `lane` block **owns its edges** — nodes and their outgoing `->` edges are written inline, no separate flow block. A back-edge to an earlier node draws a routed loop.
+Swimlane diagrams model a cross-functional process: actors/systems are **lanes**, the process flows along the flow axis (`direction-lr` default, `direction-tb` transposes), and optional `[Phase]` columns group steps into stages. Nodes are tasks (bare), gateways (`<X>` exclusive, `<+ X>` parallel, `<o X>` inclusive, `<* X>` event-based), events (`(X)`), and subprocesses (`[[X]]`). BPMN's everyday elements are built in — pools, message flow, event triggers, task markers, boundary events, data and notes (see **BPMN** below). A `lane` block **owns its edges** — nodes and their outgoing `->` edges are written inline, no separate flow block. A back-edge to an earlier node draws a routed loop.
 
 ```
 swimlane Weekly Publishing
@@ -2643,9 +2641,9 @@ Nested groups (max depth 4; a fifth level is refused with a warning):
 
 Group metadata cascades to children (node metadata overrides). Nodes already declared above can be referenced inside groups to assign membership.
 
-A bare `collapsed` flag on the group line (`[AWS] collapsed`, or `[AWS] color: blue, collapsed`; legacy `collapsed: true`) starts the group folded: it draws as one pill with a member count and the collapse bar, and its edges end on the pill.
+A bare `collapsed` flag on the group line (`[AWS] collapsed`, or `[AWS] color: blue, collapsed`) starts the group folded: it draws as one pill with a member count and the collapse bar, and its edges end on the pill.
 
-A `direction-tb` or `direction-lr` line indented inside a group (key+value `direction TB|LR` accepted legacy) lays out that group's members on that axis, while the rest of the diagram keeps its own. The group is laid out on its own and placed in the outer layout as one block, and lines to or from its members end on the member they name. A direction that matches the axis around the group changes nothing. Groups nested inside it follow its axis unless they carry their own line:
+A `direction-tb` or `direction-lr` line indented inside a group lays out that group's members on that axis, while the rest of the diagram keeps its own. The group is laid out on its own and placed in the outer layout as one block, and lines to or from its members end on the member they name. A direction that matches the axis around the group changes nothing. Groups nested inside it follow its axis unless they carry their own line:
 
 ```
 boxes-and-lines Release Train
@@ -2686,9 +2684,9 @@ Indented shorthand also supports groups (place arrow directly after group header
 
 ### 14.6 Directives
 
-- `direction-tb` — top-to-bottom layout; `direction-lr` restates the `LR` default (booleans, last one wins; key+value `direction LR|TB` accepted legacy). Indented inside a group it sets that group's axis only (§14.4)
+- `direction-tb` — top-to-bottom layout; `direction-lr` restates the `LR` default (booleans, last one wins). Indented inside a group it sets that group's axis only (§14.4)
 - `heat <Label> [low] [high]` — name a numeric colour ramp (see §14.8); one trailing color sets the high hue over a neutral low, two set explicit `low high` ramp endpoints (pairs with the `heat:` key)
-- `no-value` — suppress the per-box numeric value labels (values render by default; legacy `show-values` is accepted as a no-op)
+- `no-value` — suppress the per-box numeric value labels (values render by default)
 - `same-rank A, B, …` — lay the named boxes out on one rank (one column in `LR`, one row in `TB`). Boxes only, two or more; a set where a line already runs from one member to another (directly or through other boxes) cannot share a rank, so it is ignored with a warning
 - `order A, B, …` — boxes of the set that share a rank and a group keep this order across it (top to bottom in `LR`, left to right in `TB`). The comma is required, so a box named `order queue` stays a box. Pair it with `same-rank` to pin both the rank and the order
 
@@ -2929,19 +2927,18 @@ marker
   1718-07 Woodes Rogers arrives
 ```
 
-A bare `collapsed` flag on the lane line (`[Royal Navy] collapsed`, `[Royal Navy] blue collapsed`; legacy `collapsed: true`) starts the lane folded to one summary row with the collapse bar. Lanes fold only in the grouped swimlane layout.
+A bare `collapsed` flag on the lane line (`[Royal Navy] collapsed`, `[Royal Navy] blue collapsed`) starts the lane folded to one summary row with the collapse bar. Lanes fold only in the grouped swimlane layout.
 
 ### 15.6 Options (Space-Separated, NO Colon)
 
 ```
 sort time              # opt out of swimlanes — flat, time-sorted layout
-lane-by GroupName      # swimlane axis (canonical); equivalent to `sort tag:GroupName`
-sort tag:GroupName     # back-compat spelling of lane-by
+lane-by GroupName      # swimlane axis
 swimlanes              # back-compat spelling of lane-by
 now-marker now         # a full-height line plus a tab in the header (§2B.1)
 ```
 
-`lane-by GroupName` is portable view-state written by the app's swimlane picker; `swimlanes` and `sort tag:GroupName` are back-compat spellings.
+`lane-by GroupName` is portable view-state written by the app's swimlane picker; `swimlanes` is a back-compat spelling.
 
 ---
 
@@ -4192,7 +4189,7 @@ Group a run of events into a labeled section with a `[Name]` bracket, then **ind
   2005 Ajax  t: Platform
 ```
 
-- **Trailing tokens** after `]` — an optional bare `collapsed` flag (§1.8) and/or a named color, in either order (`[The 1960s] collapsed blue`). Legacy: `collapsed: true`.
+- **Trailing tokens** after `]` — an optional bare `collapsed` flag (§1.8) and/or a named color, in either order (`[The 1960s] collapsed blue`).
 - **`collapsed`** folds the era into a single summary card (its name + a bulleted list of member events) while a bracket stays on the spine; in the app a reader toggles it live.
 
 #### Directives
@@ -4308,7 +4305,7 @@ main
 
 #### Directives
 
-- `direction-lr` / `direction-tb` — booleans, last one wins; `direction-lr` is the `LR` default (newest right), `direction-tb` the git-log column view. Key+value `direction LR|TB` accepted legacy.
+- `direction-lr` / `direction-tb` — booleans, last one wins; `direction-lr` is the `LR` default (newest right), `direction-tb` the git-log column view.
 - `no-labels` (hide messages), `no-lanes` (hide branch lanes), `no-head`.
 
 ### 17.5 Venn Diagrams
@@ -4484,7 +4481,6 @@ Same-line metadata uses the universal `key: value, key2: value2` form (§1.4). R
 | Key                         | Effect                                                                             |
 | --------------------------- | ---------------------------------------------------------------------------------- |
 | `description`               | Description text (see above).                                                      |
-| `collapsed`                 | Legacy `collapsed: true` — canonical is the bare trailing `collapsed` flag (§1.8). |
 | Tag alias (e.g. `p:`, `d:`) | Assigns the node to a tag-group value.                                             |
 
 ```
@@ -4511,7 +4507,7 @@ Polish UX p: Medium
 
 ### Collapse
 
-Any node with children may be collapsed. Add a bare `collapsed` trailing flag to the node line (§1.8) to make a subtree start collapsed (legacy: `collapsed: true` in same-line metadata); collapsed nodes render with an accent drill-bar so they remain discoverable. The flag is case-sensitive lowercase — a node actually named "… Collapsed" (capitalized) or a quoted name keeps the word as label text. Collapse is **portable view-state** — because the `collapsed` marker lives in the source, every renderer (app, `dgmo` CLI, remark-dgmo, Obsidian, code-fence embeds) reproduces the collapsed view from the `.dgmo` alone; in the app, collapsing/expanding a node writes/removes the marker in the source (source stays the single source of truth), and a runtime `viewState.cg` from a Snapshot link is applied in addition to source markers.
+Any node with children may be collapsed. Add a bare `collapsed` trailing flag to the node line (§1.8) to make a subtree start collapsed; collapsed nodes render with an accent drill-bar so they remain discoverable. The flag is case-sensitive lowercase — a node actually named "… Collapsed" (capitalized) or a quoted name keeps the word as label text. Collapse is **portable view-state** — because the `collapsed` marker lives in the source, every renderer (app, `dgmo` CLI, remark-dgmo, Obsidian, code-fence embeds) reproduces the collapsed view from the `.dgmo` alone; in the app, collapsing/expanding a node writes/removes the marker in the source (source stays the single source of truth), and a runtime `viewState.cg` from a Snapshot link is applied in addition to source markers.
 
 ```
 Nice-to-haves p: Low collapsed
@@ -4747,7 +4743,7 @@ Blips receive sequential global numbers. Order: quadrants clockwise (top-left �
 
 ### Directives
 
-- `no-blip-legend` — suppress the four-column blip listing. The listing renders by default on every surface (export and live/interactive alike). Legacy `show-blip-legend` is accepted as a no-op.
+- `no-blip-legend` — suppress the four-column blip listing. The listing renders by default on every surface (export and live/interactive alike).
 
 ---
 
@@ -4985,7 +4981,7 @@ persona Captain Mara
 
 Phases are `[Bracket]` headers at indent 0. Steps live indented under them. Phases are optional — omit them for a continuous flat flow.
 
-A bare `collapsed` flag on the phase line (`[Research] collapsed`; legacy `collapsed: true`) starts the phase folded to a narrow column with the collapse bar. Nothing else may follow a phase header.
+A bare `collapsed` flag on the phase line (`[Research] collapsed`) starts the phase folded to a narrow column with the collapse bar. Nothing else may follow a phase header.
 
 ```
 [Research]
@@ -5870,7 +5866,7 @@ UTC           as Servers
 | `no-sun` | Hide the sundown/sunrise line (on by default when the zone's city coordinates are known). |
 | `time-24` | 24-hour readout (12-hour am/pm is the default). |
 | `no-title` | Suppress the board title. |
-| `direction-lr` | Lay the panels out in a row (columns) instead of stacked; `direction-tb` restates the default rows. Key+value `direction lr                                                                                                                                                                                                                                    | tb`(and`direction columns`) accepted legacy. |
+| `direction-lr` | Lay the panels out in a row (columns) instead of stacked; `direction-tb` restates the default rows.
 | `color-by <place\|work\|daylight\|time\|none>` | Which dimension colors the zones. Default `place`; `color-by none` goes neutral. `place` = identity accent per place; `work` = green/amber/grey by the `hours` window; `daylight` = warm sun-up / cool sun-down; `time` = local-hour dawn→night ramp (order zones west→east). A hand-set (**defined**) per-zone trailing color always wins over the dimension. |
 
 ### Entry grammar
@@ -5933,7 +5929,7 @@ Black Pearl beats Salty Dog 6-5
 | `[Side] [color]`                          | A bracket column (kanban idiom); two sides mirror to a center championship.                                                                                                                                                      |
 | `[Winner] beats [Loser] [score] [@ Home]` | A decided match — the left name advances; score is cosmetic; `@ Home` marks the host. Indent prose under it for commentary.                                                                                                      |
 | `[A] vs [B]`                              | A pending, undecided match (both boxes drawn, no winner emphasis).                                                                                                                                                               |
-| trailing color on the title line          | Winner accent color override (default blue), e.g. `bracket Champions Cup red` (§1.5 title-line accent slot). Legacy `accent <color>` directive is accepted; the title-line token wins on conflict. Tags/sides still win per-box. |
+| trailing color on the title line          | Winner accent color override (default blue), e.g. `bracket Champions Cup red` (§1.5 title-line accent slot). Tags/sides still win per-box. |
 | `no-round`                                | Suppress the round/column labels.                                                                                                                                                                                                |
 | `no-legend`                               | Hide the tag legend (outlines still colored).                                                                                                                                                                                    |
 | `single-elim` / `double-elim` / `seeded`  | Format flags. `double-elim` reserved — not yet supported; `seeded` forces seeded mode.                                                                                                                                           |
@@ -6035,7 +6031,7 @@ Phase headers accept a trailing-token color for per-phase styling:
 
 The phase's name draws in that colour, on no tint. Phases without a color take an automatic accent.
 
-A bare `collapsed` flag on the phase line (`[Departure] collapsed`, `[Departure] teal collapsed`; legacy `collapsed: true`) starts the phase folded: its task rows hide and the band keeps its summary chips and the collapse bar, with one dot per hidden task after the name (past eight, one dot and the number).
+A bare `collapsed` flag on the phase line (`[Departure] collapsed`, `[Departure] teal collapsed`) starts the phase folded: its task rows hide and the band keeps its summary chips and the collapse bar, with one dot per hidden task after the name (past eight, one dot and the number).
 
 ### Display vs source ordering
 
@@ -7174,7 +7170,7 @@ Before considering DGMO output complete, mentally verify:
 3. Metadata uses §1.4 — same-line `key: value, ...` after the name region, or indented `key: value` for reserved keys. No `|` delimiter anywhere except wireframe dropdowns, in-arrow label characters, and quoted name characters.
 4. Wireframe flags are written as space-separated lowercase trailing keywords from the closed enum (§19).
 5. Journey-map steps use `score: N, emotion: Word`; gantt tasks use `progress: N`; pyramid/ring layers use `description: <text>` (quote when the value contains commas).
-6. Collapse is the bare `collapsed` trailing flag on the group/container line (§1.8; legacy: `collapsed: true` metadata).
+6. Collapse is the bare `collapsed` trailing flag on the group/container line (§1.8).
 7. Quoted names don't carry `as <alias>` on the same line.
 8. Sequence participants with an alias use `is a <type>`; a multi-word name on its own line is quoted (`"Cloud Armor"`).
 9. No `milestone` keyword in PERT — use `<name> 0`.

@@ -754,8 +754,7 @@ Edge
   rps: 1000
   -> Nginx
 
-[Backend]
-  collapsed: true
+[Backend] collapsed
 
   Nginx
     latency-ms: 10
@@ -784,8 +783,7 @@ Edge
   rps: 1000
   -> Nginx
 
-[Backend]
-  collapsed: true
+[Backend] collapsed
 
   Nginx
     max-rps: 2000
@@ -809,8 +807,7 @@ Edge
   rps: 3000
   -> Nginx
 
-[Backend]
-  collapsed: true
+[Backend] collapsed
   instances: 3
 
   Nginx
@@ -835,8 +832,7 @@ Edge
   rps: 1000
   -> Nginx
 
-[Backend]
-  collapsed: true
+[Backend] collapsed
 
   Nginx
     -> AppServer
@@ -887,8 +883,7 @@ Edge
   rps: 1000
   -> Nginx
 
-[Backend]
-  collapsed: true
+[Backend] collapsed
 
   Nginx
     -> AppServer
@@ -911,8 +906,7 @@ Edge
   rps: 500
   -> Server
 
-[Backend]
-  collapsed: true
+[Backend] collapsed
 
   Server
     max-rps: 200
@@ -928,8 +922,7 @@ Edge
   rps: 400
   -> Server
 
-[Backend]
-  collapsed: true
+[Backend] collapsed
 
   Server
     max-rps: 500
@@ -945,8 +938,7 @@ Edge
   rps: 300
   -> Server
 
-[Backend]
-  collapsed: true
+[Backend] collapsed
   instances: 3
 
   Server
@@ -964,14 +956,12 @@ Edge
   rps: 1000
   -> LB
 
-[Frontend]
-  collapsed: true
+[Frontend] collapsed
 
   LB
     -> API
 
-[Backend]
-  collapsed: true
+[Backend] collapsed
 
   API
     -> DB
@@ -1001,8 +991,7 @@ Edge
   rps: 1000
   -> A
 
-[Group]
-  collapsed: true
+[Group] collapsed
 
   A | name: Entry
     latency-ms: 20
@@ -1044,8 +1033,7 @@ Edge
   rps: 1000
   -> Proxy
 
-[Group]
-  collapsed: true
+[Group] collapsed
 
   Proxy
     latency-ms: 20
@@ -1833,9 +1821,8 @@ edge
   rps: 2000
   -> MQ
 
-[Workers]
+[Workers] collapsed
   instances: 1
-  collapsed: true
 
   MQ
     buffer: 10000

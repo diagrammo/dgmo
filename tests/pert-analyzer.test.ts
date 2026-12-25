@@ -192,7 +192,7 @@ describe('pert analyzer — sprint mode', () => {
   it('time-unit s with default sprint-length (2w) computes durations in sprint units', () => {
     // A 2 sprints, B 1 sprint, FS chain. Expected duration = 3 sprints.
     const r = analyze(`pert
-time-unit s
+time-unit sp
 A 2 2 2
 B 1 1 1
 A
@@ -214,7 +214,7 @@ A
     // mu in sprint units stays 2; the underlying canonical-day math
     // uses 21 days/sprint instead of the 14-day fallback.
     const r = analyze(`pert
-time-unit s
+time-unit sp
 sprint-length 3w
 A 2 2 2
 B 1 1 1

@@ -38,7 +38,7 @@ describe('applyCollapsedMarker — the bare trailing flag', () => {
       '  collapsed'
     );
     expect(applyCollapsedMarker('  collapsed', 'collapsed', true)).toBe(
-      '  collapsed collapsed: true'
+      '  collapsed collapsed'
     );
   });
 
@@ -65,29 +65,37 @@ describe('applyCollapsedMarker — the bare trailing flag', () => {
 describe('applyCollapsedMarker', () => {
   it('appends the marker to a bare node line (space form)', () => {
     expect(applyCollapsedMarker('  Research', 'Research', true)).toBe(
-      '  Research collapsed: true'
+      '  Research collapsed'
     );
   });
 
   it('comma-joins the marker when the line already has metadata', () => {
     expect(
       applyCollapsedMarker('  Research color: red', 'Research', true)
-    ).toBe('  Research color: red, collapsed: true');
+    ).toBe('  Research color: red, collapsed');
   });
 
   it('is idempotent — re-collapsing normalizes to true', () => {
+    expect(applyCollapsedMarker('  Research collapsed', 'Research', true)).toBe(
+      '  Research collapsed'
+    );
+    // A leftover colon marker is replaced by the bare flag.
     expect(
       applyCollapsedMarker('  Research collapsed: true', 'Research', true)
-    ).toBe('  Research collapsed: true');
+    ).toBe('  Research collapsed');
     expect(
       applyCollapsedMarker('  Research collapsed: false', 'Research', true)
-    ).toBe('  Research collapsed: true');
+    ).toBe('  Research collapsed');
+    // The colon form survives only when asked for (org persons).
+    expect(applyCollapsedMarker('  Research', 'Research', true, 'colon')).toBe(
+      '  Research collapsed: true'
+    );
   });
 
   it('AC9 round-trip: collapse then expand restores the original line exactly', () => {
     const original = '  Research color: red';
     const collapsed = applyCollapsedMarker(original, 'Research', true);
-    expect(collapsed).toBe('  Research color: red, collapsed: true');
+    expect(collapsed).toBe('  Research color: red, collapsed');
     expect(applyCollapsedMarker(collapsed, 'Research', false)).toBe(original);
   });
 
@@ -119,7 +127,7 @@ describe('applyCollapsedMarkerAtLine', () => {
   it('edits only the target 1-based line', () => {
     const doc = 'mindmap Root\n  A\n    A1\n  B';
     expect(applyCollapsedMarkerAtLine(doc, 2, 'A', true)).toBe(
-      'mindmap Root\n  A collapsed: true\n    A1\n  B'
+      'mindmap Root\n  A collapsed\n    A1\n  B'
     );
   });
 
@@ -134,13 +142,13 @@ describe('applyGroupHeaderCollapsedMarkerAtLine', () => {
 
   it('adds the marker after the bracket on a bare group header', () => {
     expect(applyGroupHeaderCollapsedMarkerAtLine(doc, 2, true)).toBe(
-      'sequence Flow\n[Bridge] collapsed: true\n  Nav\n[Hold] color: red\n  Vault'
+      'sequence Flow\n[Bridge] collapsed\n  Nav\n[Hold] color: red\n  Vault'
     );
   });
 
   it('comma-joins when the header already has metadata', () => {
     expect(applyGroupHeaderCollapsedMarkerAtLine(doc, 4, true)).toBe(
-      'sequence Flow\n[Bridge]\n  Nav\n[Hold] color: red, collapsed: true\n  Vault'
+      'sequence Flow\n[Bridge]\n  Nav\n[Hold] color: red, collapsed\n  Vault'
     );
   });
 
@@ -193,14 +201,10 @@ describe('applyNoteCollapsedMarkerAtLine — a multi-line note head', () => {
       collapse
     ).split('\n')[1];
 
-  it('adds and removes `collapsed: true`, keeping indentation', () => {
-    expect(at('  note right of B', true)).toBe(
-      '  note right of B collapsed: true'
-    );
-    expect(at('  note right of B collapsed: true', false)).toBe(
-      '  note right of B'
-    );
-    expect(at('note', true)).toBe('note collapsed: true');
+  it('adds and removes the bare `collapsed` flag, keeping indentation', () => {
+    expect(at('  note right of B', true)).toBe('  note right of B collapsed');
+    expect(at('  note right of B collapsed', false)).toBe('  note right of B');
+    expect(at('note', true)).toBe('note collapsed');
   });
 
   it('recognises the bare flag', () => {
@@ -217,15 +221,15 @@ describe('applyNoteCollapsedMarkerAtLine — a multi-line note head', () => {
 describe('a trailing colour after the parsed label is not metadata (#1741)', () => {
   it('space-appends after a colour word when given the parsed label', () => {
     expect(applyCollapsedMarker('  Products blue', 'Products', true)).toBe(
-      '  Products blue collapsed: true'
+      '  Products blue collapsed'
     );
     expect(
-      applyCollapsedMarker('  Products blue collapsed: true', 'Products', false)
+      applyCollapsedMarker('  Products blue collapsed', 'Products', false)
     ).toBe('  Products blue');
   });
   it('still comma-joins onto real metadata', () => {
     expect(applyCollapsedMarker('  Wine w: Prized', 'Wine', true)).toBe(
-      '  Wine w: Prized, collapsed: true'
+      '  Wine w: Prized, collapsed'
     );
   });
 });

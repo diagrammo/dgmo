@@ -131,7 +131,7 @@ export function renderTechRadar(
 
   // Determine if listing is visible — default ON on every surface (decision
   // #48): the runtime option wins on live render; otherwise `no-blip-legend`
-  // in source suppresses it everywhere (legacy `show-blip-legend` is a no-op).
+  // in source suppresses it everywhere.
   const directiveOff = parsed.options['no-blip-legend'] === 'on';
   const showListing = exportDims
     ? !directiveOff

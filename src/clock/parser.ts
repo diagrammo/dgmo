@@ -37,6 +37,7 @@ import {
   extractColor,
   fillModeFromToken,
   parseFirstLine,
+  removedSpellingWarning,
 } from '../utils/parsing';
 import type {
   ClockColorBy,
@@ -53,15 +54,17 @@ const DIRECTIVES = new Set([
   'analog',
   'hours',
   'workweek',
-  // Legacy alias for `workweek` (decision #48).
+  // Removed spelling of `workweek` (#3430): kept here so the line gets a
+  // did-you-mean instead of reading as a zone entry.
   'days',
   'no-sun',
   'time-24',
   'no-title',
   'legend-inline',
-  // Canonical direction booleans (§1.9); key+value `direction <lr|tb>` (and
-  // its `columns` value alias) stays parse-accepted legacy. These MUST be in
-  // this set — otherwise a bare `direction-lr` line parses as a zone entry.
+  // Direction booleans (§1.9). These MUST be in this set — otherwise a bare
+  // `direction-lr` line parses as a zone entry. `direction` is the removed
+  // key+value form (`direction lr|tb|columns`, #3430), here for the same
+  // reason as `days`.
   'direction-lr',
   'direction-tb',
   'direction',
@@ -276,9 +279,14 @@ function parseClockRaw(content: string, palette?: PaletteColors): ParsedClock {
           }
           break;
         }
-        // `workweek` is canonical; `days` is the legacy alias (decision #48).
-        case 'workweek':
-        case 'days': {
+        case 'days':
+          result.diagnostics.push(
+            removedSpellingWarning(trimmed, lineNum, {
+              suggestion: `workweek ${rest}`.trim(),
+            })
+          );
+          break;
+        case 'workweek': {
           const parsed = parseDays(rest);
           if (parsed === null) {
             softError(
@@ -337,10 +345,14 @@ function parseClockRaw(content: string, palette?: PaletteColors): ParsedClock {
           result.columns = false;
           break;
         case 'direction': {
-          // Legacy key+value form (`direction lr|tb|columns`).
+          // Removed key+value form (#3430): LR and `columns` meant columns.
           const v = rest.trim().toLowerCase();
-          // LR (left-to-right) → columns; TB (top-to-bottom) → rows (default).
-          result.columns = v === 'lr' || v === 'columns';
+          result.diagnostics.push(
+            removedSpellingWarning(trimmed, lineNum, {
+              suggestion:
+                v === 'lr' || v === 'columns' ? 'direction-lr' : 'direction-tb',
+            })
+          );
           break;
         }
       }

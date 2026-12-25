@@ -52,9 +52,6 @@ describe('boxes-and-lines group collapsed marker — parser', () => {
     ['[Core] collapsed', true],
     ['[Core] color: blue collapsed', true],
     ['[Core] color: blue, collapsed', true],
-    ['[Core] collapsed: true', true],
-    ['[Core] color: blue, collapsed: true', true],
-    ['[Core] collapsed: false', false],
     ['[Core]', false],
     ['[Core] color: blue', false],
   ])('%s → collapsed %s', (header, folded) => {
@@ -62,6 +59,19 @@ describe('boxes-and-lines group collapsed marker — parser', () => {
     expect(g.label).toBe('Core');
     expect(g.collapsed === true).toBe(folded);
     expect(g.metadata['collapsed']).toBeUndefined();
+  });
+
+  it.each([
+    '[Core] collapsed: true',
+    '[Core] color: blue, collapsed: true',
+    '[Core] collapsed: false',
+  ])('the removed colon form `%s` warns and does not fold', (header) => {
+    expect(group(header).collapsed).toBeUndefined();
+    expect(
+      parseBoxesAndLines(doc(header)).diagnostics.some(
+        (d) => d.code === 'W_UNKNOWN_DIRECTIVE'
+      )
+    ).toBe(true);
   });
 
   it('keeps the other metadata beside the marker', () => {
@@ -81,7 +91,7 @@ describe('boxes-and-lines group collapsed marker — parser', () => {
   });
 
   it('the marker does not cascade to members as metadata', () => {
-    const parsed = parseBoxesAndLines(doc('[Core] collapsed: true'));
+    const parsed = parseBoxesAndLines(doc('[Core] collapsed'));
     for (const n of parsed.nodes)
       expect(n.metadata['collapsed']).toBeUndefined();
   });

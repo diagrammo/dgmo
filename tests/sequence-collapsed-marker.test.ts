@@ -67,11 +67,9 @@ describe('sequence note collapsed marker — parser', () => {
     ['note right collapsed', true],
     ['note right of DB collapsed', true],
     ['note left DB collapsed', true],
-    ['note right of DB collapsed: true', true],
     ['note right of DB collapsed: false', false],
     ['note right of DB', false],
     ['note left "DB" collapsed', true],
-    ['note collapsed: true', true],
   ])('%s → collapsed %s', (head, folded) => {
     const n = note(doc(head));
     expect(n.collapsed === true).toBe(folded);
@@ -88,7 +86,7 @@ describe('sequence note collapsed marker — parser', () => {
     expect(n2.text).toBe('this is');
     expect(n2.collapsed).toBe(true);
     const n3 = note(
-      'sequence Flow\nAPI -> DB\nnote right of DB a remark, collapsed: true'
+      'sequence Flow\nAPI -> DB\nnote right of DB a remark, collapsed'
     );
     expect(n3.text).toBe('a remark');
     expect(n3.collapsed).toBe(true);
@@ -96,6 +94,18 @@ describe('sequence note collapsed marker — parser', () => {
     expect(n4.text).toBe('Collapsed');
     expect(n4.collapsed).toBeUndefined();
   });
+
+  it.each(['note collapsed: true', 'note right of DB collapsed: true'])(
+    'the removed colon form `%s` warns and does not fold',
+    (head) => {
+      const parsed = parseSequenceDgmo(doc(head));
+      const notes = parsed.elements.filter(isSequenceNote);
+      expect(notes.every((n) => n.collapsed !== true)).toBe(true);
+      expect(
+        parsed.diagnostics.some((d) => d.code === 'W_UNKNOWN_DIRECTIVE')
+      ).toBe(true);
+    }
+  );
 
   it('capitalised `Collapsed` is not the marker', () => {
     const parsed = parseSequenceDgmo(doc('note right of DB Collapsed'));
@@ -254,10 +264,10 @@ describe('sequence note collapsed marker — helper round trip', () => {
     expect(note(back).collapsed).toBeUndefined();
   });
 
-  it('`collapsed: false` normalises to true on collapse', () => {
+  it('`collapsed: false` is replaced by the bare flag on collapse', () => {
     const src = doc('note right of DB collapsed: false');
     expect(applyNoteCollapsedMarkerAtLine(src, NOTE_LINE, true)).toBe(
-      doc('note right of DB collapsed: true')
+      doc('note right of DB collapsed')
     );
   });
 

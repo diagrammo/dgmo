@@ -45,9 +45,11 @@ describe('boxes-and-lines per-group direction', () => {
     expect(tb.direction).toBe('LR');
     expect(tb.diagnostics).toEqual([]);
 
-    const legacy = parseBoxesAndLines(src('  direction TB'));
-    expect(legacy.groups[0]?.direction).toBe('TB');
-    expect(legacy.nodes.map((n) => n.label)).not.toContain('direction TB');
+    const removed = parseBoxesAndLines(src('  direction TB'));
+    expect(removed.groups[0]?.direction).toBeUndefined();
+    expect(removed.diagnostics.map((d) => d.code)).toContain(
+      'W_UNKNOWN_DIRECTIVE'
+    );
 
     const none = parseBoxesAndLines(src(''));
     expect(none.groups[0]?.direction).toBeUndefined();

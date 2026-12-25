@@ -47,7 +47,7 @@ describe('diagnostic code prefix matches runtime severity (#3426)', () => {
     ],
     [
       'event-line fast-follow token',
-      'event-line X\ndirection TB\n\n2020 A\n  one',
+      'event-line X\ndirection-tb\n\n2020 A\n  one',
       'W_EVENT_LINE_UNSUPPORTED',
       'warning',
     ],

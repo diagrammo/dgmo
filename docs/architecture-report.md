@@ -21,7 +21,7 @@ boxes-and-lines dgmo — Module Map
 
 tag Layer as l API blue, Routing orange, Parsing purple, Rendering green, Support teal
 
-direction LR
+direction-lr
 
 Index l: API
   index.ts — public render / validate / palettes / share
@@ -128,7 +128,7 @@ boxes-and-lines Anatomy of a Chart Type
 
 tag Step as s Declare orange, Parse purple, Render green, Assist teal
 
-direction LR
+direction-lr
 
 Registry s: Declare
   chart-type-registry.ts entry binds id, category, parse, measure

@@ -189,7 +189,7 @@ no-scale
   1993 Mosaic
     two
 
-[The Standards Era] collapsed: true
+[The Standards Era] collapsed
   1995 JavaScript
     three
   1996 CSS
@@ -277,7 +277,7 @@ no-scale
 no-box
 side above
 
-[E] collapsed: true
+[E] collapsed
   2020-01-01 a
     detail one
   2020-02-01 b
@@ -441,7 +441,7 @@ tag Medium as m
   Series purple
   Special green
 
-[Phase One] collapsed: true
+[Phase One] collapsed
   2008 Iron Man  m: Film
     one
   2011 WandaVision  m: Series
@@ -480,7 +480,7 @@ tag Medium as m
   Film blue
   Series purple
 
-[Phase One] collapsed: true
+[Phase One] collapsed
   2008 Iron Man  m: Film
     one
   2011 WandaVision  m: Series
@@ -520,7 +520,7 @@ tag T as t
   A blue
   B green
 
-[Era] collapsed: true
+[Era] collapsed
   2001 X  t: A
     d
   2002 Y  t: A
@@ -596,7 +596,7 @@ tag T as t
 2025-01-01 c
 2025-02-01 d
 
-[Late] collapsed: true
+[Late] collapsed
   2026-01-01 a1
   2026-02-01 a2`;
     const parsed = parseEventLine(src, nordLight);
@@ -615,7 +615,7 @@ tag T as t
       { length: 9 },
       (_, i) => `  20${20 + i}-01-01 Event ${i + 1}`
     ).join('\n');
-    const src = `event-line Big\n\n[All] collapsed: true\n${members}`;
+    const src = `event-line Big\n\n[All] collapsed\n${members}`;
     const parsed = parseEventLine(src, nordLight);
     const c = mount(1200, 500);
     renderEventLine(c, parsed, nordLight, false);
@@ -639,10 +639,10 @@ tag T as t
       return Math.max(...xs) - Math.min(...xs);
     };
     const wide = bracketWidth(
-      `event-line W\n\n2000-01-01 anchor\n\n[Long] collapsed: true\n  2005-01-01 a\n  2019-01-01 b`
+      `event-line W\n\n2000-01-01 anchor\n\n[Long] collapsed\n  2005-01-01 a\n  2019-01-01 b`
     );
     const narrow = bracketWidth(
-      `event-line N\n\n2000-01-01 anchor\n\n[Short] collapsed: true\n  2005-01-01 a\n  2005-06-01 b`
+      `event-line N\n\n2000-01-01 anchor\n\n[Short] collapsed\n  2005-01-01 a\n  2005-06-01 b`
     );
     // A 14-year span and a 5-month span produce the SAME compact capsule width.
     expect(wide).toBeCloseTo(narrow, 1);
@@ -652,7 +652,7 @@ tag T as t
     // Same expanded events; collapsing the OTHER era frees axis for them, so they
     // spread WIDER than when that era is expanded and consumes its date range.
     const expandedSpan = (otherCollapsed: boolean): number => {
-      const tag = otherCollapsed ? '[Past] collapsed: true' : '[Past]';
+      const tag = otherCollapsed ? '[Past] collapsed' : '[Past]';
       const src = `event-line S\n\n${tag}\n  2000-01-01 p1\n  2015-01-01 p2\n\n[Now]\n  2017-01-01 a\n  2018-06-01 b\n  2020-01-01 c`;
       const c = mount(1400, 500);
       renderEventLine(c, parseEventLine(src, nordLight), nordLight, false);
@@ -676,7 +676,7 @@ tag T as t
 2010-03-01 c
 2020-01-01 d
 
-[Later] collapsed: true
+[Later] collapsed
   2021-01-01 z1
   2040-01-01 z2`;
     const parsed = parseEventLine(src, nordLight);
@@ -696,7 +696,7 @@ tag T as t
 2020-01-01 a
 2020-06-01 b
 
-[Gap] collapsed: true
+[Gap] collapsed
   2025-01-01 c
   2025-06-01 d`;
     const parsed = parseEventLine(src, nordLight);
@@ -770,11 +770,11 @@ tag T as t
   it('centers each collapsed-era card squarely on its capsule (straight leader)', () => {
     const src = `event-line Tenure
 
-[Gadtke] collapsed: true
+[Gadtke] collapsed
   2020-01-05 Start at MLB
   2021-02-01 Fire Wes Matlock
 
-[Vasanth] collapsed: true
+[Vasanth] collapsed
   2021-06-15 The Outage
   2025-04-01 Opening Day`;
     const parsed = parseEventLine(src, nordLight);
@@ -800,11 +800,11 @@ tag T as t
     const src = `event-line Same Side
 side above
 
-[Alpha] collapsed: true
+[Alpha] collapsed
   2020-01-01 a1
   2020-06-01 a2
 
-[Beta] collapsed: true
+[Beta] collapsed
   2021-01-01 b1
   2021-06-01 b2`;
     const parsed = parseEventLine(src, nordLight);
@@ -931,7 +931,7 @@ tag Kind as k
   Browser blue
   Standard green
 
-[Origins] collapsed: true
+[Origins] collapsed
   1991-01-01 WorldWideWeb  k: Browser
   1993-04-01 Mosaic  k: Standard`;
 
@@ -1071,7 +1071,7 @@ tag Kind as k
     const container = renderPreview();
     setEventLineHidden(container, new Map([['kind', new Set(['browser'])]]));
     const parsed = parseEventLine(
-      COLLAPSED_ERA.replace('[Origins] collapsed: true', '[Origins]'),
+      COLLAPSED_ERA.replace('[Origins] collapsed', '[Origins]'),
       nordLight
     );
     renderEventLine(container, parsed, nordLight, false);
@@ -1177,7 +1177,7 @@ tag Kind as k
   it('hovering a collapsed-era card keeps its ⊓ bracket + squiggle lit', () => {
     const src = `event-line Mix
 
-[Origins] collapsed: true
+[Origins] collapsed
   1991-01-01 WWW
   1993-01-01 Mosaic
 

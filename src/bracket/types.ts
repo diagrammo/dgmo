@@ -86,8 +86,7 @@ export interface ParsedBracket {
   readonly noRounds: boolean;
   /**
    * Winner accent color override; default blue. Set by a trailing color token
-   * on the title line (§1.5, canonical) or the legacy `accent <color>`
-   * directive — the title-line token wins on conflict.
+   * on the title line (§1.5).
    */
   readonly accentColor?: string;
   /** §1.9 fill family (`fill-solid` / `fill-outline`); absent ⇒ 25% tint. */

@@ -70,7 +70,7 @@ function resolveFromInput(input: string) {
 
 const TAG_SWIMLANE_INPUT = `gantt
 title Tag Swimlane Test
-start 2024-01-15
+start-date 2024-01-15
 critical-path
 
 tag Team as t
@@ -105,7 +105,7 @@ marker 2024-03-01 Kickoff
 describe('gantt renderer', () => {
   it('renders SVG element', () => {
     const container = renderFromInput(
-      'gantt\nstart 2024-01-15\nTask A 10d\nTask B 5d'
+      'gantt\nstart-date 2024-01-15\nTask A 10d\nTask B 5d'
     );
     const svg = container.querySelector('svg');
     expect(svg).not.toBeNull();
@@ -113,7 +113,7 @@ describe('gantt renderer', () => {
 
   it('renders task bars with data-line-number', () => {
     const container = renderFromInput(
-      'gantt\nstart 2024-01-15\nTask A 10d\nTask B 5d'
+      'gantt\nstart-date 2024-01-15\nTask A 10d\nTask B 5d'
     );
     const tasks = container.querySelectorAll('.gantt-task');
     expect(tasks.length).toBeGreaterThanOrEqual(2);
@@ -125,7 +125,7 @@ describe('gantt renderer', () => {
 
   it('renders milestone diamonds', () => {
     const container = renderFromInput(
-      'gantt\nstart 2024-01-15\nWork 10d\nDone 0d'
+      'gantt\nstart-date 2024-01-15\nWork 10d\nDone 0d'
     );
     const milestones = container.querySelectorAll('.gantt-milestone');
     expect(milestones.length).toBeGreaterThanOrEqual(1);
@@ -133,7 +133,7 @@ describe('gantt renderer', () => {
 
   it('renders group labels', () => {
     const container = renderFromInput(
-      'gantt\nstart 2024-01-15\n[Backend]\n  Task 10d'
+      'gantt\nstart-date 2024-01-15\n[Backend]\n  Task 10d'
     );
     const labels = container.querySelectorAll('.gantt-group-label');
     expect(labels.length).toBeGreaterThanOrEqual(1);
@@ -142,7 +142,7 @@ describe('gantt renderer', () => {
 
   it('renders title when present', () => {
     const container = renderFromInput(
-      'gantt\ntitle My Plan\nstart 2024-01-15\nTask 10d'
+      'gantt\ntitle My Plan\nstart-date 2024-01-15\nTask 10d'
     );
     const texts = Array.from(container.querySelectorAll('text'));
     expect(texts.some((t) => t.textContent === 'My Plan')).toBe(true);
@@ -150,7 +150,7 @@ describe('gantt renderer', () => {
 
   it('draws now-marker as a line and a tab, labelled with the date', () => {
     const container = renderFromInput(
-      'gantt\nstart 2024-01-15\nnow-marker 2024-01-20\nTask 10d'
+      'gantt\nstart-date 2024-01-15\nnow-marker 2024-01-20\nTask 10d'
     );
     const mark = container.querySelector('g.now-marker');
     expect(mark).not.toBeNull();
@@ -162,7 +162,7 @@ describe('gantt renderer', () => {
 
   it('stands an off-span now-marker past the edge, with the distance', () => {
     const container = renderFromInput(
-      'gantt\nstart 2024-01-15\nnow-marker 2024-03-01\nTask 10d'
+      'gantt\nstart-date 2024-01-15\nnow-marker 2024-03-01\nTask 10d'
     );
     const mark = container.querySelector('g.now-marker');
     expect(mark!.getAttribute('data-off-span')).toBe('after');
@@ -170,12 +170,14 @@ describe('gantt renderer', () => {
   });
 
   it('draws no today mark without now-marker', () => {
-    const container = renderFromInput('gantt\nstart 2024-01-15\nTask 10d');
+    const container = renderFromInput('gantt\nstart-date 2024-01-15\nTask 10d');
     expect(container.querySelector('g.now-marker')).toBeNull();
   });
 
   it('renders scale ticks', () => {
-    const container = renderFromInput('gantt\nstart 2024-01-15\nLong Task 30d');
+    const container = renderFromInput(
+      'gantt\nstart-date 2024-01-15\nLong Task 30d'
+    );
     const ticks = container.querySelectorAll('.gantt-scale-tick');
     expect(ticks.length).toBeGreaterThan(0);
   });
@@ -190,7 +192,7 @@ describe('gantt renderer', () => {
 
   it('sets data-tag attributes on task elements', () => {
     const input =
-      'gantt\ntag Team as t\n  Engineering blue\nstart 2024-01-15\nTask duration: 10d, t: Engineering';
+      'gantt\ntag Team as t\n  Engineering blue\nstart-date 2024-01-15\nTask duration: 10d, t: Engineering';
     const container = renderFromInput(input);
     const task = container.querySelector('.gantt-task');
     expect(task).not.toBeNull();
@@ -200,14 +202,16 @@ describe('gantt renderer', () => {
   // ── Phase 2 tests ────────────────────────────────────────
 
   it('renders weekend bands', () => {
-    const container = renderFromInput('gantt\nstart 2024-01-15\nTwo Weeks 14d');
+    const container = renderFromInput(
+      'gantt\nstart-date 2024-01-15\nTwo Weeks 14d'
+    );
     const weekendBands = container.querySelectorAll('.gantt-weekend-band');
     expect(weekendBands.length).toBeGreaterThanOrEqual(1);
   });
 
   it('renders holiday bands for named holidays', () => {
     const input =
-      'gantt\nstart 2024-01-15\nholiday\n  2024-01-20 Special Day\nTask 14d';
+      'gantt\nstart-date 2024-01-15\nholiday\n  2024-01-20 Special Day\nTask 14d';
     const container = renderFromInput(input);
     const holidayBands = container.querySelectorAll('.gantt-holiday-band');
     expect(holidayBands.length).toBeGreaterThanOrEqual(1);
@@ -215,7 +219,7 @@ describe('gantt renderer', () => {
 
   it('renders progress fill on bar', () => {
     const container = renderFromInput(
-      'gantt\nstart 2024-01-15\nTask duration: 10d, progress: 60'
+      'gantt\nstart-date 2024-01-15\nTask duration: 10d, progress: 60'
     );
     const progressFill = container.querySelector('.gantt-progress');
     expect(progressFill).not.toBeNull();
@@ -223,7 +227,7 @@ describe('gantt renderer', () => {
 
   it('renders critical path styling when enabled', () => {
     const input =
-      'gantt\nstart 2024-01-15\ncritical-path\nTask A 10d\nTask B 5d';
+      'gantt\nstart-date 2024-01-15\ncritical-path\nTask A 10d\nTask B 5d';
     const container = renderFromInput(input);
     const tasks = container.querySelectorAll('.gantt-task');
     expect(tasks.length).toBeGreaterThanOrEqual(2);
@@ -231,7 +235,7 @@ describe('gantt renderer', () => {
 
   it('renders uncertain gradient', () => {
     const container = renderFromInput(
-      'gantt\nstart 2024-01-15\nUncertain Task 30d?'
+      'gantt\nstart-date 2024-01-15\nUncertain Task 30d?'
     );
     const svg = container.querySelector('svg');
     expect(svg).not.toBeNull();
@@ -244,7 +248,7 @@ describe('gantt renderer', () => {
   // painted its uncertain bars with the dark card's gradients.
   it('light and dark renders on one page share no ids', () => {
     const input = `gantt
-start 2024-01-15
+start-date 2024-01-15
 [Hull]
   Uncertain Task 30d? | 40%
   Firm Task 10d`;
@@ -266,7 +270,7 @@ start 2024-01-15
 
   it('renders dependency arrows when enabled', () => {
     const input = `gantt
-start 2024-01-15
+start-date 2024-01-15
 Task A 10d
   -> Task B
 Task B 10d`;
@@ -277,7 +281,7 @@ Task B 10d`;
 
   it('renders labeled dependency arrow with text element', () => {
     const input = `gantt
-start 2024-01-15
+start-date 2024-01-15
 Task A 10d
   -blocks-> Task B
 Task B 10d`;
@@ -292,7 +296,7 @@ Task B 10d`;
     // used the exact one, so in March "Mar 8" sat about two days left of Mar 8.
     // Ticks sit on Mondays since #1830, so the bar starts Monday Mar 9.
     const input = `gantt
-start 2026-03-02
+start-date 2026-03-02
 Setup 7d
   -> Build
 Build 40d`;
@@ -312,7 +316,7 @@ Build 40d`;
 
   it('renders era backgrounds', () => {
     const input =
-      'gantt\nstart 2024-01-15\nera 2024-01 -> 2024-06 Phase 1\nTask 30d';
+      'gantt\nstart-date 2024-01-15\nera 2024-01 -> 2024-06 Phase 1\nTask 30d';
     const container = renderFromInput(input);
     const eras = container.querySelectorAll('.gantt-era');
     expect(eras.length).toBeGreaterThanOrEqual(1);
@@ -320,7 +324,7 @@ Build 40d`;
 
   it('renders marker lines', () => {
     const input =
-      'gantt\nstart 2024-01-15\nmarker 2024-02-01 Kickoff\nTask 30d';
+      'gantt\nstart-date 2024-01-15\nmarker 2024-02-01 Kickoff\nTask 30d';
     const container = renderFromInput(input);
     const markers = container.querySelectorAll('.gantt-marker');
     expect(markers.length).toBeGreaterThanOrEqual(1);
@@ -328,7 +332,7 @@ Build 40d`;
 
   it('supports collapse/expand via collapsedGroups', () => {
     const input =
-      'gantt\nstart 2024-01-15\n[Backend]\n  Task A 10d\n  Task B 5d';
+      'gantt\nstart-date 2024-01-15\n[Backend]\n  Task A 10d\n  Task B 5d';
     const container = renderFromInput(input, {
       collapsedGroups: new Set(['Backend']),
     });
@@ -341,7 +345,9 @@ Build 40d`;
   });
 
   it('renders task-id data attribute for hover', () => {
-    const container = renderFromInput('gantt\nstart 2024-01-15\nTask A 10d');
+    const container = renderFromInput(
+      'gantt\nstart-date 2024-01-15\nTask A 10d'
+    );
     const task = container.querySelector('.gantt-task');
     expect(task?.getAttribute('data-task-id')).toBeTruthy();
   });
@@ -350,7 +356,7 @@ Build 40d`;
     // Markers placed well inside the chart and far from each other —
     // both should keep their full labels.
     const input = `gantt
-start 2024-01-01
+start-date 2024-01-01
 marker 2024-03-01 Mid one
 marker 2024-05-01 Mid two
 Long Task 200d`;
@@ -368,7 +374,7 @@ Long Task 200d`;
     // Markers ~10 days apart on a 60-day chart — gap is enough for the
     // ellipsis plus a few characters but not the full label.
     const input = `gantt
-start 2024-01-01
+start-date 2024-01-01
 marker 2024-01-20 Final tune-up time trial
 marker 2024-01-30 Race Day Celebration
 Long Task 60d`;
@@ -387,7 +393,7 @@ Long Task 60d`;
   it('truncates era labels that overflow their span', () => {
     // A 6-day era with a long label — should not fit within the span.
     const input = `gantt
-start 2024-01-01
+start-date 2024-01-01
 era 2024-06-15 -> 2024-06-21 Taper and Race Week
 Long Task 200d`;
     const container = renderFromInput(input);
@@ -398,7 +404,7 @@ Long Task 200d`;
 
   it('keeps wide-era labels intact', () => {
     const input = `gantt
-start 2024-01-01
+start-date 2024-01-01
 era 2024-01-01 -> 2024-06-30 Phase One
 Long Task 200d`;
     const container = renderFromInput(input);
@@ -410,7 +416,7 @@ Long Task 200d`;
   // off the canvas edge, where it never shows.
   it('draws no label for an era that starts after the last task', () => {
     const input = `gantt
-start 2024-01-01
+start-date 2024-01-01
 era 2024-01-01 -> 2024-01-10 Kickoff
 era 2024-06-01 -> 2024-06-30 Storm Season
 Short Task 20d`;
@@ -423,7 +429,7 @@ Short Task 20d`;
 
   it('centres an era label on the visible part of an era that runs past the last task', () => {
     const input = `gantt
-start 2024-01-01
+start-date 2024-01-01
 era 2024-01-15 -> 2024-12-31 Long Tail
 Short Task 30d`;
     const container = renderFromInput(input);
@@ -440,7 +446,7 @@ Short Task 30d`;
 
   it('restores full marker label on hover and re-truncates on leave', () => {
     const input = `gantt
-start 2024-01-01
+start-date 2024-01-01
 marker 2024-01-20 Final tune-up time trial
 marker 2024-01-30 Race Day Celebration
 Long Task 60d`;
@@ -468,7 +474,7 @@ Long Task 60d`;
   const LONG_GROUP =
     'A group whose name is far too long for any sensible label column';
   const longLabelInput = `gantt
-start 2024-01-01
+start-date 2024-01-01
 [${LONG_GROUP}]
   ${LONG_TASK} 3d
   Short 2d`;
@@ -530,7 +536,7 @@ start 2024-01-01
 
   it('leaves a chart whose labels fit untouched by the cap', () => {
     const container = renderFromInput(`gantt
-start 2024-01-01
+start-date 2024-01-01
 [Build]
   Design 3d
   Implement 5d`);
@@ -603,7 +609,7 @@ describe('buildTagLaneRowList', () => {
   it('empty lane (tag entry with no matching tasks) — skipped entirely', () => {
     // Tag entries with no tasks should not appear as swimlanes
     const input = `gantt
-start 2024-01-15
+start-date 2024-01-15
 tag Status
   Active green
   Deferred gray
@@ -622,7 +628,7 @@ Task A duration: 10d, Status: Active`;
 
   it('all tasks untagged → default tag value applied (first entry)', () => {
     const input = `gantt
-start 2024-01-15
+start-date 2024-01-15
 tag Team
   Engineering blue
   Design purple
@@ -643,7 +649,7 @@ Task B 5d`;
 
   it('flat chart (no groups) + tag swimlanes works correctly', () => {
     const input = `gantt
-start 2024-01-15
+start-date 2024-01-15
 tag Team
   A blue
   B red
@@ -658,7 +664,7 @@ Task 2 duration: 5d, Team: B`;
 
   it('aggregate progress is duration-weighted across all tasks (missing progress = 0%)', () => {
     const input = `gantt
-start 2024-01-15
+start-date 2024-01-15
 tag Team
   Eng blue
 Task A duration: 10d, Team: Eng, progress: 80
@@ -769,7 +775,7 @@ describe('tag swimlane rendering', () => {
   });
 
   it('no tag groups → identical output, no icons', () => {
-    const input = 'gantt\nstart 2024-01-15\nTask A 10d\nTask B 5d';
+    const input = 'gantt\nstart-date 2024-01-15\nTask A 10d\nTask B 5d';
     const container = renderFromInput(input);
     const icons = container.querySelectorAll('.gantt-swimlane-icon');
     expect(icons.length).toBe(0);
@@ -915,7 +921,7 @@ describe('dependency arrows in tag mode', () => {
   it('collapsed lane redirects arrows to lane header position', () => {
     // Cross-lane dep: Task A (Alpha) -> Task B (Beta) — collapsing Beta redirects target
     const input = `gantt
-start 2024-01-15
+start-date 2024-01-15
 tag Lane
   Alpha blue
   Beta red
@@ -941,7 +947,9 @@ Task B duration: 10d, Lane: Beta`;
 
 describe('hover date indicators', () => {
   it('shows dashed lines and date labels on task bar hover', () => {
-    const container = renderFromInput('gantt\nstart 2024-01-15\nTask A 10d');
+    const container = renderFromInput(
+      'gantt\nstart-date 2024-01-15\nTask A 10d'
+    );
     const task = container.querySelector('.gantt-task');
     expect(task).toBeTruthy();
 
@@ -966,7 +974,7 @@ describe('hover date indicators', () => {
 
   it('shows single indicator line on milestone hover', () => {
     const container = renderFromInput(
-      'gantt\nstart 2024-01-15\nMilestone A 0d'
+      'gantt\nstart-date 2024-01-15\nMilestone A 0d'
     );
     const milestone = container.querySelector('.gantt-milestone');
     expect(milestone).toBeTruthy();
@@ -979,7 +987,7 @@ describe('hover date indicators', () => {
 
   it('shows indicators on group bar hover', () => {
     const container = renderFromInput(
-      'gantt\nstart 2024-01-15\n\n[Backend]\n  Task A 5d\n  Task B 5d'
+      'gantt\nstart-date 2024-01-15\n\n[Backend]\n  Task A 5d\n  Task B 5d'
     );
     const groupBar = container.querySelector('.gantt-group-bar');
     expect(groupBar).toBeTruthy();
@@ -992,7 +1000,7 @@ describe('hover date indicators', () => {
 
 describe('left panel visual enhancements', () => {
   const groupedInput = `gantt
-start 2024-01-15
+start-date 2024-01-15
 tag Team as t
   Engineering blue
   Design purple
@@ -1079,7 +1087,7 @@ tag Team as t
 
   it('ungrouped flat tasks get dot icon with no bands', () => {
     const flatInput = `gantt
-start 2024-01-15
+start-date 2024-01-15
 
 Task A 5d
 Task B 5d`;
@@ -1096,7 +1104,7 @@ Task B 5d`;
     // At depth 2: 6 + 2*14 = 34
     // At depth 3: 6 + 2*14 + 1*8 = 42 (not 6 + 3*14 = 48)
     const deepInput = `gantt
-start 2024-01-15
+start-date 2024-01-15
 
 [Level0]
   [Level1]
@@ -1116,7 +1124,7 @@ start 2024-01-15
 describe('gantt controls group', () => {
   it('renders controls group gear pill when critical path is present', () => {
     const input =
-      'gantt\nstart 2024-01-15\ncritical-path\nTask A 10d\nTask B 5d';
+      'gantt\nstart-date 2024-01-15\ncritical-path\nTask A 10d\nTask B 5d';
     const container = renderFromInput(input);
     const controls = container.querySelector('[data-legend-controls]');
     expect(controls).not.toBeNull();
@@ -1124,7 +1132,7 @@ describe('gantt controls group', () => {
 
   it('does not render controls group when no critical path or dependencies', () => {
     const input =
-      'gantt\nstart 2024-01-15\nno-critical-path\nno-dependencies\nTask A 10d\nTask B 5d';
+      'gantt\nstart-date 2024-01-15\nno-critical-path\nno-dependencies\nTask A 10d\nTask B 5d';
     const container = renderFromInput(input);
     const controls = container.querySelector('[data-legend-controls]');
     expect(controls).toBeNull();
@@ -1146,7 +1154,7 @@ describe('gantt controls group', () => {
 
   it('suppresses the inline gear when controlsHost is "app"', () => {
     const input =
-      'gantt\nstart 2024-01-15\ncritical-path\nTask A 10d\nTask B 5d';
+      'gantt\nstart-date 2024-01-15\ncritical-path\nTask A 10d\nTask B 5d';
     const inline = renderFromInput(input);
     expect(inline.querySelector('[data-legend-controls]')).not.toBeNull();
 
@@ -1157,7 +1165,7 @@ describe('gantt controls group', () => {
 
   it('applies seeded critical-path highlight on first draw under app host', () => {
     const input =
-      'gantt\nstart 2024-01-15\ncritical-path\nTask A 10d\nTask B 5d';
+      'gantt\nstart-date 2024-01-15\ncritical-path\nTask A 10d\nTask B 5d';
     const container = renderFromInput(input, {
       controlsHost: 'app',
       criticalPathActive: true,
@@ -1174,7 +1182,7 @@ describe('gantt time domain', () => {
   // was padded by a fixed floor of ~3.65 days a side.
   it('scales an hours-long chart to the plot width, not to days', () => {
     const container = renderFromInput(`gantt
-start 2024-01-15
+start-date 2024-01-15
 
 A 2h
 -> B 2h
@@ -1197,7 +1205,7 @@ describe('gantt preview layout (tall chart, scaled context)', () => {
   // labels are drawn at full size, so their reserved bands must not shrink.
   const TALL = [
     'gantt Tall',
-    'start 2024-01-15',
+    'start-date 2024-01-15',
     'tag Role as r',
     '  Command red',
     '  Crew blue',

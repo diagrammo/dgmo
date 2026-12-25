@@ -81,8 +81,7 @@ export const EVENT_LINE_DX = {
   // parser.ts emits three wordings under this one code (each passes the full
   // wording as `reason`):
   //   directive handler: `event-line is horizontal-only in v1; \`direction-tb\`
-  //                        (vertical orientation) is a fast-follow.` (the
-  //                        legacy key+value form words it as \`direction ${dir}\`)
+  //                        (vertical orientation) is a fast-follow.`
   //   `section` seam:     'Group events with `[Name]` era brackets (§28.6a), not `section`.'
   //   parseEventHeader:   'event-line events are points; a date range (`->`) is not
   //                        supported — using the start date.'

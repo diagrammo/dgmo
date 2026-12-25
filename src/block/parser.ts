@@ -34,6 +34,7 @@ import {
   extractColor,
   parseFirstLine,
   fillModeFromToken,
+  removedCollapsedWarning,
 } from '../utils/parsing';
 import type {
   ParsedBlock,
@@ -360,7 +361,7 @@ function parseRow(
   lineNumber: number,
   aliasMap: Map<string, string>,
   nextId: () => number,
-  pushWarning: (line: number, message: string) => void
+  pushWarning: (line: number, message: string, code?: string) => void
 ): BlockCell[] {
   const cells: BlockCell[] = [];
   let i = 0;
@@ -405,7 +406,14 @@ function parseRow(
         i = e;
       }
 
-      const { meta, span, collapsed } = parseBlockTail(tail, aliasMap);
+      const { meta, span, collapsed, removedCollapsed } = parseBlockTail(
+        tail,
+        aliasMap
+      );
+      if (removedCollapsed !== undefined) {
+        const d = removedCollapsedWarning(removedCollapsed, lineNumber);
+        pushWarning(lineNumber, d.message, d.code);
+      }
       const node: BlockNode = {
         id: `block-node-${nextId()}`,
         label,
@@ -424,12 +432,17 @@ function parseRow(
 }
 
 /** Parse the metadata tail after a `]`: comma-separated `key: value` pairs
- *  (boxes-and-lines idiom), plus the `span:` key and the `collapsed` marker —
- *  the bare flag or `collapsed: <v>`. */
+ *  (boxes-and-lines idiom), plus the `span:` key and the bare `collapsed`
+ *  flag. `removedCollapsed` is the value of a removed `collapsed: <v>` (#3430). */
 function parseBlockTail(
   tail: string,
   aliasMap: Map<string, string>
-): { meta: Record<string, string>; span?: number; collapsed: boolean } {
+): {
+  meta: Record<string, string>;
+  span?: number;
+  collapsed: boolean;
+  removedCollapsed?: string;
+} {
   let collapsed = false;
   const stripped = tail.replace(/(^|\s)collapsed(?=\s|$)/i, (_m, a: string) => {
     collapsed = true;
@@ -438,6 +451,7 @@ function parseBlockTail(
 
   const meta: Record<string, string> = {};
   let span: number | undefined;
+  let removedCollapsed: string | undefined;
   for (const seg of stripped.split(',')) {
     const t = seg.trim();
     if (!t) continue;
@@ -449,12 +463,16 @@ function parseBlockTail(
       const num = parseInt(value, 10);
       if (Number.isFinite(num) && num >= 1) span = num;
     } else if (rawKey === 'collapsed') {
-      // The metadata form every host writes back (#1741), same as the flag.
-      collapsed = value.toLowerCase() === 'true';
+      removedCollapsed = value;
     } else if (value) {
       meta[aliasMap.get(rawKey) ?? rawKey] = value;
     }
   }
 
-  return { meta, ...(span !== undefined && { span }), collapsed };
+  return {
+    meta,
+    ...(span !== undefined && { span }),
+    collapsed,
+    ...(removedCollapsed !== undefined && { removedCollapsed }),
+  };
 }

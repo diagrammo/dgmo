@@ -393,7 +393,7 @@ describe('swimlane parser — direction & tags', () => {
       parseSwimlane('swimlane T\ndirection-tb\ndirection-lr\nlane L').direction
     ).toBe('LR');
     // Legacy key+value still parses.
-    expect(parseSwimlane('swimlane T\ndirection TB\nlane L').direction).toBe(
+    expect(parseSwimlane('swimlane T\ndirection-tb\nlane L').direction).toBe(
       'TB'
     );
   });

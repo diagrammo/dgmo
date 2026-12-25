@@ -22,7 +22,7 @@ const findId = (nodes: MindmapNode[], label: string): string | undefined => {
 describe('mindmap source view-state — `collapsed: true`', () => {
   it('AC1: honors source `collapsed: true` with no viewState (descendant hidden)', async () => {
     const { svg } = await render(
-      'mindmap Root\n  Alpha collapsed: true\n    Apple\n  Bravo\n    Banana'
+      'mindmap Root\n  Alpha collapsed\n    Apple\n  Bravo\n    Banana'
     );
     expect(svg).not.toContain('Apple'); // Alpha collapsed → subtree pruned
     expect(svg).toContain('Banana'); // Bravo expanded
@@ -57,7 +57,7 @@ describe('mindmap source view-state — `collapsed: true`', () => {
 
   it('AC2: incoming viewState.cg is additive with source markers', async () => {
     const content =
-      'mindmap Root\n  Alpha collapsed: true\n    Apple\n  Bravo\n    Banana';
+      'mindmap Root\n  Alpha collapsed\n    Apple\n  Bravo\n    Banana';
     const bravoId = findId(parseMindmap(content).roots, 'Bravo');
     expect(bravoId).toBeDefined();
     const { svg } = await render(content, {
@@ -69,7 +69,7 @@ describe('mindmap source view-state — `collapsed: true`', () => {
 
   it('AC5: the marker stays on its node when a sibling is inserted above', async () => {
     const { svg } = await render(
-      'mindmap Root\n  Zebra\n  Alpha collapsed: true\n    Apple'
+      'mindmap Root\n  Zebra\n  Alpha collapsed\n    Apple'
     );
     expect(svg).toContain('Zebra');
     expect(svg).not.toContain('Apple'); // Alpha still collapsed despite Zebra above

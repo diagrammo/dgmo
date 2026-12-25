@@ -503,7 +503,10 @@ export const UNKNOWN_DIRECTIVE_DX: DiagnosticSpec = {
   chartType: null,
   title: 'Misspelled keyword',
   message: (p: DiagnosticMessageParams) =>
-    `"${paramText(p.word, 'direction-xx')}" is not a keyword here. Did you mean '${paramText(p.suggestion, 'direction-lr')}'?` +
+    `"${paramText(p.word, 'direction-xx')}" is not a keyword here.` +
+    (typeof p.detail === 'string'
+      ? ` ${p.detail}`
+      : ` Did you mean '${paramText(p.suggestion, 'direction-lr')}'?`) +
     (p.readAs ? ` The line was read as ${String(p.readAs)}.` : ''),
   hint: 'Correct the spelling. If the line really is a name, ignore this warning.',
   example: 'org\ndirection-xx\nAlice\n',

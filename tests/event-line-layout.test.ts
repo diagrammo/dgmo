@@ -160,11 +160,11 @@ side below
       `event-line Same Side
 side above
 
-[Alpha] collapsed: true
+[Alpha] collapsed
   2020-01-01 a1
   2020-06-01 a2
 
-[Beta] collapsed: true
+[Beta] collapsed
   2021-01-01 b1
   2021-06-01 b2`,
       1400
@@ -262,7 +262,7 @@ TBD c`);
     const l = layout(`event-line T
 side above
 
-[Alpha] collapsed: true
+[Alpha] collapsed
   2020-01-01 a1
   2020-06-01 a2
 2021-01-01 z`);

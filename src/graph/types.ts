@@ -39,7 +39,7 @@ export interface GraphGroup {
   readonly color?: string;
   readonly nodeIds: readonly string[];
   readonly lineNumber: number;
-  readonly collapsed?: boolean; // `[Group] collapsed: true` view-state marker
+  readonly collapsed?: boolean; // `[Group] collapsed` view-state flag
   /**
    * §1.4 same-line tag metadata authored on the group line itself
    * (`[Backend] s: Red`), present only when the author wrote some. The

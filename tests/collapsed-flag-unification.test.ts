@@ -4,8 +4,8 @@
 //
 // Canonical collapse spelling: a bare lowercase `collapsed` token in
 // trailing position on the group/container line (`[Backend] collapsed`).
-// The older `collapsed: true` metadata form stays accepted as legacy.
-// Per chart: bare flag folds; legacy still folds; a name containing
+// The older `collapsed: true` metadata form is removed (warns W_UNKNOWN_DIRECTIVE).
+// Per chart: bare flag folds; the removed form does not; a name containing
 // capitalized "Collapsed" never triggers (case-sensitive match, same
 // hazard class as trailing colors).
 
@@ -51,11 +51,14 @@ describe('sequence — bare `collapsed` flag (§1.8)', () => {
     expect(g.metadata).toBeUndefined();
   });
 
-  it('legacy `collapsed: true` still folds', () => {
+  it('removed `collapsed: true` warns and does not fold', () => {
     const parsed = parseSequenceDgmo(
       'sequence\n[Backend] collapsed: true\n  API'
     );
-    expect(parsed.groups[0]!.collapsed).toBe(true);
+    expect(parsed.diagnostics.map((d) => d.code)).toContain(
+      'W_UNKNOWN_DIRECTIVE'
+    );
+    expect(parsed.groups[0]!.collapsed).not.toBe(true);
   });
 
   it('flag coexists with same-line metadata', () => {
@@ -89,23 +92,31 @@ describe('infra — bare `collapsed` flag + instances forms (§4.6)', () => {
     expect(parsed.groups[0]!.collapsed).toBe(true);
   });
 
-  it('same-line legacy `collapsed: true` folds without cascading into child tags', () => {
+  it('removed same-line `collapsed: true` warns, does not fold, and does not cascade into child tags', () => {
     const parsed = parseInfra('infra\n[Backend] collapsed: true\n  API');
+    expect(parsed.diagnostics.map((d) => d.code)).toContain(
+      'W_UNKNOWN_DIRECTIVE'
+    );
     const g = parsed.groups[0]!;
-    expect(g.collapsed).toBe(true);
-    expect(g.metadata?.['collapsed']).toBeUndefined();
+    expect(g.collapsed).not.toBe(true);
     const api = parsed.nodes.find((n) => n.label === 'API')!;
     expect(api.tags['collapsed']).toBeUndefined();
   });
 
-  it('indented legacy `collapsed: true` colon property still folds', () => {
+  it('removed indented `collapsed: true` colon property warns and does not fold', () => {
     const parsed = parseInfra('infra\n[Backend]\n  collapsed: true\n  API');
-    expect(parsed.groups[0]!.collapsed).toBe(true);
+    expect(parsed.diagnostics.map((d) => d.code)).toContain(
+      'W_UNKNOWN_DIRECTIVE'
+    );
+    expect(parsed.groups[0]!.collapsed).not.toBe(true);
   });
 
-  it('indented legacy `collapsed true` space form still folds', () => {
+  it('removed indented `collapsed true` space form warns and does not fold', () => {
     const parsed = parseInfra('infra\n[Backend]\n  collapsed true\n  API');
-    expect(parsed.groups[0]!.collapsed).toBe(true);
+    expect(parsed.diagnostics.map((d) => d.code)).toContain(
+      'W_UNKNOWN_DIRECTIVE'
+    );
+    expect(parsed.groups[0]!.collapsed).not.toBe(true);
   });
 
   it('canonical `instances: 3` colon form sets group instances', () => {
@@ -118,14 +129,20 @@ describe('infra — bare `collapsed` flag + instances forms (§4.6)', () => {
     expect(parsed.groups[0]!.instances).toBe('2-8');
   });
 
-  it('legacy `instances 3` space form still sets group instances', () => {
+  it('removed `instances 3` space form warns and sets nothing', () => {
     const parsed = parseInfra('infra\n[Backend]\n  instances 3\n  API');
-    expect(parsed.groups[0]!.instances).toBe(3);
+    expect(parsed.diagnostics.map((d) => d.code)).toContain(
+      'W_UNKNOWN_DIRECTIVE'
+    );
+    expect(parsed.groups[0]!.instances).not.toBe(3);
   });
 
-  it('legacy `instances 2-8` space range form still sets group instances', () => {
+  it('removed `instances 2-8` space range form warns and sets nothing', () => {
     const parsed = parseInfra('infra\n[Backend]\n  instances 2-8\n  API');
-    expect(parsed.groups[0]!.instances).toBe('2-8');
+    expect(parsed.diagnostics.map((d) => d.code)).toContain(
+      'W_UNKNOWN_DIRECTIVE'
+    );
+    expect(parsed.groups[0]!.instances).not.toBe('2-8');
   });
 
   it('a group named "Backend Collapsed" keeps its name and stays expanded', () => {
@@ -149,14 +166,17 @@ describe('gantt — bare `collapsed` flag (§13)', () => {
     expect(g.metadata['collapsed']).toBeUndefined();
   });
 
-  it('legacy `collapsed: true` still folds', () => {
+  it('removed `collapsed: true` warns and does not fold', () => {
     const parsed = parseGantt(
       'gantt\n[Backend] collapsed: true\n  API duration: 5d',
       palette
     );
+    expect(parsed.diagnostics.map((d) => d.code)).toContain(
+      'W_UNKNOWN_DIRECTIVE'
+    );
     expect(
-      ganttGroupsOf(parsed.nodes).find((x) => x.name === 'Backend')!.collapsed
-    ).toBe(true);
+      ganttGroupsOf(parsed.nodes).find((x) => x.name === 'Backend')?.collapsed
+    ).not.toBe(true);
   });
 
   it('a group named "Phase Collapsed" keeps its name and stays expanded', () => {
@@ -194,9 +214,12 @@ describe('kanban — bare `collapsed` flag on columns (§11)', () => {
     expect(col.wipLimit).toBe(3);
   });
 
-  it('legacy `collapsed: true` still folds', () => {
+  it('removed `collapsed: true` warns and does not fold', () => {
     const parsed = parseKanban('kanban\n[Done] collapsed: true\n  Task 1');
-    expect(parsed.columns[0]!.collapsed).toBe(true);
+    expect(parsed.diagnostics.map((d) => d.code)).toContain(
+      'W_UNKNOWN_DIRECTIVE'
+    );
+    expect(parsed.columns[0]!.collapsed).not.toBe(true);
   });
 
   it('a column named "Collapsed" keeps its name and stays expanded', () => {
@@ -227,11 +250,14 @@ describe('mindmap — bare `collapsed` flag on node lines', () => {
     expect(node.collapsed).toBe(true);
   });
 
-  it('legacy `collapsed: true` still folds', () => {
+  it('removed `collapsed: true` warns and does not fold', () => {
     const parsed = parseMindmap(
       'mindmap Root\n  Research collapsed: true\n    A'
     );
-    expect(parsed.roots[0]!.children[0]!.collapsed).toBe(true);
+    expect(parsed.diagnostics.map((d) => d.code)).toContain(
+      'W_UNKNOWN_DIRECTIVE'
+    );
+    expect(parsed.roots[0]!.children[0]!.collapsed).not.toBe(true);
   });
 
   it('a node named "Research Collapsed" keeps its name and stays expanded', () => {
@@ -253,9 +279,12 @@ describe('pert — bare `collapsed` flag on group headers', () => {
     expect(parsed.groups[0]!.collapsed).toBe(true);
   });
 
-  it('legacy `collapsed: true` still folds', () => {
+  it('removed `collapsed: true` warns and does not fold', () => {
     const parsed = parsePert(groupSrc(' collapsed: true'));
-    expect(parsed.groups[0]!.collapsed).toBe(true);
+    expect(parsed.diagnostics.map((d) => d.code)).toContain(
+      'W_UNKNOWN_DIRECTIVE'
+    );
+    expect(parsed.groups[0]!.collapsed).not.toBe(true);
   });
 
   it('a group named "phase Collapsed" keeps its name and stays expanded', () => {
@@ -324,9 +353,12 @@ describe('c4 — bare `collapsed` flag on group boundaries', () => {
     expect(g.children).toHaveLength(1);
   });
 
-  it('legacy `collapsed: true` still sets the marker', () => {
+  it('removed `collapsed: true` warns and sets no marker', () => {
     const result = parseC4(src(' collapsed: true'));
-    expect(result.elements[0]!.groups[0]!.collapsed).toBe(true);
+    expect(result.diagnostics.map((d) => d.code)).toContain(
+      'W_UNKNOWN_DIRECTIVE'
+    );
+    expect(result.elements[0]!.groups[0]!.collapsed).not.toBe(true);
   });
 
   it('legacy `collapsed: false` leaves the group expanded', () => {
@@ -375,9 +407,10 @@ describe('event-line — bare `collapsed` flag on era lines (§28.6a)', () => {
     expect(p.eras[0]!.color).toBe('blue');
   });
 
-  it('legacy `collapsed: true` still folds', () => {
+  it('removed `collapsed: true` warns and does not fold', () => {
     const p = parseEventLine(src(' collapsed: true'));
-    expect(p.eras[0]!.collapsed).toBe(true);
+    expect(p.diagnostics.map((d) => d.code)).toContain('W_UNKNOWN_DIRECTIVE');
+    expect(p.eras[0]!.collapsed).not.toBe(true);
   });
 
   it('legacy `collapsed: false` stays expanded', () => {

@@ -35,6 +35,7 @@ import {
   OPTION_NOCOLON_RE,
   tryParseSharedOption,
   warnUnknownMetaKeys,
+  removedCollapsedWarning,
 } from '../utils/parsing';
 import {
   normalizeName,
@@ -457,8 +458,9 @@ export function parseRaci(
           errorAt(lineNumber, 'Phase label is empty.');
           continue;
         }
-        // Parse tail: the `collapsed` marker (bare flag or `collapsed: true`,
-        // #1741), then an optional trailing-token color.
+        // Parse tail: the bare `collapsed` flag (#1741; the removed
+        // `collapsed: true` metadata warns, #3430), then an optional
+        // trailing-token color.
         let phaseColor: string | undefined;
         let tail = (phaseMatch[2] ?? '').trim();
         let collapsed = false;
@@ -477,7 +479,9 @@ export function parseRaci(
             lineNumber
           );
           if ('collapsed' in split.meta) {
-            collapsed = split.meta['collapsed'].trim().toLowerCase() === 'true';
+            result.diagnostics.push(
+              removedCollapsedWarning(split.meta['collapsed'], lineNumber)
+            );
           }
         }
         const colorMatch = tail.match(PHASE_PALETTE_COLOR_RE);

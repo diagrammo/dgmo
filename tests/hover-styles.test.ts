@@ -367,7 +367,7 @@ describe('render() integration — baked hover gate (AC3/AC6)', () => {
 describe('render() integration — Task 3 diagram/connection rows', () => {
   it('gantt: enumerated cross-highlight on data-group', async () => {
     const src =
-      'gantt Voyage\nstart 1718-05-01\n[Prep]\n  Chart course 3d\n  Load rum 2d\n[Sail]\n  Cross sea 4d';
+      'gantt Voyage\nstart-date 1718-05-01\n[Prep]\n  Chart course 3d\n  Load rum 2d\n[Sail]\n  Cross sea 4d';
     const { svg } = await render(src);
     expect(svg).toContain('.gantt-task:hover');
     expect(svg).toMatch(/svg:has\(\.gantt-task\[data-group=/);

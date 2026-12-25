@@ -40,6 +40,7 @@ import {
   OPTION_NOCOLON_RE,
   warnUnknownMetaKeys,
   FILL_FAMILY_TOKENS,
+  removedCollapsedWarning,
 } from '../utils/parsing';
 import {
   SEQUENCE_REGISTRY,
@@ -201,8 +202,8 @@ export interface SequenceSection {
   readonly label: string;
   readonly lineNumber: number;
   /**
-   * Folded by source — the bare trailing `collapsed` flag or `collapsed: true`
-   * after the divider (`== Phase == collapsed`, #1741). Absent = no marker.
+   * Folded by source — the bare trailing `collapsed` flag after the divider
+   * (`== Phase == collapsed`, #1741). Absent = no marker.
    */
   readonly collapsed?: boolean;
 }
@@ -219,8 +220,8 @@ export interface SequenceNote {
   readonly endLineNumber: number;
   /**
    * Authored collapse marker (#1741, #2981) on a note's opening line: the
-   * bare trailing `collapsed` flag or `collapsed: true`; `collapsed: false`
-   * keeps one note open under `collapse-notes`. A one-line note
+   * bare trailing `collapsed` flag; `collapsed: false` keeps one note open
+   * under `collapse-notes` (the one colon form left, #3430). A one-line note
    * takes it only when the text left after peeling is not empty (see
    * {@link peelNoteHeadMarker}).
    */
@@ -422,15 +423,17 @@ function namesUse(uses: readonly string[], name: string): boolean {
 
 /**
  * Peel the collapse marker off a note's opening line (#1741): the bare
- * trailing `collapsed` flag, or a `collapsed: <v>` metadata tail. Returns null
- * when the line carries neither. The caller keeps the result when the peeled
+ * trailing `collapsed` flag, or a `collapsed: <v>` metadata tail. Only
+ * `collapsed: false` is read (#2981); any other value is the removed
+ * `collapsed: true` (#3430), returned as `removed` and folding nothing.
+ * Returns null when the line carries neither. The caller keeps the result when the peeled
  * line is a multi-line note head with a body, or a one-line note that still
  * has text (#2981) — so `note right of A collapsed` with no body stays a note
  * reading "collapsed".
  */
 function peelNoteHeadMarker(
   trimmed: string
-): { head: string; collapsed: boolean } | null {
+): { head: string; collapsed?: boolean; removed?: string } | null {
   const bare = peelTrailingCollapsedFlag(trimmed);
   if (bare.collapsed && bare.rest !== '') {
     return { head: bare.rest, collapsed: true };
@@ -442,7 +445,10 @@ function peelNoteHeadMarker(
   if (at <= 0) return null;
   const head = trimmed.slice(0, at).trimEnd().replace(/,\s*$/, '');
   if (head === '') return null;
-  return { head, collapsed: meta['collapsed']?.toLowerCase() === 'true' };
+  const value = meta['collapsed'] ?? '';
+  return value.toLowerCase() === 'false'
+    ? { head, collapsed: false }
+    : { head, removed: value };
 }
 
 /**
@@ -462,16 +468,17 @@ function peeledBlock(raw: string): { label: string; collapsed?: true } {
 
 /**
  * Peel the collapse marker off a section divider (#1741): `== Phase ==
- * collapsed`, `== Phase == collapsed: true`, or the same without the closing
- * `==`. Returns null when the line carries no marker, or when peeling it would
+ * collapsed`, or the same without the closing `==`. The removed
+ * `collapsed: <v>` tail (#3430) comes back as `removed` and folds nothing.
+ * Returns null when the line carries no marker, or when peeling it would
  * leave no divider — `== collapsed ==` is a section named "collapsed".
  */
 function peelSectionMarker(
   trimmed: string
-): { line: string; collapsed: boolean } | null {
+): { line: string; collapsed: boolean; removed?: string } | null {
   const meta = /^(.*?)(?<!\s)(?:\s*,)?\s+collapsed:\s*(\S+)\s*$/.exec(trimmed);
   if (meta && SECTION_PATTERN.test(meta[1]!)) {
-    return { line: meta[1]!, collapsed: meta[2]!.toLowerCase() === 'true' };
+    return { line: meta[1]!, collapsed: false, removed: meta[2]! };
   }
   const bare = peelTrailingCollapsedFlag(trimmed);
   if (bare.collapsed && SECTION_PATTERN.test(bare.rest)) {
@@ -1187,8 +1194,11 @@ export function parseSequenceDgmo(
           split.name
         );
         if (Object.keys(split.meta).length > 0) groupMeta = split.meta;
-        if (groupMeta?.['collapsed']?.toLowerCase() === 'true') {
-          isCollapsed = true;
+        // The removed `[Group] collapsed: true` (#3430): warn and drop it.
+        if (groupMeta?.['collapsed'] !== undefined) {
+          result.diagnostics.push(
+            removedCollapsedWarning(groupMeta['collapsed'], lineNumber)
+          );
           delete groupMeta['collapsed'];
           if (Object.keys(groupMeta).length === 0) groupMeta = undefined;
         }
@@ -1352,6 +1362,11 @@ export function parseSequenceDgmo(
     const sectionPeel = trimmed.startsWith('==')
       ? peelSectionMarker(trimmed)
       : null;
+    if (sectionPeel?.removed !== undefined) {
+      result.diagnostics.push(
+        removedCollapsedWarning(sectionPeel.removed, lineNumber)
+      );
+    }
     const sectionMatch = (sectionPeel?.line ?? trimmed).match(SECTION_PATTERN);
     if (sectionMatch) {
       const sectionIndent = measureIndent(raw);
@@ -1988,6 +2003,11 @@ export function parseSequenceDgmo(
         ) {
           noteLine = peeled.head;
           noteCollapsed = peeled.collapsed;
+          if (peeled.removed !== undefined) {
+            result.diagnostics.push(
+              removedCollapsedWarning(peeled.removed, lineNumber)
+            );
+          }
         }
       } else if (/^note(\s|$)/i.test(trimmed)) {
         // A one-line note collapses too (#2981) — when the marker comes off
@@ -2005,6 +2025,11 @@ export function parseSequenceDgmo(
           if (single?.kind === 'single' && single.text.trim() !== '') {
             noteLine = peeled.head;
             noteCollapsed = peeled.collapsed;
+            if (peeled.removed !== undefined) {
+              result.diagnostics.push(
+                removedCollapsedWarning(peeled.removed, lineNumber)
+              );
+            }
           }
         }
       }

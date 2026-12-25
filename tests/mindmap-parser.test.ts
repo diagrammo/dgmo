@@ -124,7 +124,7 @@ tag Status as status
   it('extracts collapsed flag from pipe metadata', () => {
     const result = parseMindmap(
       `mindmap Root
-  Nice-to-haves collapsed: true`
+  Nice-to-haves collapsed`
     );
     const node = result.roots[0].children[0];
     expect(node.collapsed).toBe(true);
@@ -134,7 +134,7 @@ tag Status as status
   it('combined pipe metadata with description, collapsed, and tags', () => {
     const result = parseMindmap(
       `mindmap Root
-  Node description: Info, collapsed: true, priority: High`
+  Node description: Info, priority: High, collapsed`
     );
     const node = result.roots[0].children[0];
     expect(node.description).toEqual(['Info']);

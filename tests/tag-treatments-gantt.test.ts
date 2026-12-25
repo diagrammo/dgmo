@@ -27,7 +27,7 @@ beforeAll(() => {
 
 const SRC = [
   'gantt',
-  'start 2024-01-15',
+  'start-date 2024-01-15',
   'tag Status as s',
   '  Live green',
   '  Tentative faded bold orange',

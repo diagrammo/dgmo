@@ -1816,9 +1816,9 @@ describe('pipe metadata on group headers', () => {
 // Collapse keyword on group headers
 // ============================================================
 describe('collapse keyword on group headers', () => {
-  it('[Backend] collapsed: true sets collapsed', () => {
+  it('[Backend] collapsed sets collapsed', () => {
     const result = parseSequenceDgmo(
-      '[Backend] collapsed: true\n  API\n  DB\nAPI -query-> DB'
+      '[Backend] collapsed\n  API\n  DB\nAPI -query-> DB'
     );
     expect(result.error).toBeNull();
     expect(result.groups).toHaveLength(1);
@@ -1828,7 +1828,7 @@ describe('collapse keyword on group headers', () => {
 
   it('[Backend] collapsed with same-line metadata', () => {
     const result = parseSequenceDgmo(
-      'tag Team as t\n  Eng blue\n\n[Backend] collapsed: true, t: Eng\n  API\n  DB\nAPI -query-> DB'
+      'tag Team as t\n  Eng blue\n\n[Backend] t: Eng, collapsed\n  API\n  DB\nAPI -query-> DB'
     );
     expect(result.error).toBeNull();
     expect(result.groups[0].collapsed).toBe(true);
@@ -1852,7 +1852,7 @@ describe('collapse keyword on group headers', () => {
 
   it('[Backend] collapsed with indented participants', () => {
     const result = parseSequenceDgmo(
-      '[Backend] collapsed: true\n  API\n  DB\nUser -request-> API'
+      '[Backend] collapsed\n  API\n  DB\nUser -request-> API'
     );
     expect(result.error).toBeNull();
     expect(result.groups[0].collapsed).toBe(true);

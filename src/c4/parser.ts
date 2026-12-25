@@ -40,6 +40,8 @@ import {
   OPTION_NOCOLON_RE,
   warnUnknownMetaKeys,
   peelAsAlias,
+  removedDirectionWarning,
+  removedCollapsedWarning,
 } from '../utils/parsing';
 import { C4_REGISTRY, withTagAliases } from '../utils/reserved-key-registry';
 import { tryStripDescriptionKeyword } from '../utils/description-helpers';
@@ -61,7 +63,8 @@ import type {
 
 // Group boundary `[Name]` with an optional collapse marker: canonical bare
 // `collapsed` trailing flag (§1.8, decision #48; capture 2, case-sensitive
-// lowercase) or legacy `collapsed: <val>` metadata (capture 3). Any other
+// lowercase) or the removed `collapsed: <val>` metadata (capture 3, #3430:
+// warns, folds nothing). Any other
 // tail keeps the line out of this regex, preserving prior diagnostics.
 const CONTAINER_RE = /^\[([^\]]+)\](?:\s+(collapsed)|\s+collapsed:\s*(\S+))?$/;
 
@@ -498,6 +501,12 @@ function parseC4Raw(content: string, palette?: PaletteColors): ParsedC4 {
 
     // Generic header options (space-separated: `key value` or bare boolean)
     if (!contentStarted && !currentTagGroup && measureIndent(line) === 0) {
+      // The removed key+value `direction LR` (#3430).
+      const removedDir = removedDirectionWarning(trimmed, lineNumber);
+      if (removedDir) {
+        result.diagnostics.push(removedDir);
+        continue;
+      }
       // Bare boolean options
       if (KNOWN_C4_BOOLEANS.has(trimmed.toLowerCase())) {
         const boolKey = trimmed.toLowerCase();
@@ -681,12 +690,14 @@ function parseC4Raw(content: string, palette?: PaletteColors): ParsedC4 {
     if (containerMatch || metaMatch) {
       // Capture group [1] guaranteed by whichever regex matched.
       const groupName = (containerMatch ?? metaMatch)![1]!.trim();
-      // Canonical bare `collapsed` flag (capture 2) or legacy
-      // `collapsed: true` metadata (capture 3).
-      const groupCollapsed =
-        containerMatch !== null &&
-        (containerMatch[2] !== undefined ||
-          containerMatch[3]?.toLowerCase() === 'true');
+      // The bare `collapsed` flag (capture 2). The removed `collapsed: <v>`
+      // metadata (capture 3, #3430) warns and folds nothing.
+      const groupCollapsed = containerMatch?.[2] !== undefined;
+      if (containerMatch?.[3] !== undefined) {
+        result.diagnostics.push(
+          removedCollapsedWarning(containerMatch[3], lineNumber)
+        );
+      }
       const parentEntry = findParentElement(indent, stack);
       if (parentEntry) {
         const group: Writable<C4Group> = {

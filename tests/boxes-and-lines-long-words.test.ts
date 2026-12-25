@@ -29,7 +29,7 @@ function nodeText(svg: SVGSVGElement, label: string): string[] {
 describe('boxes-and-lines — long words in node labels (#2172)', () => {
   it('keeps each long word whole and draws no "…"', async () => {
     const { svg } = await render(`boxes-and-lines T
-direction TB
+direction-tb
 Root
 Root -> Representation fusion
 Root -> Provenance reproducibility

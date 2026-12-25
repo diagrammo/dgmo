@@ -31,7 +31,7 @@ export async function exportTimeline(ctx: ExportContext): Promise<string> {
       parsed.timelineActiveTag,
       ctxTagOverride(ctx)
     ),
-    // Swimlane axis from source (`lane-by <group>` / `sort tag:<group>` →
+    // Swimlane axis from source (`lane-by <group>` →
     // timelineDefaultSwimlaneTG), with a viewState.swim override.
     viewState?.swim ?? parsed.timelineDefaultSwimlaneTG,
     undefined,

@@ -21,19 +21,15 @@ describe('timeline `lane-by <group>` directive', () => {
     expect(parsed.timelineDefaultSwimlaneTG).toBe('Era');
   });
 
-  it('matches the back-compat `sort tag:<group>` spelling', () => {
-    const viaLaneBy = parseVisualization(
-      `timeline\nlane-by Era\n${BODY}`,
-      palette
-    );
+  it('the removed `sort tag:<group>` spelling warns and has no effect', () => {
     const viaSort = parseVisualization(
       `timeline\nsort tag:Era\n${BODY}`,
       palette
     );
-    expect(viaLaneBy.timelineDefaultSwimlaneTG).toBe(
-      viaSort.timelineDefaultSwimlaneTG
+    expect(viaSort.timelineDefaultSwimlaneTG).toBeFalsy();
+    expect(viaSort.diagnostics.map((d) => d.code)).toContain(
+      'W_UNKNOWN_DIRECTIVE'
     );
-    expect(viaLaneBy.timelineSort).toBe(viaSort.timelineSort);
   });
 
   it('does not warn about a missing date on the directive line', () => {

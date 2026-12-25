@@ -600,7 +600,7 @@ tag Team as t
   Backend blue
   Frontend green
 active-tag Team
-direction LR
+direction-lr
 
 API Gateway t: Backend
   -routes-> AuthService

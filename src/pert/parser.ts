@@ -18,7 +18,7 @@ import {
 } from '../utils/chart-frame-parse';
 import type { ChartFrame } from '../utils/chart-frame-parse';
 import { PERT_DX } from './diagnostics';
-import { parseDuration } from '../utils/duration';
+import { parseDuration, removedSprintSuffix } from '../utils/duration';
 import {
   isNowWord,
   parseDateToken,
@@ -34,6 +34,8 @@ import {
   splitNameAndMeta,
   warnUnknownMetaKeys,
   peelAsAlias,
+  removedSpellingWarning,
+  removedCollapsedWarning,
 } from '../utils/parsing';
 import { PERT_REGISTRY, withTagAliases } from '../utils/reserved-key-registry';
 import { normalizeName } from '../utils/name-normalize';
@@ -77,8 +79,8 @@ import { normalizeLineSeparators } from '../utils/line-separators';
 const DIRECTIVE_KEYS = new Set([
   'time-unit',
   'default-confidence',
-  // Canonical booleans (§1.9, last one wins); key+value `direction LR|TB`
-  // accepted legacy.
+  // Booleans (§1.9, last one wins). `direction` is the removed key+value
+  // form (#3430), kept so it gets a did-you-mean.
   'direction',
   'direction-lr',
   'direction-tb',
@@ -150,7 +152,7 @@ const NEAR_DIRECTIVE_HINTS: ReadonlyArray<{
   },
 ];
 
-/** Group header: `[name]` with optional `| collapsed: true` etc. */
+/** Group header: `[name]` with an optional bare `collapsed` and metadata. */
 // Captures: [1]=name [2]=trailing content (metadata, parsed via splitNameAndMeta below)
 const GROUP_HEADER_RE = /^\[([^\]]+)\]\s*(.*)$/;
 
@@ -201,8 +203,10 @@ export function parseEdgeLabel(
   if (numRaw) {
     const amount = parseFloat(numRaw);
     if (amount !== 0) {
-      // `sp` is the canonical sprint suffix; bare `s` is the legacy alias.
+      // `sp` is the sprint suffix; internally a sprint is unit `s`, so a
+      // typed bare `s` (removed, #3430) is rejected here.
       const unitLow = unitRaw?.toLowerCase();
+      if (unitLow === 's') return null;
       const unit = unitLow
         ? ((unitLow === 'sp' ? 's' : unitLow) as Duration['unit'])
         : defaultUnit;
@@ -235,7 +239,7 @@ function isValidDurationUnit(u: string): u is Duration['unit'] {
  * Numeric-with-optional-unit token. The unit set matches `parseDuration()`
  * (h/min/d/bd/w/m/q/y/sp). A bare number falls back to `timeUnit`.
  */
-const ESTIMATE_TOKEN_RE = /^(\d+(?:\.\d+)?)(min|bd|sp|d|w|m|q|y|h|s)?$/;
+const ESTIMATE_TOKEN_RE = /^(\d+(?:\.\d+)?)(min|bd|sp|d|w|m|q|y|h)?$/;
 
 /** Default options when nothing is declared. */
 /**
@@ -438,7 +442,7 @@ function parseEstimateToken(
   // In-bounds by regex match: group 1 is guaranteed present.
   const amount = parseFloat(m[1]!);
   if (!Number.isFinite(amount)) return null;
-  // `sp` is the canonical sprint suffix; bare `s` is the legacy alias.
+  // `sp` is the sprint suffix; internally a sprint is unit `s`.
   const unit =
     ((m[2] === 'sp' ? 's' : m[2]) as DurationUnit | undefined) ?? defaultUnit;
   if (unit === 's') {
@@ -485,7 +489,12 @@ function buildEstimate(
   for (const t of tokens) {
     const dur = parseEstimateToken(t, defaultUnit);
     if (!dur) {
-      diagnose(`Invalid duration token '${t}'.`);
+      // The removed bare `5s` sprint duration (#3430) names `5sp`.
+      const sprint = removedSprintSuffix(t);
+      diagnose(
+        `Invalid duration token '${t}'.` +
+          (sprint ? ` Did you mean '${sprint}'?` : '')
+      );
       return null;
     }
     if (dur.amount < 0) {
@@ -821,7 +830,7 @@ export function parsePert(
       continue;
     }
 
-    // ── Group header: `[group-name] collapsed: true` or `[group-name] c: Bosun`.
+    // ── Group header: `[group-name] collapsed` or `[group-name] c: Bosun`.
     const groupMatch = trimmed.match(GROUP_HEADER_RE);
     if (groupMatch) {
       contentStarted = true;
@@ -832,7 +841,7 @@ export function parsePert(
       let tail = (groupMatch[2] ?? '').trim();
       // Canonical bare `collapsed` trailing flag (§1.8, decision #48) —
       // peeled from the tail before the metadata parse. Case-sensitive
-      // lowercase; legacy `collapsed: true` metadata still honored below.
+      // lowercase; the removed `collapsed: true` metadata (#3430) warns below.
       let bareCollapsed = false;
       const barePeel = peelTrailingCollapsedFlag(tail);
       if (barePeel.collapsed) {
@@ -841,6 +850,10 @@ export function parsePert(
       }
       // Parse the tail as §1.4 metadata. tail is `k: v, k: v` shape.
       const meta = tail ? parsePipeMetadata(tail, metaAliasMap) : {};
+      if (meta['collapsed'] !== undefined) {
+        const d = removedCollapsedWarning(meta['collapsed'], lineNumber);
+        warn(lineNumber, d.message, d.code);
+      }
       const id = `[${normalizeName(name)}]`;
       const tags: Record<string, string> = {};
       for (const [k, v] of Object.entries(meta)) {
@@ -850,7 +863,7 @@ export function parsePert(
         id,
         name,
         activityIds: [],
-        collapsed: bareCollapsed || meta['collapsed'] === 'true',
+        collapsed: bareCollapsed,
         lineNumber,
         ...(Object.keys(tags).length > 0 && { tags }),
       });
@@ -1427,8 +1440,15 @@ function applyDirective(
     case 'no-current-year':
       return;
     case 'time-unit': {
-      // `sp` = sprints is canonical (decision #48); bare `s` is the legacy
-      // alias — both normalize to the internal 's' unit.
+      // `sp` = sprints (decision #48) normalizes to the internal 's' unit.
+      // The removed bare `s` (#3430) gets a did-you-mean.
+      if (value === 's') {
+        const d = removedSpellingWarning(`time-unit ${value}`, lineNumber, {
+          suggestion: 'time-unit sp',
+        });
+        warn(lineNumber, d.message, d.code);
+        return;
+      }
       const normalized = value === 'sp' ? 's' : value;
       const valid: DurationUnit[] = [
         'min',
@@ -1559,12 +1579,12 @@ function applyDirective(
       return;
     }
     case 'direction': {
-      const upper = value.toUpperCase();
-      if (upper !== 'LR' && upper !== 'TB') {
-        error(lineNumber, `Unknown direction '${value}'. Expected LR or TB.`);
-        return;
-      }
-      options.direction = upper;
+      // The removed key+value form (#3430).
+      const d = removedSpellingWarning(`direction ${value}`, lineNumber, {
+        suggestion:
+          value.toLowerCase() === 'tb' ? 'direction-tb' : 'direction-lr',
+      });
+      warn(lineNumber, d.message, d.code);
       return;
     }
     case 'direction-lr': {

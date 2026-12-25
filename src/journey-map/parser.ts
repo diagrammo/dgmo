@@ -18,6 +18,7 @@ import {
   warnUnknownMetaKeys,
   peelTrailingColorName,
   peelTrailingCollapsedFlag,
+  removedCollapsedWarning,
 } from '../utils/parsing';
 import {
   matchTagBlockHeading,
@@ -339,8 +340,9 @@ export function parseJourneyMap(
       }
       currentStep = null;
 
-      // Header tail: the bare `collapsed` flag and/or `collapsed: true`
-      // metadata (#1741). Nothing else rides on a phase header.
+      // Header tail: the bare `collapsed` flag (#1741); the removed
+      // `collapsed: true` metadata (#3430) warns. Nothing else rides on a
+      // phase header.
       let collapsed = false;
       let tail = (phaseMatch[2] ?? '').trim();
       const barePeel = peelTrailingCollapsedFlag(tail);
@@ -359,7 +361,9 @@ export function parseJourneyMap(
         );
         const meta = { ...split.meta };
         if ('collapsed' in meta) {
-          collapsed = meta['collapsed'].trim().toLowerCase() === 'true';
+          result.diagnostics.push(
+            removedCollapsedWarning(meta['collapsed'], lineNumber)
+          );
           delete meta['collapsed'];
         }
         if (split.name !== '_' || Object.keys(meta).length > 0) {

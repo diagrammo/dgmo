@@ -39,8 +39,6 @@ function toggles(svg: string): Element[] {
 describe('journey-map phase collapsed marker — parsing', () => {
   it.each([
     ['[Discover] collapsed', true],
-    ['[Discover] collapsed: true', true],
-    ['[Discover] collapsed: false', false],
     ['[Discover]', false],
   ])('%s → collapsed %s', (header, folded) => {
     const p = discover(src(header));
@@ -60,10 +58,22 @@ describe('journey-map phase collapsed marker — parsing', () => {
     expect(p?.collapsed ?? false).toBe(false);
   });
 
-  it('adds no diagnostics for either form', () => {
-    for (const h of ['[Discover] collapsed', '[Discover] collapsed: true'])
-      expect(parseJourneyMap(src(h)).diagnostics).toEqual([]);
+  it('adds no diagnostics for the bare flag', () => {
+    expect(parseJourneyMap(src('[Discover] collapsed')).diagnostics).toEqual(
+      []
+    );
   });
+
+  it.each(['[Discover] collapsed: true', '[Discover] collapsed: false'])(
+    'the removed colon form `%s` warns and does not fold',
+    (h) => {
+      const parsed = parseJourneyMap(src(h));
+      expect(discover(src(h))?.collapsed ?? false).toBe(false);
+      expect(
+        parsed.diagnostics.some((d) => d.code === 'W_UNKNOWN_DIRECTIVE')
+      ).toBe(true);
+    }
+  );
 
   it('source helper unions markers with runtime names', () => {
     const parsed = parseJourneyMap(src('[Discover] collapsed'));
@@ -77,7 +87,7 @@ describe('journey-map phase collapsed marker — parsing', () => {
 describe('journey-map phase collapsed marker — static render', () => {
   it('folds by marker: one bar; none without it', async () => {
     expect(bars(await svgOf(src('[Discover] collapsed')))).toBe(1);
-    expect(bars(await svgOf(src('[Discover] collapsed: true')))).toBe(1);
+    expect(bars(await svgOf(src('[Discover] collapsed: true')))).toBe(0);
     expect(bars(await svgOf(SRC))).toBe(0);
   });
 

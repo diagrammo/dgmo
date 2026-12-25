@@ -9,7 +9,7 @@ import type { GanttGroup, GanttNode } from '../src/gantt/types';
 const palette = getPalette('slate').light;
 
 const SRC = `gantt
-[Backend] collapsed: true
+[Backend] collapsed
   API duration: 5d
 [Frontend]
   UI duration: 3d`;
@@ -27,7 +27,7 @@ function groupsOf(nodes: readonly GanttNode[]): GanttGroup[] {
   return out;
 }
 
-describe('gantt `[Group] collapsed: true` marker', () => {
+describe('gantt `[Group] collapsed` flag', () => {
   it('parses the marker into a typed group field, not metadata', () => {
     const parsed = parseGantt(SRC, palette);
     const groups = groupsOf(parsed.nodes);
@@ -46,18 +46,21 @@ describe('gantt `[Group] collapsed: true` marker', () => {
     expect(frontend.collapsed).toBeUndefined();
   });
 
-  it('is case-insensitive on the value', () => {
+  it('the removed colon marker warns W_UNKNOWN_DIRECTIVE and does not fold', () => {
     const parsed = parseGantt(
-      'gantt\n[Backend] collapsed: TRUE\n  API duration: 5d',
+      'gantt\n[Backend] collapsed: true\n  API duration: 5d',
       palette
     );
     const backend = groupsOf(parsed.nodes).find((g) => g.name === 'Backend')!;
-    expect(backend.collapsed).toBe(true);
+    expect(backend.collapsed).toBeUndefined();
+    expect(
+      parsed.diagnostics.some((d) => d.code === 'W_UNKNOWN_DIRECTIVE')
+    ).toBe(true);
   });
 
   it('render() honors the source marker — collapsed child rows are hidden', async () => {
     const collapsed = await render(SRC, { palette: 'slate' });
-    const expanded = await render(SRC.replace(' collapsed: true', ''), {
+    const expanded = await render(SRC.replace(' collapsed', ''), {
       palette: 'slate',
     });
     // The Backend group is still shown; its child task label (column only, #1957) is hidden when

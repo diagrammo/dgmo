@@ -94,7 +94,7 @@ describe('sunburst treemap — two-line curved labels', () => {
     const ls = labels(
       render(`treemap
 sunburst
-no-values
+no-value
 no-percent
 Ships
   Galleon 40

@@ -212,12 +212,18 @@ describe('a tag value on a group line colors the frame (#585)', () => {
       }
     });
 
-    it('leaves the collapse forms working', () => {
-      for (const tail of [' collapsed', ' collapsed: true']) {
-        const parsed = parseC4(src(tail), P.light);
-        expect(parsed.diagnostics).toEqual([]);
-        expect(c4Groups(parsed)[0]?.collapsed, `for "${tail}"`).toBe(true);
-      }
+    it('leaves the bare collapse flag working', () => {
+      const parsed = parseC4(src(' collapsed'), P.light);
+      expect(parsed.diagnostics).toEqual([]);
+      expect(c4Groups(parsed)[0]?.collapsed).toBe(true);
+    });
+
+    it('warns on the removed `collapsed: true` form and does not fold', () => {
+      const parsed = parseC4(src(' collapsed: true'), P.light);
+      expect(parsed.diagnostics.map((d) => d.code)).toContain(
+        'W_UNKNOWN_DIRECTIVE'
+      );
+      expect(c4Groups(parsed)[0]?.collapsed).not.toBe(true);
     });
   });
 

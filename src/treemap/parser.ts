@@ -47,6 +47,7 @@ import {
   warnUnknownMetaKeys,
   fillModeFromToken,
   normalizeNumericToken,
+  removedSpellingWarning,
 } from '../utils/parsing';
 import {
   TREEMAP_REGISTRY,
@@ -414,11 +415,17 @@ function handleDirective(
     return true;
   }
 
-  // `no-value` is canonical (decision #48); plural `no-values` is the legacy alias.
-  const noMatch = trimmed.match(/^no-(values?|percent|headers|legend)\s*$/i);
+  // The removed plural `no-values` (#3430) names `no-value` (decision #48).
+  if (/^no-values\s*$/i.test(trimmed)) {
+    result.diagnostics.push(
+      removedSpellingWarning(trimmed, lineNumber, { suggestion: 'no-value' })
+    );
+    return true;
+  }
+  const noMatch = trimmed.match(/^no-(value|percent|headers|legend)\s*$/i);
   if (noMatch) {
     const key = noMatch[1]!.toLowerCase();
-    if (key === 'value' || key === 'values') options.noValues = true;
+    if (key === 'value') options.noValues = true;
     else if (key === 'percent') options.noPercent = true;
     else if (key === 'headers') options.noHeaders = true;
     else if (key === 'legend') options.noLegend = true;

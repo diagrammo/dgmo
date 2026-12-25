@@ -751,9 +751,7 @@ B
         const line =
           grouped.split('\n').findIndex((l) => l.includes('[People]')) + 1;
         const shut = foldAtLine(grouped, line, true)!;
-        expect(shut.split('\n')[line - 1]).toBe(
-          '  [People] purple collapsed: true'
-        );
+        expect(shut.split('\n')[line - 1]).toBe('  [People] purple collapsed');
         // The written form parses as folded, colour kept.
         const g = parseComparison(shut, palette).groups[1]!;
         expect([g.color, g.collapsed]).toEqual(['purple', true]);

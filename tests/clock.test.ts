@@ -146,7 +146,7 @@ describe('clock parser', () => {
 
   it('parses flat board flags (analog/no-sun/time-24) + work window', () => {
     const r = parseClock(
-      `clock Team\nanalog\nhours 9-17\ndays mon-fri\nno-sun\ntime-24\nBerlin`
+      `clock Team\nanalog\nhours 9-17\nworkweek mon-fri\nno-sun\ntime-24\nBerlin`
     );
     expect(r.face).toBe('analog');
     expect(r.hours12).toBe(false);
@@ -191,12 +191,13 @@ describe('clock parser', () => {
     expect(e.label).toBe('London');
   });
 
-  it('reads `direction lr` as a columns layout', () => {
+  it('the removed `direction lr` warns and leaves the rows layout (#3430)', () => {
     expect(parseClock(`clock T\nNew York`).columns).toBe(false);
-    expect(parseClock(`clock T\ndirection lr\nNew York`).columns).toBe(true);
-    expect(parseClock(`clock T\ndirection tb\nNew York`).columns).toBe(false);
-    // Exact-match values only — junk like `lrx` does not select columns.
-    expect(parseClock(`clock T\ndirection lrx\nNew York`).columns).toBe(false);
+    const p = parseClock(`clock T\ndirection lr\nNew York`);
+    expect(p.columns).toBe(false);
+    expect(p.diagnostics.map((d) => d.message)).toEqual([
+      `"direction lr" is not a keyword here. Did you mean 'direction-lr'?`,
+    ]);
   });
 
   it('reads the direction booleans (canonical, decision #48); last one wins', () => {
@@ -219,7 +220,7 @@ describe('clock parser', () => {
 
   it('renders one column group per entry in columns mode', () => {
     const c = renderAt(
-      `clock T\ndirection lr\nLA as West\nNYC as East`,
+      `clock T\ndirection-lr\nLA as West\nNYC as East`,
       FIXED_ISO
     );
     expect(c.querySelectorAll('[data-dgmo-clock]')).toHaveLength(2);
@@ -236,8 +237,8 @@ describe('clock parser', () => {
     expect(r.work!.startMin).toBe(480);
   });
 
-  it('supports a comma list for days', () => {
-    const r = parseClock(`clock T\nhours 9-17\ndays mon,wed,fri\nUTC`);
+  it('supports a comma list for workweek', () => {
+    const r = parseClock(`clock T\nhours 9-17\nworkweek mon,wed,fri\nUTC`);
     expect(r.work!.days).toEqual({ Mon: true, Wed: true, Fri: true });
   });
 
@@ -253,10 +254,11 @@ describe('clock parser', () => {
     });
   });
 
-  it('`workweek` matches the legacy `days` alias exactly', () => {
-    const canonical = parseClock(`clock T\nhours 9-17\nworkweek mon,wed\nUTC`);
-    const legacy = parseClock(`clock T\nhours 9-17\ndays mon,wed\nUTC`);
-    expect(canonical.work).toEqual(legacy.work);
+  it('the removed `days` warns with its `workweek` spelling (#3430)', () => {
+    const r = parseClock(`clock T\nhours 9-17\ndays mon,wed\nUTC`);
+    expect(r.diagnostics.map((d) => d.message)).toEqual([
+      `"days mon,wed" is not a keyword here. Did you mean 'workweek mon,wed'?`,
+    ]);
   });
 
   it('skips an unknown IANA zone and warns', () => {
@@ -287,8 +289,8 @@ describe('clock parser', () => {
     );
   });
 
-  it('warns when `days` is given without `hours` (no work window)', () => {
-    const r = parseClock(`clock T\ndays mon-fri\nLondon`);
+  it('warns when `workweek` is given without `hours` (no work window)', () => {
+    const r = parseClock(`clock T\nworkweek mon-fri\nLondon`);
     expect(r.work).toBeNull();
     expect(warnings(r.diagnostics).length).toBeGreaterThan(0);
   });
@@ -526,7 +528,7 @@ describe('clock resolve — sunLine', () => {
 describe('clock renderer — baked anchors', () => {
   it('bakes per-row clock anchors (analog + work + sun)', () => {
     const c = renderAt(
-      `clock Crew\nanalog\nhours 9-17\ndays mon-fri\nLondon as UK`,
+      `clock Crew\nanalog\nhours 9-17\nworkweek mon-fri\nLondon as UK`,
       FIXED_ISO
     );
     const row = c.querySelector('[data-dgmo-clock]')!;
@@ -657,7 +659,7 @@ describe('clock ticker', () => {
   it('repaints the work lane wash when status crosses work-start', () => {
     // 08:30 EDT Fri — within 60min of 9:00 start → "soon" (orange wash).
     const c = renderAt(
-      `clock\nhours 9-5\ndays mon-fri\ncolor-by work\nNew York`,
+      `clock\nhours 9-5\nworkweek mon-fri\ncolor-by work\nNew York`,
       '2026-07-10T12:30:00Z'
     );
     const group = c.querySelector('[data-dgmo-clock]')!;
@@ -678,7 +680,7 @@ describe('clock renderer — layout fit (scales, never overflows)', () => {
   const LONG = [
     'clock Quarterly all-hands sync across every regional pod and office',
     'hours 9-17',
-    'days mon-fri',
+    'workweek mon-fri',
     '',
     'London as The London growth & partnerships pod',
     'Denver',
@@ -705,7 +707,7 @@ describe('clock renderer — layout fit (scales, never overflows)', () => {
     const cols = (n: number) =>
       [
         'clock Team',
-        'direction lr',
+        'direction-lr',
         ...Array.from({ length: n }, (_, i) => `NYC as Office ${i}`),
       ].join('\n');
     const vbWidth = (n: number) =>
@@ -957,7 +959,7 @@ describe('clock renderer — §1.9 fill family', () => {
 
   it('columns mode honors fill-outline on every lane', () => {
     const c = renderAt(
-      'clock W\ndirection lr\nfill-outline\nLondon as UK\nTokyo as JP',
+      'clock W\ndirection-lr\nfill-outline\nLondon as UK\nTokyo as JP',
       FIXED_ISO
     );
     const lanes = c.querySelectorAll('[data-dgmo-clock-lane]');

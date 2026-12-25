@@ -43,6 +43,8 @@ import {
   warnUnknownMetaKeys,
   unknownLineWarning,
   peelAsAlias,
+  removedDirectionWarning,
+  removedCollapsedWarning,
 } from '../utils/parsing';
 import { normalizeName } from '../utils/name-normalize';
 import {
@@ -66,8 +68,9 @@ export interface OrgNode {
   readonly lineNumber: number;
   readonly color?: string;
   /**
-   * Seeded collapsed by source — `collapsed: true` on the node's own line, or
-   * as an indented key under it / under a `[Container]` header (§7.5).
+   * Seeded collapsed by source — on a person, `collapsed: true` on its own
+   * line or as an indented key under it; on a `[Container]`, the bare
+   * `collapsed` flag on its header (§7.4.1).
    * Lifted out of `metadata` at end of parse so it drives render and export
    * rather than being drawn as an attribute row.
    */
@@ -170,8 +173,8 @@ export function resolveOrgHighlight(
 // Helpers
 // ============================================================
 
-// A container header, optionally carrying the same-line collapse marker
-// (§7.4.1): `collapsed: <val>` or the bare `collapsed` flag (#1741). Deliberately
+// A container header, optionally carrying the bare `collapsed` flag (§7.4.1,
+// #1741) or the removed `collapsed: <val>` (#3430, warns). Deliberately
 // narrow: nothing else may follow the bracket, so no other trailing text
 // becomes legal on a container line. The bare flag is safe HERE because the
 // `]` ends the name; a PERSON line stays colon-form only, since a trailing
@@ -477,6 +480,14 @@ function parseOrgRaw(content: string, palette?: PaletteColors): ParsedOrg {
         result.diagnostics.push(
           emit(DIRECTIVE_AFTER_CONTENT_DX, lineNumber, { word })
         );
+      } else if (
+        !contentStarted &&
+        measureIndent(line) === 0 &&
+        removedDirectionWarning(trimmed, lineNumber)
+      ) {
+        // The removed key+value `direction LR` (#3430).
+        result.diagnostics.push(removedDirectionWarning(trimmed, lineNumber)!);
+        continue;
       } else {
         const typo = unknownLineWarning(trimmed, lineNumber, ORG_DIRECTIVES, {
           directiveRegion: !contentStarted && measureIndent(line) === 0,
@@ -536,21 +547,20 @@ function parseOrgRaw(content: string, palette?: PaletteColors): ParsedOrg {
       const node: Writable<OrgNode> = {
         id: containerId,
         label,
-        // The same-line collapse marker (capture 2, §7.4.1). Goes into metadata
-        // rather than the typed field so the one post-parse lift handles every
-        // route — same-line here, indented under the header, or under a person.
-        metadata:
-          containerMatch[2] !== undefined
-            ? { collapsed: containerMatch[2] }
-            : containerMatch[3] !== undefined
-              ? { collapsed: 'true' }
-              : {},
+        // The bare `collapsed` flag (capture 3, §7.4.1).
+        metadata: {},
+        ...(containerMatch[3] !== undefined && { collapsed: true }),
         children: [],
         parentId: null,
         isContainer: true,
         lineNumber,
       };
 
+      if (containerMatch[2] !== undefined) {
+        result.diagnostics.push(
+          removedCollapsedWarning(containerMatch[2], lineNumber)
+        );
+      }
       attachNode(node, indent, indentStack, result);
     } else if (metadataMatch && indentStack.length > 0) {
       // It's a metadata line — attach to most recent node on stack at shallower indent
@@ -639,12 +649,11 @@ function parseOrgRaw(content: string, palette?: PaletteColors): ParsedOrg {
     result.error = formatDgmoError(diag);
   }
 
-  // Lift the `collapsed` view-state marker out of metadata into a typed field
-  // (§7.5). One pass at the end covers every way it can arrive — same-line on a
-  // node, an indented key under a node, an indented key under a `[Container]`
-  // header — because all three land in the same `metadata` bag. Dropped from
-  // metadata so it never draws as an attribute row on the card.
-  liftCollapsedMarkers(result.roots);
+  // Lift a person's `collapsed: <val>` out of metadata into a typed field
+  // (§7.4.1) — same-line or an indented key, both land in `metadata`. Dropped
+  // from metadata so it never draws as an attribute row on the card. Under a
+  // `[Container]` the key is the removed form (#3430) and warns.
+  liftCollapsedMarkers(result.roots, result.diagnostics);
 
   // `focus <name>` must name a person or team that exists — warn (never
   // error) when it doesn't; renderers fall back to the whole chart.
@@ -766,12 +775,16 @@ function parseNodeLabel(
 }
 
 /**
- * Move `collapsed: <val>` from each node's metadata into its typed `collapsed`
- * field, recursively. Only the literal `true` collapses — every other chart
- * type reads this key the same way, so `collapsed: false` spells "expanded"
- * and still leaves no attribute row behind.
+ * Move a person's `collapsed: <val>` from its metadata into the typed
+ * `collapsed` field, recursively. Only the literal `true` collapses, so
+ * `collapsed: false` spells "expanded" and leaves no attribute row behind.
+ * A person keeps the colon form because a bare trailing word could be part
+ * of a name (decision #55); a container's key is the removed form (#3430).
  */
-function liftCollapsedMarkers(nodes: readonly OrgNode[]): void {
+function liftCollapsedMarkers(
+  nodes: readonly OrgNode[],
+  diagnostics: DgmoError[]
+): void {
   for (const node of nodes) {
     const n = node as Writable<OrgNode>;
     const raw = n.metadata['collapsed'];
@@ -779,9 +792,11 @@ function liftCollapsedMarkers(nodes: readonly OrgNode[]): void {
       const meta = { ...n.metadata };
       delete meta['collapsed'];
       n.metadata = meta;
-      if (raw.toLowerCase() === 'true') n.collapsed = true;
+      if (n.isContainer) {
+        diagnostics.push(removedCollapsedWarning(raw, n.lineNumber));
+      } else if (raw.toLowerCase() === 'true') n.collapsed = true;
     }
-    liftCollapsedMarkers(n.children);
+    liftCollapsedMarkers(n.children, diagnostics);
   }
 }
 

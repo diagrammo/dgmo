@@ -45,6 +45,8 @@ import {
   warnUnknownMetaKeys,
   peelTrailingCollapsedFlag,
   peelAsAlias,
+  removedDirectionWarning,
+  removedCollapsedWarning,
 } from '../utils/parsing';
 import type { SitemapNode, ParsedSitemap } from './types';
 import { RECOGNIZED_COLOR_NAMES, resolveColorWithDiagnostic } from '../colors';
@@ -366,6 +368,11 @@ function parseSitemapRaw(
         result.direction = dirBool[1]!.toUpperCase() as 'LR' | 'TB';
         continue;
       }
+      const removedDir = removedDirectionWarning(trimmed, lineNumber);
+      if (removedDir) {
+        result.diagnostics.push(removedDir);
+        continue;
+      }
 
       if (tryParseSharedOption(trimmed, options)) {
         continue;
@@ -485,7 +492,9 @@ function parseSitemapRaw(
       // Lifted before attachNode so the marker never cascades to members.
       const containerCollapsed = liftCollapsed(
         containerMetadata,
-        collapsedFlag
+        collapsedFlag,
+        result.diagnostics,
+        lineNumber
       );
 
       containerCounter++;
@@ -527,10 +536,11 @@ function parseSitemapRaw(
           "Metadata 'key: value' must be indented under a page — no page precedes it."
         );
       } else if (key === 'collapsed') {
-        // Indented `collapsed: true` under a page/container — the same fold
-        // marker as the same-line form, never drawn as a metadata row (and
-        // never cascaded from a container to its members).
-        parent.collapsed = value.toLowerCase() === 'true';
+        // The removed indented `collapsed: true` (#3430): warn, never a
+        // metadata row, folds nothing.
+        result.diagnostics.push(
+          removedCollapsedWarning(value, lineNumber, true)
+        );
       } else if (key === 'description') {
         // Repeated indented `description:` lines accumulate, like the bare
         // keyword form below — never a last-wins metadata entry.
@@ -762,7 +772,12 @@ function parseNodeLabel(
     }
     delete metadata['description'];
   }
-  const collapsed = liftCollapsed(metadata, bareCollapsed);
+  const collapsed = liftCollapsed(
+    metadata,
+    bareCollapsed,
+    _diagnostics,
+    lineNumber
+  );
 
   return {
     id,
@@ -805,20 +820,22 @@ function peelTrailingGlobalFlag(
 }
 
 /**
- * Move the `collapsed` fold marker out of `metadata` (so it is not drawn as a
- * row) and combine it with the bare trailing flag. `undefined` = no marker.
+ * Take the `collapsed` key out of `metadata` (so it is not drawn as a row)
+ * and read the bare trailing flag. The key is the removed `collapsed: true`
+ * (#3430): it warns and folds nothing. `undefined` = no flag.
  */
 function liftCollapsed(
   metadata: Record<string, string>,
-  bare: boolean
+  bare: boolean,
+  diagnostics: DgmoError[] | undefined,
+  lineNumber: number
 ): boolean | undefined {
-  let collapsed: boolean | undefined = bare ? true : undefined;
   const raw = metadata['collapsed'];
   if (raw !== undefined) {
-    collapsed ??= raw.toLowerCase() === 'true';
+    diagnostics?.push(removedCollapsedWarning(raw, lineNumber));
     delete metadata['collapsed'];
   }
-  return collapsed;
+  return bare ? true : undefined;
 }
 
 /**

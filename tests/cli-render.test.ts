@@ -172,7 +172,7 @@ API
   latency-ms: 10`,
 
   gantt: `gantt
-start 2024-01-15
+start-date 2024-01-15
 14d Research
 7d Design
 3d Testing

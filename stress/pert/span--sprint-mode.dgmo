@@ -1,18 +1,8 @@
 pert Roadmap by Sprints
-// stress: span — sprint-counted cells; an FF edge label over an edge that runs along the top row (#2117)
-time-unit s
-sprint-length 2w
-sprint-number 12
+// stress: span — week-counted cells; an FF edge label over an edge that runs along the top row (#2117)
+time-unit w
 
-# Three-month plan, sprint-counted. Cells render as `S<n>` (e.g. S12,
-# S15) instead of dates or numeric offsets, so this chart can sit
-# alongside a Jira/Linear cycle view without translation.
-#
-# `time-unit s` auto-activates sprint mode; `sprint-length 2w` makes
-# each sprint two weeks (the analyzer's underlying canonical-day math
-# uses 14d per sprint instead of the un-authored 14d fallback —
-# semantically the same here, but explicit).
-# `sprint-number 12` labels the starting sprint as S12.
+# Three-month plan, counted in weeks.
 
 discovery 1 2 3
 prototype 2 3 4
@@ -28,7 +18,7 @@ prototype
 build core
   -> beta release
 beta release
-  -SS+1s-> gather feedback
+  -SS+1w-> gather feedback
 gather feedback
   -> ga launch
 build core

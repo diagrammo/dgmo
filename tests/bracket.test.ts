@@ -178,13 +178,13 @@ describe('bracket parser — winner accent (§1.5 title-line slot, decision #48)
     expect(errors(r.diagnostics)).toHaveLength(0);
   });
 
-  it('legacy `accent <color>` directive alone still sets the accent', () => {
+  it('removed `accent <color>` directive warns W_UNKNOWN_DIRECTIVE and has no effect', () => {
     const r = parseBracket(`bracket Champions Cup\naccent blue\nA beats B`);
-    expect(r.accentColor).toBe(resolveColor('blue'));
-    expect(errors(r.diagnostics)).toHaveLength(0);
+    expect(r.accentColor).not.toBe(resolveColor('blue'));
+    expect(r.diagnostics.map((d) => d.code)).toContain('W_UNKNOWN_DIRECTIVE');
   });
 
-  it('title-line token wins over the legacy directive on conflict', () => {
+  it('title-line token wins; the removed directive does not override it', () => {
     const r = parseBracket(`bracket Champions Cup red\naccent blue\nA beats B`);
     expect(r.accentColor).toBe(resolveColor('red'));
   });
