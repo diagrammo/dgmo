@@ -150,7 +150,7 @@ direction LR
 2020 A
   one`);
     expect(
-      lr.diagnostics.some((d) => d.code === 'E_EVENT_LINE_UNSUPPORTED')
+      lr.diagnostics.some((d) => d.code === 'W_EVENT_LINE_UNSUPPORTED')
     ).toBe(false);
     const tb = parseEventLine(`event-line X
 direction TB
@@ -158,7 +158,7 @@ direction TB
 2020 A
   one`);
     expect(
-      tb.diagnostics.some((d) => d.code === 'E_EVENT_LINE_UNSUPPORTED')
+      tb.diagnostics.some((d) => d.code === 'W_EVENT_LINE_UNSUPPORTED')
     ).toBe(true);
     // not parsed as a junk event
     expect(tb.events).toHaveLength(1);
@@ -172,7 +172,7 @@ direction-lr
 2020 A
   one`);
     expect(
-      lr.diagnostics.some((d) => d.code === 'E_EVENT_LINE_UNSUPPORTED')
+      lr.diagnostics.some((d) => d.code === 'W_EVENT_LINE_UNSUPPORTED')
     ).toBe(false);
     const tb = parseEventLine(`event-line X
 direction-tb
@@ -180,7 +180,7 @@ direction-tb
 2020 A
   one`);
     const diag = tb.diagnostics.find(
-      (d) => d.code === 'E_EVENT_LINE_UNSUPPORTED'
+      (d) => d.code === 'W_EVENT_LINE_UNSUPPORTED'
     );
     expect(diag).toBeDefined();
     // The diagnostic names the boolean form, not the legacy space form.
@@ -263,7 +263,7 @@ date-order dmy
 ${line}`);
       const token = line.split(' ')[0]!;
       const bad = p.diagnostics.filter(
-        (d) => d.code === 'E_EVENT_LINE_BAD_DATE' && d.line === 4
+        (d) => d.code === 'W_EVENT_LINE_BAD_DATE' && d.line === 4
       );
       expect(bad).toHaveLength(1);
       expect(bad[0]!.message).toContain(`'${token}'`);
@@ -279,7 +279,7 @@ ${line}`);
 
 7/16/1969 Liftoff
   Departs.`);
-    expect(p.diagnostics.some((d) => d.code === 'E_EVENT_LINE_BAD_DATE')).toBe(
+    expect(p.diagnostics.some((d) => d.code === 'W_EVENT_LINE_BAD_DATE')).toBe(
       false
     );
     expect(p.events[0]!.date).toBe('1969-07-16');
@@ -292,7 +292,7 @@ ${line}`);
 2010 -> 2012 Era
   spans.`);
     expect(
-      p.diagnostics.some((d) => d.code === 'E_EVENT_LINE_UNSUPPORTED')
+      p.diagnostics.some((d) => d.code === 'W_EVENT_LINE_UNSUPPORTED')
     ).toBe(true);
   });
 
@@ -304,7 +304,7 @@ section Decade
 2020 A
   one`);
     const seams = p.diagnostics.filter(
-      (d) => d.code === 'E_EVENT_LINE_UNSUPPORTED'
+      (d) => d.code === 'W_EVENT_LINE_UNSUPPORTED'
     );
     expect(seams.length).toBeGreaterThanOrEqual(1);
   });
@@ -433,7 +433,7 @@ no-scale
         (d) => d.code === 'E_EVENT_LINE_DATE_ORDER'
       );
       const eraOrder = p.diagnostics.filter(
-        (d) => d.code === 'E_EVENT_LINE_ERA_DATE_ORDER'
+        (d) => d.code === 'W_EVENT_LINE_ERA_DATE_ORDER'
       );
       expect(eraOrder.some((d) => d.message.includes('Early'))).toBe(true);
       expect(order).toHaveLength(0);
@@ -554,7 +554,7 @@ tag Genre as g
   2025-04-15 Sean Curtis CTO
   2025-09-01 The incident`);
       const w = p.diagnostics.filter(
-        (d) => d.code === 'E_EVENT_LINE_ERA_DATE_ORDER'
+        (d) => d.code === 'W_EVENT_LINE_ERA_DATE_ORDER'
       );
       expect(w.length).toBeGreaterThan(0);
       // The straggler poking into the later era is flagged on its own line.
@@ -575,7 +575,7 @@ tag Genre as g
 [B]
   2022 Early`);
       const w = p.diagnostics.filter(
-        (d) => d.code === 'E_EVENT_LINE_ERA_DATE_ORDER'
+        (d) => d.code === 'W_EVENT_LINE_ERA_DATE_ORDER'
       );
       expect(w.some((d) => d.message.includes('Early'))).toBe(true);
     });
@@ -591,7 +591,7 @@ tag Genre as g
   2022 b1
   2023 b2`);
       expect(
-        p.diagnostics.filter((d) => d.code === 'E_EVENT_LINE_ERA_DATE_ORDER')
+        p.diagnostics.filter((d) => d.code === 'W_EVENT_LINE_ERA_DATE_ORDER')
       ).toHaveLength(0);
     });
 
@@ -605,7 +605,7 @@ no-scale
 [B]
   2020 early`);
       expect(
-        p.diagnostics.filter((d) => d.code === 'E_EVENT_LINE_ERA_DATE_ORDER')
+        p.diagnostics.filter((d) => d.code === 'W_EVENT_LINE_ERA_DATE_ORDER')
       ).toHaveLength(0);
     });
   });
@@ -629,7 +629,7 @@ TBD Someday Feature
 2024 A
 TBD B`);
       expect(
-        p.diagnostics.filter((d) => d.code === 'E_EVENT_LINE_BAD_DATE')
+        p.diagnostics.filter((d) => d.code === 'W_EVENT_LINE_BAD_DATE')
       ).toHaveLength(0);
     });
 
@@ -791,7 +791,7 @@ Tbderror happens`);
       expect(
         p.diagnostics.some(
           (d) =>
-            d.code === 'E_EVENT_LINE_UNSUPPORTED' && /no-scale/.test(d.message)
+            d.code === 'W_EVENT_LINE_UNSUPPORTED' && /no-scale/.test(d.message)
         )
       ).toBe(true);
     });

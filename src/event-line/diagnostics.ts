@@ -43,7 +43,7 @@ export const EVENT_LINE_DX = {
   // parser.ts parseEventHeader:
   //   `Use ISO dates (YYYY, YYYY-MM, or YYYY-MM-DD). Got '${firstToken}'.`
   BAD_DATE: {
-    code: 'E_EVENT_LINE_BAD_DATE',
+    code: 'W_EVENT_LINE_BAD_DATE',
     // Runtime: emitted at `warning` despite the E_ prefix (see registry allowlist).
     severity: 'warning',
     chartType: 'event-line',
@@ -87,7 +87,7 @@ export const EVENT_LINE_DX = {
   //   parseEventHeader:   'event-line events are points; a date range (`->`) is not
   //                        supported — using the start date.'
   UNSUPPORTED: {
-    code: 'E_EVENT_LINE_UNSUPPORTED',
+    code: 'W_EVENT_LINE_UNSUPPORTED',
     // Runtime: emitted at `warning` despite the E_ prefix (see registry allowlist).
     severity: 'warning',
     chartType: 'event-line',
@@ -109,7 +109,7 @@ direction-tb
   //   `… but dated after era "${ahead.era}" begins (${ahead.date}). …`   rel=after,  edge=begins
   //   `… but dated before era "${behind.era}" ends (${behind.date}). …`  rel=before, edge=ends
   ERA_DATE_ORDER: {
-    code: 'E_EVENT_LINE_ERA_DATE_ORDER',
+    code: 'W_EVENT_LINE_ERA_DATE_ORDER',
     // Runtime: emitted at `warning` despite the E_ prefix (see registry allowlist).
     severity: 'warning',
     chartType: 'event-line',

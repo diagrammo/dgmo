@@ -13,12 +13,14 @@
 // Parsers that do not conform yet are listed in that test's
 // KNOWN_NONCONFORMING table; rows #3419–#3425 convert them.
 //
-// Four codes below are NEW and are not emitted by any parser yet. Each
-// replaces an older code the follow-up row retires:
+// The codes below are NEW. Each replaces an older code the follow-up row
+// retires; only W_INVALID_COLOR is emitted by a parser so far:
 //   E_UNRECOGNIZED_LINE   ← W_UNRECOGNIZED_LINE and the uncoded
 //                           "Unexpected line" / "Unrecognized line" texts (#3420)
 //   W_UNKNOWN_METADATA_KEY ← the uncoded "Unknown metadata key" texts (#3421)
-//   W_INVALID_COLOR       ← E_INVALID_COLOR, which already runs at warning (#3422)
+//   W_INVALID_COLOR       ← E_INVALID_COLOR. The warning paths emit it since
+//                           #3426; the hex/rgb()/hsl() literal still emits
+//                           E_INVALID_COLOR at error until #3422
 //   E_UNSUPPORTED_ARROW   ← the per-parser bidirectional texts (#3423)
 //   E_UNCLOSED_BRACKET    ← W_UNCLOSED_BRACKET (#3424)
 // W_UNKNOWN_DIRECTIVE (#3419) and W_DIRECTIVE_AFTER_CONTENT (#3425) keep

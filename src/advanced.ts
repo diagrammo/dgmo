@@ -1242,6 +1242,7 @@ export {
   RECOGNIZED_COLOR_NAMES,
   isRecognizedColorName,
   INVALID_COLOR_CODE,
+  INVALID_COLOR_LITERAL_CODE,
   nearestNamedColor,
   isInvalidColorToken,
   invalidColorDiagnostic,

@@ -122,13 +122,21 @@ import type { DgmoError } from './diagnostics';
 import { makeDgmoError, suggest } from './diagnostics';
 
 /**
- * Stable diagnostic code for "this token is not one of the 11 named palette
- * colors" — covers both hex/CSS literals (emitted as `error`) and unrecognized
- * bare words like `crimson` (emitted as `warning`). Consumers that want to
- * HARD-BLOCK invalid colors regardless of severity (e.g. the MCP render gate)
- * filter on this code rather than re-deriving the rule.
+ * Stable diagnostic code for a token that is not one of the 11 named palette
+ * colours and is emitted as a `warning`: an unrecognized bare word such as
+ * `crimson`, in a colour slot or in the trailing-colour position. The library
+ * degrades gracefully (the element keeps its default colour). Consumers that
+ * HARD-BLOCK invalid colours (the MCP render gate, `validateDiagram`) block on
+ * this code; the hex/rgb()/hsl() case is already an error by severity.
  */
-export const INVALID_COLOR_CODE = 'E_INVALID_COLOR';
+export const INVALID_COLOR_CODE = 'W_INVALID_COLOR';
+
+/**
+ * Stable diagnostic code for a hex, `rgb()` or `hsl()` literal in a colour
+ * slot. Emitted as an `error` (spec §1.5); the prefix matches the severity
+ * (#3426). Retired by the bad-colour row (#3422), which makes it a warning.
+ */
+export const INVALID_COLOR_LITERAL_CODE = 'E_INVALID_COLOR';
 
 /**
  * CSS / X11 color names that are NOT one of DGMO's 11 — mapped to their hex so
@@ -305,7 +313,7 @@ export function isInvalidColorToken(token: string): boolean {
 }
 
 /**
- * Build an `E_INVALID_COLOR` diagnostic for an intended-but-invalid trailing
+ * Build a `W_INVALID_COLOR` diagnostic for an intended-but-invalid trailing
  * color token, or return null if `token` isn't color-like (so it stays label
  * text). Severity is `warning` so the library degrades gracefully (the value
  * just keeps the word); the MCP render gate blocks on the code regardless.
@@ -352,7 +360,7 @@ export function resolveColorWithDiagnostic(
         line,
         `Color "${color}" is not supported — DGMO does not accept hex or CSS color values. Use a named palette color: ${RECOGNIZED_COLOR_NAMES.join(', ')}.${near}`,
         'error',
-        INVALID_COLOR_CODE
+        INVALID_COLOR_LITERAL_CODE
       )
     );
     return undefined;

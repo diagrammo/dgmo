@@ -392,7 +392,7 @@ export function listDiagnosticCodes(): DiagnosticSpec[] {
  * without it — `makeDgmoError`, a hand-built object literal, a `fail()` — and
  * their hints were therefore dropped even after `emit()` learned to copy one
  * (measured 2026-09-01: E_ARROW_SUBSTRING_IN_LABEL, E_CONTROL_CHAR_IN_LABEL,
- * E_INVALID_COLOR, E_TAG_DECLARED_AFTER_CONTENT, I_NAME_MERGED,
+ * E_INVALID_COLOR (now also W_INVALID_COLOR), E_TAG_DECLARED_AFTER_CONTENT, I_NAME_MERGED,
  * W_ACTIVE_TAG_NO_MATCH, W_EMPTY_METADATA_VALUE). Backfilling by code at the
  * parse boundary means a hint travels no matter how its diagnostic was built,
  * so a new parser cannot silently opt out of it.

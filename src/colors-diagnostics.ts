@@ -6,30 +6,30 @@ import type { DiagnosticSpec } from './diagnostics';
  * GLOBAL (chartType: null). Additive only — colors.ts remains the source of
  * truth for emission; this mirrors the wording + ACTUAL runtime severity.
  *
- * Note: E_INVALID_COLOR is emitted from three sites with slightly different
- * wording (trailing-token, hex/rgb/hsl literal, unknown-name) but a single
- * stable code. All three emit `warning` at runtime despite the `E_` prefix —
- * the library degrades gracefully (keeps the word) while the MCP render gate
- * blocks on the code. The canonical (trailing-token) wording is used below.
+ * Two codes, one per runtime severity, so the prefix predicts it (#3426):
+ * - `E_INVALID_COLOR` (error): a hex / rgb() / hsl() literal in a colour slot
+ *   (`resolveColorWithDiagnostic`). Registered here.
+ * - `W_INVALID_COLOR` (warning): an unknown word, or an invalid trailing
+ *   colour token (`invalidColorDiagnostic`). Registered in
+ *   language-rule-diagnostics.ts, as spec §26.9's bad-colour code.
+ * The MCP render gate blocks on both.
  */
 export const COLOR_DIAGNOSTICS: DiagnosticSpec[] = [
   {
-    // src/colors.ts:317/347/359 — makeDgmoError(..., 'warning', INVALID_COLOR_CODE='E_INVALID_COLOR')
-    // Runtime: emitted as warning despite E_ prefix
+    // src/colors.ts resolveColorWithDiagnostic — makeDgmoError(..., 'error', INVALID_COLOR_LITERAL_CODE)
     code: 'E_INVALID_COLOR',
-    severity: 'warning',
+    severity: 'error',
     chartType: null,
-    title: 'Invalid DGMO color',
+    title: 'Colour literal not supported',
     message: (p) =>
       `Color "${String(
-        p.token ?? p.color ?? ''
-      )}" is not a valid DGMO color — DGMO accepts only these 11 named colors: <names> (no hex, no CSS color names).`,
-    hint: 'Use one of the 11 named palette colors instead of a hex/rgb()/hsl() or CSS color name.',
-    example: `version-control
-main
-  Initial commit
-develop from main crimson
-  Set up CI
+        p.color ?? p.token ?? '#e6194b'
+      )}" is not supported — DGMO does not accept hex or CSS color values. Use a named palette color: <names>.`,
+    hint: 'Use one of the 11 named palette colors instead of a hex, rgb() or hsl() value.',
+    example: `class
+Shape
+  + area(): number
+[Shapes] #e6194b
 `,
   },
 ];

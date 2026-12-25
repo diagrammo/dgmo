@@ -42,7 +42,7 @@ lane L
   Foo -> Bar`,
   },
   AMBIGUOUS_NODE: {
-    code: 'E_SWIMLANE_AMBIGUOUS_NODE',
+    code: 'W_SWIMLANE_AMBIGUOUS_NODE',
     severity: 'warning',
     chartType: 'swimlane',
     title: 'Ambiguous node reference',

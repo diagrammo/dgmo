@@ -465,7 +465,6 @@ const KNOWN_NONCONFORMING: Record<RuleConstruct, readonly string[]> = {
     'raci',
     'radar',
     'ring',
-    'sankey',
     'scatter',
     'sequence',
     'sitemap',
@@ -570,7 +569,7 @@ const KNOWN_NONCONFORMING: Record<RuleConstruct, readonly string[]> = {
 };
 
 /** Lower this when you shrink KNOWN_NONCONFORMING. Never raise it. */
-const KNOWN_NONCONFORMING_CEILING = 280;
+const KNOWN_NONCONFORMING_CEILING = 279;
 
 const CONSTRUCTS = Object.keys(LANGUAGE_RULE) as RuleConstruct[];
 

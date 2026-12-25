@@ -7,6 +7,7 @@ import {
   resolveColorWithDiagnostic,
   nearestNamedColor,
   INVALID_COLOR_CODE,
+  INVALID_COLOR_LITERAL_CODE,
   RECOGNIZED_COLOR_NAMES,
   colorNames,
 } from '../src/colors';
@@ -212,10 +213,12 @@ describe('hex / CSS colors are rejected with an error diagnostic', () => {
     }
   });
 
-  it('stamps the stable E_INVALID_COLOR code on hex AND unknown-name diagnostics', () => {
+  it('stamps E_INVALID_COLOR (error) on a hex literal and W_INVALID_COLOR (warning) on an unknown name', () => {
+    expect(INVALID_COLOR_LITERAL_CODE).toBe('E_INVALID_COLOR');
+    expect(INVALID_COLOR_CODE).toBe('W_INVALID_COLOR');
     const hexD: DgmoError[] = [];
     resolveColorWithDiagnostic('#e6194b', 1, hexD);
-    expect(hexD[0].code).toBe(INVALID_COLOR_CODE);
+    expect(hexD[0].code).toBe(INVALID_COLOR_LITERAL_CODE);
     expect(hexD[0].severity).toBe('error');
 
     const cssD: DgmoError[] = [];
@@ -266,8 +269,8 @@ y-axis Power
 describe('trailing-token slots flag intended-but-invalid colors (no silent swallow)', () => {
   // Regression: a CSS color name in a tag declaration used to be silently
   // folded into the label with zero diagnostics, so the MCP color gate had
-  // nothing to block. It must now emit E_INVALID_COLOR.
-  it('CSS color name (pink) in a mindmap tag declaration emits E_INVALID_COLOR', () => {
+  // nothing to block. It must now emit W_INVALID_COLOR.
+  it('CSS color name (pink) in a mindmap tag declaration emits W_INVALID_COLOR', () => {
     const src = `mindmap Wine
 
 tag Style as s
@@ -312,6 +315,7 @@ Reds s: Red
     const { diagnostics } = parseDgmo(src);
     const inv = diagnostics.filter((d) => d.code === INVALID_COLOR_CODE);
     expect(inv).toHaveLength(1);
+    expect(inv[0].severity).toBe('warning');
     expect(inv[0].message).toMatch(/#ff0000/);
   });
 });

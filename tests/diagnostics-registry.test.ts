@@ -94,12 +94,11 @@ describe('diagnostic registry', () => {
     }
   });
 
-  // Informational only (does NOT fail the build): severity is authored to
-  // match the parser's RUNTIME severity, which is the source of truth. A
-  // handful of legacy codes carry an `E_` prefix but emit at `warning`
-  // (or vice-versa) — a naming debt to reconcile if/when the codes are
-  // ever renamed. Surfacing them here documents the debt.
-  it('reports codes whose severity disagrees with their prefix', () => {
+  // A code's prefix predicts the severity it is emitted at (#3426): E_ is an
+  // error, W_ and I_ are warnings (dgmo has two severities). Severity here
+  // is authored to match the parser's RUNTIME severity, so a mismatch means
+  // the code must be renamed, not the spec relabelled.
+  it('every code prefix matches its severity', () => {
     const mismatches = specs
       .filter((s) => {
         const prefix = s.code[0];
@@ -108,13 +107,6 @@ describe('diagnostic registry', () => {
         return false;
       })
       .map((s) => `${s.code} → ${s.severity}`);
-    // Not an assertion failure — just visible in test output.
-    if (mismatches.length > 0) {
-      console.warn(
-        `[diagnostics] ${mismatches.length} code(s) with prefix/severity ` +
-          `mismatch (runtime severity wins):\n  ${mismatches.join('\n  ')}`
-      );
-    }
-    expect(Array.isArray(mismatches)).toBe(true);
+    expect(mismatches).toEqual([]);
   });
 });

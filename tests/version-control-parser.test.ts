@@ -209,7 +209,7 @@ main
   A
   merge ghostbranch`);
     expect(
-      p.diagnostics.some((d) => d.code === 'E_VERSION_CONTROL_UNKNOWN_BRANCH')
+      p.diagnostics.some((d) => d.code === 'W_VERSION_CONTROL_UNKNOWN_BRANCH')
     ).toBe(true);
   });
 });
@@ -239,7 +239,7 @@ describe('version-control parser — rebase growth and node cap', () => {
     );
     expect(p.nodes.length).toBe(5000);
     const capped = p.diagnostics.filter(
-      (d) => d.code === 'E_VERSION_CONTROL_TOO_MANY_NODES'
+      (d) => d.code === 'W_VERSION_CONTROL_TOO_MANY_NODES'
     );
     expect(capped).toHaveLength(1);
   });
@@ -259,7 +259,7 @@ describe('version-control parser — rebase growth and node cap', () => {
     );
     expect(p.nodes.length).toBe(2601);
     expect(
-      p.diagnostics.some((d) => d.code === 'E_VERSION_CONTROL_TOO_MANY_NODES')
+      p.diagnostics.some((d) => d.code === 'W_VERSION_CONTROL_TOO_MANY_NODES')
     ).toBe(true);
   });
 });

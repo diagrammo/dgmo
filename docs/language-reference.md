@@ -370,6 +370,8 @@ no-option-name       // off
 
 **A bad line gets one outcome on every chart type** (spec §26.9). An unrecognized line, an unsupported arrow (`A => B`) and an unclosed `[` are **errors**, so the chart does not draw. A misspelt option or metadata key, a colour outside the 11 names, and an option after content are **warnings**, so the chart draws without them. Some chart types still report these differently until they are converted.
 
+A diagnostic code's prefix names its severity: `E_` is an error, `W_` and `I_` are warnings. Until every type is converted, a hex, `rgb()` or `hsl()` colour value is still the error `E_INVALID_COLOR`; any other bad colour is the warning `W_INVALID_COLOR`.
+
 **Cross-cutting boolean directives** (recognized in every chart type that has the corresponding rendering surface):
 
 | Directive      | Effect                                                                                                                  |

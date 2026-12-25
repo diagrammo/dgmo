@@ -1,0 +1,3 @@
+### Changed
+
+- A diagnostic code's prefix now names its severity: `E_` is an error, `W_` and `I_` are warnings (spec §26.9, decision #68). Seven warnings are renamed from `E_` to `W_`: `W_EVENT_LINE_BAD_DATE`, `W_EVENT_LINE_ERA_DATE_ORDER`, `W_EVENT_LINE_UNSUPPORTED`, `W_SWIMLANE_AMBIGUOUS_NODE`, `W_VERSION_CONTROL_AMBIGUOUS_REF`, `W_VERSION_CONTROL_TOO_MANY_NODES`, `W_VERSION_CONTROL_UNKNOWN_BRANCH`. An unknown colour word is now `W_INVALID_COLOR`; a hex, `rgb()` or `hsl()` value stays the error `E_INVALID_COLOR`. `INVALID_COLOR_CODE` is now `W_INVALID_COLOR`, and the new `INVALID_COLOR_LITERAL_CODE` is `E_INVALID_COLOR` (diagrammo/diagrammo#3426).

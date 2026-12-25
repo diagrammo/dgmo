@@ -95,8 +95,8 @@ Reds s: Red
   Cabernet
 Rosé s: Rosé
   Provence`);
-    expect(v.errors.some((e) => e.code === 'E_INVALID_COLOR')).toBe(true);
-    expect(v.warnings.some((e) => e.code === 'E_INVALID_COLOR')).toBe(false);
+    expect(v.errors.some((e) => e.code === 'W_INVALID_COLOR')).toBe(true);
+    expect(v.warnings.some((e) => e.code === 'W_INVALID_COLOR')).toBe(false);
     expect(formatDiagramValidation(v).isError).toBe(true);
   });
 

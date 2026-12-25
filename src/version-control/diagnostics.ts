@@ -14,7 +14,7 @@
 // without live params.
 //
 // Notes on fidelity:
-// - `E_VERSION_CONTROL_UNKNOWN_BRANCH` is emitted from THREE sites with
+// - `W_VERSION_CONTROL_UNKNOWN_BRANCH` is emitted from THREE sites with
 //   slightly different wording — `merge references … (§29.4)`,
 //   `rebase references … (§29.8)`, and `reset references … (§29.8)`. The
 //   builder below parameterizes the verb (`op`), branch, and section so it
@@ -35,7 +35,7 @@ export const VERSION_CONTROL_DX = {
     example: 'version-control Empty',
   },
   UNKNOWN_BRANCH: {
-    code: 'E_VERSION_CONTROL_UNKNOWN_BRANCH',
+    code: 'W_VERSION_CONTROL_UNKNOWN_BRANCH',
     severity: 'warning',
     chartType: 'version-control',
     title: 'Unknown branch reference',
@@ -48,7 +48,7 @@ export const VERSION_CONTROL_DX = {
     example: 'version-control U\n\nmain\n  A\n  merge ghostbranch',
   },
   AMBIGUOUS_REF: {
-    code: 'E_VERSION_CONTROL_AMBIGUOUS_REF',
+    code: 'W_VERSION_CONTROL_AMBIGUOUS_REF',
     severity: 'warning',
     chartType: 'version-control',
     title: 'Ambiguous commit reference',
@@ -61,7 +61,7 @@ export const VERSION_CONTROL_DX = {
     example: 'version-control A\n\nmain\n  Fix\n  Fix\n  cherry-pick Fix',
   },
   TOO_MANY_NODES: {
-    code: 'E_VERSION_CONTROL_TOO_MANY_NODES',
+    code: 'W_VERSION_CONTROL_TOO_MANY_NODES',
     severity: 'warning',
     chartType: 'version-control',
     title: 'Too many commits',
