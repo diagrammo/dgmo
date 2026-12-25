@@ -22,6 +22,7 @@
 
 import type { DgmoError } from '../diagnostics';
 import { makeDgmoError } from '../diagnostics';
+import { normalizeLineSeparators } from './line-separators';
 
 interface ParsedArrow {
   from: string;
@@ -184,8 +185,11 @@ const BIDI_ASYNC_RE = /^(.+?)(?<!\s)\s*<~(.+)~>\s*(.+)$/;
  * validator level for defense in depth.
  */
 export function parseArrow(
-  line: string
+  rawLine: string
 ): ParsedArrow | { error: string } | null {
+  // The per-type parsers are public too, so the sink guards itself: with one of
+  // these in the line `$` is out of reach and the patterns below go cubic (#3415).
+  const line = normalizeLineSeparators(rawLine).replace(/\n/g, ' ');
   // Check bidi patterns first — return error
   if (BIDI_SYNC_RE.test(line) || BIDI_ASYNC_RE.test(line)) {
     return {

@@ -40,6 +40,7 @@ import {
   isExtendedChartParser,
 } from './chart-type-registry';
 import type { RenderCategory } from './chart-type-registry';
+import { normalizeLineSeparators } from './utils/line-separators';
 
 // ============================================================
 // Public render-category API — derived from the chart-type registry.
@@ -132,7 +133,8 @@ export function parseDgmo(content: string): {
   // The `palette` line is every chart type's, so it is lifted out here rather
   // than taught to each parser — its warnings ride along with theirs.
   // `$…$` math too (#2527) — its warnings travel with the rest.
-  const math = rewriteMathText(content);
+  // U+2028 / U+2029 / lone CR first: they make line regexes backtrack (#3415).
+  const math = rewriteMathText(normalizeLineSeparators(content));
   const directive = extractPaletteDirective(math.content);
   // So are `size` and `aspect`, the file's own canvas (#1966).
   const sized = extractCanvasSizeDirective(

@@ -30,6 +30,7 @@ import type { CompactViewState } from './sharing';
 import type { MapDataSource } from './d3';
 import type * as Jsdom from 'jsdom';
 import { MIN_READABLE_TYPE_PX } from './utils/text-measure';
+import { normalizeLineSeparators } from './utils/line-separators';
 
 /**
  * The diagram's own title, read from its parsed model, for the root
@@ -293,7 +294,8 @@ export async function render(
   // out here, its warning carried with the palette's so every branch keeps it.
   // `$…$` math becomes plain Unicode first, so every chart type and every
   // text — labels, notes, descriptions — reads it the same (#2527).
-  const math = rewriteMathText(source);
+  // U+2028 / U+2029 / lone CR first: they make line regexes backtrack (#3415).
+  const math = rewriteMathText(normalizeLineSeparators(source));
   const palette = extractPaletteDirective(
     applyHighlightOverride(math.content, options?.highlight)
   );
