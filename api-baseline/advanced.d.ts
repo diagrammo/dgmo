@@ -3,12 +3,12 @@ export { b as DgmoFix, c as DgmoSeverity, i as autoTagColorCycle, f as formatDgm
 import { d as RenderForExportOptions, b as MapData, P as ParsedMap, e as ResolvedMap, f as MapNote, g as MapLayoutLegend, h as GeoExtent } from './export-context-DQNGuML2.js';
 import { MapDataSource } from './block.js';
 export { A as AirportData, B as BoundaryTopology, G as Gazetteer, a as GazetteerEntry, i as MapDirectives, j as MapEdge, k as MapPoi, l as MapRegion, m as MapRoute, n as PoiPos, o as ProjectionFamily, R as RegionName, c as RegionNames, p as ResolvedEdge, q as ResolvedPoi, r as ResolvedRegion, s as ResolvedRoute } from './export-context-DQNGuML2.js';
-import { P as PaletteConfig, c as PaletteColors, C as CompactViewState } from './chart-types-O2wrJa94.js';
-export { a as ChartTypeId, b as ChartTypeMeta, D as DecodedDiagramUrl, E as EncodeDiagramUrlOptions, e as EncodeDiagramUrlResult, d as chartTypes, f as decodeDiagramUrl, h as decodeViewState, i as encodeDiagramUrl, j as encodeViewState, k as getAvailablePalettes, g as getPalette, l as isValidHex, m as registerPalette } from './chart-types-O2wrJa94.js';
+import { P as PaletteConfig, c as PaletteColors, C as CompactViewState } from './chart-types-Vrk6ViOV.js';
+export { a as ChartTypeId, b as ChartTypeMeta, D as DecodedDiagramUrl, E as EncodeDiagramUrlOptions, e as EncodeDiagramUrlResult, d as chartTypes, f as decodeDiagramUrl, h as decodeViewState, i as encodeDiagramUrl, j as encodeViewState, k as getAvailablePalettes, g as getPalette, l as isValidHex, m as registerPalette } from './chart-types-Vrk6ViOV.js';
 import { InkPoint } from './index.js';
-export { C as CHART_TYPE_DESCRIPTIONS, M as MapCompletionOptions, d as MapLocationMatch, e as MapPlaceCompletion, f as MapRegionCompletion, R as RenderCategory, T as Theme, l as chartTypeParsers, g as completeMapPlaces, h as completeMapRegions, m as getAllChartTypes, n as getRenderCategory, o as isExtendedChartType, q as knownChartTypeIds, p as palettes, k as parseDgmo, s as searchMapLocations, t as themes, k as validate } from './themes-Br-cwfNw.js';
-import { E as EmphasisDirective, P as ParsedOrg, F as FillMode, R as RaciMarker, a as ParsedRaci, b as RaciVariant, c as RaciTask } from './chart-meta-DjxE3Fgp.js';
-export { A as ALL_CHART_TYPES, I as ImportSource, O as OrgNode, d as RaciPhase, e as RaciRoleAssignment, f as ReadFileFn, g as ResolveImportsResult, h as contrastText, i as findOrgNodeIdByName, j as getSeriesColors, k as hexToHSL, l as hexToHSLString, m as hslToHex, n as mix, p as parseDgmoChartType, o as parseFirstLine, q as parseOrg, r as parseRaci, s as resolveOrgImports, t as shade, u as shapeFill, v as tint } from './chart-meta-DjxE3Fgp.js';
+export { C as CHART_TYPE_DESCRIPTIONS, M as MapCompletionOptions, d as MapLocationMatch, e as MapPlaceCompletion, f as MapRegionCompletion, R as RenderCategory, T as Theme, l as chartTypeParsers, g as completeMapPlaces, h as completeMapRegions, m as getAllChartTypes, n as getRenderCategory, o as isExtendedChartType, q as knownChartTypeIds, p as palettes, k as parseDgmo, s as searchMapLocations, t as themes, k as validate } from './themes-CXx_y0ks.js';
+import { E as EmphasisDirective, P as ParsedOrg, F as FillMode, R as RaciMarker, a as ParsedRaci, b as RaciVariant, c as RaciTask } from './chart-meta-Dq-wJ4Or.js';
+export { A as ALL_CHART_TYPES, I as ImportSource, O as OrgNode, d as RaciPhase, e as RaciRoleAssignment, f as ReadFileFn, g as ResolveImportsResult, h as contrastText, i as findOrgNodeIdByName, j as getSeriesColors, k as hexToHSL, l as hexToHSLString, m as hslToHex, n as mix, p as parseDgmoChartType, o as parseFirstLine, q as parseOrg, r as parseRaci, s as resolveOrgImports, t as shade, u as shapeFill, v as tint } from './chart-meta-Dq-wJ4Or.js';
 import { Selection } from 'd3-selection';
 import * as d3Scale from 'd3-scale';
 import { GlyphName } from './index.js';
@@ -245,7 +245,7 @@ interface WordCloudWord {
     color?: string;
 }
 /** `color-by word` (default): each word takes the next palette colour.
- * `color-by none`: every word in the palette's primary (§16.2). */
+ * `color-by none`: every word in the palette's primary (§17.2). */
 type WordCloudColorBy = 'word' | 'none';
 type WordCloudRotate = 'none' | 'mixed' | 'angled';
 interface WordCloudOptions {
@@ -652,7 +652,7 @@ interface ParsedChart {
     ylabel?: string;
     ylabelLineNumber?: number;
     /** Right (secondary) y-axis label — set by a `y-right-axis` line or a
-     *  grouped-series axis header (§15.1 dual-axis line charts). */
+     *  grouped-series axis header (§16.1 dual-axis line charts). */
     yrlabel?: string;
     yrlabelLineNumber?: number;
     seriesNames?: string[];
@@ -757,7 +757,7 @@ interface ParsedChart {
     legendInline?: boolean;
     /** Line only: opt out of the data-driven y-axis auto-fit and anchor the
      *  baseline at 0 (magnitude honesty / old ECharts-parity behavior). By
-     *  default a line chart fits a padded data-min→max window (§15.1). */
+     *  default a line chart fits a padded data-min→max window (§16.1). */
     noAutoY?: boolean;
     /** Line and bar (#2208): on a time axis, keep joining the line across a
      *  gap longer than three median intervals instead of breaking it. */
@@ -5758,7 +5758,7 @@ declare function setMindmapNodeColor(text: string, line: number, color: string |
  */
 declare function setMindmapNodeSide(text: string, line: number, side: 'left' | 'right' | null): MindmapEditResult;
 /**
- * Set the node's description (§17.4), or remove it with `null` or nothing
+ * Set the node's description (§18.4), or remove it with `null` or nothing
  * but blanks. A string may hold line breaks; an array is one entry a line.
  * Always written as indented `description:` lines straight after the node
  * line: they read verbatim, so a comma or a quote in the text is kept,
@@ -7037,7 +7037,7 @@ interface CalendarNumberGroup {
     readonly unit?: string;
     /** Pins the top band at this value. */
     readonly max?: number;
-    /** Up to two palette colour names (§13.9). */
+    /** Up to two palette colour names (§14.9). */
     readonly low?: string;
     readonly high?: string;
     /** True for the group bare numbers form with no `heat` line. */
@@ -7800,7 +7800,7 @@ interface ParsedTreemap {
     activeTagLineNumber?: number;
     /** Source-declared default color mode. Resolution (decision #48): the
      *  `active-tag` directive when it names a known dimension, else the
-     *  universal heat > tag > branch precedence (map §24B.4 / b&l §13.9). */
+     *  universal heat > tag > branch precedence (map §24B.4 / b&l §14.9). */
     readonly defaultColorMode: TreemapColorMode;
     readonly options: TreemapOptions;
     readonly diagnostics: DgmoError[];
@@ -9406,7 +9406,7 @@ declare function applyPositionOverrides(participants: readonly SequenceParticipa
  * Order participants by first appearance in messages, then pull grouped
  * members adjacent.
  *
- * The baseline is first-occurrence order (spec §2.2 priority 3): the first
+ * The baseline is first-occurrence order (spec §3.2 priority 3): the first
  * participant referenced by a message gets the leftmost column, regardless of
  * declaration order. A bare declaration line assigns a tag/type only — it does
  * NOT pin a column. Participants that never appear in any message fall back to
