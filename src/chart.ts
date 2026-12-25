@@ -2627,7 +2627,12 @@ export function parseDataRowValues(
 } | null {
   // A fully-quoted leading label fixes the label/value boundary explicitly, so
   // the numeric walk below only ever sees the value region.
-  const quoted = line.match(/^(["'])(.*?)\1\s+(\S.*)$/);
+  // `s`: this is a public entry (`/advanced`), so the line may hold U+2028,
+  // U+2029 or a CR. Without dotAll `.` refuses those, `$` is out of reach, and
+  // the lazy label retries every later quote: quadratic on a run of `"a" `
+  // (diagrammo/diagrammo#3514). The value split below is on `\s`, which
+  // matches them.
+  const quoted = line.match(/^(["'])(.*?)\1\s+(\S.*)$/s);
   if (quoted) {
     // Capture groups 2 and 3 are non-optional in the pattern.
     const label = quoted[2]!.trim();

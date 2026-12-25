@@ -14,6 +14,23 @@ import { CHART_TYPE_REGISTRY } from '../../src/chart-type-registry';
 import { parseDgmoChartType } from '../../src/chart-type-detect';
 import { highlightDgmo } from '../../src/editor/highlight-api';
 import { parseVisualization } from '../../src/visualizations/parse';
+import { parseExtendedChart } from '../../src/data-chart-parser';
+import { parseDataRowValues } from '../../src/chart';
+import { validateDiagram } from '../../src/validate-diagram';
+import { extractPaletteDirective } from '../../src/palettes/directive';
+import { extractCanvasSizeDirective } from '../../src/canvas-size-directive';
+import { extractSymbols as extractErSymbols } from '../../src/er/parser';
+import { extractSymbols as extractFlowchartSymbols } from '../../src/graph/flowchart-parser';
+import { extractSymbols as extractInfraSymbols } from '../../src/infra/parser';
+import { extractSymbols as extractClassSymbols } from '../../src/class/parser';
+import { extractPertSymbols } from '../../src/pert/parser';
+import { parseFirstLine } from '../../src/utils/parsing';
+import { parseInlineMarkdown } from '../../src/utils/inline-markdown';
+import { parseInArrowLabel } from '../../src/utils/arrows';
+import { parseTimelineDate } from '../../src/timeline/parser';
+import { parseFixedOffset } from '../../src/clock/resolve';
+import { extractSection, parseTypeAliases } from '../../src/agent-reference';
+import { dgmoParser } from '../../src/editor';
 import { setPinnedNow } from '../../src/utils/now';
 import { measureGrowth } from '../perf-helpers';
 
@@ -53,7 +70,9 @@ function fastest(run: () => unknown): number {
 }
 
 // Public text entries outside the registry: they take raw text and do not go
-// through a chart type's parser (`/advanced`, `/highlight`).
+// through a chart type's parser (`/advanced`, `/highlight`, `/editor`). The
+// line helpers (parseFirstLine, parseInlineMarkdown, …) take one line, but a
+// caller may hand them one holding U+2028, so they are measured too.
 const EXTRA: {
   id: string;
   header: string;
@@ -62,6 +81,56 @@ const EXTRA: {
   { id: 'parseVisualization', header: '', parse: parseVisualization },
   { id: 'parseDgmoChartType', header: '', parse: parseDgmoChartType },
   { id: 'highlightDgmo', header: 'sequence\n', parse: highlightDgmo },
+  {
+    id: 'parseExtendedChart',
+    header: 'sankey\n',
+    parse: (t) => parseExtendedChart(t),
+  },
+  { id: 'parseDataRowValues', header: '', parse: (t) => parseDataRowValues(t) },
+  {
+    id: 'validateDiagram',
+    header: 'sequence\n',
+    parse: (t) => validateDiagram(t),
+  },
+  {
+    id: 'extractPaletteDirective',
+    header: 'bar\n',
+    parse: extractPaletteDirective,
+  },
+  {
+    id: 'extractCanvasSizeDirective',
+    header: 'bar\nsize ',
+    parse: (t) => extractCanvasSizeDirective(t, 'bar'),
+  },
+  { id: 'extractErSymbols', header: 'er\n', parse: extractErSymbols },
+  {
+    id: 'extractFlowchartSymbols',
+    header: 'flowchart\n',
+    parse: extractFlowchartSymbols,
+  },
+  { id: 'extractInfraSymbols', header: 'infra\n', parse: extractInfraSymbols },
+  { id: 'extractClassSymbols', header: 'class\n', parse: extractClassSymbols },
+  { id: 'extractPertSymbols', header: 'pert\n', parse: extractPertSymbols },
+  { id: 'parseFirstLine', header: 'sequence ', parse: parseFirstLine },
+  { id: 'parseInlineMarkdown', header: '', parse: parseInlineMarkdown },
+  {
+    id: 'parseInArrowLabel',
+    header: '',
+    parse: (t) => parseInArrowLabel(t, 1),
+  },
+  { id: 'parseTimelineDate', header: '', parse: parseTimelineDate },
+  { id: 'parseFixedOffset', header: 'UTC', parse: parseFixedOffset },
+  { id: 'parseTypeAliases', header: '## sequence\n', parse: parseTypeAliases },
+  {
+    id: 'extractSection',
+    header: '## sequence\n',
+    parse: (t) => extractSection(t, 'sequence'),
+  },
+  {
+    id: 'dgmoParser (editor)',
+    header: 'sequence\n',
+    parse: (t) => dgmoParser.parse(t),
+  },
 ];
 const ENTRIES = [
   ...CHART_TYPE_REGISTRY.map((d) => ({

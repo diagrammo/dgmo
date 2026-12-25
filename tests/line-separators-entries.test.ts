@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { parseDataRowValues } from '../src/chart';
 import { CHART_TYPE_REGISTRY } from '../src/chart-type-registry';
 import { normalizeLineSeparators } from '../src/utils/line-separators';
 
@@ -40,6 +41,29 @@ describe('every registry parser normalizes line separators (#3514)', () => {
       const fromRaw = d.parse(text);
       const fromNormalized = d.parse(normalized);
       expect(JSON.stringify(fromRaw)).toBe(JSON.stringify(fromNormalized));
+    });
+  }
+});
+
+// parseDataRowValues is public (`/advanced`) and takes one line, which may end
+// in a terminator the line splitter kept. Its quoted-label regex once refused
+// it with `.`, fell back to the unquoted reading, and on a run of `"a" ` grew
+// quadratically (the growth gauntlet's parseDataRowValues case).
+describe('parseDataRowValues reads a quoted label past a line terminator (#3514)', () => {
+  for (const [name, sep] of [
+    ['U+2028', '\u2028'],
+    ['U+2029', '\u2029'],
+    ['CR', '\r'],
+  ] as const) {
+    it(`a quoted label followed by values and ${name}`, () => {
+      const row = parseDataRowValues(`"Wi-Fi 6" 70 80${sep}`, {
+        multiValue: true,
+      });
+      expect(row).toEqual(
+        parseDataRowValues('"Wi-Fi 6" 70 80', { multiValue: true })
+      );
+      expect(row?.label).toBe('Wi-Fi 6');
+      expect(row?.quotedLabel).toBe(true);
     });
   }
 });
