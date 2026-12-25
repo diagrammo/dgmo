@@ -7,8 +7,8 @@ import { P as PaletteConfig, c as PaletteColors, C as CompactViewState } from '.
 export { a as ChartTypeId, b as ChartTypeMeta, D as DecodedDiagramUrl, E as EncodeDiagramUrlOptions, e as EncodeDiagramUrlResult, d as chartTypes, f as decodeDiagramUrl, h as decodeViewState, i as encodeDiagramUrl, j as encodeViewState, k as getAvailablePalettes, g as getPalette, l as isValidHex, m as registerPalette } from './chart-types-Vrk6ViOV.js';
 import { InkPoint } from './index.js';
 export { C as CHART_TYPE_DESCRIPTIONS, M as MapCompletionOptions, d as MapLocationMatch, e as MapPlaceCompletion, f as MapRegionCompletion, R as RenderCategory, T as Theme, l as chartTypeParsers, g as completeMapPlaces, h as completeMapRegions, m as getAllChartTypes, n as getRenderCategory, o as isExtendedChartType, q as knownChartTypeIds, p as palettes, k as parseDgmo, s as searchMapLocations, t as themes, k as validate } from './themes-CXx_y0ks.js';
-import { E as EmphasisDirective, P as ParsedOrg, F as FillMode, R as RaciMarker, a as ParsedRaci, b as RaciVariant, c as RaciTask } from './chart-meta-Dq-wJ4Or.js';
-export { A as ALL_CHART_TYPES, I as ImportSource, O as OrgNode, d as RaciPhase, e as RaciRoleAssignment, f as ReadFileFn, g as ResolveImportsResult, h as contrastText, i as findOrgNodeIdByName, j as getSeriesColors, k as hexToHSL, l as hexToHSLString, m as hslToHex, n as mix, p as parseDgmoChartType, o as parseFirstLine, q as parseOrg, r as parseRaci, s as resolveOrgImports, t as shade, u as shapeFill, v as tint } from './chart-meta-Dq-wJ4Or.js';
+import { E as EmphasisDirective, P as ParsedOrg, F as FillMode, R as RaciMarker, a as ParsedRaci, b as RaciVariant, c as RaciTask } from './chart-meta-BlXRQRds.js';
+export { A as ALL_CHART_TYPES, I as ImportSource, O as OrgNode, d as RaciPhase, e as RaciRoleAssignment, f as ReadFileFn, g as ResolveImportsResult, h as contrastText, i as findOrgNodeIdByName, j as getSeriesColors, k as hexToHSL, l as hexToHSLString, m as hslToHex, n as mix, p as parseDgmoChartType, o as parseFirstLine, q as parseOrg, r as parseRaci, s as resolveOrgImports, t as shade, u as shapeFill, v as tint } from './chart-meta-BlXRQRds.js';
 import { Selection } from 'd3-selection';
 import * as d3Scale from 'd3-scale';
 import { GlyphName } from './index.js';
@@ -1615,8 +1615,8 @@ interface SequenceSection {
     readonly label: string;
     readonly lineNumber: number;
     /**
-     * Folded by source — the bare trailing `collapsed` flag or `collapsed: true`
-     * after the divider (`== Phase == collapsed`, #1741). Absent = no marker.
+     * Folded by source — the bare trailing `collapsed` flag after the divider
+     * (`== Phase == collapsed`, #1741). Absent = no marker.
      */
     readonly collapsed?: boolean;
 }
@@ -1632,8 +1632,8 @@ interface SequenceNote {
     readonly endLineNumber: number;
     /**
      * Authored collapse marker (#1741, #2981) on a note's opening line: the
-     * bare trailing `collapsed` flag or `collapsed: true`; `collapsed: false`
-     * keeps one note open under `collapse-notes`. A one-line note
+     * bare trailing `collapsed` flag; `collapsed: false` keeps one note open
+     * under `collapse-notes` (the one colon form left, #3430). A one-line note
      * takes it only when the text left after peeling is not empty (see
      * {@link peelNoteHeadMarker}).
      */
@@ -2787,7 +2787,7 @@ interface ParsedBoxesAndLines {
     readonly boxMetricLowColor?: string;
     /**
      * Box numeric value labels. Default ON (decision #48) — `no-value` sets
-     * `false`; legacy `show-values` sets `true` (a no-op). `undefined` = on.
+     * `false`. `undefined` = on.
      */
     readonly showValues?: boolean;
     /** `highlight <Box>` / `highlight A -> B` line (#2041); resolved in the
@@ -5012,7 +5012,7 @@ interface PertGroup {
     readonly name: string;
     /** Activity ids belonging to this group, populated in Pass 2. */
     readonly activityIds: readonly string[];
-    /** Whether the user authored `| collapsed: true`. */
+    /** Whether the user authored the bare `collapsed` flag. */
     readonly collapsed: boolean;
     /** Source line of the `[group-name]` header (1-based). */
     readonly lineNumber: number;
@@ -7259,8 +7259,7 @@ interface ParsedBracket {
     readonly noRounds: boolean;
     /**
      * Winner accent color override; default blue. Set by a trailing color token
-     * on the title line (§1.5, canonical) or the legacy `accent <color>`
-     * directive — the title-line token wins on conflict.
+     * on the title line (§1.5).
      */
     readonly accentColor?: string;
     /** §1.9 fill family (`fill-solid` / `fill-outline`); absent ⇒ 25% tint. */

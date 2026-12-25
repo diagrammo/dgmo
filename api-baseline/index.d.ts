@@ -287,45 +287,43 @@ declare function supportsD3DataChart(type: string): boolean;
 declare function sanitizeSvgInPlace(root: Element): void;
 
 /**
- * Add or remove the `collapsed: true` view-state marker on an element's source
- * line (mindmap node label, or a `[group]` header via the group-header variant),
+ * Add or remove the collapse view-state marker on an element's source line
+ * (mindmap node label, or a `[group]` header via the group-header variant),
  * preserving any other same-line metadata. This is what makes a host's (the app's, Obsidian's)
  * automatic write-through (collapse in the preview → mutate the source) land as
  * clean, hand-editable dgmo rather than a naive append.
  *
- * `collapsed` is a reserved key, so dgmo's parser cuts the label at the first
- * `collapsed:` regardless of comma placement — but a SECOND metadata key must be
- * comma-separated from the first, so we comma-join when the line already carries
- * metadata and space-append when it doesn't.
- *
- * Hand-written dgmo usually carries the bare trailing flag instead (`Gold
- * collapsed`, `Wine w: Prized, collapsed`), which dgmo's
- * `peelTrailingCollapsedFlag` reads as the same thing. Treating it as metadata
- * wrote `Gold collapsed, collapsed: true`, which parses to the label
- * `Gold collapsed,` (#1571).
+ * The marker is the bare trailing flag (§1.8): `Gold collapsed`, or
+ * `Wine w: Prized, collapsed` after metadata. `collapsed: true` was removed
+ * from every line but an org PERSON's (#3430), where a bare trailing word could
+ * be part of the name (decision #55); that one caller passes `'colon'`.
+ * Expanding removes either form.
  */
-/** Toggle the `collapsed: true` marker on a single line, given the node's label. */
-declare function applyCollapsedMarker(line: string, label: string, collapse: boolean): string;
+/** Which spelling a collapse writes: the bare flag, or an org person's `collapsed: true`. */
+type CollapsedMarkerForm = 'bare' | 'colon';
+/** Toggle the collapse marker on a single line, given the node's label. */
+declare function applyCollapsedMarker(line: string, label: string, collapse: boolean, form?: CollapsedMarkerForm): string;
 /** Apply {@link applyCollapsedMarker} to the given 1-based line of a document. */
-declare function applyCollapsedMarkerAtLine(text: string, lineNumber: number, label: string, collapse: boolean): string;
+declare function applyCollapsedMarkerAtLine(text: string, lineNumber: number, label: string, collapse: boolean, form?: CollapsedMarkerForm): string;
 /**
- * Toggle `collapsed: true` on a bracketed group-header line (`[Name]` →
- * `[Name] collapsed: true`), used by sequence/gantt/etc. where the collapse
+ * Toggle the bare `collapsed` flag on a bracketed group-header line (`[Name]` →
+ * `[Name] collapsed`), used by sequence/gantt/etc. where the collapse
  * marker rides on the group header rather than a node label. The `]` is the
  * label/metadata boundary, so no separate label argument is needed.
  */
 declare function applyGroupHeaderCollapsedMarkerAtLine(text: string, lineNumber: number, collapse: boolean): string;
 /**
- * Toggle `collapsed: true` as an INDENTED property line under a `[group]`
- * header (infra's form — the header itself doesn't take same-line metadata).
- * Collapse inserts `  collapsed: true` as the group's first child; expand
+ * Toggle `collapsed: true` as an INDENTED property line under an org PERSON,
+ * the one place that form survives (#3430; a `[group]` header takes the bare
+ * flag via {@link applyGroupHeaderCollapsedMarkerAtLine}).
+ * Collapse inserts `  collapsed: true` as the first child; expand
  * removes the immediate-child `collapsed:` line (never a deeper one). Child indent is inferred from
  * the group's existing first child (falls back to header indent + 2).
  */
 declare function applyIndentedGroupCollapsedMarkerAtLine(text: string, headerLineNumber: number, collapse: boolean): string;
 /**
  * Toggle the collapse marker on a multi-line note's opening line (`note right
- * of A` → `note right of A collapsed: true`), used by sequence notes (#1741).
+ * of A` → `note right of A collapsed`), used by sequence notes (#1741).
  * The line minus any marker is the label, so the bare flag a hand-written note
  * carries (`note right of A collapsed`) is recognised and removed cleanly.
  * Leaves a line that is not a `note` head untouched.
