@@ -2268,7 +2268,7 @@ divvy shares 1 2 3
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `time-unit <unit>`              | Unit for bare-number durations (default `d`); accepts `min`, `h`, `d`, `bd`, `w`, `sp` (sprints)                                                                                                                                                                          |
 | `default-confidence <level>`    | M-only heuristic: `high`, `medium`, `low`, or a custom `O/P` factor pair (e.g. `0.6/2.5`)                                                                                                                                                                                 |
-| `direction-lr` / `direction-tb` | Layout direction booleans (last one wins; default `LR`)                                                                                                                                                                     |
+| `direction-lr` / `direction-tb` | Layout direction booleans (last one wins; default `LR`)                                                                                                                                                                                                                   |
 | `node-detail <compact\|full>`   | Visual density; `full` adds slack bars and σ-as-border-thickness                                                                                                                                                                                                          |
 | `no-analysis`                   | Bare flag — hide the analysis layer (tornado + S-curve). The layer renders by default whenever Monte Carlo ran; this suppresses it. An explicit `viewState.an` (app toggle / Snapshot link) overrides it. The project subtitle is not part of the layer and still renders |
 | `trials <N>`                    | Canonical Monte Carlo trial count, at most 100000 (`< 100` clamps to analytical)                                                                                                                                                                                          |
@@ -2355,7 +2355,7 @@ Groups can author a bare `collapsed` trailing flag (§1.8) to start collapsed.
 | Key                             | Where           | Meaning                                                                           |
 | ------------------------------- | --------------- | --------------------------------------------------------------------------------- |
 | `confidence`                    | activity        | Per-activity override of `default-confidence` (`high` / `medium` / `low` / `O/P`) |
-| `collapsed`                     | group           | bare trailing flag (§1.8) — start the group collapsed |
+| `collapsed`                     | group           | bare trailing flag (§1.8) — start the group collapsed                             |
 | tag aliases (e.g. `c: Captain`) | activity, group | Resolves to the declared tag group; drives node fill when the group is active     |
 
 ### Tags
@@ -4478,10 +4478,10 @@ Auth System
 
 Same-line metadata uses the universal `key: value, key2: value2` form (§1.4). Recognized keys:
 
-| Key                         | Effect                                                                             |
-| --------------------------- | ---------------------------------------------------------------------------------- |
-| `description`               | Description text (see above).                                                      |
-| Tag alias (e.g. `p:`, `d:`) | Assigns the node to a tag-group value.                                             |
+| Key                         | Effect                                 |
+| --------------------------- | -------------------------------------- |
+| `description`               | Description text (see above).          |
+| Tag alias (e.g. `p:`, `d:`) | Assigns the node to a tag-group value. |
 
 ```
 Task p: High, d: Engineering
@@ -5921,18 +5921,18 @@ Black Pearl beats Salty Dog 6-5
 
 ### Directives
 
-| Directive                                 | Effect                                                                                                                                                                                                                           |
-| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `rounds A, B, C`                          | Name the columns entry-round → inner (or an indented block with per-round `Name color`); absent → generic `Round N` / `Final`.                                                                                                   |
-| `seed N [Name] [k: v]`                    | Declare a seeded entrant → seeded mode + day-0 skeleton (top seeds get byes); trailing `k: v` tags the team.                                                                                                                     |
-| `tag Group [as g]`                        | Tag group (block/kanban idiom) — a competitor's tag value colors its box outline; a legend renders.                                                                                                                              |
-| `[Side] [color]`                          | A bracket column (kanban idiom); two sides mirror to a center championship.                                                                                                                                                      |
-| `[Winner] beats [Loser] [score] [@ Home]` | A decided match — the left name advances; score is cosmetic; `@ Home` marks the host. Indent prose under it for commentary.                                                                                                      |
-| `[A] vs [B]`                              | A pending, undecided match (both boxes drawn, no winner emphasis).                                                                                                                                                               |
+| Directive                                 | Effect                                                                                                                                     |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `rounds A, B, C`                          | Name the columns entry-round → inner (or an indented block with per-round `Name color`); absent → generic `Round N` / `Final`.             |
+| `seed N [Name] [k: v]`                    | Declare a seeded entrant → seeded mode + day-0 skeleton (top seeds get byes); trailing `k: v` tags the team.                               |
+| `tag Group [as g]`                        | Tag group (block/kanban idiom) — a competitor's tag value colors its box outline; a legend renders.                                        |
+| `[Side] [color]`                          | A bracket column (kanban idiom); two sides mirror to a center championship.                                                                |
+| `[Winner] beats [Loser] [score] [@ Home]` | A decided match — the left name advances; score is cosmetic; `@ Home` marks the host. Indent prose under it for commentary.                |
+| `[A] vs [B]`                              | A pending, undecided match (both boxes drawn, no winner emphasis).                                                                         |
 | trailing color on the title line          | Winner accent color override (default blue), e.g. `bracket Champions Cup red` (§1.5 title-line accent slot). Tags/sides still win per-box. |
-| `no-round`                                | Suppress the round/column labels.                                                                                                                                                                                                |
-| `no-legend`                               | Hide the tag legend (outlines still colored).                                                                                                                                                                                    |
-| `single-elim` / `double-elim` / `seeded`  | Format flags. `double-elim` reserved — not yet supported; `seeded` forces seeded mode.                                                                                                                                           |
+| `no-round`                                | Suppress the round/column labels.                                                                                                          |
+| `no-legend`                               | Hide the tag legend (outlines still colored).                                                                                              |
+| `single-elim` / `double-elim` / `seeded`  | Format flags. `double-elim` reserved — not yet supported; `seeded` forces seeded mode.                                                     |
 
 ### Semantics
 
