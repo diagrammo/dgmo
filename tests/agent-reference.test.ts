@@ -179,7 +179,7 @@ describe('title rule rides every per-type slice (always-title contract)', () => 
       expect(slice).toMatch(/`subtitle`/);
       expect(slice).toMatch(/`footnote \*\*Source:\*\* …`/);
     }
-    expect(ref).toMatch(/### 26\.8 Title States the Finding/);
+    expect(ref).toMatch(/### 27\.8 Title States the Finding/);
   });
 });
 

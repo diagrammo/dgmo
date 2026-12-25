@@ -28,7 +28,7 @@ function section(heading: RegExp): string {
 }
 
 const syntax = () => section(/^#### 1\.5\.1 Treatments on tag values/);
-const sequence = () => section(/^### 2\.8 Tag Treatments$/);
+const sequence = () => section(/^### 3\.8 Tag Treatments$/);
 
 /** Parse one tag value line in a sequence and return its entry. */
 function entry(line: string) {

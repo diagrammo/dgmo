@@ -101,7 +101,7 @@ Valid markup is the floor, not the goal. A good diagram reads at a glance. Apply
 <!-- TITLE start -->
 
 - **Always title it.** Every diagram gets a short title on the type-declaration line (`flowchart Checkout Flow`, `sequence Checkout`, `boxes-and-lines Service Map`) so it is self-describing — never leave the bare type keyword alone. Infer a fitting title from the request when the user gives none.
-- **On a chart of numbers, the title states the finding.** Write what the reader should take away, not what is plotted — `bar Nassau landed twice the gold of any other port`, not `bar Gold by Port`. Put what is measured (the quantity, units, period) in `subtitle` and where the numbers came from in a `footnote` line such as `footnote **Source:** …` (§1.12). Fall back to a label title only when the user names one or the data shows no single finding (§26.8).
+- **On a chart of numbers, the title states the finding.** Write what the reader should take away, not what is plotted — `bar Nassau landed twice the gold of any other port`, not `bar Gold by Port`. Put what is measured (the quantity, units, period) in `subtitle` and where the numbers came from in a `footnote` line such as `footnote **Source:** …` (§1.12). Fall back to a label title only when the user names one or the data shows no single finding (§27.8).
   <!-- TITLE end -->
   <!-- CATEGORIZE start -->
 - **Categorize and color — by default, not only when obvious.** Before drawing, find the axis that sorts the items into kinds and color by it: layer (frontend / backend / data), role (client / service / datastore), trust zone (internal / external / third-party), status (done / active / blocked), owner/team, or read-path vs write-path. Almost every diagram has such an axis — actively look for one rather than leaving everything monochrome. Express it with a **tag group**, never ad-hoc per-node colors: declare `tag <Axis> as t` (the name is a single word — `tag TrustZone as tz` — or quote a multi-word name: `tag "Trust Zone" as tz`), indent the category values (a trailing color is optional — bare values auto-pick a palette color), set `active-tag <Axis>` in the header — after the tag group and before the first element, because a type such as c4 refuses it after content — then assign each item `Node t: <Category>` — after another key on the same line, put a comma before it: `Node label: X, t: <Category>`, never `Node label: X t: <Category>`, which reads `t:` as part of the label (see the tag-group syntax in the per-type section below). **Bracket, block, body, event-line and whiteboard** take the tag group but no `active-tag` line — declare the group and stop there; on event-line the line would be drawn as an element. **Class, flowchart, wireframe, raci, pyramid, ring, sankey, tech-radar, venn, version-control, wordcloud, arc, bar, clock, countdown, funnel, function, goal, heatmap, line, pie, polar-area, qr, quadrant, radar, scatter, slope, waterfall, dot, boxplot, histogram and pestle** take no tag group at all — skip this rule for them. Most report the lines; pyramid, ring, sankey, venn, version-control and wordcloud read them as content, and flowchart and tech-radar drop them without a word. Only the 11 named palette colors exist, and they re-resolve per palette/theme. Color the grouping so the categories — and the boundaries between them — read at a glance. **Buckets, not name tags — never 1:1.** A tag group must have _fewer_ values than it has members: each color should bucket two or more items so the palette compresses the diagram into a few meaningful kinds (aim for ~2–4 categories, and keep distinct colors well under half the item count). If you find yourself giving nearly every item its own value, you've enumerated, not categorized — merge the singletons up a level until each color groups at least two (a `cache` and a `database` are both `datastore`; a caller and a gateway are both `client`; two microservices are both `service`). One color per item is the same visual noise as random colors — the grouping only earns its place when a color means "these belong together." Leave items uncolored only when they genuinely form a single undifferentiated kind, or the user asked for no color.
@@ -238,7 +238,7 @@ tag GroupName as <alias>
 - Must appear before diagram content
 - Bare shorthand is not an alias (TD-18): `tag Priority p` declares a group _named_ "Priority p" — no alias registers, so `p:` assignments silently miss. The parser warns on this shape (spaced name, no alias, alias-shaped trailing word), suggesting `tag Priority as p` or a quoted name
 
-**Diagram types that support tags**: the tag model is near-universal across the structural types — sequence, infra, org, c4, er, kanban, gantt, sitemap, timeline, boxes-and-lines, state (§5.7), pert, swimlane, mindmap, journey-map, event-line, cycle, treemap, map, block, bracket, family, swot, ownership, calendar, comparison and whiteboard all accept `tag <Group> as <alias>` blocks (a whiteboard's names its colours — §24Ea). Check the per-type Options section for the exact directive set; if a type draws a tag legend, it takes tags. **Flowchart, wireframe, raci and class take no tags** — a `tag` block or `active-tag` on any of them is ignored with a warning, because what an element looks like is fixed by what it is (a flowchart's shape, a wireframe's state keywords, a class's trailing colour word) or by the roles (raci).
+**Diagram types that support tags**: the tag model is near-universal across the structural types — sequence, infra, org, c4, er, kanban, gantt, sitemap, timeline, boxes-and-lines, state (§6.7), pert, swimlane, mindmap, journey-map, event-line, cycle, treemap, map, block, bracket, family, swot, ownership, calendar, comparison and whiteboard all accept `tag <Group> as <alias>` blocks (a whiteboard's names its colours — §24Ea). Check the per-type Options section for the exact directive set; if a type draws a tag legend, it takes tags. **Flowchart, wireframe, raci and class take no tags** — a `tag` block or `active-tag` on any of them is ignored with a warning, because what an element looks like is fixed by what it is (a flowchart's shape, a wireframe's state keywords, a class's trailing colour word) or by the roles (raci).
 
 ### 1.4 Same-Line Metadata
 
@@ -321,7 +321,7 @@ tag Change as ch
 
 | Chart           | Accepts                 | Refuses (reason)                                | Notes                                                                   |
 | --------------- | ----------------------- | ----------------------------------------------- | ----------------------------------------------------------------------- |
-| sequence (§2.8) | `bold` `faded` `struck` | `dashed` (dashes mean a reply or async message) | messages                                                                |
+| sequence (§3.8) | `bold` `faded` `struck` | `dashed` (dashes mean a reply or async message) | messages                                                                |
 | boxes-and-lines | all four                | none                                            | `dashed` = proposed, `faded` = retiring                                 |
 | infra           | `bold` `faded` `struck` | `dashed` (dashed border = open circuit breaker) | `faded` = proposed or retiring                                          |
 | C4              | `bold` `faded` `struck` | `dashed` (dashed border = external element)     | `faded` = proposed or retiring                                          |
@@ -946,7 +946,7 @@ Write now-marker now to mark the present.`
 
 <!-- TIPS end -->
 
-### 2.1 Participants
+### 3.1 Participants
 
 ```
 Name is a <type> [as <alias>] [position: N]
@@ -987,7 +987,7 @@ Notifications is a queue    // "Notifications" matches no rule
 
 Names that previously inferred to a removed type — `AuthService`, `WebApp`, `Cloudflare`, `API Gateway`, `Stripe`, `Webhook` — now fall through to default (plain rectangle). That is the intended outcome of the trim: the visual differentiation is gone because the underlying distinction did not pull its weight.
 
-### 2.2 Participant Groups
+### 3.2 Participant Groups
 
 ```
 [Group Name]
@@ -1024,7 +1024,7 @@ tag Security as sec
   API sec: trusted
 ```
 
-### 2.3 Messages (Arrows)
+### 3.3 Messages (Arrows)
 
 | Type            | Syntax         | Example               |
 | --------------- | -------------- | --------------------- |
@@ -1040,7 +1040,7 @@ tag Security as sec
 - A long label wraps onto more lines, as wide as its arrow (at least about 45 characters), and the row grows to hold them. Past three lines it ends in `…`; the full text shows on hover and in an exported SVG's `<title>`.
 - `\n` in a label breaks the line where you type it: `A -retry 3 times\nthen give up-> B`
 
-### 2.4 Section Dividers
+### 3.4 Section Dividers
 
 ```
 == Label ==
@@ -1051,7 +1051,7 @@ Trailing `==` is optional.
 
 - **Fold a section** with a bare `collapsed` flag (or `collapsed: true`) after the divider: `== Checkout == collapsed`. The messages under it fold away until the next divider. `== collapsed ==` is a section named "collapsed".
 
-### 2.5 Notes
+### 3.5 Notes
 
 ```
 note Text
@@ -1084,7 +1084,7 @@ Content formatting:
 - A note draws as a yellow sticky note in the lane beside its participant, tied to the lifeline by a hairline leader. Every note in a lane shares one column; lanes never widen for a note, so its text wraps.
 - **Collapse any note** with a bare `collapsed` flag (or `collapsed: true`) at the end of its opening line: `note right of API collapsed`, or `note right of DB Retries on timeout collapsed` for a one-line note. It draws as a small `...` chip, the note shrunk to a mini sticky; clicking it opens the note. On a one-line note the flag counts only when text is left after it, so `note right of DB collapsed` is a note that reads "collapsed".
 
-### 2.6 Structural Blocks
+### 3.6 Structural Blocks
 
 ```
 if condition
@@ -1108,10 +1108,10 @@ parallel label
 - **Fold one `if` branch** with the same flag on its `else` / `else if` line: `else collapsed`, `else if stock out collapsed`. The frame stays and the branch becomes a strip inside it, labelled `else (2 messages)`. When every branch is folded the block reads as folded whole. A share link's `cb` carries blocks and branches
 - **Pick one `if` branch** (view state, no source form): a reader points at a branch label of an `if` with more than one branch and clicks the target icon. The branch stays open under a filled target, and every other branch folds to a strip drawn faded; neighbouring strips merge into one that names them (`rate_limited, timeout, else (6 messages)`). A click on a strip opens its branches and keeps the pick on the others. A share link carries the pick as `pb` (the picked branch, keyed like `cb`) and `po` (branches opened from a strip). `loop` and `parallel` have no pick.
 - **Named views** (#2966): a `view Name` line at column 0, then indented lines, each one click a reader can make: `collapse A, B` and `expand A` (groups), `fold Place order, if score below 0.8` (sections and blocks), `pick if score below 0.8: else` (one `if` branch), and `tag c` (active tag group). Sequence never hides messages by tag value, so `hide` and `only` are not verbs. A view starts from the diagram as written and applies its lines in order. A name that matches nothing is a warning, and the rest still applies. A host that names a view (`view=` option, a link's `vw`) shows a chip above the diagram: `Overview · Show all`, then `Overview, changed · Reset` once the reader changes something.
-- **No `end`/terminator keyword** — a block closes by dedenting (like multi-line notes). `end` and `activate`/`deactivate` are not dgmo syntax (a bare `end` line is rejected); activation is controlled by the `activations` option (§2.7), not per-message keywords.
-- **Tag participants, not messages** — color a participant by category with `<Participant> <tagAlias>: <Value>` after declaring a `tag <Name> as <alias>` group (§1.3). Its activation bars take the same colour. A tag at the end of a message (`A -call-> B o: Web`) is accepted but rarely needed: it colours that arrow and the activation bar it starts, overriding the participant's colour. Tagging messages is how a diff is drawn (§2.8). There is no `tag:` or `color:` key on a message.
+- **No `end`/terminator keyword** — a block closes by dedenting (like multi-line notes). `end` and `activate`/`deactivate` are not dgmo syntax (a bare `end` line is rejected); activation is controlled by the `activations` option (§3.7), not per-message keywords.
+- **Tag participants, not messages** — color a participant by category with `<Participant> <tagAlias>: <Value>` after declaring a `tag <Name> as <alias>` group (§1.3). Its activation bars take the same colour. A tag at the end of a message (`A -call-> B o: Web`) is accepted but rarely needed: it colours that arrow and the activation bar it starts, overriding the participant's colour. Tagging messages is how a diff is drawn (§3.8). There is no `tag:` or `color:` key on a message.
 
-### 2.7 Sequence Options
+### 3.7 Sequence Options
 
 - `autonumber` — prefix every authored message with its stable source-order number. Bare messages show only the number; inferred returns stay unnumbered. Numbers can skip when folding hides a message, so references made in discussion do not change.
 - `activations` / `no-activations`
@@ -1141,7 +1141,7 @@ Shop -charge-> Bank
     Bank -timeout-> Shop
 ```
 
-### 2.8 Tag Treatments
+### 3.8 Tag Treatments
 
 A sequence tag value may carry `bold`, `faded` and `struck` (§1.5.1). They draw on every message whose tag value carries them, and only while that tag group is active:
 
@@ -1359,13 +1359,13 @@ API Gateway
 
 <!-- TIPS end -->
 
-### 4.1 Declaration
+### 5.1 Declaration
 
 ```
 flowchart [Title]
 ```
 
-### 4.2 Node Shapes
+### 5.2 Node Shapes
 
 | Shape      | Syntax      | Example        |
 | ---------- | ----------- | -------------- |
@@ -1378,7 +1378,7 @@ flowchart [Title]
 
 - Node colour comes from the shape. A flowchart has no colour suffix and no tags: a trailing colour word stays part of the label (`[Process blue]` is labelled "Process blue"), and `key: value` metadata after a node shape is ignored with a warning (`W_FLOWCHART_NODE_SUFFIX`). Terminals, decisions and the other shapes take their colours automatically.
 
-### 4.3 Arrows
+### 5.3 Arrows
 
 | Type      | Syntax     |
 | --------- | ---------- |
@@ -1387,25 +1387,25 @@ flowchart [Title]
 
 - Color inference: `yes/success/ok/true` infers green; `no/fail/error/false` infers red
 
-### 4.4 Groups
+### 5.4 Groups
 
 Flowcharts have no groups. `[Name]` is always a Process node (see Node Shapes above). To draw boxes inside a frame, use boxes-and-lines or swimlane.
 
-### 4.5 Inline Chains
+### 5.5 Inline Chains
 
 ```
 (Start) -> [Step 1] -> [Step 2] -> (End)
 ```
 
-### 4.6 Options
+### 5.6 Options
 
 - `direction-lr` / `direction-tb` (booleans, last one wins; default is TB). The key+value form `direction LR|TB` is accepted legacy.
 - `fill-solid` / `fill-outline` (fill family; default is the 25% tint — `fill-solid` renders shapes at full intent color, `fill-outline` drops the fill and carries color on the outline alone)
-- `no-notes` (boolean; default off — suppress all note boxes, see §4.7)
+- `no-notes` (boolean; default off — suppress all note boxes, see §5.7)
 
 `no-color` was removed — node colors are assigned automatically by shape, and the parser raises a warning if the line is still present. Delete it.
 
-### 4.7 Notes (Nodes)
+### 5.7 Notes (Nodes)
 
 Attach an annotation to a node with `note NodeLabel text` (quote the
 label when it has more than one word). A note names the node by its
@@ -1442,49 +1442,49 @@ collides with the indented-body grammar.
 
 <!-- TIPS end -->
 
-### 5.1 Declaration
+### 6.1 Declaration
 
 ```
 state [Title]
 ```
 
-### 5.2 States
+### 6.2 States
 
 ```
 StateName
 [*]                    // initial/final pseudostate
 ```
 
-States have no color slot — color comes from the tag system (§5.7).
+States have no color slot — color comes from the tag system (§6.7).
 
-### 5.3 Transitions
+### 6.3 Transitions
 
 | Type      | Syntax                      |
 | --------- | --------------------------- |
 | Unlabeled | `Idle -> Active`            |
 | Labeled   | `Idle -submit-> Processing` |
 
-### 5.4 Groups
+### 6.4 Groups
 
 ```
 [Group Name]
 [Group Name] color
 ```
 
-### 5.5 Notes (States)
+### 6.5 Notes (States)
 
 State diagrams support the same `note <StateName> text` annotation as
 flowcharts — single-line or indented multi-line body, forward
-references, and the `no-notes` opt-out (see §4.7).
+references, and the `no-notes` opt-out (see §5.7).
 
-### 5.6 Options
+### 6.6 Options
 
 - `direction-lr` / `direction-tb` (booleans, last one wins; default is LR)
 - `fill-solid` / `fill-outline` (fill family; default is the 25% tint — collapsed groups follow the same mode, e.g. full saturation under `fill-solid`)
-- `no-notes` (boolean; default off — suppress all note boxes, see §4.7)
-- `active-tag GroupName` / `active-tag none` (§5.7)
+- `no-notes` (boolean; default off — suppress all note boxes, see §5.7)
+- `active-tag GroupName` / `active-tag none` (§6.7)
 
-### 5.7 Tags
+### 6.7 Tags
 
 State diagrams support the universal tag system (§1.3). Declare
 `tag <Group> as <alias>` blocks above the diagram body and apply values with
@@ -1531,13 +1531,13 @@ Published ph: Terminal
 
 <!-- TIPS end -->
 
-### 6.1 Declaration
+### 7.1 Declaration
 
 ```
 org [Title]
 ```
 
-### 6.2 Nodes (Indentation = Hierarchy)
+### 7.2 Nodes (Indentation = Hierarchy)
 
 ```
 CEO
@@ -1548,7 +1548,7 @@ CEO
 ```
 
 - Node coloring: per-node indented metadata `\n  color: blue` (deferred to a follow-up spec; tag groups inside org also work)
-- Compact layout: when a chart would render wider than a slide and more than twice as wide as it is tall, reports stop spreading across a row and hang off a line running down from their manager, starting at the leaves and working up only as far as the chart needs to fit. Leaf reports hang in one column, or two once there are more than six; managers hang in two columns either side of the line, each with their own reports beneath. Under `direction-lr` the columns become rows. Charts already within 2:1 keep the spread rows. Nothing hangs inside a `[Team]` box (see §6.4).
+- Compact layout: when a chart would render wider than a slide and more than twice as wide as it is tall, reports stop spreading across a row and hang off a line running down from their manager, starting at the leaves and working up only as far as the chart needs to fit. Leaf reports hang in one column, or two once there are more than six; managers hang in two columns either side of the line, each with their own reports beneath. Under `direction-lr` the columns become rows. Charts already within 2:1 keep the spread rows. Nothing hangs inside a `[Team]` box (see §7.4).
 - Same-line metadata: `Alice role: CEO, t: Exec`
 
 **Color by team / department** — declare a `tag <Name> as <alias>` group (§1.3) with palette colors, then assign each person the tag as metadata (`<alias>: <Value>`, indented under the node or same-line). There is **no `#team` or roster syntax** — a `#` line is not a grouping operator and renders as a stray node:
@@ -1568,7 +1568,7 @@ Dana Ruiz
     t: Product
 ```
 
-### 6.3 Metadata (Indented, Colon REQUIRED)
+### 7.3 Metadata (Indented, Colon REQUIRED)
 
 ```
 Alice
@@ -1578,7 +1578,7 @@ Alice
 
 This is key-value metadata assignment, consistent with same-line metadata syntax.
 
-### 6.4 Containers
+### 7.4 Containers
 
 ```
 [Team Name]
@@ -1598,7 +1598,7 @@ Captain Blackbeard
       Helmsman Cobb
 ```
 
-### 6.4.1 Collapse
+### 7.4.1 Collapse
 
 `collapsed: true` on a person's line, or indented under a person or a `[Team]`, renders that subtree folded with a hidden-descendant count on the card.
 
@@ -1613,7 +1613,7 @@ Blackbeard
 
 **Colon form only on a person** — a person's line takes no bare trailing `collapsed` flag (mindmap/gantt/kanban do), because an org label is a person's name and a trailing bare word cannot be told from part of one. A `[Team]` header does take it (`[Gun Deck] collapsed`), since the `]` ends the name. Only the literal `true` collapses; the key is reserved, so it never becomes part of a label and never draws as an attribute row. Honoured by every render path, so a folded chart survives save, export, Snapshot link and embed; applied before `focus`.
 
-### 6.5 Options
+### 7.5 Options
 
 - `direction-lr` / `direction-tb` (booleans, last one wins; default is TB)
 - `sub-node-label Text`
@@ -1622,7 +1622,7 @@ Blackbeard
 - `active-tag GroupName` / `active-tag none`
 - `focus Name` — re-root the chart to that person's (or team's) subtree; pruned ancestors draw as a breadcrumb trail above the new root. Case-insensitive, first match in source order wins; an unknown name warns and the whole chart renders. Top-level and colon-less — distinct from `focus: value` metadata on a node line.
 
-### 6.6 Composition (`import <file>.dgmo`)
+### 7.6 Composition (`import <file>.dgmo`)
 
 One keyword, and its position decides what it pulls in: at **column 0** it merges another file's tag groups into the header; **indented** it grafts that file's people in at that indentation.
 
@@ -1651,13 +1651,13 @@ No colon — `import: x.dgmo` is an error, and so is any other keyword before a 
 
 <!-- TIPS end -->
 
-### 7.1 Declaration
+### 8.1 Declaration
 
 ```
 c4 [Title]
 ```
 
-### 7.2 Elements
+### 8.2 Elements
 
 ```
 Name is a <type>
@@ -1680,7 +1680,7 @@ Shop is a system t: Backend
     API is a container tech: Node, t: Backend
 ```
 
-### 7.3 Element Metadata (Indented, Colon REQUIRED)
+### 8.3 Element Metadata (Indented, Colon REQUIRED)
 
 ```
 Web App is a container
@@ -1690,13 +1690,13 @@ Web App is a container
 
 Indented metadata uses colon-separated `key: value`, consistent with org charts and same-line metadata.
 
-### 7.4 Same-Line Metadata (Colons in pairs)
+### 8.4 Same-Line Metadata (Colons in pairs)
 
 ```
 Web App is a container description: SPA, tech: React
 ```
 
-### 7.5 Relationships
+### 8.5 Relationships
 
 | Type           | Syntax                   |
 | -------------- | ------------------------ |
@@ -1704,7 +1704,7 @@ Web App is a container description: SPA, tech: React
 | Sync with tech | `-Uses [HTTPS]-> API`    |
 | Async labeled  | `~Sends emails~> Email`  |
 
-### 7.6 Sections
+### 8.6 Sections
 
 ```
 containers
@@ -1715,7 +1715,7 @@ deployment
   container Web App    // reference existing container
 ```
 
-### 7.7 Element Descriptions
+### 8.7 Element Descriptions
 
 ```
 // Indented metadata form (colon required)
@@ -1736,7 +1736,7 @@ Database is a container description: PostgreSQL with read replicas
 - Supports inline markdown: `**bold**`, `*italic*`, `` `code` ``, `[links](url)`
 - `- bullet text` renders as `• bullet text`
 
-### 7.8 Options
+### 8.8 Options
 
 - `direction-lr` / `direction-tb` (booleans, last one wins; default is TB)
 - `level containers of <System>` / `level components of <Container>` / `level deployment` / `level context` — the level a static render draws (default context). Bare `level containers` / `level components` pick the only candidate. A bad name warns and falls back to context.
@@ -1753,13 +1753,13 @@ Database is a container description: PostgreSQL with read replicas
 
 <!-- TIPS end -->
 
-### 8.1 Declaration
+### 9.1 Declaration
 
 ```
 er [Title]
 ```
 
-### 8.2 Tables
+### 9.2 Tables
 
 ```
 users
@@ -1770,7 +1770,7 @@ users domain: Core
 - Same-line metadata on declaration line only
 - Indented lines are columns or relationships
 
-### 8.3 Columns (Indented, Space-Separated, NO Colon)
+### 9.3 Columns (Indented, Space-Separated, NO Colon)
 
 ```
 users
@@ -1788,7 +1788,7 @@ Constraints are separated by **spaces**; a comma is a parse error. Write
 the language where a comma is wrong, and it used to discard the whole column
 silently.
 
-### 8.4 Relationships (Indented Under Source Table)
+### 9.4 Relationships (Indented Under Source Table)
 
 ```
 ships
@@ -1798,7 +1798,7 @@ ships
 
 Cardinality symbols: `1` (one), `*` (many), `?` (optional)
 
-### 8.5 Options
+### 9.5 Options
 
 - `notation labels` — relationship cardinalities as text labels. Without it, relationships draw crow's-foot markers. Any other value warns.
 - `no-semantic-colors` — bare flag; suppress the semantic PK/FK role colors (on by default). Portable view-state written by the app's Semantic-colors toggle.
@@ -1815,13 +1815,13 @@ Cardinality symbols: `1` (one), `*` (many), `?` (optional)
 
 <!-- TIPS end -->
 
-### 9.1 Declaration
+### 10.1 Declaration
 
 ```
 class [Title]
 ```
 
-### 9.2 Classes
+### 10.2 Classes
 
 ```
 Ship
@@ -1835,7 +1835,7 @@ enum ShipType
 
 `extends` names one parent. `implements` takes one interface or a comma-separated list, one edge each.
 
-### 9.3 Members (Indented, Colon for Types)
+### 10.3 Members (Indented, Colon for Types)
 
 **Fields:**
 
@@ -1863,7 +1863,7 @@ enum ShipType
   Sloop
 ```
 
-### 9.4 Relationships (Indented Under Source Class)
+### 10.4 Relationships (Indented Under Source Class)
 
 | Relationship | Arrow |
 | -------------- | ------- | --- |
@@ -1886,7 +1886,7 @@ Optional label: `--|> Vessel : extends` (colon optional before label)
 
 `extends` and `implements` on class declarations still work as part of the declaration syntax.
 
-### 9.5 Options
+### 10.5 Options
 
 - `no-auto-color` (boolean; auto-coloring is on by default)
 
@@ -1902,13 +1902,13 @@ Optional label: `--|> Vessel : extends` (colon optional before label)
 
 <!-- TIPS end -->
 
-### 10.1 Declaration
+### 11.1 Declaration
 
 ```
 kanban [Title]
 ```
 
-### 10.2 Columns
+### 11.2 Columns
 
 Columns represent workflow stages and must flow left-to-right from least-done to most-done (e.g., Backlog → In Progress → Done). Every column should be a stage that cards pass through. Don't create columns for non-workflow concepts like gates, criteria, or definitions of done — use a tag instead (e.g., `type: Gate`).
 
@@ -1928,7 +1928,7 @@ tag Crew as c
 [Column Name] color wip: 3
 ```
 
-### 10.3 Cards (Indented Under Columns)
+### 11.3 Cards (Indented Under Columns)
 
 ```
 [To Do]
@@ -1936,7 +1936,7 @@ tag Crew as c
     Detail text (indented deeper)
 ```
 
-### 10.4 Options
+### 11.4 Options
 
 - `no-auto-color` (boolean; auto-coloring is on by default)
 - `hide`
@@ -1954,13 +1954,13 @@ tag Crew as c
 
 <!-- TIPS end -->
 
-### 11.1 Declaration
+### 12.1 Declaration
 
 ```
 sitemap [Title]
 ```
 
-### 11.2 Pages (Indentation = Hierarchy)
+### 12.2 Pages (Indentation = Hierarchy)
 
 ```
 Home
@@ -1972,7 +1972,7 @@ Home
 
 A sitemap draws as a top-down **page tree**. Indentation is the tree: a page indented under a page is its child, joined by a grey elbow line. Top-level `[Group]` boxes hang under the **first** top-level page, so `Home` followed by `[Shop]` and `[Account]` is one tree — put the entry page first. Each later top-level page starts its own tree beside the first; with no top-level page, the groups stand side by side. A page's metadata draws as chips under its name, tinted by tag colour.
 
-### 11.3 Arrows
+### 12.3 Arrows
 
 ```
 Home
@@ -1996,7 +1996,7 @@ All permutations supported: node→group, group→node, group→group. Brackets 
 
 Arrows are **not** the tree. Every arrow draws as a thin dashed line over the finished tree and never moves a card. An arrow aimed at a group ends at the edge of its box, and means "links to every page in it": one `-> [Actions]` under a hub page replaces an arrow to each page.
 
-### 11.4 Containers
+### 12.4 Containers
 
 ```
 [Marketing]
@@ -2056,7 +2056,7 @@ Logout global
 
 **Collapse:** a bare `collapsed` flag at the end of a page line or a `[Container]` line (`Products collapsed`, `[Shop] collapsed`; legacy `collapsed: true`) starts it folded. Every render path draws the fold with the collapse bar and a hidden-page count. Only a page with children or a container with pages folds.
 
-### 11.5 Node Descriptions
+### 12.5 Node Descriptions
 
 ```
 // Bare keyword form (DEPRECATED — emits a warning; prefer description: above)
@@ -2077,7 +2077,7 @@ Blog
 - Supports inline markdown: `**bold**`, `*italic*`, `` `code` ``, `[links](url)`
 - `- bullet text` renders as `• bullet text`
 
-### 11.6 Options
+### 12.6 Options
 
 - `direction-lr` / `direction-tb` (booleans, last one wins; default is TB). `direction-lr` turns the tree on its side and swaps a box's axes: its pages run right, and nested containers stack to their right
 
@@ -2093,13 +2093,13 @@ Blog
 
 <!-- TIPS end -->
 
-### 12.1 Declaration
+### 13.1 Declaration
 
 ```
 gantt [Title]
 ```
 
-### 12.2 Options (Space-Separated, NO Colon)
+### 13.2 Options (Space-Separated, NO Colon)
 
 ```
 start-date 2026-03-15
@@ -2123,7 +2123,7 @@ tag Phase as p
   QA 3d p: Test
 ```
 
-### 12.3 Holidays
+### 13.3 Holidays
 
 ```
 holiday
@@ -2131,7 +2131,7 @@ holiday
   2024-05-27 -> 2024-05-29 Memorial Weekend
 ```
 
-### 12.4 Workweek
+### 13.4 Workweek
 
 ```
 workweek mon-fri
@@ -2140,7 +2140,7 @@ workweek sun-thu
 
 Top-level directive (not nested under `holiday`).
 
-### 12.5 Eras
+### 13.5 Eras
 
 **Flat form:**
 
@@ -2156,7 +2156,7 @@ era
   2026-06-01 -> 2026-06-05 Sprint Review blue
 ```
 
-### 12.6 Markers
+### 13.6 Markers
 
 **Flat form:**
 
@@ -2172,7 +2172,7 @@ marker
   2026-06-15 Release green
 ```
 
-### 12.7 Groups (Swimlanes)
+### 13.7 Groups (Swimlanes)
 
 ```
 [Backend] t: Engineering
@@ -2180,7 +2180,7 @@ marker
 
 Bracket syntax only.
 
-### 12.8 Tasks
+### 13.8 Tasks
 
 ```
 Database Schema duration: 20bd, p: Foundation, progress: 100
@@ -2196,7 +2196,7 @@ Span limit: a gantt covers at most 36525 days (100 years). A longer duration, of
 Uncertain: `duration: 10bd?` (trailing `?` on the value)
 Progress: `progress: 80` in metadata (integer 0–100)
 
-### 12.9 Dependencies (Indented Under Tasks)
+### 13.9 Dependencies (Indented Under Tasks)
 
 ```
 API Integration duration: 10bd
@@ -2204,7 +2204,7 @@ API Integration duration: 10bd
   -> Launch Day offset: 10bd
 ```
 
-### 12.10 Parallel Scheduling
+### 13.10 Parallel Scheduling
 
 Sibling tasks (and sibling groups) run in **parallel by default** — no
 keyword is needed. Use indented `->` arrows to express the sequencing you
@@ -2566,7 +2566,7 @@ pool Insurer
 
 <!-- TIPS end -->
 
-### 13.1 Declaration
+### 14.1 Declaration
 
 ```
 boxes-and-lines [Title]
@@ -2574,7 +2574,7 @@ boxes-and-lines [Title]
 
 Requires explicit first line — no heuristic detection. Default direction is left-to-right.
 
-### 13.2 Nodes
+### 14.2 Nodes
 
 ```
 NodeLabel
@@ -2586,7 +2586,7 @@ Nodes are created explicitly or implicitly (when referenced in edges). All nodes
 
 The `description` key is extracted as a dedicated field and not stored in metadata.
 
-### 13.3 Edges
+### 14.3 Edges
 
 ```
 Source -> Target
@@ -2616,7 +2616,7 @@ Arrow chains — one edge per leg, each label on its own leg; trailing metadata 
 Web -calls-> API -reads-> DB
 ```
 
-### 13.4 Groups
+### 14.4 Groups
 
 ```
 [Group Name]
@@ -2660,7 +2660,7 @@ Lint -> Tests
 Tests -> Sign-off
 ```
 
-### 13.5 Group-Targeted Edges
+### 14.5 Group-Targeted Edges
 
 Node-to-group and group-to-group edges use bracket syntax `[Group Name]`:
 
@@ -2680,10 +2680,10 @@ Indented shorthand also supports groups (place arrow directly after group header
   Cache
 ```
 
-### 13.6 Directives
+### 14.6 Directives
 
-- `direction-tb` — top-to-bottom layout; `direction-lr` restates the `LR` default (booleans, last one wins; key+value `direction LR|TB` accepted legacy). Indented inside a group it sets that group's axis only (§13.4)
-- `heat <Label> [low] [high]` — name a numeric colour ramp (see §13.8); one trailing color sets the high hue over a neutral low, two set explicit `low high` ramp endpoints (pairs with the `heat:` key)
+- `direction-tb` — top-to-bottom layout; `direction-lr` restates the `LR` default (booleans, last one wins; key+value `direction LR|TB` accepted legacy). Indented inside a group it sets that group's axis only (§14.4)
+- `heat <Label> [low] [high]` — name a numeric colour ramp (see §14.8); one trailing color sets the high hue over a neutral low, two set explicit `low high` ramp endpoints (pairs with the `heat:` key)
 - `no-value` — suppress the per-box numeric value labels (values render by default; legacy `show-values` is accepted as a no-op)
 - `same-rank A, B, …` — lay the named boxes out on one rank (one column in `LR`, one row in `TB`). Boxes only, two or more; a set where a line already runs from one member to another (directly or through other boxes) cannot share a rank, so it is ignored with a warning
 - `order A, B, …` — boxes of the set that share a rank and a group keep this order across it (top to bottom in `LR`, left to right in `TB`). The comma is required, so a box named `order queue` stays a box. Pair it with `same-rank` to pin both the rank and the order
@@ -2712,14 +2712,14 @@ Client -> Docs
 DB ~~ Docs
 ```
 
-### 13.7 Options
+### 14.7 Options
 
 - `active-tag GroupName` — set active tag group for coloring
 - `active-tag none` — suppress tag coloring
-- `active-tag <metric>` — make the value ramp the active dimension (see §13.8)
+- `active-tag <metric>` — make the value ramp the active dimension (see §14.8)
 - `hide team:Backend, team:Frontend` — hide nodes with matching tag values (colon syntax for tag:value)
 
-### 13.8 Value metric (numeric ramp)
+### 14.8 Value metric (numeric ramp)
 
 Boxes can carry a numeric measure that drives a continuous color ramp — a
 choropleth-style "heat dimension" alongside the categorical tag groups.
@@ -2752,7 +2752,7 @@ red`). Order is literal — polarity (good vs bad) is your choice. Two colors
   legend shows a gradient capsule; boxes without a `heat:` get a neutral fill.
 - Each box's number also prints as text by default; suppress with `no-value`.
 
-### 13.9 Tag groups (categorical color)
+### 14.9 Tag groups (categorical color)
 
 Color boxes by a category. Declare a `tag <Facet> as <alias>` group (§1.3) with one color per value — **values are indented under the `tag` header**, one per line, color as a trailing word — then assign each box `<alias>: <Value>` in its metadata. Do **not** write the values as `<alias> <Value>` lines; that is not the grammar.
 
@@ -2788,7 +2788,7 @@ The tag group (color) composes with `[Group]` clustering (spatial) and can cut a
 
 <!-- TIPS end -->
 
-### 14.1 Declaration
+### 15.1 Declaration
 
 ```
 timeline [Title]
@@ -2804,7 +2804,7 @@ tag Era as t
 2000 Boom t: Modern
 ```
 
-### 14.2 Events
+### 15.2 Events
 
 Events use **date-first syntax** — the date (or date range) leads, then the event name, with optional trailing same-line metadata (§1.4).
 
@@ -2871,7 +2871,7 @@ Kickoff 1w
 - Date the first event to anchor to real dates: `2026-06-01 Kickoff duration: 1w`, then the arrow lines unchanged. Undated targets take their dates from the schedule.
 - A chart with no dated start drops a dated event, era, marker or `now-marker` with a warning. A cycle or an arrow to an unknown event is a warning, as in gantt.
 
-**Week N / Month N / Quarter N in the date position** (no real dates, the rule of a gantt with no `start-date`, §12.2). `Week 3`, `Month 2` or `Quarter 4` stands where a date goes — an event, a range end, an era end, a marker. The axis counts in the unit written first, and tooltips read `Week N`, never a year:
+**Week N / Month N / Quarter N in the date position** (no real dates, the rule of a gantt with no `start-date`, §13.2). `Week 3`, `Month 2` or `Quarter 4` stands where a date goes — an event, a range end, an era end, a marker. The axis counts in the unit written first, and tooltips read `Week N`, never a year:
 
 ```
 timeline Product Launch
@@ -2886,7 +2886,7 @@ Week 35 Beta release duration: 2w
 - A chart that uses one has no calendar: a dated event, era, marker or `now-marker` is dropped with a warning, and so is a dated event that starts an arrow chain, with its arrows. A range cannot mix `Week N` with a date (an error).
 - `Week N` can start an arrow chain: `Week 2 Kickoff duration: 1w`, then `-> Build 4w` under it.
 
-### 14.3 Eras
+### 15.3 Eras
 
 **Flat form:**
 
@@ -2902,7 +2902,7 @@ era
   1718 -> 1720 Woodes Rogers Era orange
 ```
 
-### 14.4 Markers
+### 15.4 Markers
 
 **Flat form:**
 
@@ -2918,7 +2918,7 @@ marker
   1720-01 End of Golden Age red
 ```
 
-### 14.5 Groups
+### 15.5 Groups
 
 ```
 [Royal Navy]
@@ -2927,7 +2927,7 @@ marker
 
 A bare `collapsed` flag on the lane line (`[Royal Navy] collapsed`, `[Royal Navy] blue collapsed`; legacy `collapsed: true`) starts the lane folded to one summary row with the collapse bar. Lanes fold only in the grouped swimlane layout.
 
-### 14.6 Options (Space-Separated, NO Colon)
+### 15.6 Options (Space-Separated, NO Colon)
 
 ```
 sort time              # opt out of swimlanes — flat, time-sorted layout
@@ -2977,7 +2977,7 @@ series Cloud blue, Legacy red ⚠  tolerated; prefer the block
 
 Parsers accept either form. The rules above are authoring guidance.
 
-### 15.1 Simple Charts (bar, line, pie, polar-area, radar)
+### 16.1 Simple Charts (bar, line, pie, polar-area, radar)
 
 **Declaration:** `bar [Title]`, `line [Title]`, etc.
 
@@ -3334,7 +3334,7 @@ dropped; it still shows on hover.
 era Day 1 -> Day 3 Rough Seas red
 ```
 
-**Dual y-axes (line, and bar with lines):** to compare two metrics with unrelated units on one chart, group the `series` block under `y-axis` (left) and `y-right-axis` (right) headers — series indented under each header bind to that axis. Each header is a whole axis line, so it may carry a range and `log` (§15.1.2); otherwise that axis auto-scales independently:
+**Dual y-axes (line, and bar with lines):** to compare two metrics with unrelated units on one chart, group the `series` block under `y-axis` (left) and `y-right-axis` (right) headers — series indented under each header bind to that axis. Each header is a whole axis line, so it may carry a range and `log` (§16.1.2); otherwise that axis auto-scales independently:
 
 ```
 line Oil Price vs Strategic Reserve
@@ -3366,7 +3366,7 @@ Q2 48 21
 Q3 51 19
 ```
 
-On a time axis the bars stand at their time (§15.1.3). `mark:` is an error on a stacked area (`line` + `stack`), and an unknown value is an error. A trailing `bar` or `line` word is part of the name (`Bottom Line`), never a mark.
+On a time axis the bars stand at their time (§16.1.3). `mark:` is an error on a stacked area (`line` + `stack`), and an unknown value is an error. A trailing `bar` or `line` word is part of the name (`Bottom Line`), never a mark.
 
 **Combo — lines over bars (bar):** a `bar` chart hosts the combo the other way round. In its `stack` or `group` block, `mark: line` or `mark: step` on a series draws it as a line over the bars; a series without `mark:` stays a bar. The line series are left out of the stack or the cluster — a `stack` stacks only its bars, a `group` sets only its bars side by side. The `stack` or `group` block takes the same `y-axis` / `y-right-axis` grouped form as line, at most two axes: the bars stay on the left axis, and a line under `y-right-axis` gets its own scale on the right:
 
@@ -3388,7 +3388,7 @@ Q3 128 85 89
 
 > **Migrated in 1.0:** the former standalone `area`, `multi-line`, and `doughnut` chart types were removed. Use `line` + `fill` (area), `line` + a `series` block (multi-line), and `pie` + `hole` (doughnut). `bar-stacked` became `bar` + a `stack` header.
 
-#### 15.1.2 The axis line — title, range and scale (bar, line, scatter, function, slope)
+#### 16.1.2 The axis line — title, range and scale (bar, line, scatter, function, slope)
 
 One line sets an axis: its title, its range and its scale, in that order, every
 part optional. Space-separated, no colon, lowercase at column 1 (decision #60):
@@ -3453,9 +3453,9 @@ y-axis log            // scale only (linear is the default)
   write instead, and are ignored.
 - 🔴 **A new per-axis setting is an indented child of the axis line**
   (diagrammo/diagrammo#2116), never a new top-level `x-<thing>` directive.
-  The first is the per-axis number format (§15.1.4). Date ticks are §15.1.3.
+  The first is the per-axis number format (§16.1.4). Date ticks are §16.1.3.
 
-#### 15.1.3 Time axis and steps (line, bar, scatter)
+#### 16.1.3 Time axis and steps (line, bar, scatter)
 
 **Time axis.** When **every** row's label is a time label, a line chart places
 each row at its time, not in an evenly spaced slot (#1880, #2208). All times
@@ -3477,7 +3477,7 @@ are local; a `Z` or an offset is not read.
   mix of dates and words, bare times among dated rows, or an impossible date or
   clock (`2023-02-30`, `24:00`). When at least half the labels are times,
   `W_TIME_AXIS_MIXED` names the first row that stops the time axis.
-- Eras (§15.1) on a time axis span from their start row's time to their end
+- Eras (§16.1) on a time axis span from their start row's time to their end
   row's time.
 
 **Gaps.** On a time axis, a gap between two rows longer than three times the
@@ -3549,7 +3549,7 @@ y-axis Rate (%)
   time axis. The last value stops at the last point; nothing is drawn past it.
 - Points, hover and value labels stay on the data values at each row.
 
-#### 15.1.4 Number format (every data chart)
+#### 16.1.4 Number format (every data chart)
 
 How every number a chart prints reads — axis ticks, value labels, hover text,
 the pie centre total and the generated description (#1831, decided
@@ -3619,7 +3619,7 @@ locale de-DE             // separators and currency placement: 1.234,5 · 1.200 
   (`W_AXIS_SETTING_INVALID`) and is ignored. A blank line ends the block. The
   range and scale stay on the axis line.
 
-#### 15.1.5 Bands and fills between series (line)
+#### 16.1.5 Bands and fills between series (line)
 
 Two line directives shade between two declared series (#1981, #1997).
 
@@ -3676,7 +3676,7 @@ recedes under `highlight` only when both of its series do.
 line. A data row cannot yet leave a value empty: a row with fewer values than
 series is dropped with a warning.
 
-#### 15.1.6 Statistics overlays (bar, line, scatter)
+#### 16.1.6 Statistics overlays (bar, line, scatter)
 
 One bare directive per overlay (#1954). dgmo computes the value from the
 chart's own data and draws it as a reference line behind the series.
@@ -3720,7 +3720,7 @@ May 360
   step: `trend +1.68/step`. A one-word `x-axis` title names the step
   (`x-axis Week` → `trend +1.68/week`). The line runs from the first row with
   a value to the last, and stops at the plot edge. On scatter it is one line
-  per category, labelled with its R² (§15.2).
+  per category, labelled with its R² (§16.2).
 - `moving-average N` averages each row with the N-1 rows before it, so the
   smoothed line starts at row N. N is a whole number, 2 or more. A window over
   a missing row is missing. The label reads `3-pt avg`, or `3-week avg` with
@@ -3744,7 +3744,7 @@ May 360
   rows under categories), nor to pie, polar-area or radar; they warn and are
   ignored there.
 
-### 15.2 Scatter / Bubble Charts
+### 16.2 Scatter / Bubble Charts
 
 <!-- TYPE:scatter -->
 
@@ -3810,9 +3810,9 @@ trend
   labelled `R² 0.95`.
 - A category with fewer than two points, or with every x equal, draws none.
 - `mean`, `median` and `target` are not drawn on scatter; they warn and are
-  ignored (§15.1.6).
+  ignored (§16.1.6).
 
-### 15.3 Heatmap
+### 16.3 Heatmap
 
 <!-- TYPE:heatmap -->
 
@@ -3851,7 +3851,7 @@ North -4 0 8
 South 2 -1 4
 ```
 
-### 15.4 Function Charts (Colon REQUIRED)
+### 16.4 Function Charts (Colon REQUIRED)
 
 <!-- TYPE:function -->
 
@@ -3874,10 +3874,10 @@ The colon between name and expression is **required** — both sides can contain
 
 **Options:**
 
-- `x-axis [title] [min..max]` sets the sampled x range (default `-10..10`); `y-axis [title] [min..max] [log]` sets the value axis (§15.1.2)
+- `x-axis [title] [min..max]` sets the sampled x range (default `-10..10`); `y-axis [title] [min..max] [log]` sets the value axis (§16.1.2)
 - `fill` (boolean; off by default) — shades the area below each curve down to the y=0 baseline, the same directive as the `line` chart. Soft 25% tint by default; opaque under `fill-solid` (`fill-outline` is ignored — hollowing the band would erase it)
 
-### 15.5 Sankey Charts
+### 16.5 Sankey Charts
 
 <!-- TYPE:sankey -->
 
@@ -3926,7 +3926,7 @@ Pro -> Pro -> Pro 200
 - A band keeps the colour of its first-column category (its cohort) through every column; node bars take their own category's colour.
 - A path whose length differs from the number of periods is an error (`E_SANKEY_PATH_LENGTH`), so is a path with a count of 0 (`E_SANKEY_PATH_ZERO`), and so is a tree-form or `--` flow in the same chart (`E_SANKEY_MIXED_ROWS`). A negative count is `E_VALUE_NEGATIVE`. When no row is left to draw, the chart also warns that no paths were found.
 
-### 15.6 Funnel Charts
+### 16.6 Funnel Charts
 
 <!-- TYPE:funnel -->
 
@@ -3946,7 +3946,7 @@ Purchases 200
 
 Each stage renders its name to the left of the band (in the band's color), its value centered inside the band (falling back beside it when the band is too narrow), and a muted stage-over-stage conversion % to the right — no leader lines. The first stage has no % (nothing to convert from). `no-percent` hides the conversion %; `no-name` / `no-value` hide the other parts.
 
-### 15.7 Box Plots
+### 16.7 Box Plots
 
 <!-- TYPE:boxplot -->
 
@@ -3982,9 +3982,9 @@ mean
 | `points`                                  | Every value as a dot beside its box, spread sideways by a fixed hash |
 | `mean`                                    | A hollow diamond at each group's mean                                |
 | `orientation-horizontal`                  | Groups down the left, values across (the same flag as bar)           |
-| `y-axis [title] [min..max] [log]`         | The value axis, in either orientation (§15.1.2)                      |
+| `y-axis [title] [min..max] [log]`         | The value axis, in either orientation (§16.1.2)                      |
 | `x-axis [title]`                          | A title for the groups; it takes no range                            |
-| `format`, `unit`, `locale`                | Number format for the values (§15.1)                                 |
+| `format`, `unit`, `locale`                | Number format for the values (§16.1)                                 |
 | `fill-tint`, `fill-solid`, `fill-outline` | The box fill                                                         |
 
 The same source always draws the same picture: `points` spreads the dots by a hash of the group, the index and the value, never at random. Pre-computed five-number summaries, notches, violin shapes and other whisker rules are not supported.
@@ -3997,7 +3997,7 @@ The same source always draws the same picture: `points` spreads the dots by a ha
 | `W_BOXPLOT_EMPTY_GROUP`  | a `[Group]` header with no values under it                     |
 | `W_BOXPLOT_FEW_VALUES`   | a group with fewer than 5 values; the box is still drawn       |
 
-### 15.8 Histograms
+### 16.8 Histograms
 
 <!-- TYPE:histogram -->
 
@@ -4041,7 +4041,7 @@ mean
 
 ## 17. Visualizations
 
-### 16.1 Slope Charts
+### 17.1 Slope Charts
 
 <!-- TYPE:slope -->
 
@@ -4070,7 +4070,7 @@ Roberts 12 52
 - Thousands commas are removed — write `1000`, not `1,000` (underscore grouping `1_000` is accepted)
 - Color annotations: `Label color value1 value2` (trailing color word before numeric values)
 - Minimum 2 periods required; any number more is drawn
-- `y-axis 0..100 log` (§15.1.2) fixes the vertical range, so two slope charts can share one scale
+- `y-axis 0..100 log` (§16.1.2) fixes the vertical range, so two slope charts can share one scale
 - `rank` (its own line) draws a bump chart: each value is a position as written (1 = first), not converted from a value. Position 1 is at the top with one row per position and no value axis; each point is a dot showing its position, each name sits at both ends, and each segment is an S-curve, so a crossing reads as a swap. Items sharing a position in one period sit side by side. A position that is not a whole number from 1 is an error naming the row and period, and the row is dropped; `y-axis` has no effect.
 
   ```
@@ -4083,7 +4083,7 @@ Roberts 12 52
   Liverpool 2 3 2 3
   ```
 
-### 16.2 Wordcloud
+### 17.2 Wordcloud
 
 <!-- TYPE:wordcloud -->
 
@@ -4105,9 +4105,9 @@ navigation 88
 
 - Data: space-separated (`word value`); a colour name before the value colours that word (`rum purple 65`)
 - Options: `rotate none|mixed|angled`, `max N`, `size min max`
-- Colour: each word takes the next colour in the default order (red, orange, yellow, green, blue, purple, teal, cyan), by line order, as mindmap branches and clock places do. `color-by none` draws every word in the palette's primary; `color-by word` is the default spelled out. `heat <Label> [low] [high]` colours words along a ramp by weight instead: the shared ramp line (§13.9), its low end at the lightest word; one colour ramps from a pale tint of it, none ramps to the primary. A word's own colour wins over both. No legend is drawn.
+- Colour: each word takes the next colour in the default order (red, orange, yellow, green, blue, purple, teal, cyan), by line order, as mindmap branches and clock places do. `color-by none` draws every word in the palette's primary; `color-by word` is the default spelled out. `heat <Label> [low] [high]` colours words along a ramp by weight instead: the shared ramp line (§14.8), its low end at the lightest word; one colour ramps from a pale tint of it, none ramps to the primary. A word's own colour wins over both. No legend is drawn.
 
-### 16.3 Arc Diagrams
+### 17.3 Arc Diagrams
 
 <!-- TYPE:arc -->
 
@@ -4131,7 +4131,7 @@ order group
 - Options: `order appearance|name|group|degree`
 - `layout arc|chord` — `arc` (default) draws nodes on a line with connecting arcs; `chord` draws the same links as ribbons on a ring. Each node is an outer segment sized by its total flow (given + received), labelled outside the ring with that total (`no-value` hides it). Each link is one ribbon whose width at both ends is its weight, so `A -> B` and `B -> A` stay two ribbons. A ribbon takes the colour of the larger of its two nodes (a tie goes to the source); a link colour wins. Direction is not drawn — hovering a ribbon names it. Each `[Group]` is set apart by a wider gap on the ring, its segments in the full group colour; a bracket in the group's colour spans its nodes outside every label, with the name beyond it as straight bold text (a long name wraps onto two lines). Hovering the name or bracket highlights the group's nodes and ribbons. The chord layout is reachable **only** through arc + `layout chord` (there is no standalone `chord` chart type).
 
-### 16.4 Event Line Diagrams
+### 17.4 Event Line Diagrams
 
 <!-- TYPE:event-line -->
 
@@ -4307,7 +4307,7 @@ main
 - `direction-lr` / `direction-tb` — booleans, last one wins; `direction-lr` is the `LR` default (newest right), `direction-tb` the git-log column view. Key+value `direction LR|TB` accepted legacy.
 - `no-labels` (hide messages), `no-lanes` (hide branch lanes), `no-head`.
 
-### 16.5 Venn Diagrams
+### 17.5 Venn Diagrams
 
 <!-- TYPE:venn -->
 
@@ -4351,7 +4351,7 @@ py + js + go All three size: 25
 - Leader lines start where a pair's circles cross on the figure's outer edge and never cross a circle. The all-sets label in a three-set venn is the exception: its region touches no outer edge, so its leader runs from its centre
 - Legacy `Name(color) alias X` is silently absorbed into the set name (no dedicated error since 0.43.0) — use `as X`
 
-### 16.5 Quadrant Diagrams
+### 17.5 Quadrant Diagrams
 
 <!-- TYPE:quadrant -->
 
@@ -6788,10 +6788,10 @@ Designer 141
 ```
 
 - **Rows**: `Label v1 [v2 …]`, one value per `series` name, in `series` order. A row with another count warns and is not drawn. Under a `series` line the values are read from the end of the row, so a name that ends in a number keeps it (`Windows 11 45 50` under two series). With no `series` line a second number warns.
-- **`series`**: names the columns, on one line (`series 2020, 2025`) or as an indented block, as on `line` (§15.1). A colour word after a name sets that series' colour (`series 2020 gray, 2025 blue`).
+- **`series`**: names the columns, on one line (`series 2020, 2025`) or as an indented block, as on `line` (§16.1). A colour word after a name sets that series' colour (`series 2020 gray, 2025 blue`).
 - **Labels**: each series name sits above its dot in the first row, in the series colour. There is no legend.
 - **Dots** are drawn in the series colours over the connector, each with a thin ring in the background colour.
-- **Axis**: fitted to the data with round ends, so it need not start at zero. `x-axis 0..100` sets the range and `x-axis log` the scale (§15.1.2).
+- **Axis**: fitted to the data with round ends, so it need not start at zero. `x-axis 0..100` sets the range and `x-axis log` the scale (§16.1.2).
 
 ### 25F.3 Options
 
@@ -6804,7 +6804,7 @@ Designer 141
 | `connector direction`      | Each connector green for a rise and red for a fall. Default: grey                   |
 | `connector direction down` | The same, flipped, for when a fall is good                                          |
 | `x-axis [min..max] [log]`  | The value range and scale                                                           |
-| `format`, `unit`, `locale` | The number format of the axis and the gaps (§15.1.4)                                |
+| `format`, `unit`, `locale` | The number format of the axis and the gaps (§16.1.4)                                |
 | `subtitle`, `footnote`     | The chart frame (§1)                                                                |
 | `palette`                  | Draw in a built-in palette                                                          |
 
@@ -7095,7 +7095,7 @@ A colon binds a value, and it appears in exactly **four syntactic positions** �
 
 A consolidated checklist for generators. Following these prevents the most common parse errors. **LLMs generating DGMO: read this first.**
 
-### 26.1 Declare Before Reference
+### 27.1 Declare Before Reference
 
 Every entity referenced by an edge or arrow target must be declared on a prior line, or inline at the reference site in chart types that allow it (e.g. PERT `-> name 1 2 4` is **not** supported — declare first, reference second).
 
@@ -7110,7 +7110,7 @@ Login
 Home -login-> Login
 ```
 
-### 26.2 Combine Metadata + Edges in One Declaration
+### 27.2 Combine Metadata + Edges in One Declaration
 
 Splitting a node into two declarations triggers a `Duplicate node` warning. Put metadata on the declaration line and indent edges below it.
 
@@ -7126,7 +7126,7 @@ API description: Main gateway
   -routes-> UserService
 ```
 
-### 26.3 Scope of Universal-Looking Features
+### 27.3 Scope of Universal-Looking Features
 
 Some constructs _look_ universal but are scoped to specific chart types. Don't transplant them across charts.
 
@@ -7143,15 +7143,15 @@ Some constructs _look_ universal but are scoped to specific chart types. Don't t
 | `milestone` keyword                           | **removed** — use `<name> 0` (§13A)                                                                                                                                                                                                                                                      |
 | `\|` operator as metadata delimiter           | **removed** (§1.4). Surviving uses: wireframe `{A \| B}` braces, in-arrow `A -file\|name-> B`, quoted `"Order \| Items"`                                                                                                                                                                 |
 
-### 26.4 Quoted Names + Aliases — Pick One
+### 27.4 Quoted Names + Aliases — Pick One
 
 Quoted names cannot combine with `as <alias>` on the same line. If quoting only because of spaces, drop the quotes — bare names accept spaces. Reserve quoting for names with genuinely reserved characters (`|`, `:`).
 
-### 26.5 Sequence Participants Without `is a TYPE`
+### 27.5 Sequence Participants Without `is a TYPE`
 
 Standalone sequence participants accept a bare or quoted name, with optional metadata: `"Cloud Armor"` declares on its own line. A bare multi-word name (`Cloud Armor`) declares only when a message or note uses it. For an alias, declare with `is a <type>` (e.g. `is a person`). See spec §2.2b.
 
-### 26.6 Removed / Unsupported
+### 27.6 Removed / Unsupported
 
 Do NOT emit these — they're documented historically but no parser supports them:
 
@@ -7161,7 +7161,7 @@ Do NOT emit these — they're documented historically but no parser supports the
 - Standalone sequence participant `Name as a` (with metadata) without `is a TYPE` — use the typed form
 - The `|` operator as metadata delimiter — removed 0.18.0; a stray `|` now falls through as a literal (no dedicated error since 0.43.0). Use same-line or indented metadata per §1.4.
 
-### 26.7 Diagnostic-Free Checklist
+### 27.7 Diagnostic-Free Checklist
 
 Before considering DGMO output complete, mentally verify:
 
@@ -7176,7 +7176,7 @@ Before considering DGMO output complete, mentally verify:
 9. No `milestone` keyword in PERT — use `<name> 0`.
 10. Tag declarations appear before the first non-tag content line.
 
-### 26.8 Title States the Finding
+### 27.8 Title States the Finding
 
 On a chart of numbers, write the title as the finding — the one thing the reader should take away — not as a label for what is plotted. Move the label's job to `subtitle` (what is measured: quantity, units, period) and name where the numbers came from in the footnote — `footnote **Source:** …` (§1.12). Use a label title only when the user names one or the data shows no single finding.
 
