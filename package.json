@@ -180,7 +180,7 @@
     "lint-staged": "^17.0.7",
     "madge": "^8.0.0",
     "mapshaper": "0.8.25",
-    "prettier": "^3.8.3",
+    "prettier": "3.10.3",
     "publint": "^0.3.21",
     "subset-font": "2.8.0",
     "tsup": "^9.0.0",
