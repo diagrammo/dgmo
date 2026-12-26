@@ -18,7 +18,7 @@ import {
   withTagAliases,
 } from '../utils/reserved-key-registry';
 import { normalizeName } from '../utils/name-normalize';
-import { undeclaredTarget } from '../language-rule-diagnostics';
+import { duplicateName, undeclaredTarget } from '../language-rule-diagnostics';
 import type { TagGroup } from '../utils/tag-groups';
 import type { Writable } from '../utils/brand';
 import {
@@ -225,6 +225,24 @@ function parseSitemapRaw(
 
   // Map label (lowercased) -> node for arrow target resolution
   const labelToNode = new Map<string, Writable<SitemapNode>>();
+  // Pages are curated: a name is declared once, because arrows find a page by
+  // name (§26.2, decision #80). The first declaration keeps the name.
+  const registerPage = (node: Writable<SitemapNode>): void => {
+    const key = normalizeName(node.label);
+    const first = labelToNode.get(key);
+    if (first) {
+      const diag = duplicateName(
+        node.lineNumber,
+        node.label,
+        'page',
+        first.lineNumber
+      );
+      result.diagnostics.push(diag);
+      result.error ??= formatDgmoError(diag);
+      return;
+    }
+    labelToNode.set(key, node);
+  };
 
   // Map label (lowercased) -> container for group-targeted arrow resolution
   const labelToContainer = new Map<string, Writable<SitemapNode>>();
@@ -568,8 +586,7 @@ function parseSitemapRaw(
           nameAliasMap
         );
         attachNode(node, indent, indentStack, result);
-        const key = normalizeName(node.label);
-        labelToNode.set(key, node);
+        registerPage(node);
       } else {
         pushError(
           lineNumber,
@@ -616,8 +633,7 @@ function parseSitemapRaw(
         nameAliasMap
       );
       attachNode(node, indent, indentStack, result);
-      const key = normalizeName(node.label);
-      labelToNode.set(key, node);
+      registerPage(node);
     }
   }
 

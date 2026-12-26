@@ -110,7 +110,7 @@ export const UNIVERSAL_DIAGNOSTICS: DiagnosticSpec[] = [
         existingDisplay: String(p.existingDisplay ?? 'backend'),
         existingLine: Number(p.existingLine ?? 1),
       }),
-    hint: 'Use one consistent spelling, or add `# allow-merge` on the line if the merge is intentional.',
+    hint: 'Use one consistent spelling of the name.',
     example: 'infra\ninternet\n  -> gw\ngw\n  -> svc\nGW\n  -> svc\n',
   },
 

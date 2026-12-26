@@ -39,6 +39,7 @@
 import { emit, type DgmoError } from '../diagnostics';
 import { withPaletteLifted } from '../palettes/directive';
 import {
+  duplicateName,
   undeclaredTarget,
   unrecognizedLine,
 } from '../language-rule-diagnostics';
@@ -726,7 +727,9 @@ function parseSwimlaneRaw(
     if (existing) {
       if (bare && existing.hasBareDecl) {
         diagnostics.push(
-          emit(SWIMLANE_DX.DUPLICATE_NODE, lineNum, { name: cleanLabel })
+          duplicateName(lineNum, cleanLabel, 'task', existing.lineNumber, {
+            fix: 'Another lane may reuse the name.',
+          })
         );
         return existing;
       }

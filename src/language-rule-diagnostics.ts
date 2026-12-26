@@ -126,6 +126,41 @@ const UNDECLARED_TARGET_ERROR_DX: DiagnosticSpec = {
   example: 'sitemap\nHome\n  -buy-> Checkout',
 };
 
+const DUPLICATE_NAME_ERROR_DX: DiagnosticSpec = {
+  code: 'E_DUPLICATE_NAME',
+  severity: 'error',
+  chartType: null,
+  title: 'Name declared twice',
+  message: (p) =>
+    `The ${text(p.kind, 'page')} "${text(p.name, 'checkout')}" is declared twice (first on line ${text(p.firstLine, '3')}).` +
+    (typeof p.fix === 'string' && p.fix ? ` ${p.fix}` : ''),
+  hint: 'On this chart type a name is declared once, because arrows find it by name. Rename one, or delete the second declaration and put its metadata and arrows under the first. Names match ignoring case and spacing.',
+  example: 'sitemap\nHome\n  Checkout\n  checkout',
+};
+
+/**
+ * The one diagnostic for a second declaration of a name, on a chart type
+ * whose node set is curated (#3429, spec §26.2, §26.9, decision #80):
+ * sitemap, cycle, c4, gantt, timeline, pert, swimlane and ownership. A name is
+ * declared once in its scope (a swimlane lane, a gantt group, else the file);
+ * the first declaration stands. Free-form graph types merge the two instead
+ * and never call this. `kind` is the type's word for a node.
+ */
+export function duplicateName(
+  lineNumber: number,
+  name: string,
+  kind: string,
+  firstLine: number,
+  opts: { readonly fix?: string } = {}
+): DgmoError {
+  return emit(DUPLICATE_NAME_ERROR_DX, lineNumber, {
+    name,
+    kind,
+    firstLine: String(firstLine),
+    fix: opts.fix,
+  });
+}
+
 /**
  * The one diagnostic for an arrow to a name that was never declared, on a
  * chart type whose node set is curated (#3428, spec §1.7, §26.9): sitemap,
@@ -303,6 +338,7 @@ export const LANGUAGE_RULE_DIAGNOSTICS: DiagnosticSpec[] = [
   UNSUPPORTED_ARROW_DX,
   UNCLOSED_BRACKET_ERROR_DX,
   UNDECLARED_TARGET_ERROR_DX,
+  DUPLICATE_NAME_ERROR_DX,
 ];
 
 /** The constructs the rule covers. */
@@ -315,7 +351,8 @@ export type RuleConstruct =
   | 'unclosed-bracket'
   | 'option-after-content'
   | 'tag-after-content'
-  | 'undeclared-target';
+  | 'undeclared-target'
+  | 'duplicate-name';
 
 /** The rule: one outcome per construct, on every chart type (spec §26.9). */
 export const LANGUAGE_RULE: Readonly<
@@ -343,4 +380,8 @@ export const LANGUAGE_RULE: Readonly<
   // §1.7 (#3428): on the curated types only. The free-form graph types
   // create the target; the conformance test checks they add nothing.
   'undeclared-target': { code: 'E_UNDECLARED_TARGET', severity: 'error' },
+  // §26.2 (#3429): a second declaration of a name, on the curated types only.
+  // The free-form graph types merge it; the conformance test checks they add
+  // nothing.
+  'duplicate-name': { code: 'E_DUPLICATE_NAME', severity: 'error' },
 };

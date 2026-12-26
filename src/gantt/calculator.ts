@@ -10,7 +10,7 @@
 // 4. (Optional) Critical path: backward pass to find zero-slack chain
 
 import { emit, formatDgmoError, makeDgmoError } from '../diagnostics';
-import { undeclaredTarget } from '../language-rule-diagnostics';
+import { duplicateName, undeclaredTarget } from '../language-rule-diagnostics';
 import { GANTT_DX, GANTT_MAX_SPAN_DAYS } from './limits';
 import type { DgmoError } from '../diagnostics';
 import type {
@@ -151,6 +151,31 @@ export function calculateSchedule(parsed: ParsedGantt): ResolvedSchedule {
     return result; // empty chart is valid
   }
 
+  // A task name is declared once in its group (§26.2, decision #80): arrows
+  // find a task by name, so a second task of the same name in the same group
+  // is an error. The same name in another group is legal (`Group.Task`).
+  // A repeat is left out of name lookup, so an arrow finds the first one and
+  // the error is the only diagnostic the repeat adds.
+  const firstTaskLine = new Map<string, number>();
+  const repeats = new Set<GanttTask>();
+  for (const task of allTasks) {
+    const key = [...task.groupPath, task.label]
+      .map(normalizeName)
+      .join('\u0000');
+    const first = firstTaskLine.get(key);
+    if (first === undefined) {
+      firstTaskLine.set(key, task.lineNumber);
+      continue;
+    }
+    repeats.add(task);
+    const diag = duplicateName(task.lineNumber, task.label, 'task', first, {
+      fix: 'The same name in another group is allowed.',
+    });
+    diagnostics.push(diag);
+    result.error ??= formatDgmoError(diag);
+  }
+  const findable = allTasks.filter((t) => !repeats.has(t));
+
   // Build task map by ID
   const taskMap = new Map<string, TaskNode>();
   for (const task of allTasks) {
@@ -174,7 +199,7 @@ export function calculateSchedule(parsed: ParsedGantt): ResolvedSchedule {
 
   for (const task of allTasks) {
     for (const dep of task.dependencies) {
-      const resolved = resolveTaskName(dep.targetName, allTasks);
+      const resolved = resolveTaskName(dep.targetName, findable);
       if (isResolverError(resolved)) {
         if (resolved.kind === 'not_found') {
           // Tasks are curated: `-> Name` with no duration never creates one

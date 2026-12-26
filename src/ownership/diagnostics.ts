@@ -60,16 +60,6 @@ export const OWNERSHIP_DX = {
     hint: 'Write `NN% Name` for a subsidiary, or `NN% -> Name` for a stake in an entity declared elsewhere.',
     example: `ownership Group\n\nHoldings Ltd\n  100% Sub Ltd`,
   },
-  DUPLICATE_ENTITY: {
-    code: 'E_OWNERSHIP_DUPLICATE_ENTITY',
-    severity: 'error',
-    chartType: 'ownership',
-    title: 'Entity declared twice',
-    message: (p) =>
-      `'${(p.name as string) ?? 'name'}' is already declared on line ${(p.first as number) ?? '?'}.`,
-    hint: 'Declare each entity once. For a second owner, write `NN% -> Name` under that owner.',
-    example: `ownership Group\n\nHoldings Ltd\n  90% Sub Ltd\n  100% Other Ltd\n    10% -> Sub Ltd`,
-  },
   DUPLICATE_LINK: {
     code: 'E_OWNERSHIP_DUPLICATE_LINK',
     severity: 'error',

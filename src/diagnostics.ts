@@ -321,8 +321,8 @@ export const NAME_DIAGNOSTIC_CODES = {
   /**
    * Warning: two source-distinct names normalized to the same key
    * (case- or whitespace-only difference). The first occurrence wins
-   * for display; subsequent occurrences fold into it. Suppressible
-   * per-line via `# allow-merge` annotation when intentional.
+   * for display; subsequent occurrences fold into it. There is no
+   * suppression annotation (decision #80).
    *
    * Note: the `I_` prefix is intentionally preserved for stability —
    * callers may have pinned this string. The diagnostic emits at

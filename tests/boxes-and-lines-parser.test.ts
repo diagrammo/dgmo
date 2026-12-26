@@ -42,11 +42,10 @@ describe('boxes-and-lines parser', () => {
       expect(result.nodes[0].label).toBe('API');
     });
 
-    it('warns on duplicate nodes', () => {
+    it('merges a repeated node into one, silently (§26.2)', () => {
       const result = parseBoxesAndLines('boxes-and-lines\nAPI\nAPI');
-      expect(
-        result.diagnostics.some((d) => d.message.includes('Duplicate'))
-      ).toBe(true);
+      expect(result.diagnostics).toEqual([]);
+      expect(result.nodes).toHaveLength(1);
     });
   });
 

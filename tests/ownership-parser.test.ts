@@ -176,7 +176,7 @@ Top Ltd
     expect(bad.diagnostics[0]!.message).toContain("'partnership'");
     expect(
       codes(parseOwnership('ownership G\n\nA\n  50% B\n  50% C\n    10% B\n'))
-    ).toEqual(['E_OWNERSHIP_DUPLICATE_ENTITY']);
+    ).toEqual(['E_DUPLICATE_NAME']);
     expect(codes(parseOwnership('ownership G\n\nA\n  10% -> A\n'))).toEqual([
       'E_OWNERSHIP_SELF_LINK',
     ]);

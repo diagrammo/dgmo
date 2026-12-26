@@ -66,7 +66,7 @@ LLMs default to Mermaid / PlantUML habits; DGMO differs. These rules prevent the
 
 - **Show-everything is the default.** Every label / value / percent renders by default. Emit `no-name` / `no-value` / `no-percent` / `no-*` ONLY when the user explicitly asks to hide something — never defensively.
 - **`//` comments only** (never `#`). **Indentation closes blocks** — never `end`.
-- **Declare before reference.** An edge target must be declared on a prior line; put metadata and edges on/under one declaration to avoid `Duplicate node` warnings.
+- **Declare once.** Put a node's metadata and edges on and under one declaration. On sitemap, cycle, c4, gantt, timeline, pert, swimlane and ownership, every arrow target is declared somewhere, and a second declaration of a name is the error `E_DUPLICATE_NAME`.
 - **No reference scaffolding in output.** Emit only DGMO source. This doc is organized with HTML-comment anchors (the `TYPE`, `TIPS`, and `AI-CORE` markers, each wrapped in comment delimiters); never copy any such `<!-- … -->` comment into a diagram. They mark sections of the docs, not DGMO syntax; the parser flags a stray HTML comment as the error `E_UNRECOGNIZED_LINE` (§26.9). (DGMO's only comment form is `//`.)
 
 Two traps in the _other_ direction (DGMO wants a colon / a space where you might not expect):
@@ -479,6 +479,16 @@ Any other arrow is the error `E_UNSUPPORTED_ARROW`, which names the arrows the t
 | sitemap, cycle, c4, gantt, timeline, pert, swimlane, ownership                  | error `E_UNDECLARED_TARGET`, naming the nearest declared name |
 
 On the second row, declare every target on its own line, before or after the arrow. Gantt's and timeline's `-> Ghost 3d` declares the task inline; pert declares an activity only on its own line (`ghost 1 2 4`). A swimlane creates a delimited target (`(…)`, `<…>`, `[[…]]`), never a bare task.
+
+#### A name declared twice
+
+| Chart types                                                    | `API` declared, then `api` declared again                                        |
+| -------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| flowchart, state, boxes-and-lines, class, er, infra, sequence  | the same node; metadata and edges merge; `I_NAME_MERGED` if the spelling differs |
+| sitemap, cycle, c4, gantt, timeline, pert, swimlane, ownership | error `E_DUPLICATE_NAME`, naming the line of the first declaration               |
+| every other type (org, kanban, mindmap, …)                     | two separate items; nothing finds a node by name                                 |
+
+Names match ignoring case and spacing (§2.1). On the second row a name is declared once in its scope: a swimlane lane, a gantt or timeline group, else the file. A mention that declares nothing is a reference and is legal: an arrow target, or a pert source line with no estimate. Data-chart rows (bar categories, pie slices) and swot or pestle sections keep their own codes.
 
 ### 1.10 The Palette Line
 
@@ -6707,20 +6717,20 @@ The title row has the title on the left and, on the right, the legend and under 
 
 ### 25D.4 Diagnostics
 
-| Code                           | Fires on                                                                                     |
-| ------------------------------ | -------------------------------------------------------------------------------------------- |
-| `E_OWNERSHIP_OVER_100`         | the owners of one entity hold more than 100% between them                                    |
-| `E_UNDECLARED_TARGET`          | a `NN% -> Name` naming no entity; the message suggests the nearest name (§1.7)               |
-| `W_OWNERSHIP_CYCLE`            | ownership that goes round in a circle; it draws, and effective ownership stops at the circle |
-| `W_OWNERSHIP_FORCED_CROSSING`  | two lines the structure forces to cross; the message names both links                        |
-| `E_OWNERSHIP_BAD_STAKE`        | a stake that is not above 0% and at most 100%                                                |
-| `E_OWNERSHIP_MISSING_NAME`     | a stake with no entity name                                                                  |
-| `E_OWNERSHIP_DUPLICATE_ENTITY` | a name declared twice                                                                        |
-| `E_OWNERSHIP_DUPLICATE_LINK`   | the same owner and owned entity written twice                                                |
-| `E_OWNERSHIP_SELF_LINK`        | an entity pointing a stake at itself                                                         |
-| `E_OWNERSHIP_BAD_TYPE`         | a `type:` that is not corporation, partnership, individual or trust                          |
-| `E_OWNERSHIP_ORPHAN_LINE`      | a stake or metadata line with no entity above it                                             |
-| `E_OWNERSHIP_NO_ENTITIES`      | a chart with no entities                                                                     |
+| Code                          | Fires on                                                                                     |
+| ----------------------------- | -------------------------------------------------------------------------------------------- |
+| `E_OWNERSHIP_OVER_100`        | the owners of one entity hold more than 100% between them                                    |
+| `E_UNDECLARED_TARGET`         | a `NN% -> Name` naming no entity; the message suggests the nearest name (§1.7)               |
+| `W_OWNERSHIP_CYCLE`           | ownership that goes round in a circle; it draws, and effective ownership stops at the circle |
+| `W_OWNERSHIP_FORCED_CROSSING` | two lines the structure forces to cross; the message names both links                        |
+| `E_OWNERSHIP_BAD_STAKE`       | a stake that is not above 0% and at most 100%                                                |
+| `E_OWNERSHIP_MISSING_NAME`    | a stake with no entity name                                                                  |
+| `E_DUPLICATE_NAME`            | a name declared twice (§26.2)                                                                |
+| `E_OWNERSHIP_DUPLICATE_LINK`  | the same owner and owned entity written twice                                                |
+| `E_OWNERSHIP_SELF_LINK`       | an entity pointing a stake at itself                                                         |
+| `E_OWNERSHIP_BAD_TYPE`        | a `type:` that is not corporation, partnership, individual or trust                          |
+| `E_OWNERSHIP_ORPHAN_LINE`     | a stake or metadata line with no entity above it                                             |
+| `E_OWNERSHIP_NO_ENTITIES`     | a chart with no entities                                                                     |
 
 ## 25E. Waterfall
 
@@ -7155,20 +7165,23 @@ Login
 Home -login-> Login
 ```
 
-### 27.2 Combine Metadata + Edges in One Declaration
+### 27.2 Declare a Name Once — Combine Metadata + Edges
 
-Splitting a node into two declarations triggers a `Duplicate node` warning. Put metadata on the declaration line and indent edges below it.
+Put same-line metadata on the declaration line and indent the edges below it. On a free-form graph type (flowchart, state, boxes-and-lines, class, er, infra, sequence) a second declaration is the same node, so the split form draws the same chart. On a curated type (sitemap, cycle, c4, gantt, timeline, pert, swimlane, ownership) it is the error `E_DUPLICATE_NAME`.
 
 ```
-// ❌ Duplicate-node warning
-API description: Main gateway
-…
-API
-  -routes-> UserService
+// ❌ E_DUPLICATE_NAME
+sitemap
+Home
+  Pricing description: Plans
+  pricing
+    -buy-> Home
 
 // ✅ Combined
-API description: Main gateway
-  -routes-> UserService
+sitemap
+Home
+  Pricing description: Plans
+    -buy-> Home
 ```
 
 ### 27.3 Scope of Universal-Looking Features
@@ -7211,7 +7224,7 @@ Do NOT emit these — they're documented historically but no parser supports the
 Before considering DGMO output complete, mentally verify:
 
 1. Every edge target appears as a declaration on a prior line.
-2. No entity is declared twice with conflicting metadata.
+2. No name is declared twice on sitemap, cycle, c4, gantt, timeline, pert, swimlane or ownership.
 3. Metadata uses §1.4 — same-line `key: value, ...` after the name region, or indented `key: value` for reserved keys. No `|` delimiter anywhere except wireframe dropdowns, in-arrow label characters, and quoted name characters.
 4. Wireframe flags are written as space-separated lowercase trailing keywords from the closed enum (§19).
 5. Journey-map steps use `score: N, emotion: Word`; gantt tasks use `progress: N`; pyramid/ring layers use `description: <text>` (quote when the value contains commas).

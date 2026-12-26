@@ -69,7 +69,7 @@ import {
 } from '../utils/tag-groups';
 import type { TagGroup } from '../utils/tag-groups';
 import { OWNERSHIP_DX } from './diagnostics';
-import { undeclaredTarget } from '../language-rule-diagnostics';
+import { duplicateName, undeclaredTarget } from '../language-rule-diagnostics';
 import { layoutOwnership } from './layout';
 import { ENTITY_TYPES } from './types';
 import type {
@@ -238,10 +238,15 @@ function parseOwnershipRaw(
     const key = normalizeName(name);
     const existing = byName.get(key);
     if (existing) {
-      report(OWNERSHIP_DX.DUPLICATE_ENTITY, lineNumber, {
+      const diag = duplicateName(
+        lineNumber,
         name,
-        first: existing.lineNumber,
-      });
+        'entity',
+        existing.lineNumber,
+        { fix: 'For a second owner, write `NN% -> Name` under that owner.' }
+      );
+      diagnostics.push(diag);
+      result.error ??= formatDgmoError(diag);
       return null;
     }
     const entity: MutableEntity = {

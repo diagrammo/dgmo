@@ -168,6 +168,52 @@ function undeclaredTargetProbe(s: string, id: string): string | null {
 }
 
 /**
+ * Where each named-node type's fixture declares a name a second time (#3429,
+ * §26.2): the fixture text to replace and its replacement. A type in
+ * DUPLICATE_NAME_MERGES folds the repeat into the first node and must add
+ * nothing; every other type here must add E_DUPLICATE_NAME.
+ */
+const DUPLICATE_NAME_SITES: Record<string, [string, string]> = {
+  // Curated node sets: a name is declared once in its scope.
+  c4: ['Captain is a person\n', 'Captain is a person\ncaptain is a person\n'],
+  cycle: ['\nBoard\n', '\nBoard\nboard\n'],
+  gantt: ['Deck Sealing 5bd', 'Deck Sealing 5bd\nDeck Sealing 2bd'],
+  ownership: ['Fund LP', 'Holdings Ltd\nFund LP'],
+  timeline: [
+    '  1718-11 Last stand at Ocracoke',
+    '  1718-11 Last stand at Ocracoke\n    -> Parley 1w\n  1718-12 Pardon\n    -> parley 2w',
+  ],
+  pert: ['recruit crew 1 2 4', 'recruit crew 1 2 4\nrecruit crew 1 2 4'],
+  sitemap: ['\n  Checkout', '\n  Checkout\n  checkout'],
+  swimlane: ['\n  Schedule', '\n  Schedule\n  Schedule'],
+  // Free-form node sets: the repeat is the same node.
+  'boxes-and-lines': ['Flagship\n', 'Flagship\nWatchtower\nFlagship\n'],
+  class: ['Galleon extends Vessel', 'Galleon extends Vessel\nGalleon'],
+  er: ['\ncrew_members\n', '\ncrew_members\nships\n'],
+  flowchart: ['-no-> (Reach Port)', '-no-> (Reach Port)\n[Set Sail]'],
+  infra: ['\nFlagship\n', '\nSignalFlags\n\nFlagship\n'],
+  sequence: ['MapDB -Claim', 'User is a person\nMapDB -Claim'],
+  state: ['\nEngaging\n', '\nSailing\n\nEngaging\n'],
+};
+
+/** §26.2: the types where a repeated name is the same node. */
+const DUPLICATE_NAME_MERGES = new Set([
+  'boxes-and-lines',
+  'class',
+  'er',
+  'flowchart',
+  'infra',
+  'sequence',
+  'state',
+]);
+
+function duplicateNameProbe(s: string, id: string): string | null {
+  const site = DUPLICATE_NAME_SITES[id];
+  if (!site || !s.includes(site[0])) return null;
+  return s.replace(site[0], site[1]);
+}
+
+/**
  * Types whose parser rejects `no-title` in the header, with the universal
  * option it does read there (#3425). Neither is read everywhere yet: the
  * header gap is its own defect, not the late-option rule's.
@@ -229,6 +275,8 @@ const PROBES: Record<
   'tag-after-content': (s) => `${s.trimEnd()}\ntag Zone\n`,
   // An arrow to `Ghost`, declared nowhere (UNDECLARED_TARGET_SITES).
   'undeclared-target': undeclaredTargetProbe,
+  // A second declaration of a name (DUPLICATE_NAME_SITES).
+  'duplicate-name': duplicateNameProbe,
 };
 
 const BARE_LINE_IS_ELEMENT =
@@ -398,6 +446,22 @@ const NOT_APPLICABLE: Record<RuleConstruct, Record<string, string>> = {
         ])
       )
   ),
+  // §26.2 (#3429): types with no name an arrow finds (a repeat is another
+  // item), and the free-form types, where a repeat is the same node (checked
+  // to add nothing, below).
+  'duplicate-name': Object.fromEntries(
+    IDS.filter((id) => !(id in DUPLICATE_NAME_SITES))
+      .map((id) => [
+        id,
+        'no arrow finds a node by name: a repeat is another item',
+      ])
+      .concat(
+        [...DUPLICATE_NAME_MERGES].map((id) => [
+          id,
+          'nodes are free-form: a repeated name is the same node (§26.2)',
+        ])
+      )
+  ),
 };
 
 // Pairs that do not conform yet. Each follow-up row removes its own.
@@ -476,6 +540,8 @@ const KNOWN_NONCONFORMING: Record<RuleConstruct, readonly string[]> = {
   ],
   // #3428: every curated type emits undeclaredTarget.
   'undeclared-target': [],
+  // #3429: every curated type emits duplicateName.
+  'duplicate-name': [],
 };
 
 /**
@@ -571,6 +637,16 @@ describe('language rule — registry', () => {
       const base = fixture(id);
       const probed = colorProbe(base, id, 'red');
       expect(probed, 'the site text is not in the fixture').not.toBeNull();
+      expect(added(base, probed!)).toEqual([]);
+    }
+  );
+
+  it.each([...DUPLICATE_NAME_MERGES])(
+    '%s: a repeated name is the same node, with no diagnostic (§26.2)',
+    (id) => {
+      const base = fixture(id);
+      const probed = duplicateNameProbe(base, id);
+      expect(probed, `${id}: the duplicate-name site is gone`).not.toBeNull();
       expect(added(base, probed!)).toEqual([]);
     }
   );

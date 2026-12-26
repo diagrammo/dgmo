@@ -14,6 +14,7 @@ import {
 import { TAG_DECLARED_AFTER_CONTENT_MESSAGE } from '../diagnostics';
 import type { DgmoError } from '../diagnostics';
 import {
+  duplicateName,
   undeclaredTarget,
   unrecognizedLine,
   unsupportedArrow,
@@ -1018,10 +1019,14 @@ function parseC4Raw(content: string, palette?: PaletteColors): ParsedC4 {
       const key = normalizeName(namePart);
       const existingLine = knownNames.get(key);
       if (existingLine !== undefined) {
-        pushError(
+        const diag = duplicateName(
           lineNumber,
-          `Duplicate element name "${namePart}" (first defined on line ${existingLine})`
+          namePart,
+          'element',
+          existingLine
         );
+        result.diagnostics.push(diag);
+        result.error ??= formatDgmoError(diag);
       } else {
         knownNames.set(key, lineNumber);
         declaredNames.push(namePart);
@@ -1107,10 +1112,14 @@ function parseC4Raw(content: string, palette?: PaletteColors): ParsedC4 {
       const key = normalizeName(namePart);
       const existingLine = knownNames.get(key);
       if (existingLine !== undefined) {
-        pushError(
+        const diag = duplicateName(
           lineNumber,
-          `Duplicate element name "${namePart}" (first defined on line ${existingLine})`
+          namePart,
+          'element',
+          existingLine
         );
+        result.diagnostics.push(diag);
+        result.error ??= formatDgmoError(diag);
       } else {
         knownNames.set(key, lineNumber);
         declaredNames.push(namePart);

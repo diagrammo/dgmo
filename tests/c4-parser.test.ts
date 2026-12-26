@@ -705,9 +705,7 @@ describe('parseC4', () => {
     it('reports duplicate element names', () => {
       const result = parseC4('c4\nBanking is a system\nBanking is a system');
       expect(
-        result.diagnostics.some((d) =>
-          d.message.includes('Duplicate element name')
-        )
+        result.diagnostics.some((d) => d.code === 'E_DUPLICATE_NAME')
       ).toBe(true);
     });
 

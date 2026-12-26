@@ -18,18 +18,6 @@ import type { DiagnosticSpec } from '../diagnostics';
 
 /** Keyed specs — referenced by the parser's `emit()` call sites. */
 export const SWIMLANE_DX = {
-  DUPLICATE_NODE: {
-    code: 'E_SWIMLANE_DUPLICATE_NODE',
-    severity: 'error',
-    chartType: 'swimlane',
-    title: 'Duplicate node',
-    message: (p) => `Duplicate node name '${p.name ?? 'Foo'}'`,
-    hint: 'Within a lane a node name must be unique — rename or remove the second declaration (different lanes may reuse a name).',
-    example: `swimlane T
-lane L
-  Foo
-  Foo`,
-  },
   AMBIGUOUS_NODE: {
     code: 'W_SWIMLANE_AMBIGUOUS_NODE',
     severity: 'warning',

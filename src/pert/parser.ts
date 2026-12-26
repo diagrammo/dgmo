@@ -19,7 +19,7 @@ import {
 } from '../utils/chart-frame-parse';
 import type { ChartFrame } from '../utils/chart-frame-parse';
 import { PERT_DX } from './diagnostics';
-import { undeclaredTarget } from '../language-rule-diagnostics';
+import { duplicateName, undeclaredTarget } from '../language-rule-diagnostics';
 import { parseDuration, removedSprintSuffix } from '../utils/duration';
 import {
   isNowWord,
@@ -1157,26 +1157,21 @@ export function parsePert(
   // ── Pass 2 ──────────────────────────────────────────────
   // Resolve, validate, classify, build edges + activities.
 
-  // 2a) Conflict detection across declaration sites of the same name.
-  for (const [key, sites] of sitesByName) {
-    if (sites.length < 2) continue;
-    // Collect explicit-duration sites; tokens-equal across all → silent OK.
+  // 2a) A name is declared once (§26.2, decision #80): a site that gives an
+  // estimate declares the activity, so a second one is E_DUPLICATE_NAME. A
+  // bare site (a source line with no estimate) is a reference, and legal.
+  for (const sites of sitesByName.values()) {
     const explicit = sites.filter((s) => s.durationTokens.length > 0);
-    if (explicit.length < 2) continue;
-    const fingerprints = new Set(
-      explicit.map((s) => s.durationTokens.join(' '))
-    );
-    if (fingerprints.size > 1) {
-      const lineList = explicit
-        .map((s) => `line ${s.lineNumber} (${s.durationTokens.join(' ')})`)
-        .join(' and ');
-      // Anchor the diagnostic on the first site so navigation lands somewhere stable.
-      // In-bounds: explicit.length >= 2 above.
-      error(
-        explicit[0]!.lineNumber,
-        `Conflicting estimates for "${declarationsByName.get(key)!.name}" on ${lineList}. Keep one declaration site.`
+    for (const site of explicit.slice(1))
+      diagnostics.push(
+        duplicateName(
+          site.lineNumber,
+          site.name,
+          'activity',
+          explicit[0]!.lineNumber,
+          { fix: 'Give the estimate on one line only.' }
+        )
       );
-    }
   }
 
   // 2b) Build alias → canonical id table.

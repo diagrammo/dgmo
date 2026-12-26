@@ -94,7 +94,7 @@ lane L
 L
   Foo
   Foo`);
-    expect(codes(p.diagnostics)).toContain('E_SWIMLANE_DUPLICATE_NODE');
+    expect(codes(p.diagnostics)).toContain('E_DUPLICATE_NAME');
   });
 
   it('flags an edge to an unknown node', () => {
@@ -372,7 +372,7 @@ lane L gray
 L
   Pay green
   Pay red`);
-    expect(codes(p.diagnostics)).toContain('E_SWIMLANE_DUPLICATE_NODE');
+    expect(codes(p.diagnostics)).toContain('E_DUPLICATE_NAME');
   });
 });
 

@@ -81,11 +81,11 @@ describe('pert parser — fixtures', () => {
     expect(parsed.error).toBeNull();
   });
 
-  it('emits conflict diagnostic with both line numbers', () => {
+  it('emits E_DUPLICATE_NAME naming the first line for a second estimate', () => {
     const parsed = parsePert(loadFixture('conflict-error.dgmo'));
-    const conflict = findError(parsed, 'Conflicting estimates');
-    expect(conflict).toBeDefined();
-    expect(conflict!.message).toMatch(/line \d+.*line \d+/);
+    const dup = parsed.diagnostics.find((d) => d.code === 'E_DUPLICATE_NAME');
+    expect(dup).toBeDefined();
+    expect(dup!.message).toMatch(/declared twice \(first on line \d+\)/);
   });
 
   it('parses pirate-voyage.dgmo end-to-end', () => {

@@ -24,7 +24,8 @@ import {
   tagAttrKey,
 } from '../utils/tag-groups';
 import { suggest } from '../diagnostics';
-import { undeclaredTarget } from '../language-rule-diagnostics';
+import { duplicateName, undeclaredTarget } from '../language-rule-diagnostics';
+import { normalizeName } from '../utils/name-normalize';
 import {
   extractColor,
   measureIndent,
@@ -545,6 +546,20 @@ export function parseCycle(
     result.diagnostics.push(diag);
     result.error = formatDgmoError(diag);
     return result;
+  }
+
+  // ── A step is declared once (§26.2, decision #80) ──
+  // Arrows find a step by name, so a second step of the same name is an
+  // error; the first keeps the name.
+  const firstStepLine = new Map<string, number>();
+  for (const n of result.nodes) {
+    const key = normalizeName(n.label);
+    const first = firstStepLine.get(key);
+    if (first === undefined) firstStepLine.set(key, n.lineNumber);
+    else
+      result.diagnostics.push(
+        duplicateName(n.lineNumber, n.label, 'step', first)
+      );
   }
 
   // ── Resolve edge targets and generate implicit edges ──

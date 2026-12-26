@@ -2,7 +2,13 @@
 // Boxes and Lines Diagram — Parser
 // ============================================================
 
-import { makeDgmoError, suggest, emit } from '../diagnostics';
+import {
+  makeDgmoError,
+  suggest,
+  emit,
+  nameMergedMessage,
+  NAME_DIAGNOSTIC_CODES,
+} from '../diagnostics';
 import { TAG_DECLARED_AFTER_CONTENT_MESSAGE } from '../diagnostics';
 import { BL_PIPE_IN_NAME_DX } from './diagnostics';
 import type { DgmoError } from '../diagnostics';
@@ -898,17 +904,39 @@ export function parseBoxesAndLines(
 
     const key = normalizeName(node.label);
     if (nodeLabels.has(key)) {
-      // Already declared — if inside a group, just add as child (no duplicate)
-      if (isGroupChild) {
-        gs.group.children.push(node.label);
-        continue;
+      // A free-form graph type: the same name is the same box (§26.2,
+      // decision #80). Fold this declaration into the first one.
+      const first = nodes.find((n) => normalizeName(n.label) === key)!;
+      if (first.label !== node.label) {
+        result.diagnostics.push(
+          makeDgmoError(
+            lineNum,
+            nameMergedMessage({
+              incomingDisplay: node.label,
+              incomingLine: lineNum,
+              existingDisplay: first.label,
+              existingLine: first.lineNumber,
+            }),
+            'warning',
+            NAME_DIAGNOSTIC_CODES.NAME_MERGED
+          )
+        );
       }
-      result.diagnostics.push(
-        makeDgmoError(lineNum, `Duplicate node "${node.label}"`, 'warning')
-      );
-    } else {
-      nodeLabels.add(key);
+      Object.assign(first.metadata, node.metadata);
+      if (node.description)
+        first.description = [...(first.description ?? []), ...node.description];
+      if (node.value !== undefined) first.value = node.value;
+      if (isGroupChild) gs.group.children.push(first.label);
+      lastNodeLabel = first.label;
+      descState = {
+        nodeLabel: first.label,
+        indent,
+        lines: [],
+        edgeSeen: false,
+      };
+      continue;
     }
+    nodeLabels.add(key);
 
     // Cascade group metadata into node (group provides defaults, node overrides)
     if (isGroupChild) {
