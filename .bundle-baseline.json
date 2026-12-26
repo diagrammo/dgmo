@@ -1,8 +1,8 @@
 {
-  "totalGzip": 4660386,
-  "totalRaw": 15084001,
-  "fileCount": 362,
+  "totalGzip": 4729227,
+  "totalRaw": 15301469,
+  "fileCount": 364,
   "budgetRaw": 204800,
-  "measuredAt": "2026-12-24",
+  "measuredAt": "2026-12-26",
   "notes": "Budget is on totalRaw: bytes over {dist,standalone/dist,cli/dist}/**/*.{js,cjs} except map-data/. totalGzip (level 9) is information only: it varies with the machine zlib. Regenerate with `pnpm check:size:update` after an intended size change."
 }
