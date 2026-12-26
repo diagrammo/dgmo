@@ -18,7 +18,10 @@ import {
 } from './canvas-size-directive';
 import { liftUnsupportedHighlight } from './utils/emphasis';
 import { liftUnknownOptions } from './unknown-option';
-import { detectBorrowedArrows } from './utils/borrowed-arrows';
+import {
+  detectBorrowedArrows,
+  liftUnsupportedArrows,
+} from './utils/borrowed-arrows';
 export {
   parseDgmoChartType,
   looksLikeGantt,
@@ -200,15 +203,31 @@ function parseDgmoUndeduped(content: string): {
   // So is a misspelt header option (#3419): it warns instead of becoming a
   // node, an error or nothing.
   const options = liftUnknownOptions(highlight.content, chartType);
+  // And an arrow the type does not draw (#3423): one error, and the parser
+  // reads the line as if it had said `->`.
+  const arrows = liftUnsupportedArrows(options.content, chartType);
   const lifted = {
-    content: options.content,
-    diagnostics: [...highlight.diagnostics, ...options.diagnostics],
+    content: arrows.content,
+    diagnostics: [
+      ...highlight.diagnostics,
+      ...options.diagnostics,
+      ...arrows.diagnostics,
+    ],
   };
   const body = lifted.content;
 
   const parser = PARSER_BY_ID.get(chartType);
   if (parser) {
-    const result = parser(body);
+    const parsed = parser(body);
+    // The parser read a lifted arrow line as `->`; what it says about that
+    // line is about the rewrite, so the arrow error stands alone.
+    const result = arrows.lines.size
+      ? {
+          diagnostics: parsed.diagnostics.filter(
+            (d) => !arrows.lines.has(d.line)
+          ),
+        }
+      : parsed;
     const mistyped = detectMistypedChartType(content, chartType);
     return {
       diagnostics: [

@@ -410,21 +410,8 @@ const KNOWN_NONCONFORMING: Record<RuleConstruct, readonly string[]> = {
     'tech-radar',
     'venn',
   ],
-  'unsupported-arrow': [
-    'arc',
-    'boxes-and-lines',
-    'c4',
-    'flowchart',
-    'gantt',
-    'infra',
-    'ownership',
-    'pert',
-    'sequence',
-    'sitemap',
-    'state',
-    'swimlane',
-    'timeline',
-  ],
+  // #3423: liftUnsupportedArrows (src/utils/borrowed-arrows.ts), at the router.
+  'unsupported-arrow': [],
   'unclosed-bracket': [
     'arc',
     'block',
@@ -520,7 +507,7 @@ const KNOWN_NONCONFORMING: Record<RuleConstruct, readonly string[]> = {
  * Lower this when you shrink KNOWN_NONCONFORMING. Never raise it, except in
  * the change that adds a construct (#3427 raised it by its own list).
  */
-const KNOWN_NONCONFORMING_CEILING = 133;
+const KNOWN_NONCONFORMING_CEILING = 120;
 
 const CONSTRUCTS = Object.keys(LANGUAGE_RULE) as RuleConstruct[];
 

@@ -81,26 +81,22 @@ describe('old syntax produces errors', () => {
 
   it('<-> gives error', () => {
     const result = parseSequenceDgmo('A -setup-> B\nA <-> B');
-    expect(result.error).toMatch(
-      /Bidirectional arrows are no longer supported/
-    );
+    expect(result.error).toMatch(/is not an arrow in sequence/);
   });
 
   it('<~> gives error', () => {
     const result = parseSequenceDgmo('A -setup-> B\nA <~> B');
-    expect(result.error).toMatch(
-      /Bidirectional arrows are no longer supported/
-    );
+    expect(result.error).toMatch(/is not an arrow in sequence/);
   });
 
   it('<-label-> gives error', () => {
     const result = parseSequenceDgmo('A <-data sync-> B');
-    expect(result.error).toMatch(/no longer supported/);
+    expect(result.error).toMatch(/is not an arrow in sequence/);
   });
 
   it('<~label~> gives error', () => {
     const result = parseSequenceDgmo('A <~heartbeat~> B');
-    expect(result.error).toMatch(/no longer supported/);
+    expect(result.error).toMatch(/is not an arrow in sequence/);
   });
 
   it('async prefix is rejected with helpful error', () => {
@@ -229,23 +225,23 @@ describe('labeled call arrows', () => {
 describe('return arrows produce errors', () => {
   it('labeled return <-msg- gives error with migration hint', () => {
     const result = parseSequenceDgmo('Client <-token- Server');
-    expect(result.error).toContain('no longer supported');
+    expect(result.error).toContain('is not an arrow in sequence');
     expect(result.error).toContain("'Server -token-> Client'");
   });
 
   it('bare return <- gives error', () => {
     const result = parseSequenceDgmo('A -msg-> B\nA <- B');
-    expect(result.error).toContain('no longer supported');
+    expect(result.error).toContain('is not an arrow in sequence');
   });
 
   it('async labeled return <~msg~ gives error', () => {
     const result = parseSequenceDgmo('A <~result~ B');
-    expect(result.error).toContain('no longer supported');
+    expect(result.error).toContain('is not an arrow in sequence');
   });
 
   it('bare async return <~ gives error', () => {
     const result = parseSequenceDgmo('A ~fire~> B\nA <~ B');
-    expect(result.error).toContain('no longer supported');
+    expect(result.error).toContain('is not an arrow in sequence');
   });
 });
 

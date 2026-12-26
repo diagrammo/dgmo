@@ -52,7 +52,7 @@ The universal core: the cross-cutting anti-patterns (highest value per token) an
 LLMs default to Mermaid / PlantUML habits; DGMO differs. These rules prevent the most common parse errors:
 
 - **No colons in declarations, directives, tags, or data rows.** `bar Revenue` (not `bar: Revenue`); `series Cloud blue, Legacy red` (not `series: ...`); `North 850` (not `North: 850`); `tag Team as t` (not `tag: Team`). A colon binds a value only in metadata (`key: value`), class/function type separators, and a few scoped spots — see §26.
-- **No Mermaid arrow-labels.** Put the label _between_ the dashes: `A -Login-> B`, never `A -> B: Login`. Sequence: `->` sync, `~>` async; left-to-right only — no `<-` / `<~`.
+- **No Mermaid arrow-labels.** Put the label _between_ the dashes: `A -Login-> B`, never `A -> B: Login`. Sequence: `->` sync, `~>` async; left-to-right only — `<-`, `<~`, `<->` and `=>` are `E_UNSUPPORTED_ARROW` (see _Arrows each chart type reads_).
 - **No Mermaid arrow shapes, and no dashed edges.** Every edge is `->` (or `~>` where a type defines it). `-->`, `-.->`, `==>`, `---`, `..>` (outside `class`) and `-dashed->` are not arrows: they silently become part of a name or a label, and warn `W_BORROWED_ARROW`. To mark an edge as weaker, planned or inferred, say so in its label or give it a tag colour.
 - **No indented edges on a map.** Every map connection is ONE full line — `JFK ~daily~> LAX`; for a hub repeat the origin per spoke (`JFK ~daily~> LHR`, …). A bare source with indented `-> dest` legs errors as `Malformed edge`; indented legs are valid ONLY inside a `route` block (an ordered stop→stop voyage). Edge endpoints auto-create their POIs — don't add separate `poi` lines for places already in an edge.
 - **No `|` metadata delimiter** (removed 0.18.0; since 0.43.0 a stray `|` raises no dedicated error — it falls through as a literal). Use same-line `Name key: value, k2: v2` or indented `key: value`. (`|` survives only in wireframe `{A | B}` dropdowns, in-arrow label text, and quoted names.)
@@ -456,6 +456,20 @@ One legacy form changed with this spec:
 1. **C4 trailing `[technology]` sugar is removed.** A C4 arrow like `-Makes calls [HTTPS]-> API` used to extract `HTTPS` as the technology annotation. The full `Makes calls [HTTPS]` is now the label. Use the same-line metadata form for technology: `-Makes calls-> API tech: HTTPS`.
 
 No code migration is required for in-arrow label character escaping — any label that was valid before remains valid, with one exception: if your label happened to contain the literal substring `->` or `~>`, the parser now rejects it with `E_ARROW_SUBSTRING_IN_LABEL`. Move those labels to the post-colon form.
+
+#### Arrows each chart type reads
+
+Every edge type reads `->` and the labelled `-label->`. A few read more:
+
+| Chart types                                                                     | Arrows                                                                        |
+| ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| boxes-and-lines                                                                 | `->`, `<->` (and `<-label->`)                                                 |
+| infra, c4, sequence, swimlane, map                                              | `->`, `~>` (and `~label~>` where the type labels async edges)                 |
+| flowchart, state, sitemap, cycle, gantt, pert, ownership, arc, sankey, timeline | `->`                                                                          |
+| class                                                                           | `->`, `--\|>`, `..\|>`, `*--`, `o--`, `..>` (indented under the source class) |
+| map                                                                             | also the undirected `--` and `-label-`                                        |
+
+Any other arrow is the error `E_UNSUPPORTED_ARROW`, which names the arrows the type reads: `=>`, `<->` off boxes-and-lines, `<~>`, `~>` off the types above, and on the graph types a left arrow (`<-`, `<-label-`) or a `--` or `..` between two names. The chart reads the line as `->`, so nothing else is reported on it. Arrows point left to right; a two-way edge is two edges. A token inside quotes, a `key: value` value or a free-text line is text. Borrowed arrows (`-->`, `==>`, `-.->`) keep `W_BORROWED_ARROW`.
 
 ### 1.10 The Palette Line
 

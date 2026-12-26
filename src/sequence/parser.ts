@@ -17,7 +17,10 @@ import { inferParticipantType } from './participant-inference';
 import { ARROW_PATTERN } from './detect';
 import type { Brand, Writable } from '../utils/brand';
 import type { DgmoError } from '../diagnostics';
-import { unrecognizedLine } from '../language-rule-diagnostics';
+import {
+  unrecognizedLine,
+  unsupportedArrow,
+} from '../language-rule-diagnostics';
 import { TAG_DECLARED_AFTER_CONTENT_MESSAGE } from '../diagnostics';
 import type { PaletteColors } from '../palettes/types';
 import { extractPaletteDirective } from '../palettes/directive';
@@ -1678,7 +1681,7 @@ export function parseSequenceDgmo(
     // Must be checked BEFORE plain arrow patterns to avoid partial matches
     const labeledArrow = parseArrow(arrowCore);
     if (labeledArrow && 'error' in labeledArrow) {
-      pushError(lineNumber, labeledArrow.error);
+      pushError(lineNumber, labeledArrow.error, labeledArrow.code);
       continue;
     }
     if (labeledArrow) {
@@ -1747,10 +1750,14 @@ export function parseSequenceDgmo(
       /^(.+?)(?<!\s)\s*(?:<->|<~>)\s*(.+)/
     );
     if (bidiPlainMatch) {
-      pushError(
+      const d = unsupportedArrow(
         lineNumber,
-        "Bidirectional arrows are no longer supported. Use two separate lines: 'A -msg-> B' and 'B -msg-> A'"
+        arrowCore.includes('<~>') ? '<~>' : '<->',
+        'sequence',
+        ['->', '~>'],
+        "To draw both directions, write two lines: 'A -msg-> B' and 'B -msg-> A'."
       );
+      pushError(lineNumber, d.message, d.code);
       continue;
     }
 
@@ -1761,10 +1768,14 @@ export function parseSequenceDgmo(
     if (bareReturn) {
       const to = bareReturn[1];
       const from = bareReturn[2];
-      pushError(
+      const d = unsupportedArrow(
         lineNumber,
-        `Left-pointing arrows are no longer supported. Write '${from} -> ${to}' instead`
+        bareReturnSync ? '<-' : '<~',
+        'sequence',
+        ['->', '~>'],
+        `Arrows point left to right: write '${from} -> ${to}'.`
       );
+      pushError(lineNumber, d.message, d.code);
       continue;
     }
 

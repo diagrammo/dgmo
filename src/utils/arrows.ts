@@ -23,6 +23,7 @@
 import type { DgmoError } from '../diagnostics';
 import { makeDgmoError } from '../diagnostics';
 import { normalizeLineSeparators } from './line-separators';
+import { unsupportedArrow } from '../language-rule-diagnostics';
 
 interface ParsedArrow {
   from: string;
@@ -186,15 +187,25 @@ const BIDI_ASYNC_RE = /^(.+?)(?<!\s)\s*<~(.+)~>\s*(.+)$/;
  */
 export function parseArrow(
   rawLine: string
-): ParsedArrow | { error: string } | null {
+): ParsedArrow | { error: string; code: string } | null {
   // The per-type parsers are public too, so the sink guards itself: with one of
   // these in the line `$` is out of reach and the patterns below go cubic (#3415).
   const line = normalizeLineSeparators(rawLine).replace(/\n/g, ' ');
   // Check bidi patterns first — return error
-  if (BIDI_SYNC_RE.test(line) || BIDI_ASYNC_RE.test(line)) {
+  const bidi = line.match(BIDI_SYNC_RE) ?? line.match(BIDI_ASYNC_RE);
+  if (bidi) {
+    const [, a, msg, b] = bidi as unknown as [string, string, string, string];
+    const label = msg.trim();
+    const sync = BIDI_SYNC_RE.test(line);
     return {
-      error:
-        "Bidirectional arrows are no longer supported. Use two separate lines: 'A -msg-> B' and 'B -msg-> A'",
+      error: unsupportedArrow(
+        0,
+        sync ? `<-${label}->` : `<~${label}~>`,
+        'sequence',
+        ['->', '~>'],
+        `To draw both directions, write two lines: '${a.trim()} -${label}-> ${b.trim()}' and '${b.trim()} -${label}-> ${a.trim()}'.`
+      ).message,
+      code: 'E_UNSUPPORTED_ARROW',
     };
   }
 
@@ -207,7 +218,14 @@ export function parseArrow(
     const to = m![1]!;
     const label = m![2]!.trim();
     return {
-      error: `Left-pointing arrows are no longer supported. Write '${from} -${label}-> ${to}' instead`,
+      error: unsupportedArrow(
+        0,
+        line.match(RETURN_SYNC_LABELED_RE) ? `<-${label}-` : `<~${label}~`,
+        'sequence',
+        ['->', '~>'],
+        `Arrows point left to right: write '${from} -${label}-> ${to}'.`
+      ).message,
+      code: 'E_UNSUPPORTED_ARROW',
     };
   }
 

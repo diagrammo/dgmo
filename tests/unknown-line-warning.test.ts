@@ -115,11 +115,12 @@ describe('class', () => {
 
 describe('sankey', () => {
   it('errors on a wrong arrow instead of dropping the link', () => {
-    const w = typoWarnings('sankey\nA -> B 10\nB => C 10\n');
+    // #3423: E_UNSUPPORTED_ARROW at the router.
+    const w = lines('sankey\nA -> B 10\nB => C 10\n');
     expect(w).toEqual([
-      expect.objectContaining({ line: 3, code: 'E_UNRECOGNIZED_LINE' }),
+      expect.objectContaining({ line: 3, code: 'E_UNSUPPORTED_ARROW' }),
     ]);
-    expect(w[0]!.message).toContain("Did you mean '->'?");
+    expect(w[0]!.message).toContain("Use '->'.");
   });
 
   it('is silent on a valid sankey', () => {
@@ -162,12 +163,13 @@ describe('wordcloud', () => {
 
 describe('state', () => {
   it('reads an arrow-shaped orphan as a typo', () => {
-    const w = typoWarnings('state\nIdle -> Active\n=>\n-x-\n');
+    // `=>` is E_UNSUPPORTED_ARROW since #3423.
+    const w = lines('state\nIdle -> Active\n=>\n-x-\n');
     expect(w.map((d) => [d.line, d.code])).toEqual([
-      [3, 'E_UNRECOGNIZED_LINE'],
+      [3, 'E_UNSUPPORTED_ARROW'],
       [4, 'E_UNRECOGNIZED_LINE'],
     ]);
-    expect(w[0]!.message).toContain("'A -> B'");
+    expect(w[1]!.message).toContain("'A -> B'");
   });
 
   it('keeps the not-connected warning for a real orphan state', () => {

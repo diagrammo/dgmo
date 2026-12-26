@@ -20,6 +20,7 @@
 
 import type { DgmoError, DiagnosticSpec } from '../diagnostics';
 import { emit } from '../diagnostics';
+import { unsupportedArrow } from '../language-rule-diagnostics';
 
 /** Chart types whose edges are written with `->`. Class and ER keep their own
  *  relationship grammars, where `--` and `..` are legitimate. */
@@ -151,4 +152,169 @@ export function detectBorrowedArrows(
     }
   }
   return out;
+}
+
+// ============================================================
+// Unsupported arrows (diagrammo/diagrammo#3423, spec §26.9)
+// ============================================================
+//
+// DGMO arrows are few: `->` everywhere, `~>` where a type draws async or
+// message flow, `<->` on boxes-and-lines. Most parsers read any other token
+// (`=>`, `<->`, `~>`, `--`, `..`, `<-`) as part of a name, or drop the line,
+// with no diagnostic. Sequence and c4 refused `<->` in their own words.
+//
+// This lifts them at the router, like the borrowed arrows above: one error,
+// E_UNSUPPORTED_ARROW, naming the type's own arrows. The parser is handed the
+// line with the token rewritten to `->`, so it reports nothing more about it:
+// the error card shows, and the line's other diagnostics stay true.
+
+interface ArrowSet {
+  /** The arrows the message offers, in this order. */
+  readonly shown: readonly string[];
+  /** `~>` and `~label~>` are this type's arrows. */
+  readonly tilde?: true;
+  /** `<->` and `<-label->` are this type's arrows. */
+  readonly bidi?: true;
+  /** A graph type: `--`, `..` and `<-` between two names are edge attempts. */
+  readonly graph?: true;
+  /** Only a line that starts with the token is an edge (class members are
+   *  type expressions, where `=>` is text). */
+  readonly leading?: true;
+}
+
+const ARROWS_BY_TYPE: Readonly<Record<string, ArrowSet>> = {
+  'boxes-and-lines': { shown: ['->', '<->'], bidi: true, graph: true },
+  flowchart: { shown: ['->'], graph: true },
+  state: { shown: ['->'], graph: true },
+  sitemap: { shown: ['->'], graph: true },
+  cycle: { shown: ['->'], graph: true },
+  swimlane: { shown: ['->', '~>'], tilde: true, graph: true },
+  infra: { shown: ['->', '~>'], tilde: true, graph: true },
+  c4: { shown: ['->', '~>'], tilde: true, graph: true },
+  sequence: { shown: ['->', '~>'], tilde: true, graph: true },
+  // Map has undirected `--` and `-label-` edges, so only the arrow tokens.
+  map: { shown: ['->', '~>'], tilde: true },
+  gantt: { shown: ['->'] },
+  pert: { shown: ['->'] },
+  ownership: { shown: ['->'] },
+  arc: { shown: ['->'] },
+  sankey: { shown: ['->'] },
+  timeline: { shown: ['->'] },
+  // Class keeps its own relationship arrows; `--` and `..` are part of them.
+  class: { shown: ['->', '--|>', '..|>', '*--', 'o--', '..>'], leading: true },
+};
+
+const BOTH_WAYS = 'To draw both directions, write two edges.';
+const LEFT = 'Arrows point left to right: swap the two names.';
+
+interface Unsupported {
+  readonly find: RegExp;
+  /** Group 1, when present, is a label kept in the rewritten `-label->`. */
+  readonly applies: (set: ArrowSet) => boolean;
+  readonly fix?: string;
+}
+
+// Longest first: `<~>` before `~>`, `<-label->` before `<-`.
+const UNSUPPORTED: Unsupported[] = [
+  {
+    find: /<~(?:([^~>\s][^>]*?)~)?>/,
+    applies: () => true,
+    fix: BOTH_WAYS,
+  },
+  { find: /<-(?:([^->\s][^>]*?)-)?>/, applies: (s) => !s.bidi, fix: BOTH_WAYS },
+  // `=>`, and the labelled `-label=>`; never `==>` (a borrowed arrow).
+  {
+    find: /(?:(?<=^|\s)-(?![->=\s])([^>]*?[^=\s-]))?(?<![=<>!])=>(?![=>])/,
+    applies: () => true,
+  },
+  {
+    find: /(?:(?<=^|\s)~(?![~>\s])([^>]*?[^~\s]))?(?<![<~-])~>/,
+    applies: (s) => !s.tilde,
+  },
+  // `A <-label- B`, then the bare `A <- B`.
+  {
+    find: /(?<=^|\s)<[-~](?![-~>\s])([^<>]*?[^\s<>~-])[-~](?=\s+\S)/,
+    applies: (s) => !!s.graph,
+    fix: LEFT,
+  },
+  {
+    find: /(?<=^|\s)<[-~](?=\s+\S)/,
+    applies: (s) => !!s.graph,
+    fix: LEFT,
+  },
+  {
+    find: /(?<=^\s*|\S\s+)(?:--|\.\.)(?=\s+\S)/,
+    applies: (s) => !!s.graph,
+  },
+];
+
+/** A metadata line (`description: …`) holds free text. */
+const METADATA_LINE = /^[a-z][\w-]*:(?:\s|$)/;
+/** Where same-line metadata starts, when no `->` or `~>` follows it. */
+const METADATA_START = /\s[a-z][\w-]*:\s(?!.*[-~]>)/;
+
+/**
+ * Lifts every arrow token the chart type does not draw. Returns the content
+ * with each one rewritten to `->` (a label kept), and one E_UNSUPPORTED_ARROW
+ * per line, and the numbers of those lines: the router drops the parser's
+ * own diagnostics on them, which are about the rewrite, not the source. A
+ * line that already has a borrowed arrow (`-->`) is left to
+ * `detectBorrowedArrows`, so it gets one diagnostic, not two.
+ */
+export function liftUnsupportedArrows(
+  content: string,
+  chartType: string
+): { content: string; diagnostics: DgmoError[]; lines: ReadonlySet<number> } {
+  const set = ARROWS_BY_TYPE[chartType];
+  if (!set) return { content, diagnostics: [], lines: new Set() };
+  const rules = UNSUPPORTED.filter((u) => u.applies(set));
+  const borrowed = EDGE_CHART_TYPES.has(chartType)
+    ? chartType === 'map'
+      ? SHAPES
+      : [...SHAPES, OPEN_LINK]
+    : [];
+  const diagnostics: DgmoError[] = [];
+  const lines = content.split('\n');
+  let sawDeclaration = false;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!;
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('//') || trimmed.startsWith('#'))
+      continue;
+    if (!sawDeclaration) {
+      sawDeclaration = true;
+      continue;
+    }
+    if (TEXT_LINE.test(trimmed) || METADATA_LINE.test(trimmed)) continue;
+    let scan = stripQuoted(line);
+    const meta = METADATA_START.exec(scan);
+    if (meta) scan = scan.slice(0, meta.index);
+    if (borrowed.some((b) => b.find.test(scan))) continue;
+    let hit: {
+      at: number;
+      len: number;
+      label: string | undefined;
+      u: Unsupported;
+    } | null = null;
+    for (const u of rules) {
+      const m = u.find.exec(scan);
+      if (m && (hit === null || m.index < hit.at))
+        hit = { at: m.index, len: m[0].length, label: m[1], u };
+    }
+    if (!hit) continue;
+    if (set.leading && scan.slice(0, hit.at).trim() !== '') continue;
+    const matched = line.slice(hit.at, hit.at + hit.len);
+    // `-label=>` quotes back as `=>`; the two-way forms quote whole.
+    const token = matched.startsWith('<') ? matched : matched.slice(-2);
+    diagnostics.push(
+      unsupportedArrow(i + 1, token, chartType, set.shown, hit.u.fix)
+    );
+    const arrow = hit.label ? `-${hit.label}->` : '->';
+    lines[i] = line.slice(0, hit.at) + arrow + line.slice(hit.at + hit.len);
+  }
+  return {
+    content: diagnostics.length ? lines.join('\n') : content,
+    diagnostics,
+    lines: new Set(diagnostics.map((d) => d.line)),
+  };
 }

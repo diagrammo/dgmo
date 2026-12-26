@@ -12,7 +12,10 @@ import {
   suggest,
 } from '../diagnostics';
 import { TAG_DECLARED_AFTER_CONTENT_MESSAGE } from '../diagnostics';
-import { unrecognizedLine } from '../language-rule-diagnostics';
+import {
+  unrecognizedLine,
+  unsupportedArrow,
+} from '../language-rule-diagnostics';
 import { parseInArrowLabel } from '../utils/arrows';
 import { normalizeName } from '../utils/name-normalize';
 import type { TagGroup } from '../utils/tag-groups';
@@ -765,10 +768,14 @@ function parseC4Raw(content: string, palette?: PaletteColors): ParsedC4 {
           arrowType === 'bidirectional-async'
         ) {
           const source = findParentElement(indent, stack)?.element.name ?? '?';
-          pushError(
+          const d = unsupportedArrow(
             lineNumber,
-            `Bidirectional arrows are no longer supported. Replace with two separate arrows:\n  -${rawLabel}-> ${targetBody}\n  ${targetBody} -${rawLabel}-> ${source}`
+            arrowType === 'bidirectional' ? '<->' : '<~>',
+            'c4',
+            ['->', '~>'],
+            `To draw both directions, write two arrows: '-${rawLabel}-> ${targetBody}' under ${source}, and '${targetBody} -${rawLabel}-> ${source}'.`
           );
+          pushError(lineNumber, d.message, 'error', d.code);
           labeledHandled = true;
           break;
         }
@@ -835,10 +842,14 @@ function parseC4Raw(content: string, palette?: PaletteColors): ParsedC4 {
           const arrow = relMatch[1]!;
           const target = relMatch[2]!.trim();
           const source = findParentElement(indent, stack)?.element.name ?? '?';
-          pushError(
+          const d = unsupportedArrow(
             lineNumber,
-            `'${arrow}' bidirectional arrows are no longer supported. Replace with two separate arrows:\n  -> ${target}\n  ${target} -> ${source}`
+            arrow,
+            'c4',
+            ['->', '~>'],
+            `To draw both directions, write two arrows: '-> ${target}' under ${source}, and '${target} -> ${source}'.`
           );
+          pushError(lineNumber, d.message, 'error', d.code);
           continue;
         }
 

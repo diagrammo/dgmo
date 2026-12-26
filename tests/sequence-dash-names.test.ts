@@ -48,7 +48,7 @@ describe('sequence participant names containing a dash', () => {
 
   it('still rejects the removed left-pointing arrow', () => {
     const r = parseSequenceDgmo('sequence T\n\nMPV-Core <- MPV-NGINX\n');
-    expect(r.diagnostics.some((d) => /Left-pointing/.test(d.message))).toBe(
+    expect(r.diagnostics.some((d) => d.code === 'E_UNSUPPORTED_ARROW')).toBe(
       true
     );
   });

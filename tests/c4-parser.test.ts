@@ -345,9 +345,7 @@ describe('parseC4', () => {
       );
       expect(
         result.diagnostics.some(
-          (d) =>
-            d.severity === 'error' &&
-            d.message.includes('Bidirectional arrows are no longer supported')
+          (d) => d.severity === 'error' && d.code === 'E_UNSUPPORTED_ARROW'
         )
       ).toBe(true);
     });
@@ -972,9 +970,7 @@ API is a system
   <-Syncs data-> Database`);
       expect(
         result.diagnostics.some(
-          (d) =>
-            d.severity === 'error' &&
-            d.message.includes('Bidirectional arrows are no longer supported')
+          (d) => d.severity === 'error' && d.code === 'E_UNSUPPORTED_ARROW'
         )
       ).toBe(true);
     });
@@ -985,9 +981,7 @@ API is a system
   <~heartbeat~> Monitor`);
       expect(
         result.diagnostics.some(
-          (d) =>
-            d.severity === 'error' &&
-            d.message.includes('Bidirectional arrows are no longer supported')
+          (d) => d.severity === 'error' && d.code === 'E_UNSUPPORTED_ARROW'
         )
       ).toBe(true);
     });

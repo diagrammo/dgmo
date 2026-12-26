@@ -92,8 +92,9 @@ const UNSUPPORTED_ARROW_DX: DiagnosticSpec = {
   chartType: null,
   title: 'Arrow not supported here',
   message: (p) =>
-    `"${text(p.token, '=>')}" is not an arrow in ${text(p.chart, 'this chart type')}. Use ${text(p.allowed, "'->'")}.`,
-  hint: "Write the edge with an arrow this chart type reads. Section 1.7 of the language reference lists each chart type's arrows.",
+    `"${text(p.token, '=>')}" is not an arrow in ${text(p.chart, 'this chart type')}. Use ${text(p.allowed, "'->'")}.` +
+    (typeof p.fix === 'string' && p.fix ? ` ${p.fix}` : ''),
+  hint: 'Write the edge with an arrow this chart type reads; the language reference lists them per chart type under "Arrows each chart type reads". To keep the characters in a name, quote the name.',
   example: 'boxes-and-lines\nA\nB\nA => B',
 };
 
@@ -211,6 +212,29 @@ export function invalidColor(
     nearest: opts.nearest ?? undefined,
     inName: opts.inName === true,
     bare: opts.bare,
+  });
+}
+
+/**
+ * The one diagnostic for an arrow this chart type does not draw (#3423,
+ * §26.9). `allowed` are the type's own arrows, quoted in the message. `fix`
+ * is one more sentence, for a bidirectional or left-pointing arrow.
+ */
+export function unsupportedArrow(
+  lineNumber: number,
+  token: string,
+  chart: string,
+  allowed: readonly string[],
+  fix?: string
+): DgmoError {
+  return emit(UNSUPPORTED_ARROW_DX, lineNumber, {
+    token,
+    chart,
+    allowed: allowed
+      .map((a) => `'${a}'`)
+      .join(', ')
+      .replace(/, ([^,]*)$/, ' or $1'),
+    fix,
   });
 }
 

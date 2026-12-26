@@ -73,14 +73,18 @@ describe('parseArrow — labeled arrow utility', () => {
     it('sync return produces error with migration hint', () => {
       const r = parseArrow('A <-response- B');
       expect(r).toHaveProperty('error');
-      expect((r as { error: string }).error).toContain('no longer supported');
+      expect((r as { error: string }).error).toContain(
+        'is not an arrow in sequence'
+      );
       expect((r as { error: string }).error).toContain("'B -response-> A'");
     });
 
     it('async return produces error', () => {
       const r = parseArrow('Client <-200 OK- Server');
       expect(r).toHaveProperty('error');
-      expect((r as { error: string }).error).toContain('no longer supported');
+      expect((r as { error: string }).error).toContain(
+        'is not an arrow in sequence'
+      );
     });
   });
 
@@ -89,13 +93,17 @@ describe('parseArrow — labeled arrow utility', () => {
     it('<-label-> produces error', () => {
       const r = parseArrow('A <-data sync-> B');
       expect(r).toHaveProperty('error');
-      expect((r as { error: string }).error).toContain('no longer supported');
+      expect((r as { error: string }).error).toContain(
+        'is not an arrow in sequence'
+      );
     });
 
     it('<~label~> produces error', () => {
       const r = parseArrow('A <~heartbeat~> B');
       expect(r).toHaveProperty('error');
-      expect((r as { error: string }).error).toContain('no longer supported');
+      expect((r as { error: string }).error).toContain(
+        'is not an arrow in sequence'
+      );
     });
   });
 
