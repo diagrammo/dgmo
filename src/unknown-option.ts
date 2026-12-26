@@ -360,6 +360,43 @@ function headerEnd(lines: readonly string[], chartType: string): number {
 }
 
 /**
+ * True when `content` declares `chartType` on its first line and every line
+ * after it is header: options, comments and blank lines, with nothing that
+ * opens content (#3524). `stack A, B` alone under `bar` is such a file, and
+ * so is a bare chart-type line. An inferred chart (no chart-type line) is
+ * never header-only.
+ */
+export function isHeaderOnly(content: string, chartType: string): boolean {
+  const lines = content.split('\n');
+  const first = lines.find((l) => l.trim() && !l.trim().startsWith('//'));
+  if (!first || parseFirstLine(first.trim())?.chartType !== chartType)
+    return false;
+  if (headerEnd(lines, chartType) >= 0) return false;
+  // headerEnd reads another chart type's option (`users`) as header too, and
+  // passes over indented lines. Here every line at indent 0 must be an option
+  // of THIS chart type, or option-shaped, and an indented line belongs to the
+  // line above it: under an option (`stack` and its series) it is header,
+  // under the chart-type line it is content (a mindmap's children).
+  const options = optionsOf(chartType);
+  const elements = elementKeywordsOf(chartType);
+  let underChartLine = false;
+  for (const line of lines) {
+    const t = line.trim();
+    if (!t || t.startsWith('//')) continue;
+    if (/^\s/.test(line)) {
+      if (underChartLine) return false;
+      continue;
+    }
+    underChartLine = line === first;
+    if (underChartLine) continue;
+    const word = t.split(/[\s:]/)[0]!;
+    const shaped = HYPHENATED_RE.test(word) && !/->|<-|:/.test(t);
+    if (elements.has(word) || !(options.includes(word) || shaped)) return false;
+  }
+  return true;
+}
+
+/**
  * Move every option written after the first content line of `content` up to
  * the end of the header, and warn once for each (`W_DIRECTIVE_AFTER_CONTENT`).
  * `toOriginal` maps a 1-based line of the returned content to the line of

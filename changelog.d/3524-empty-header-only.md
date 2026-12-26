@@ -1,0 +1,3 @@
+### Fixed
+
+- A diagram with header lines and no data rows (`bar T` then `stack A, B`, `quadrant T` with only its axes) is now an empty diagram: `validate` reports one `E_EMPTY_DIAGRAM` error and `render()` draws the error card, the way a bare `pie T` already did. Until now `validate` passed it and `render()` returned an SVG string of length 0 on bar, line, pie, radar, quadrant, timeline, infra, swimlane, arc and polar-area. A countdown, goal or qr file is still drawn from its header lines alone, and a whiteboard with nothing drawn on it is still exempt (a blank canvas, diagrammo/diagrammo#1248) and renders nothing. (diagrammo/diagrammo#3524)

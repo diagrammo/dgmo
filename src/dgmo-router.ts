@@ -17,7 +17,11 @@ import {
   resolveCanvasSize,
 } from './canvas-size-directive';
 import { liftUnsupportedHighlight } from './utils/emphasis';
-import { liftLateOptions, liftUnknownOptions } from './unknown-option';
+import {
+  isHeaderOnly,
+  liftLateOptions,
+  liftUnknownOptions,
+} from './unknown-option';
 import {
   detectBorrowedArrows,
   liftUnsupportedArrows,
@@ -372,7 +376,15 @@ function detectColonChartType(content: string): DgmoError | null {
 const EMPTY_CONTENT_EXEMPT = new Set(['live-link', 'whiteboard']);
 
 /**
- * True when content has only the chart type line, with no data lines.
+ * Chart types drawn from their options alone: a `countdown`, `goal` or `qr`
+ * file is all header lines (`target 10000`, `payload …`), so a header with
+ * no rows below it is the whole diagram, not an empty one (#3524).
+ */
+const HEADER_IS_CONTENT = new Set(['countdown', 'goal', 'qr']);
+
+/**
+ * True when content has no data lines: only the chart type line, or the chart
+ * type line and header options (`stack A, B` under `bar`, #3524).
  */
 function isEmptyContent(content: string, chartType: string | null): boolean {
   if (chartType && EMPTY_CONTENT_EXEMPT.has(chartType)) return false;
@@ -381,7 +393,12 @@ function isEmptyContent(content: string, chartType: string | null): boolean {
     .filter(
       (l) => l.trim() && !l.trim().startsWith('#') && !l.trim().startsWith('//')
     );
-  return nonEmpty.length <= 1;
+  if (nonEmpty.length <= 1) return true;
+  return (
+    chartType !== null &&
+    !HEADER_IS_CONTENT.has(chartType) &&
+    isHeaderOnly(content, chartType)
+  );
 }
 
 /**
