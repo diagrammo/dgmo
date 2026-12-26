@@ -22,6 +22,7 @@ import {
   cutUnionMetadata,
   parseMetadataRegion,
   peelAsAlias,
+  peelQuotedName,
   removedDirectionWarning,
   removedCollapsedWarning,
 } from '../utils/parsing';
@@ -134,8 +135,9 @@ function parseStateNodeRef(text: string): NodeRef | null {
     };
   }
 
-  // State: bare text
-  const label = t;
+  // State: bare text. Quotes around the name are delimiters, never label
+  // text (§2.2a), so `"Order | Items"` and `Order | Items` are one state.
+  const label = peelQuotedName(t);
   if (!label) return null;
   return {
     id: `state:${normalizeName(label)}`,

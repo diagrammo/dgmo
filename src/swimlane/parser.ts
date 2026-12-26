@@ -48,6 +48,7 @@ import {
   measureIndent,
   extractColor,
   parseFirstLine,
+  peelQuotedName,
   FILL_FAMILY_TOKENS,
   removedSpellingWarning,
 } from '../utils/parsing';
@@ -84,7 +85,8 @@ import type {
 
 /** Collapse internal whitespace + lowercase for a lookup key. */
 function normKey(label: string): string {
-  return label.trim().replace(/\s+/g, ' ').toLowerCase();
+  // Quotes are delimiters (§2.2a): `"Ops | Dev"` and `Ops | Dev` are one key.
+  return peelQuotedName(label).trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
 interface NodeTokenResult {
@@ -468,7 +470,7 @@ function parseSwimlaneRaw(
     // appearance) fixes lane order; re-declarations are ignored below.
     // `pool <Name>` at indent 0 opens a pool; its lanes indent under it.
     if (indent === 0 && /^pool\s+/i.test(trimmed)) {
-      const label = trimmed.replace(/^pool\s+/i, '').trim();
+      const label = peelQuotedName(trimmed.replace(/^pool\s+/i, '').trim());
       const key = normKey(label);
       let pool = poolByKey.get(key);
       if (!pool) {
@@ -484,12 +486,13 @@ function parseSwimlaneRaw(
 
     if (/^lane\s+/i.test(trimmed)) {
       const rest = trimmed.replace(/^lane\s+/i, '').trim();
-      const { label, color } = extractColor(
+      const { label: colorless, color } = extractColor(
         rest,
         palette,
         diagnostics,
         lineNum
       );
+      const label = peelQuotedName(colorless);
       if (indent === 0) pass1Pool = null;
       const key = normKey(label);
       if (laneByKey.has(key)) continue; // ignore re-declaration
@@ -716,12 +719,13 @@ function parseSwimlaneRaw(
     }
     if (unnamedGateway(parsed, rest, lineNum)) return null;
     if (!tokenName(parsed)) return null;
-    const { label: cleanLabel, color } = extractColor(
+    const { label: colorless, color } = extractColor(
       tokenName(parsed),
       palette,
       diagnostics,
       lineNum
     );
+    const cleanLabel = peelQuotedName(colorless);
     const key = laneKey(laneId, cleanLabel);
     const existing = draftByKey.get(key);
     if (existing) {
@@ -784,7 +788,9 @@ function parseSwimlaneRaw(
       return null;
     }
     if (unnamedGateway(parsed, rest, lineNum)) return null;
-    const { label: cleanLabel } = extractColor(tokenName(parsed), palette);
+    const cleanLabel = peelQuotedName(
+      extractColor(tokenName(parsed), palette).label
+    );
     const nk = normKey(cleanLabel);
     // Only a delimited endpoint (terminal/gateway/subprocess) may auto-create.
     const delimited = parsed.shape !== 'task';
@@ -939,7 +945,7 @@ function parseSwimlaneRaw(
       trimmed.endsWith(']') &&
       !trimmed.startsWith('[[')
     ) {
-      const label = trimmed.slice(1, -1).trim();
+      const label = peelQuotedName(trimmed.slice(1, -1).trim());
       currentLane = null;
       currentPool = null;
       laneIndent = -1;

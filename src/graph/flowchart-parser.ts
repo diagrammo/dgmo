@@ -20,6 +20,7 @@ import {
   tryParseSharedOption,
   FILL_FAMILY_TOKENS,
   peelAsAlias,
+  peelQuotedName,
   removedDirectionWarning,
 } from '../utils/parsing';
 import { normalizeName, displayName } from '../utils/name-normalize';
@@ -55,6 +56,12 @@ interface NodeRef {
   color?: string;
 }
 
+/** A shape's inner text as a node: quotes around the name are delimiters, never label text (§2.2a). */
+function shapeRef(shape: GraphShape, inner: string): NodeRef {
+  const label = peelQuotedName(inner.trim());
+  return { id: nodeId(shape, label), label, shape };
+}
+
 /**
  * Try to parse a node reference from a text fragment.
  * Order matters: subroutine & document before process.
@@ -67,48 +74,42 @@ function parseNodeRef(text: string): NodeRef | null {
   let m = t.match(/^\[\[([^\]]+)\]\]$/);
   if (m) {
     // Capture group 1 guaranteed present by successful regex match.
-    const label = m[1]!.trim();
-    return { id: nodeId('subroutine', label), label, shape: 'subroutine' };
+    return shapeRef('subroutine', m[1]!);
   }
 
   // Document: [Label~]
   m = t.match(/^\[([^\]]+)~\]$/);
   if (m) {
     // Capture group 1 guaranteed present by successful regex match.
-    const label = m[1]!.trim();
-    return { id: nodeId('document', label), label, shape: 'document' };
+    return shapeRef('document', m[1]!);
   }
 
   // Process: [Label]
   m = t.match(/^\[([^\]]+)\]$/);
   if (m) {
     // Capture group 1 guaranteed present by successful regex match.
-    const label = m[1]!.trim();
-    return { id: nodeId('process', label), label, shape: 'process' };
+    return shapeRef('process', m[1]!);
   }
 
   // Terminal: (Label) — use .+ (greedy) so (Label(color)) matches outermost parens
   m = t.match(/^\((.+)\)$/);
   if (m) {
     // Capture group 1 guaranteed present by successful regex match.
-    const label = m[1]!.trim();
-    return { id: nodeId('terminal', label), label, shape: 'terminal' };
+    return shapeRef('terminal', m[1]!);
   }
 
   // Decision: <Label>
   m = t.match(/^<([^>]+)>$/);
   if (m) {
     // Capture group 1 guaranteed present by successful regex match.
-    const label = m[1]!.trim();
-    return { id: nodeId('decision', label), label, shape: 'decision' };
+    return shapeRef('decision', m[1]!);
   }
 
   // I/O: /Label/
   m = t.match(/^\/([^/]+)\/$/);
   if (m) {
     // Capture group 1 guaranteed present by successful regex match.
-    const label = m[1]!.trim();
-    return { id: nodeId('io', label), label, shape: 'io' };
+    return shapeRef('io', m[1]!);
   }
 
   return null;

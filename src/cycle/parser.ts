@@ -30,6 +30,7 @@ import {
   extractColor,
   measureIndent,
   parseFirstLine,
+  peelQuotedName,
   splitNameAndMeta,
   tryParseSharedOption,
   warnUnknownMetaKeys,
@@ -329,7 +330,8 @@ export function parseCycle(
         (msg, code) => warn(lineNum, msg, 'warning', code),
         split.name
       );
-      const label = split.name;
+      // Quotes around the name are delimiters, never label text (§2.2a).
+      const label = peelQuotedName(split.name);
       const metadata: Record<string, string> = { ...split.meta };
       if (split.color !== undefined) metadata['color'] = split.color;
 
@@ -416,7 +418,8 @@ export function parseCycle(
           (msg, code) => warn(lineNum, msg, 'warning', code),
           edgeSplit.name
         );
-        const explicitTarget = edgeSplit.name || undefined;
+        // Peeled like the declaration, so `-> "Order | Items"` finds it.
+        const explicitTarget = peelQuotedName(edgeSplit.name) || undefined;
         if (explicitTarget?.endsWith(':')) {
           warn(
             lineNum,
