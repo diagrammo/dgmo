@@ -9,6 +9,7 @@ import {
   takeFootnoteBlock,
 } from '../utils/chart-frame-parse';
 import { emit, formatDgmoError, makeDgmoError } from '../diagnostics';
+import { unclosedBracket } from '../language-rule-diagnostics';
 import { tableCellOverflow, WIREFRAME_DX } from './limits';
 import type { Writable } from '../utils/brand';
 import { isTagBlockHeading } from '../utils/tag-groups';
@@ -546,14 +547,9 @@ function parseSegment(
   }
 
   // Unmatched opening brackets (before pipe split, which would interfere)
+  // §26.9: an unclosed `[` is an error (the router lifts it first, #3424).
   if (/^\[[^\]]*$/.test(trimmed)) {
-    diagnostics.push(
-      makeDgmoError(
-        lineNumber,
-        `Unmatched '[' — auto-closing bracket`,
-        'warning'
-      )
-    );
+    diagnostics.push(unclosedBracket(lineNumber, trimmed));
     const label = trimmed.substring(1).trim();
     return makeElement('textInput', label, lineNumber, indent);
   }

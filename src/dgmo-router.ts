@@ -22,6 +22,7 @@ import {
   detectBorrowedArrows,
   liftUnsupportedArrows,
 } from './utils/borrowed-arrows';
+import { liftUnclosedBrackets } from './utils/unclosed-bracket';
 export {
   parseDgmoChartType,
   looksLikeGantt,
@@ -206,25 +207,31 @@ function parseDgmoUndeduped(content: string): {
   // And an arrow the type does not draw (#3423): one error, and the parser
   // reads the line as if it had said `->`.
   const arrows = liftUnsupportedArrows(options.content, chartType);
+  // And a `[` left open (#3424): one error, and the parser reads the line
+  // closed.
+  const brackets = liftUnclosedBrackets(arrows.content);
   const lifted = {
-    content: arrows.content,
+    content: brackets.content,
     diagnostics: [
       ...highlight.diagnostics,
       ...options.diagnostics,
       ...arrows.diagnostics,
+      ...brackets.diagnostics,
     ],
   };
+  const liftedLines = new Set([...arrows.lines, ...brackets.lines]);
   const body = lifted.content;
 
   const parser = PARSER_BY_ID.get(chartType);
   if (parser) {
     const parsed = parser(body);
-    // The parser read a lifted arrow line as `->`; what it says about that
-    // line is about the rewrite, so the arrow error stands alone.
-    const result = arrows.lines.size
+    // The parser read a lifted arrow line as `->` and a lifted bracket line
+    // closed; what it says about that line is about the rewrite, so the
+    // lifted error stands alone.
+    const result = liftedLines.size
       ? {
           diagnostics: parsed.diagnostics.filter(
-            (d) => !arrows.lines.has(d.line)
+            (d) => !liftedLines.has(d.line)
           ),
         }
       : parsed;

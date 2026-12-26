@@ -531,17 +531,6 @@ export const DIRECTIVE_AFTER_CONTENT_DX: DiagnosticSpec = {
   example: 'org\nAlice\nactive-tag Rank\n',
 };
 
-export const UNCLOSED_BRACKET_DX: DiagnosticSpec = {
-  code: 'W_UNCLOSED_BRACKET',
-  severity: 'warning',
-  chartType: null,
-  title: 'Unclosed bracket',
-  message: (p: DiagnosticMessageParams) =>
-    `The "[" on this line is never closed, so "${paramText(p.text, '[Unclosed')}" was read as a plain name.`,
-  hint: 'Add the closing "]".',
-  example: 'org\nAlice\n  [Unclosed\n',
-};
-
 /**
  * A file with only its chart-type line (#2505). An error in every chart type,
  * so every one draws the error card and the CLI exits 1. The message is the

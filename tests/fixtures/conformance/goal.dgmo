@@ -1,4 +1,5 @@
 goal Voyage Quota (chests)
 gauge
+[Chests]
 actual 64
 target 100

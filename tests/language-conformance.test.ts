@@ -134,11 +134,13 @@ const PROBES: Record<
   'invalid-color': (s, id) => colorProbe(s, id, 'crimson'),
   // The first arrow in the fixture becomes `=>`, which no type accepts.
   'unsupported-arrow': (s) => (s.includes('->') ? s.replace('->', '=>') : null),
-  // The first `[Group]` header loses its closing bracket.
+  // The first `[Group]` header loses its closing bracket. A type with no
+  // `[Group]` line gets a `[Outer` line at the end: no DGMO line opens a `[`
+  // it does not close (#3424).
   'unclosed-bracket': (s) => {
     const l = s.split('\n');
     const i = l.findIndex((x, j) => j > 0 && /^\s*\[(?!\*)[^\]]+\]/.test(x));
-    if (i < 0) return null;
+    if (i < 0) return `${s.trimEnd()}\n[Outer\n`;
     const k = l[i].lastIndexOf(']');
     l[i] = l[i].slice(0, k) + l[i].slice(k + 1);
     return l.join('\n');
@@ -152,7 +154,6 @@ const PROBES: Record<
 
 const BARE_LINE_IS_ELEMENT =
   'a bare line is a legal element on this type, so no line is unrecognized';
-const NO_GROUP = 'the fixture has no [Group] header to leave open';
 const NO_ARROW = 'the fixture has no arrow to misspell';
 const NO_ELEMENTS = 'the type has no element line to carry it';
 const NO_TAGS =
@@ -272,65 +273,8 @@ const NOT_APPLICABLE: Record<RuleConstruct, Record<string, string>> = {
       'wordcloud',
     ].map((id) => [id, NO_ARROW])
   ),
-  'unclosed-bracket': Object.fromEntries(
-    [
-      'bar',
-      'body',
-      'boxes-and-lines',
-      'bracket',
-      'c4',
-      'calendar',
-      'class',
-      'clock',
-      'comparison',
-      'countdown',
-      'cycle',
-      'dot',
-      'er',
-      'event-line',
-      'family',
-      'flowchart',
-      'function',
-      'funnel',
-      'gantt',
-      'goal',
-      'heatmap',
-      'histogram',
-      'infra',
-      'line',
-      'live-link',
-      'map',
-      'mindmap',
-      'org',
-      'ownership',
-      'pert',
-      'pestle',
-      'pie',
-      'polar-area',
-      'pyramid',
-      'qr',
-      'quadrant',
-      'raci',
-      'radar',
-      'ring',
-      'sankey',
-      'scatter',
-      'sequence',
-      'sitemap',
-      'slope',
-      'state',
-      'swimlane',
-      'swot',
-      'tech-radar',
-      'treemap',
-      'venn',
-      'version-control',
-      'waterfall',
-      'whiteboard',
-      'wireframe',
-      'wordcloud',
-    ].map((id) => [id, NO_GROUP])
-  ),
+  // #3424: the router lifts it on every type (src/utils/unclosed-bracket.ts).
+  'unclosed-bracket': {},
   'option-after-content': {
     'live-link': 'a live link is one line; it has no content to come after',
   },
@@ -412,14 +356,8 @@ const KNOWN_NONCONFORMING: Record<RuleConstruct, readonly string[]> = {
   ],
   // #3423: liftUnsupportedArrows (src/utils/borrowed-arrows.ts), at the router.
   'unsupported-arrow': [],
-  'unclosed-bracket': [
-    'arc',
-    'block',
-    'boxplot',
-    'journey-map',
-    'kanban',
-    'timeline',
-  ],
+  // #3424: liftUnclosedBrackets (src/utils/unclosed-bracket.ts), at the router.
+  'unclosed-bracket': [],
   'option-after-content': [
     'arc',
     'bar',
@@ -507,7 +445,7 @@ const KNOWN_NONCONFORMING: Record<RuleConstruct, readonly string[]> = {
  * Lower this when you shrink KNOWN_NONCONFORMING. Never raise it, except in
  * the change that adds a construct (#3427 raised it by its own list).
  */
-const KNOWN_NONCONFORMING_CEILING = 120;
+const KNOWN_NONCONFORMING_CEILING = 114;
 
 const CONSTRUCTS = Object.keys(LANGUAGE_RULE) as RuleConstruct[];
 

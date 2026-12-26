@@ -23,7 +23,8 @@
 //                           valid DGMO color" texts and the bracketed-colour
 //                           warning (#3422)
 //   E_UNSUPPORTED_ARROW   ← the per-parser bidirectional texts (#3423)
-//   E_UNCLOSED_BRACKET    ← W_UNCLOSED_BRACKET (#3424)
+//   E_UNCLOSED_BRACKET    ← W_UNCLOSED_BRACKET, block's uncoded text and
+//                           wireframe's auto-close warning (#3424)
 // W_UNKNOWN_DIRECTIVE (#3419) and W_DIRECTIVE_AFTER_CONTENT (#3425) keep
 // their codes and live in diagnostics.ts.
 // E_TAG_DECLARED_AFTER_CONTENT (#3427) is older than the rule and lives in
@@ -236,6 +237,16 @@ export function unsupportedArrow(
       .replace(/, ([^,]*)$/, ' or $1'),
     fix,
   });
+}
+
+/**
+ * The one diagnostic for a `[` that is never closed (#3424, §26.9). The
+ * router lifts a line that opens with `[` and has no `]` on every chart type
+ * (`liftUnclosedBrackets`); a parser that reads several `[…]` cells on one
+ * line (block rows) emits this for the one left open.
+ */
+export function unclosedBracket(lineNumber: number, line: string): DgmoError {
+  return emit(UNCLOSED_BRACKET_ERROR_DX, lineNumber, { text: line.trim() });
 }
 
 /** The specs above, for the diagnostic registry. */

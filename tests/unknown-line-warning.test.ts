@@ -10,7 +10,7 @@ import { unknownLineWarning } from '../src/utils/parsing';
 const NEW_CODES = new Set([
   'W_UNKNOWN_DIRECTIVE',
   'W_DIRECTIVE_AFTER_CONTENT',
-  'W_UNCLOSED_BRACKET',
+  'E_UNCLOSED_BRACKET',
   'E_UNRECOGNIZED_LINE',
 ]);
 
@@ -80,7 +80,7 @@ describe('org', () => {
     const w = typoWarnings(src);
     expect(w).toEqual([
       expect.objectContaining({ line: 2, code: 'W_UNKNOWN_DIRECTIVE' }),
-      expect.objectContaining({ line: 4, code: 'W_UNCLOSED_BRACKET' }),
+      expect.objectContaining({ line: 4, code: 'E_UNCLOSED_BRACKET' }),
       expect.objectContaining({ line: 5, code: 'W_DIRECTIVE_AFTER_CONTENT' }),
     ]);
     expect(w[0]!.message).toContain("Did you mean 'direction-");

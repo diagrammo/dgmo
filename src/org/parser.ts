@@ -11,8 +11,8 @@ import {
   suggest,
   emit,
   DIRECTIVE_AFTER_CONTENT_DX,
-  UNCLOSED_BRACKET_DX,
 } from '../diagnostics';
+import { unclosedBracket } from '../language-rule-diagnostics';
 import { ORG_REGISTRY, withTagAliases } from '../utils/reserved-key-registry';
 import { peelTagTreatments } from '../utils/tag-groups';
 import type { TagGroup } from '../utils/tag-groups';
@@ -500,10 +500,11 @@ function parseOrgRaw(content: string, palette?: PaletteColors): ParsedOrg {
         });
         if (typo) result.diagnostics.push(typo);
       }
+      // §26.9: an unclosed `[` is an error (the router lifts it first, #3424).
       if (trimmed.startsWith('[') && !trimmed.includes(']')) {
-        result.diagnostics.push(
-          emit(UNCLOSED_BRACKET_DX, lineNumber, { text: trimmed })
-        );
+        const diag = unclosedBracket(lineNumber, trimmed);
+        result.diagnostics.push(diag);
+        result.error ??= formatDgmoError(diag);
       }
     }
 

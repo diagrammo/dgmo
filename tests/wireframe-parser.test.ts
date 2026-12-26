@@ -602,11 +602,11 @@ describe('wireframe parser', () => {
       expect(result.roots[0].type).toBe('dropdown');
     });
 
-    it('warns and auto-closes unmatched [ (AC26)', () => {
+    it('errors on an unclosed [ and still reads a text input (§26.9)', () => {
       const result = parseWireframe('wireframe Test\n[unclosed');
       expect(result.diagnostics).toHaveLength(1);
-      expect(result.diagnostics[0].severity).toBe('warning');
-      expect(result.diagnostics[0].message).toContain("Unmatched '['");
+      expect(result.diagnostics[0].severity).toBe('error');
+      expect(result.diagnostics[0].code).toBe('E_UNCLOSED_BRACKET');
       expect(result.roots[0].type).toBe('textInput');
       expect(result.roots[0].label).toBe('unclosed');
     });

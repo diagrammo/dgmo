@@ -10,6 +10,7 @@
 // `columns N` is given; short rows that evenly divide the column count spread to
 // fill, a lone block fills the width, and an over-long span clamps to the count.
 
+import type { DgmoError } from '../diagnostics';
 import type { PaletteColors } from '../palettes';
 import { withPaletteLifted } from '../palettes/directive';
 import {
@@ -19,7 +20,10 @@ import {
   suggest,
 } from '../diagnostics';
 import { TAG_DECLARED_AFTER_CONTENT_MESSAGE } from '../diagnostics';
-import { unrecognizedLine } from '../language-rule-diagnostics';
+import {
+  unclosedBracket,
+  unrecognizedLine,
+} from '../language-rule-diagnostics';
 import type { Writable } from '../utils/brand';
 import type { TagGroup } from '../utils/tag-groups';
 import {
@@ -81,6 +85,10 @@ function parseBlockRaw(content: string, palette?: PaletteColors): ParsedBlock {
   };
   const pushWarning = (line: number, message: string, code?: string): void => {
     result.diagnostics.push(makeDgmoError(line, message, 'warning', code));
+  };
+  const pushDiagError = (diag: DgmoError): void => {
+    result.diagnostics.push(diag);
+    result.error ??= formatDgmoError(diag);
   };
 
   if (!content?.trim()) {
@@ -258,7 +266,8 @@ function parseBlockRaw(content: string, palette?: PaletteColors): ParsedBlock {
           ln.lineNumber,
           aliasMap,
           () => ++nodeCounter,
-          pushWarning
+          pushWarning,
+          pushDiagError
         );
         idx++;
         // A lone block followed by an indented body is a CONTAINER.
@@ -366,7 +375,8 @@ function parseRow(
   lineNumber: number,
   aliasMap: Map<string, string>,
   nextId: () => number,
-  pushWarning: (line: number, message: string, code?: string) => void
+  pushWarning: (line: number, message: string, code?: string) => void,
+  pushDiagError: (diag: DgmoError) => void
 ): BlockCell[] {
   const cells: BlockCell[] = [];
   let i = 0;
@@ -385,7 +395,7 @@ function parseRow(
     if (line[i] === '[') {
       const end = line.indexOf(']', i);
       if (end < 0) {
-        pushWarning(lineNumber, `Unclosed "[" in block row "${line.trim()}"`);
+        pushDiagError(unclosedBracket(lineNumber, line));
         break;
       }
       const label = line.slice(i + 1, end).trim();
