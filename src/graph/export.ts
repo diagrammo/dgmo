@@ -46,7 +46,7 @@ export async function exportState(ctx: ExportContext): Promise<string> {
   const stateParsed = parseState(content, effectivePalette);
   if (stateParsed.error || stateParsed.nodes.length === 0) return '';
 
-  // Union source-declared collapsed groups (`[Group] collapsed: true`) with any
+  // Union source-declared collapsed groups (`[Group] collapsed`) with any
   // interactive viewState.cg, so a plain export honors the source marker.
   const sourceCollapsed = (stateParsed.groups ?? [])
     .filter((g) => g.collapsed)

@@ -1380,9 +1380,8 @@ export const DIRECTIVES_REGISTRY: readonly RegistryEntry[] = [
   // ── Modifiers + ER column types/modifiers (MODIFIER) ─────
   // `collapsed` is the bare trailing group-line flag made canonical by
   // decision #48 (`[Fulfillment] collapsed`). It is deliberately a bare
-  // MODIFIER rather than a colon key: the legacy `collapsed: true` form still
-  // parses and still highlights (as `modifier` instead of `propertyName`),
-  // whereas leaving it colon-only left the canonical bare form as plain text.
+  // MODIFIER rather than a colon key, so the bare form highlights; the removed
+  // `collapsed: true` form (#3430, #3431) still highlights as `modifier`.
   { token: 'collapsed', category: 'modifier', chartTypes: 'all' },
   { token: 'as', category: 'modifier', chartTypes: 'all' },
   { token: 'alias', category: 'modifier', chartTypes: 'all' },

@@ -147,6 +147,47 @@ const UNDECLARED_TARGET_SITES: Record<string, [string, string]> = {
   state: ['-outgunned-> [*]', '-outgunned-> Ghost'],
 };
 
+/**
+ * Where each folding type's fixture carries a fold (#3431, §1.8): the fixture
+ * text to replace, and the same text with `{m}` where the marker goes. The
+ * bare `collapsed` there must add nothing (checked below); the removed
+ * `collapsed: true` must add exactly the rule's warning.
+ */
+const COLLAPSED_SITES: Record<string, [string, string]> = {
+  block: ['[Postgres]', '[Postgres] {m}'],
+  'boxes-and-lines': ['\nFlagship\n', '\n[Fleet] {m}\n  Flagship\n'],
+  c4: [
+    '    Vault is a container',
+    '    [Strongroom] {m}\n      Vault is a container',
+  ],
+  comparison: ['  Speed\n  Cost\n', '  [Perf] {m}\n    Speed\n    Cost\n'],
+  'event-line': [
+    '\n2019-09 Private beta',
+    '\n[Origins] {m}\n2019-09 Private beta',
+  ],
+  gantt: ['\nDeck Sealing 5bd', '\n[Deck] {m}\n  Deck Sealing 5bd'],
+  infra: [
+    '\nSignalFlags\n  description: Flag semaphore relay between ships\n  latency-ms: 30000\n  -> Flagship\n',
+    '\n[Relay] {m}\n  SignalFlags\n    description: Flag semaphore relay between ships\n    latency-ms: 30000\n    -> Flagship\n',
+  ],
+  'journey-map': ['[The Tempest]', '[The Tempest] {m}'],
+  kanban: ['[Backlog]', '[Backlog] {m}'],
+  mindmap: ['\nTreasure\n', '\nTreasure {m}\n'],
+  org: ['  Anne Bonny\n', '  Anne Bonny {m}\n'],
+  pert: ['\nsail to atoll 4 5 7', '\n[outfit] {m}\n  sail to atoll 4 5 7'],
+  raci: ['\nPlot the course', '\n[Launch] {m}\nPlot the course'],
+  sequence: ['\nUser -Claim', '\n== Phase == {m}\nUser -Claim'],
+  sitemap: ['  Shop\n', '  Shop {m}\n'],
+  state: ['\nSailing\n', '\n[Voyage] {m}\n  Sailing\n'],
+  timeline: ['[Blackbeard]', '[Blackbeard] {m}'],
+};
+
+function collapsedProbe(s: string, id: string, marker: string): string | null {
+  const site = COLLAPSED_SITES[id];
+  if (!site || !s.includes(site[0])) return null;
+  return s.replace(site[0], site[1].replace('{m}', marker));
+}
+
 /** §1.7: the types whose arrow creates an undeclared target. */
 const UNDECLARED_TARGET_CREATES = new Set([
   'arc',
@@ -277,6 +318,8 @@ const PROBES: Record<
   'undeclared-target': undeclaredTargetProbe,
   // A second declaration of a name (DUPLICATE_NAME_SITES).
   'duplicate-name': duplicateNameProbe,
+  // The removed colon form of the fold marker (COLLAPSED_SITES).
+  'collapsed-colon': (s, id) => collapsedProbe(s, id, 'collapsed: true'),
 };
 
 const BARE_LINE_IS_ELEMENT =
@@ -462,6 +505,13 @@ const NOT_APPLICABLE: Record<RuleConstruct, Record<string, string>> = {
         ])
       )
   ),
+  // §1.8 (#3431): only the types that fold carry the marker.
+  'collapsed-colon': Object.fromEntries(
+    IDS.filter((id) => !(id in COLLAPSED_SITES)).map((id) => [
+      id,
+      'the type folds nothing',
+    ])
+  ),
 };
 
 // Pairs that do not conform yet. Each follow-up row removes its own.
@@ -542,6 +592,8 @@ const KNOWN_NONCONFORMING: Record<RuleConstruct, readonly string[]> = {
   'undeclared-target': [],
   // #3429: every curated type emits duplicateName.
   'duplicate-name': [],
+  // #3431: every folding type warns on the removed colon form.
+  'collapsed-colon': [],
 };
 
 /**
@@ -656,6 +708,16 @@ describe('language rule — registry', () => {
     (id) => {
       const base = fixture(id);
       const probed = undeclaredTargetProbe(base, id);
+      expect(probed, 'the site text is not in the fixture').not.toBeNull();
+      expect(added(base, probed!)).toEqual([]);
+    }
+  );
+
+  it.each(Object.keys(COLLAPSED_SITES))(
+    '%s: the bare collapsed flag at the fold site adds nothing (§1.8)',
+    (id) => {
+      const base = fixture(id);
+      const probed = collapsedProbe(base, id, 'collapsed');
       expect(probed, 'the site text is not in the fixture').not.toBeNull();
       expect(added(base, probed!)).toEqual([]);
     }

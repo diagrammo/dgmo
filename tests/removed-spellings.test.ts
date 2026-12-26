@@ -135,6 +135,20 @@ const ROWS: readonly Row[] = [
   },
   {
     chart: 'org',
+    removed: 'Alice collapsed: true',
+    says: "Write a bare 'collapsed' at the end of the line instead.",
+    canonical: 'Alice collapsed',
+    body: '  Bob',
+  },
+  {
+    chart: 'timeline',
+    removed: '[Crew] collapsed: true',
+    says: "Write a bare 'collapsed' at the end of the line instead.",
+    canonical: '[Crew] collapsed',
+    body: '  2026-01-01 Launch',
+  },
+  {
+    chart: 'org',
     removed: '[Eng] collapsed: true',
     says: "Write a bare 'collapsed' at the end of the line instead.",
     canonical: '[Eng] collapsed',
@@ -191,13 +205,16 @@ describe('removed pre-1.0 spellings (#3430)', () => {
     expect(removedWarnings(lines.join('\n'))).toEqual([]);
   });
 
-  it('an org person keeps the colon form (decision #55)', () => {
-    expect(removedWarnings('org\nAlice collapsed: true\n  Bob')).toEqual([]);
-  });
-
   it('a sequence note keeps collapsed: false under collapse-notes (#2981)', () => {
     const src =
       'sequence\ncollapse-notes\nA -hi-> B\nnote right of B collapsed: false\n  text';
     expect(removedWarnings(src)).toEqual([]);
+  });
+
+  it('a c4 element folds nothing: `collapsed` is no key there (#3431)', () => {
+    const codes = parseDgmo(
+      'c4\nShop is a system collapsed: true\nAPI is a container\n  -uses-> Shop'
+    ).diagnostics.map((d) => d.code);
+    expect(codes).toContain('W_UNKNOWN_METADATA_KEY');
   });
 });

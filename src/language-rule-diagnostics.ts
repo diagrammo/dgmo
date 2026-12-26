@@ -352,7 +352,8 @@ export type RuleConstruct =
   | 'option-after-content'
   | 'tag-after-content'
   | 'undeclared-target'
-  | 'duplicate-name';
+  | 'duplicate-name'
+  | 'collapsed-colon';
 
 /** The rule: one outcome per construct, on every chart type (spec §26.9). */
 export const LANGUAGE_RULE: Readonly<
@@ -384,4 +385,8 @@ export const LANGUAGE_RULE: Readonly<
   // The free-form graph types merge it; the conformance test checks they add
   // nothing.
   'duplicate-name': { code: 'E_DUPLICATE_NAME', severity: 'error' },
+  // §1.8 (#3431): the fold is the bare trailing `collapsed` flag on every type
+  // that folds; the removed `collapsed: true` is the #3430 removed-spelling
+  // warning and folds nothing.
+  'collapsed-colon': { code: 'W_UNKNOWN_DIRECTIVE', severity: 'warning' },
 };

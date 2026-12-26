@@ -84,7 +84,7 @@ const PERT = readFileSync(
 
 const STATIC: Record<string, StaticCase> = {
   org: {
-    folded: 'org Crew\n\nCaptain\n  Mate collapsed: true\n    Deckhand\n  Cook',
+    folded: 'org Crew\n\nCaptain\n  Mate collapsed\n    Deckhand\n  Cook',
     expanded: 'org Crew\n\nCaptain\n  Mate\n    Deckhand\n  Cook',
   },
   'org container': {

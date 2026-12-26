@@ -24,7 +24,7 @@ export async function exportMindmap(ctx: ExportContext): Promise<string> {
   const mmParsed = parseMindmap(content, effectivePalette);
   if (mmParsed.error) return '';
 
-  // Collapse set = runtime view-state (`cg`) ∪ source-authored `collapsed: true`
+  // Collapse set = runtime view-state (`cg`) ∪ source-authored bare `collapsed`
   // markers (node.collapsed). Honoring the source markers is what lets any
   // consumer (CLI, remark-dgmo, Obsidian, embeds) reproduce the app's collapsed
   // view from the `.dgmo` text alone. `cg` is additive here (the mindmap share

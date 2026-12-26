@@ -6,7 +6,6 @@ import {
   applyCollapsedMarker,
   applyCollapsedMarkerAtLine,
   applyGroupHeaderCollapsedMarkerAtLine,
-  applyIndentedGroupCollapsedMarkerAtLine,
   applyNoteCollapsedMarkerAtLine,
 } from '../src/utils/collapse-marker';
 
@@ -86,10 +85,6 @@ describe('applyCollapsedMarker', () => {
     expect(
       applyCollapsedMarker('  Research collapsed: false', 'Research', true)
     ).toBe('  Research collapsed');
-    // The colon form survives only when asked for (org persons).
-    expect(applyCollapsedMarker('  Research', 'Research', true, 'colon')).toBe(
-      '  Research collapsed: true'
-    );
   });
 
   it('AC9 round-trip: collapse then expand restores the original line exactly', () => {
@@ -159,37 +154,6 @@ describe('applyGroupHeaderCollapsedMarkerAtLine', () => {
 
   it('leaves a non-group line untouched', () => {
     expect(applyGroupHeaderCollapsedMarkerAtLine(doc, 3, true)).toBe(doc);
-  });
-});
-
-describe('applyIndentedGroupCollapsedMarkerAtLine', () => {
-  // infra: header line 3 = "[Backend]", children indented 2.
-  const doc = 'infra Net\n\n[Backend]\n  Api\n    -> Db\n  Db\n\nLighthouse';
-
-  it('inserts an indented collapsed line as the group first child', () => {
-    expect(applyIndentedGroupCollapsedMarkerAtLine(doc, 3, true)).toBe(
-      'infra Net\n\n[Backend]\n  collapsed: true\n  Api\n    -> Db\n  Db\n\nLighthouse'
-    );
-  });
-
-  it('round-trips: collapse then expand restores the original', () => {
-    const on = applyIndentedGroupCollapsedMarkerAtLine(doc, 3, true);
-    expect(applyIndentedGroupCollapsedMarkerAtLine(on, 3, false)).toBe(doc);
-  });
-
-  it('is idempotent on re-collapse (no duplicate marker line)', () => {
-    const on = applyIndentedGroupCollapsedMarkerAtLine(doc, 3, true);
-    expect(applyIndentedGroupCollapsedMarkerAtLine(on, 3, true)).toBe(on);
-  });
-
-  it('expand is a no-op when there is no marker', () => {
-    expect(applyIndentedGroupCollapsedMarkerAtLine(doc, 3, false)).toBe(doc);
-  });
-
-  it('only removes the group’s own marker, not a nested one', () => {
-    const on = applyIndentedGroupCollapsedMarkerAtLine(doc, 3, true);
-    // header at line 3; its child block ends before the blank line + Lighthouse.
-    expect(on.split('\n')[3]).toBe('  collapsed: true');
   });
 });
 

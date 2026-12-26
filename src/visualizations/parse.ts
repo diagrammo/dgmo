@@ -52,6 +52,7 @@ import {
   peelRampColors,
   peelQuotedName,
   peelTrailingCollapsedFlag,
+  removedCollapsedWarning,
   splitNameAndMeta,
   removedSpellingWarning,
   removedSortSuggestion,
@@ -744,7 +745,7 @@ function parseVisualizationFull(
         // metadata tail so `[Alpha] blue collapsed` keeps its colour.
         const lanePeel = peelTrailingCollapsedFlag(tlGroupMatch[2] ?? '');
         const trailing = lanePeel.rest;
-        let collapsed = lanePeel.collapsed;
+        const collapsed = lanePeel.collapsed;
         let color: string | null = null;
         let groupMeta: Record<string, string> = {};
 
@@ -798,10 +799,12 @@ function parseVisualizationFull(
           }
         }
 
-        // `collapsed: true` metadata form; dropped from the lane metadata so
-        // it is neither drawn nor inherited by the lane's events.
+        // The removed `collapsed: <val>` metadata (#3430, #3431) warns, folds
+        // nothing, and is dropped so the lane's events do not inherit it.
         if (groupMeta['collapsed'] !== undefined) {
-          if (groupMeta['collapsed'].toLowerCase() === 'true') collapsed = true;
+          result.diagnostics.push(
+            removedCollapsedWarning(groupMeta['collapsed'], lineNumber)
+          );
           delete groupMeta['collapsed'];
         }
 

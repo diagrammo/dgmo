@@ -18,9 +18,8 @@ export interface SitemapNode {
   readonly lineNumber: number;
   readonly color?: string;
   /**
-   * Folded by source — the bare trailing `collapsed` flag or `collapsed: true`
-   * (same-line or indented) on the page/container. `false` = explicit
-   * `collapsed: false`; absent = no marker.
+   * Folded by source — the bare trailing `collapsed` flag on the
+   * page/container. Absent = no marker.
    */
   readonly collapsed?: boolean;
   /**

@@ -25,7 +25,7 @@ export async function exportKanban(ctx: ExportContext): Promise<string> {
   const kanbanCollapsedLanes = viewState?.cl
     ? new Set(viewState.cl)
     : undefined;
-  // Union source-declared collapsed columns (`[Column] collapsed: true`) with
+  // Union source-declared collapsed columns (`[Column] collapsed`) with
   // any interactive `viewState.cc`, so a plain export honors the source marker.
   const sourceCollapsedColumns = kanbanParsed.columns
     .filter((c) => c.collapsed)

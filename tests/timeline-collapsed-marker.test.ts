@@ -57,11 +57,12 @@ describe('timeline lane `collapsed` marker — parser', () => {
     expect(g.metadata).toEqual({ description: 'Core team' });
   });
 
-  it('`collapsed: true` metadata form, removed from metadata and events', () => {
+  it('the removed `collapsed: true` warns, folds nothing, and is not metadata (#3431)', () => {
     const p = parse(src('[Alpha] collapsed: true'));
     const g = p.timelineGroups.find((x) => x.name === 'Alpha')!;
-    expect(g.collapsed).toBe(true);
+    expect(g.collapsed).toBeUndefined();
     expect(g.metadata).toEqual({});
+    expect(p.diagnostics.map((d) => d.code)).toContain('W_UNKNOWN_DIRECTIVE');
     for (const ev of p.timelineEvents.filter((e) => e.group === 'Alpha'))
       expect(ev.metadata['collapsed']).toBeUndefined();
   });

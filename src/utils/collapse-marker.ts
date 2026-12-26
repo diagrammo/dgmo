@@ -6,10 +6,9 @@
  * clean, hand-editable dgmo rather than a naive append.
  *
  * The marker is the bare trailing flag (§1.8): `Gold collapsed`, or
- * `Wine w: Prized, collapsed` after metadata. `collapsed: true` was removed
- * from every line but an org PERSON's (#3430), where a bare trailing word could
- * be part of the name (decision #55); that one caller passes `'colon'`.
- * Expanding removes either form.
+ * `Wine w: Prized, collapsed` after metadata, on every chart type (#3430,
+ * #3431). Collapsing a line that still carries the removed `collapsed: <val>`
+ * rewrites it to the bare flag; expanding removes either form.
  */
 
 const MARKER_VALUE = /collapsed:\s*\S+/;
@@ -20,22 +19,15 @@ const META_KEY = /(?:^|[\s,|])[\w-]+\s*:/;
 const hasBareFlag = (line: string, label: string): boolean =>
   line.trim() !== label && BARE_FLAG.test(line);
 
-/** Which spelling a collapse writes: the bare flag, or an org person's `collapsed: true`. */
-export type CollapsedMarkerForm = 'bare' | 'colon';
-
 /** Toggle the collapse marker on a single line, given the node's label. */
 export function applyCollapsedMarker(
   line: string,
   label: string,
-  collapse: boolean,
-  form: CollapsedMarkerForm = 'bare'
+  collapse: boolean
 ): string {
   if (collapse) {
-    // Idempotent: an existing marker of the written form normalizes to it.
-    if (form === 'colon' && MARKER_VALUE.test(line)) {
-      return line.replace(MARKER_VALUE, 'collapsed: true');
-    }
-    if (form === 'bare' && MARKER_VALUE.test(line)) {
+    // A removed `collapsed: <val>` is rewritten to the bare flag.
+    if (MARKER_VALUE.test(line)) {
       return applyCollapsedMarker(
         applyCollapsedMarker(line, label, false),
         label,
@@ -51,8 +43,7 @@ export function applyCollapsedMarker(
     // collapsed`, not `Products blue, collapsed` (#1741).
     const hasMeta =
       body.startsWith(label) && META_KEY.test(body.slice(label.length));
-    const marker = form === 'colon' ? 'collapsed: true' : 'collapsed';
-    return hasMeta ? `${stripped}, ${marker}` : `${stripped} ${marker}`;
+    return hasMeta ? `${stripped}, collapsed` : `${stripped} collapsed`;
   }
   // Expand: remove the marker and tidy the surrounding separator, whichever
   // position it occupies (", collapsed: X" | "collapsed: X, " | " collapsed: X").
@@ -71,14 +62,13 @@ export function applyCollapsedMarkerAtLine(
   text: string,
   lineNumber: number,
   label: string,
-  collapse: boolean,
-  form: CollapsedMarkerForm = 'bare'
+  collapse: boolean
 ): string {
   const lines = text.split('\n');
   const idx = lineNumber - 1;
   const target = lines[idx];
   if (target === undefined) return text;
-  lines[idx] = applyCollapsedMarker(target, label, collapse, form);
+  lines[idx] = applyCollapsedMarker(target, label, collapse);
   return lines.join('\n');
 }
 
@@ -102,65 +92,6 @@ export function applyGroupHeaderCollapsedMarkerAtLine(
   const header = target.slice(0, close + 1).trimStart(); // e.g. "[Bridge]"
   lines[idx] = applyCollapsedMarker(target, header, collapse);
   return lines.join('\n');
-}
-
-const INDENT = (s: string): number => s.length - s.trimStart().length;
-const COLLAPSED_LINE = /^\s*collapsed:\s*\S+\s*$/;
-
-/**
- * Toggle `collapsed: true` as an INDENTED property line under an org PERSON,
- * the one place that form survives (#3430; a `[group]` header takes the bare
- * flag via {@link applyGroupHeaderCollapsedMarkerAtLine}).
- * Collapse inserts `  collapsed: true` as the first child; expand
- * removes the immediate-child `collapsed:` line (never a deeper one). Child indent is inferred from
- * the group's existing first child (falls back to header indent + 2).
- */
-export function applyIndentedGroupCollapsedMarkerAtLine(
-  text: string,
-  headerLineNumber: number,
-  collapse: boolean
-): string {
-  const lines = text.split('\n');
-  const hIdx = headerLineNumber - 1;
-  const header = lines[hIdx];
-  if (header === undefined) return text;
-  const headerIndent = INDENT(header);
-
-  // Walk the group's child block (until a line indented <= the header).
-  let blockEnd = lines.length;
-  let childIndent: number | null = null;
-  for (let i = hIdx + 1; i < lines.length; i++) {
-    const line = lines[i] as string;
-    if (line.trim() === '') continue;
-    const ind = INDENT(line);
-    if (ind <= headerIndent) {
-      blockEnd = i;
-      break;
-    }
-    childIndent ??= ind;
-  }
-  const indentStr = ' '.repeat(childIndent ?? headerIndent + 2);
-
-  if (collapse) {
-    for (let i = hIdx + 1; i < blockEnd; i++) {
-      if (COLLAPSED_LINE.test(lines[i] as string)) {
-        lines[i] = `${indentStr}collapsed: true`;
-        return lines.join('\n');
-      }
-    }
-    lines.splice(hIdx + 1, 0, `${indentStr}collapsed: true`);
-    return lines.join('\n');
-  }
-  // Only an IMMEDIATE child line is this header's marker: a deeper one
-  // belongs to a nested node or group and must survive.
-  for (let i = hIdx + 1; i < blockEnd; i++) {
-    const l = lines[i] as string;
-    if (INDENT(l) === childIndent && COLLAPSED_LINE.test(l)) {
-      lines.splice(i, 1);
-      return lines.join('\n');
-    }
-  }
-  return text;
 }
 
 /**

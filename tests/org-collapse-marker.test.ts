@@ -4,8 +4,8 @@ import { parseOrg, type OrgNode } from '../src/org/parser';
 import { unionCollapsedOrgNodes } from '../src/org/collapse';
 import { render } from '../src/render';
 
-// `collapsed: true` (org, spec §6.4.1 / decision #55): the source spelling of
-// the app's fold gesture. Org was the last chart type whose collapse was
+// The bare trailing `collapsed` flag (org, spec §7.4.1 / §1.8, decision #81):
+// the source spelling of the app's fold gesture. Org was the last chart type whose collapse was
 // runtime-only, so a folded chart survived neither save, export, share link nor
 // embed. The canonical export path (`render()` → exportOrg in d3.ts) must honor
 // it on its own.
@@ -36,27 +36,52 @@ async function cardCount(src: string): Promise<number> {
 }
 
 describe('org collapse marker — parsing', () => {
-  it('lifts a same-line marker off a person into a typed field', async () => {
+  it('folds a person carrying the bare trailing flag', () => {
     const parsed = parseOrg(
-      SRC.replace('  Anne Bonny\n', '  Anne Bonny collapsed: true\n')
+      SRC.replace('  Anne Bonny\n', '  Anne Bonny collapsed\n')
     );
     const anne = nodeByLabel(parsed.roots, 'Anne Bonny');
     expect(anne).not.toBeNull();
     expect(anne!.collapsed).toBe(true);
-    // Dropped from metadata, so it never draws as an attribute row on the card.
-    expect(anne!.metadata).not.toHaveProperty('collapsed');
-    // The label is untouched — `collapsed` is reserved, so it is cut from the
-    // name rather than becoming part of it.
+    // The flag is cut from the name, never drawn as an attribute row.
     expect(anne!.label).toBe('Anne Bonny');
+    expect(anne!.metadata).not.toHaveProperty('collapsed');
+    expect(parsed.diagnostics).toEqual([]);
   });
 
-  it('lifts an INDENTED marker under a person', () => {
+  it('folds with the flag after same-line metadata', () => {
     const parsed = parseOrg(
-      SRC.replace('  Anne Bonny\n', '  Anne Bonny\n    collapsed: true\n')
+      SRC.replace(
+        '  Anne Bonny\n',
+        '  Anne Bonny role: Quartermaster, collapsed\n'
+      )
     );
     const anne = nodeByLabel(parsed.roots, 'Anne Bonny')!;
     expect(anne.collapsed).toBe(true);
-    expect(anne.metadata).not.toHaveProperty('collapsed');
+    expect(anne.metadata).toEqual({ role: 'Quartermaster' });
+  });
+
+  it('keeps a capitalised or lone `collapsed` as part of the name', () => {
+    const cap = parseOrg(SRC.replace('  Anne Bonny\n', '  Anne Collapsed\n'));
+    const capNode = nodeByLabel(cap.roots, 'Anne Collapsed')!;
+    expect(capNode.collapsed).toBeUndefined();
+    const lone = parseOrg(SRC.replace('  Anne Bonny\n', '  collapsed\n'));
+    expect(nodeByLabel(lone.roots, 'collapsed')!.collapsed).toBeUndefined();
+  });
+
+  it('a colon marker on a person is a removed form: warns, does not fold', () => {
+    for (const src of [
+      SRC.replace('  Anne Bonny\n', '  Anne Bonny collapsed: true\n'),
+      SRC.replace('  Anne Bonny\n', '  Anne Bonny\n    collapsed: true\n'),
+    ]) {
+      const parsed = parseOrg(src);
+      const anne = nodeByLabel(parsed.roots, 'Anne Bonny')!;
+      expect(anne.collapsed).toBeUndefined();
+      expect(anne.metadata).not.toHaveProperty('collapsed');
+      expect(
+        parsed.diagnostics.some((d) => d.code === 'W_UNKNOWN_DIRECTIVE')
+      ).toBe(true);
+    }
   });
 
   it('lifts the bare flag on a [Container] header', () => {
@@ -81,19 +106,6 @@ describe('org collapse marker — parsing', () => {
     }
   });
 
-  it('treats only the literal `true` as collapsed, and drops the key regardless', () => {
-    for (const value of ['false', 'yes', '1', 'TRUE']) {
-      const parsed = parseOrg(
-        SRC.replace('  Anne Bonny\n', `  Anne Bonny collapsed: ${value}\n`)
-      );
-      const anne = nodeByLabel(parsed.roots, 'Anne Bonny')!;
-      // `TRUE` is the one that collapses — the case-insensitive compare every
-      // other chart type uses for this key.
-      expect(anne.collapsed).toBe(value.toLowerCase() === 'true' || undefined);
-      expect(anne.metadata).not.toHaveProperty('collapsed');
-    }
-  });
-
   it('leaves an unmarked chart with no collapsed nodes', () => {
     const parsed = parseOrg(SRC);
     expect(nodeByLabel(parsed.roots, 'Anne Bonny')!.collapsed).toBeUndefined();
@@ -104,9 +116,9 @@ describe('org collapse marker — parsing', () => {
 describe('org collapse marker — unionCollapsedOrgNodes', () => {
   it('collects every source-marked id, at any depth', () => {
     const parsed = parseOrg(
-      SRC.replace('  Anne Bonny\n', '  Anne Bonny collapsed: true\n').replace(
+      SRC.replace('  Anne Bonny\n', '  Anne Bonny collapsed\n').replace(
         '  Calico Rackham\n',
-        '  Calico Rackham collapsed: true\n'
+        '  Calico Rackham collapsed\n'
       )
     );
     const ids = unionCollapsedOrgNodes(parsed);
@@ -119,7 +131,7 @@ describe('org collapse marker — unionCollapsedOrgNodes', () => {
     // Source alone must fold on a plain render, or the app and an independent
     // render disagree about the same file.
     const parsed = parseOrg(
-      SRC.replace('  Anne Bonny\n', '  Anne Bonny collapsed: true\n')
+      SRC.replace('  Anne Bonny\n', '  Anne Bonny collapsed\n')
     );
     const anne = nodeByLabel(parsed.roots, 'Anne Bonny')!;
     const calico = nodeByLabel(parsed.roots, 'Calico Rackham')!;
@@ -133,7 +145,7 @@ describe('org collapse marker — through render()', () => {
   it('prunes the marked subtree in a plain render', async () => {
     const full = await cardCount(SRC);
     const folded = await cardCount(
-      SRC.replace('  Anne Bonny\n', '  Anne Bonny collapsed: true\n')
+      SRC.replace('  Anne Bonny\n', '  Anne Bonny collapsed\n')
     );
     // Anne stays; her two reports go.
     expect(folded).toBe(full - 2);
@@ -141,7 +153,7 @@ describe('org collapse marker — through render()', () => {
 
   it('draws no `collapsed` attribute row on the card', async () => {
     const { svg } = await render(
-      SRC.replace('  Anne Bonny\n', '  Anne Bonny collapsed: true\n'),
+      SRC.replace('  Anne Bonny\n', '  Anne Bonny collapsed\n'),
       { format: 'svg' }
     );
     // Strip data-* attribute names before looking for the word as TEXT.
@@ -150,7 +162,7 @@ describe('org collapse marker — through render()', () => {
   });
 
   it('honours an interactive viewState.cg alongside the source markers', async () => {
-    const src = SRC.replace('  Anne Bonny\n', '  Anne Bonny collapsed: true\n');
+    const src = SRC.replace('  Anne Bonny\n', '  Anne Bonny collapsed\n');
     const parsed = parseOrg(src);
     const calico = nodeByLabel(parsed.roots, 'Calico Rackham')!;
 
@@ -169,7 +181,7 @@ describe('org collapse marker — through render()', () => {
     // Focusing Anne after folding her leaves her subtree pruned; if focus ran
     // first, the fold would be applied to an already re-rooted tree.
     const src =
-      `${SRC.replace('  Anne Bonny\n', '  Anne Bonny collapsed: true\n')}`.replace(
+      `${SRC.replace('  Anne Bonny\n', '  Anne Bonny collapsed\n')}`.replace(
         'org The Dread Fleet\n',
         'org The Dread Fleet\nfocus Anne Bonny\n'
       );

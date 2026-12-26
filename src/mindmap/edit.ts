@@ -999,7 +999,7 @@ const BULLET = /^(?:[-*+•◦▪‣·–—]|\d{1,3}[.)])\s+(?:\[[ xX]\]\s+)?/;
  * (spaces, tabs) nest, and so do bullets under a plain line; every line is a
  * name, escaped where a trailing word would read as a colour. Text that
  * carries no bullets and uses the language (a tag of this map,
- * `collapsed: true`, `side`) is taken as the mindmap lines it is.
+ * a bare `collapsed`, `side`) is taken as the mindmap lines it is.
  */
 export function readMindmapOutline(
   text: string,

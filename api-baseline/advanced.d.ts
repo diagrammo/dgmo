@@ -7,8 +7,8 @@ import { P as PaletteConfig, c as PaletteColors, C as CompactViewState } from '.
 export { a as ChartTypeId, b as ChartTypeMeta, D as DecodedDiagramUrl, E as EncodeDiagramUrlOptions, e as EncodeDiagramUrlResult, d as chartTypes, f as decodeDiagramUrl, h as decodeViewState, i as encodeDiagramUrl, j as encodeViewState, k as getAvailablePalettes, g as getPalette, l as isValidHex, m as registerPalette } from './chart-types-Vrk6ViOV.js';
 import { InkPoint } from './index.js';
 export { C as CHART_TYPE_DESCRIPTIONS, M as MapCompletionOptions, d as MapLocationMatch, e as MapPlaceCompletion, f as MapRegionCompletion, R as RenderCategory, T as Theme, l as chartTypeParsers, g as completeMapPlaces, h as completeMapRegions, m as getAllChartTypes, n as getRenderCategory, o as isExtendedChartType, q as knownChartTypeIds, p as palettes, k as parseDgmo, s as searchMapLocations, t as themes, k as validate } from './themes-CXx_y0ks.js';
-import { E as EmphasisDirective, P as ParsedOrg, F as FillMode, R as RaciMarker, a as ParsedRaci, b as RaciVariant, c as RaciTask } from './chart-meta-BlXRQRds.js';
-export { A as ALL_CHART_TYPES, I as ImportSource, O as OrgNode, d as RaciPhase, e as RaciRoleAssignment, f as ReadFileFn, g as ResolveImportsResult, h as contrastText, i as findOrgNodeIdByName, j as getSeriesColors, k as hexToHSL, l as hexToHSLString, m as hslToHex, n as mix, p as parseDgmoChartType, o as parseFirstLine, q as parseOrg, r as parseRaci, s as resolveOrgImports, t as shade, u as shapeFill, v as tint } from './chart-meta-BlXRQRds.js';
+import { E as EmphasisDirective, P as ParsedOrg, F as FillMode, R as RaciMarker, a as ParsedRaci, b as RaciVariant, c as RaciTask } from './chart-meta-BFBHv3c0.js';
+export { A as ALL_CHART_TYPES, I as ImportSource, O as OrgNode, d as RaciPhase, e as RaciRoleAssignment, f as ReadFileFn, g as ResolveImportsResult, h as contrastText, i as findOrgNodeIdByName, j as getSeriesColors, k as hexToHSL, l as hexToHSLString, m as hslToHex, n as mix, p as parseDgmoChartType, o as parseFirstLine, q as parseOrg, r as parseRaci, s as resolveOrgImports, t as shade, u as shapeFill, v as tint } from './chart-meta-BFBHv3c0.js';
 import { Selection } from 'd3-selection';
 import * as d3Scale from 'd3-scale';
 import { GlyphName } from './index.js';
@@ -2519,7 +2519,7 @@ interface C4Group {
     readonly children: readonly C4Element[];
     /**
      * Authored collapse marker (§1.8, decision #48): bare trailing
-     * `collapsed` flag on the `[Group]` line (legacy: `collapsed: true`).
+     * `collapsed` flag on the `[Group]` line.
      * Parsed and exposed for consumers; the c4 layout does not yet fold
      * group boundaries.
      */
@@ -4103,9 +4103,8 @@ interface SitemapNode {
     readonly lineNumber: number;
     readonly color?: string;
     /**
-     * Folded by source — the bare trailing `collapsed` flag or `collapsed: true`
-     * (same-line or indented) on the page/container. `false` = explicit
-     * `collapsed: false`; absent = no marker.
+     * Folded by source — the bare trailing `collapsed` flag on the
+     * page/container. Absent = no marker.
      */
     readonly collapsed?: boolean;
     /**
@@ -4236,7 +4235,7 @@ interface CollapsedSitemapResult {
 }
 /**
  * The ids of every page and container the SOURCE marks collapsed (bare
- * `collapsed` flag or `collapsed: true`), optionally unioned with an
+ * `collapsed` flag), optionally unioned with an
  * interactive set (share link `viewState.cg`, or the app's runtime set).
  * Sitemap analogue of `unionCollapsedOrgNodes`. The static export calls it;
  * the app seeds its runtime set from `unionCollapsedSitemapNodes(parsed)`.
@@ -5733,7 +5732,7 @@ declare function copyMindmapSubtree(text: string, line: number): string | null;
  * (spaces, tabs) nest, and so do bullets under a plain line; every line is a
  * name, escaped where a trailing word would read as a colour. Text that
  * carries no bullets and uses the language (a tag of this map,
- * `collapsed: true`, `side`) is taken as the mindmap lines it is.
+ * a bare `collapsed`, `side`) is taken as the mindmap lines it is.
  */
 declare function readMindmapOutline(text: string, clipboard: string): {
     readonly ok: true;

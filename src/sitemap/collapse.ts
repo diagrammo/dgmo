@@ -71,7 +71,7 @@ const SITEMAP_EDGE_SHAPE: EdgeEndpointShape<SitemapEdge> = {
 
 /**
  * The ids of every page and container the SOURCE marks collapsed (bare
- * `collapsed` flag or `collapsed: true`), optionally unioned with an
+ * `collapsed` flag), optionally unioned with an
  * interactive set (share link `viewState.cg`, or the app's runtime set).
  * Sitemap analogue of `unionCollapsedOrgNodes`. The static export calls it;
  * the app seeds its runtime set from `unionCollapsedSitemapNodes(parsed)`.

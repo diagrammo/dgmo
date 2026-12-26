@@ -294,17 +294,14 @@ declare function sanitizeSvgInPlace(root: Element): void;
  * clean, hand-editable dgmo rather than a naive append.
  *
  * The marker is the bare trailing flag (§1.8): `Gold collapsed`, or
- * `Wine w: Prized, collapsed` after metadata. `collapsed: true` was removed
- * from every line but an org PERSON's (#3430), where a bare trailing word could
- * be part of the name (decision #55); that one caller passes `'colon'`.
- * Expanding removes either form.
+ * `Wine w: Prized, collapsed` after metadata, on every chart type (#3430,
+ * #3431). Collapsing a line that still carries the removed `collapsed: <val>`
+ * rewrites it to the bare flag; expanding removes either form.
  */
-/** Which spelling a collapse writes: the bare flag, or an org person's `collapsed: true`. */
-type CollapsedMarkerForm = 'bare' | 'colon';
 /** Toggle the collapse marker on a single line, given the node's label. */
-declare function applyCollapsedMarker(line: string, label: string, collapse: boolean, form?: CollapsedMarkerForm): string;
+declare function applyCollapsedMarker(line: string, label: string, collapse: boolean): string;
 /** Apply {@link applyCollapsedMarker} to the given 1-based line of a document. */
-declare function applyCollapsedMarkerAtLine(text: string, lineNumber: number, label: string, collapse: boolean, form?: CollapsedMarkerForm): string;
+declare function applyCollapsedMarkerAtLine(text: string, lineNumber: number, label: string, collapse: boolean): string;
 /**
  * Toggle the bare `collapsed` flag on a bracketed group-header line (`[Name]` →
  * `[Name] collapsed`), used by sequence/gantt/etc. where the collapse
@@ -312,15 +309,6 @@ declare function applyCollapsedMarkerAtLine(text: string, lineNumber: number, la
  * label/metadata boundary, so no separate label argument is needed.
  */
 declare function applyGroupHeaderCollapsedMarkerAtLine(text: string, lineNumber: number, collapse: boolean): string;
-/**
- * Toggle `collapsed: true` as an INDENTED property line under an org PERSON,
- * the one place that form survives (#3430; a `[group]` header takes the bare
- * flag via {@link applyGroupHeaderCollapsedMarkerAtLine}).
- * Collapse inserts `  collapsed: true` as the first child; expand
- * removes the immediate-child `collapsed:` line (never a deeper one). Child indent is inferred from
- * the group's existing first child (falls back to header indent + 2).
- */
-declare function applyIndentedGroupCollapsedMarkerAtLine(text: string, headerLineNumber: number, collapse: boolean): string;
 /**
  * Toggle the collapse marker on a multi-line note's opening line (`note right
  * of A` → `note right of A collapsed`), used by sequence notes (#1741).
@@ -455,5 +443,5 @@ interface DecodedDiagramUrl {
  */
 declare function decodeDiagramUrl(url: string): DecodedDiagramUrl | null;
 
-export { CompactViewState, D3_DATA_CHART_TYPES, DgmoError, DiagnosticSpec, EXPORT_FIT_PAD, MapDataSource, PaletteConfig, Theme, applyCollapsedMarker, applyCollapsedMarkerAtLine, applyGroupHeaderCollapsedMarkerAtLine, applyIndentedGroupCollapsedMarkerAtLine, applyNoteCollapsedMarkerAtLine, attachDataChartInteractions, decodeDiagramUrl, defaultEmbedBackground, encodeDiagramUrl, extractCanvasSizeDirective, fitSvgToContent, getDiagnosticSpec, getEmbedSvgViewBox, listDiagnosticCodes, measureSvgContent, mountD3DataChart, normalizeSvgForEmbed, render, resolveCanvasSize, rewriteMathText, sanitizeSvgInPlace, supportsD3DataChart };
+export { CompactViewState, D3_DATA_CHART_TYPES, DgmoError, DiagnosticSpec, EXPORT_FIT_PAD, MapDataSource, PaletteConfig, Theme, applyCollapsedMarker, applyCollapsedMarkerAtLine, applyGroupHeaderCollapsedMarkerAtLine, applyNoteCollapsedMarkerAtLine, attachDataChartInteractions, decodeDiagramUrl, defaultEmbedBackground, encodeDiagramUrl, extractCanvasSizeDirective, fitSvgToContent, getDiagnosticSpec, getEmbedSvgViewBox, listDiagnosticCodes, measureSvgContent, mountD3DataChart, normalizeSvgForEmbed, render, resolveCanvasSize, rewriteMathText, sanitizeSvgInPlace, supportsD3DataChart };
 export type { CanvasSizeDirective, ContentMeasurement, DataChartInteractionOpts, DecodedDiagramUrl, EncodeDiagramUrlOptions, FitSvgToContentOptions, MathRewrite, MountD3Opts, MountedD3Chart, NormalizeSvgForEmbedOptions, RenderOptions, RenderResult };

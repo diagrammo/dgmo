@@ -21,7 +21,6 @@ import { parseSitemap } from '../sitemap/parser';
 import {
   applyCollapsedMarkerAtLine,
   applyGroupHeaderCollapsedMarkerAtLine,
-  applyIndentedGroupCollapsedMarkerAtLine,
   applyNoteCollapsedMarkerAtLine,
 } from './collapse-marker';
 import { peelTrailingCollapsedFlag } from './parsing';
@@ -149,13 +148,6 @@ function foldBlock(
   return lines.join('\n');
 }
 
-/**
- * Chart types that also read an indented `collapsed: true` property line under
- * the folded thing — only an org person since #3430. The same-line edit
- * cannot see that form, so unfolding removes it as well.
- */
-const INDENTED_MARKER_TYPES: ReadonlySet<string> = new Set(['org']);
-
 function foldGroupHeader(
   source: string,
   line: number,
@@ -201,17 +193,8 @@ export function foldAtLine(
     const tree = NODE_TREES[chartType];
     const label = tree ? labelAtLine(tree(source), line) : null;
     if (label !== null) {
-      // An org person keeps the colon form: a bare trailing word could be
-      // part of its name (decision #55).
-      const form = chartType === 'org' ? 'colon' : 'bare';
-      next = applyCollapsedMarkerAtLine(source, line, label, collapse, form);
+      next = applyCollapsedMarkerAtLine(source, line, label, collapse);
     }
-  }
-  // Unfold also drops an indented marker line, for the types that read one.
-  if (!collapse && INDENTED_MARKER_TYPES.has(chartType)) {
-    const base = next ?? source;
-    const lifted = applyIndentedGroupCollapsedMarkerAtLine(base, line, false);
-    if (lifted !== base) next = lifted;
   }
   return next === null || next === source ? null : next;
 }

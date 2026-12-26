@@ -46,6 +46,7 @@ import {
   peelAsAlias,
   removedDirectionWarning,
   removedCollapsedWarning,
+  peelTrailingCollapsedFlag,
 } from '../utils/parsing';
 import { normalizeName } from '../utils/name-normalize';
 import {
@@ -69,11 +70,9 @@ export interface OrgNode {
   readonly lineNumber: number;
   readonly color?: string;
   /**
-   * Seeded collapsed by source — on a person, `collapsed: true` on its own
-   * line or as an indented key under it; on a `[Container]`, the bare
-   * `collapsed` flag on its header (§7.4.1).
-   * Lifted out of `metadata` at end of parse so it drives render and export
-   * rather than being drawn as an attribute row.
+   * Seeded collapsed by source — the bare trailing `collapsed` flag on the
+   * person's line or on a `[Container]` header (§7.4.1, §1.8). The removed
+   * `collapsed: <val>` key (#3430, #3431) warns and folds nothing.
    */
   readonly collapsed?: boolean;
 }
@@ -177,9 +176,8 @@ export function resolveOrgHighlight(
 // A container header, optionally carrying the bare `collapsed` flag (§7.4.1,
 // #1741) or the removed `collapsed: <val>` (#3430, warns). Deliberately
 // narrow: nothing else may follow the bracket, so no other trailing text
-// becomes legal on a container line. The bare flag is safe HERE because the
-// `]` ends the name; a PERSON line stays colon-form only, since a trailing
-// bare word could be part of a name (the colon-form-only ruling, decision #55).
+// becomes legal on a container line. A person line peels the same bare flag
+// in `parseNodeLabel` (#3431).
 const CONTAINER_RE = /^\[([^\]]+)\](?:\s+collapsed:\s*(\S+)|\s+(collapsed))?$/;
 const METADATA_RE = /^([^:]+):\s*(.+)$/;
 
@@ -582,6 +580,12 @@ function parseOrgRaw(content: string, palette?: PaletteColors): ParsedOrg {
           lineNumber,
           "Metadata 'key: value' must be indented under a node — no node precedes it."
         );
+      } else if (key === 'collapsed') {
+        // The removed indented `collapsed: <val>` (#3430, #3431): warn on
+        // this line and drop it. The fold is the bare flag on the line above.
+        result.diagnostics.push(
+          removedCollapsedWarning(value, lineNumber, true)
+        );
       } else {
         parent.metadata = { ...parent.metadata, [key]: value };
       }
@@ -655,12 +659,9 @@ function parseOrgRaw(content: string, palette?: PaletteColors): ParsedOrg {
     result.error = formatDgmoError(diag);
   }
 
-  // Lift a person's `collapsed: <val>` out of metadata into a typed field
-  // (§7.4.1) — same-line or an indented key, both land in `metadata`. Dropped
-  // from metadata so it never draws as an attribute row on the card. Under a
-  // `[Container]` the key is the removed form (#3430) and warns.
-  liftCollapsedMarkers(result.roots, result.diagnostics);
-
+  // An indented `collapsed: <val>` under a person or a `[Container]` is the
+  // removed form (#3430, #3431): it warns and is dropped from metadata, so it
+  // never draws as an attribute row on the card.
   // `focus <name>` must name a person or team that exists — warn (never
   // error) when it doesn't; renderers fall back to the whole chart.
   const focusName = options['focus'];
@@ -738,11 +739,18 @@ function parseNodeLabel(
   diagnostics?: DgmoError[],
   nameAliasMap?: AliasRegistry
 ): Writable<OrgNode> {
+  // The bare trailing `collapsed` flag (§1.8, #3431), peeled before the
+  // metadata split: `Ann collapsed`, `Ann role: CEO, collapsed`.
+  // Case-sensitive lowercase, so `Ann Collapsed` stays a name, and a lone
+  // `collapsed` line stays a person named "collapsed".
+  const barePeel = peelTrailingCollapsedFlag(trimmed);
+  const bareCollapsed = barePeel.collapsed && barePeel.rest !== '';
+  const nodeText = bareCollapsed ? barePeel.rest : trimmed;
   // §1.4 unified metadata grammar — same-line cut.
   const registry = withTagAliases(ORG_REGISTRY, new Set(metaAliasMap.keys()));
   const id = `node-${counter}`;
   const split = splitNameAndMeta(
-    trimmed,
+    nodeText,
     registry,
     metaAliasMap,
     undefined,
@@ -769,6 +777,13 @@ function parseNodeLabel(
   }
   nameAliasMap?.noteCanonical(id, lineNumber);
   const metadata: Record<string, string> = { ...split.meta };
+  // The removed same-line `collapsed: <val>` (#3430, #3431) warns and is dropped.
+  if ('collapsed' in metadata) {
+    diagnostics?.push(
+      removedCollapsedWarning(metadata['collapsed'], lineNumber)
+    );
+    delete metadata['collapsed'];
+  }
 
   return {
     id,
@@ -778,33 +793,8 @@ function parseNodeLabel(
     parentId: null,
     isContainer: false,
     lineNumber,
+    ...(bareCollapsed && { collapsed: true }),
   };
-}
-
-/**
- * Move a person's `collapsed: <val>` from its metadata into the typed
- * `collapsed` field, recursively. Only the literal `true` collapses, so
- * `collapsed: false` spells "expanded" and leaves no attribute row behind.
- * A person keeps the colon form because a bare trailing word could be part
- * of a name (decision #55); a container's key is the removed form (#3430).
- */
-function liftCollapsedMarkers(
-  nodes: readonly OrgNode[],
-  diagnostics: DgmoError[]
-): void {
-  for (const node of nodes) {
-    const n = node as Writable<OrgNode>;
-    const raw = n.metadata['collapsed'];
-    if (raw !== undefined) {
-      const meta = { ...n.metadata };
-      delete meta['collapsed'];
-      n.metadata = meta;
-      if (n.isContainer) {
-        diagnostics.push(removedCollapsedWarning(raw, n.lineNumber));
-      } else if (raw.toLowerCase() === 'true') n.collapsed = true;
-    }
-    liftCollapsedMarkers(n.children, diagnostics);
-  }
 }
 
 /**

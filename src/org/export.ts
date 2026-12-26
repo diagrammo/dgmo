@@ -31,7 +31,7 @@ export async function exportOrg(ctx: ExportContext): Promise<string> {
   const orgParsed = parseOrg(content, effectivePalette);
   if (orgParsed.error) return '';
 
-  // Collapsed nodes come from the source `collapsed: true` markers UNIONed with
+  // Collapsed nodes come from the source `collapsed` flags UNIONed with
   // any interactive `viewState.cg` (share link / app). Source alone must
   // collapse on a plain render — parity with the app, which seeds from the same
   // marker — which is why this is a union rather than a viewState-only read.

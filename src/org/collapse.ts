@@ -69,7 +69,7 @@ const ORG_SHAPE: TreeCollapseShape<OrgNode> = {
 // ============================================================
 
 /**
- * The ids of every node the SOURCE marks collapsed (`collapsed: true`, §7.5),
+ * The ids of every node the SOURCE marks collapsed (the bare `collapsed` flag, §7.4.1),
  * optionally unioned with an interactive set from a share link or the app.
  *
  * Source alone must collapse on a plain render — parity with the app, which

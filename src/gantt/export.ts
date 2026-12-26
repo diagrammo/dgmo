@@ -26,7 +26,7 @@ export async function exportGantt(ctx: ExportContext): Promise<string> {
   const EXPORT_H = ctx.height;
   const container = createExportContainer(EXPORT_W, EXPORT_H);
 
-  // Union source-declared collapsed groups (`[Group] collapsed: true`) with any
+  // Union source-declared collapsed groups (`[Group] collapsed`) with any
   // interactive `viewState.cg`, so a plain export honors the source marker.
   const sourceCollapsedGroups = resolved.groups
     .filter((g) => g.collapsed)

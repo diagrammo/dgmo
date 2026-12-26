@@ -834,7 +834,7 @@ export function peelTrailingColorName(
  * group-header tail or name region. The canonical collapse spelling is the
  * bare lowercase `collapsed` token in trailing position on the group/container
  * line (`[Backend] collapsed`, `[Done] blue collapsed`); the older
- * `collapsed: true` metadata form remains accepted legacy at each call site.
+ * `collapsed: true` metadata form was removed (#3430, #3431) and warns.
  *
  * Case-sensitive, lowercase-only — a group actually named "… Collapsed"
  * (capitalized) or a quoted name (`"mission collapsed"`) does NOT trigger,
