@@ -351,13 +351,16 @@ function tokenizeActivityLine(
       PERT_REGISTRY,
       new Set(metaAliasMap.keys())
     );
+    // An activity has no colour slot (the peeled colour is put back
+    // below), so a last word like `gold` is name text (#3422).
     const split = splitNameAndMeta(
       body,
       registry,
       metaAliasMap,
       undefined,
       diagnostics,
-      lineNumber
+      lineNumber,
+      { badColorCheck: false }
     );
     if (diagnostics && lineNumber != null) {
       warnUnknownMetaKeys(

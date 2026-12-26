@@ -1,3 +1,4 @@
+import { withPaletteLifted } from '../palettes/directive';
 import type { PaletteColors } from '../palettes';
 import {
   emit,
@@ -197,6 +198,18 @@ export function resolveMindmapHighlight(
 // ============================================================
 
 export function parseMindmap(
+  content: string,
+  palette?: PaletteColors
+): ParsedMindmap {
+  // The app's previews call this on raw source, so the palette block must be
+  // lifted here, or its `accent #0d7680` rows read as names with a bad
+  // colour (#2110, #3422).
+  return withPaletteLifted(content, (lifted) =>
+    parseMindmapRaw(lifted, palette)
+  );
+}
+
+function parseMindmapRaw(
   content: string,
   palette?: PaletteColors
 ): ParsedMindmap {

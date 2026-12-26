@@ -2,6 +2,7 @@
 // PURE — no name resolution, no rendering, no data-asset access. Implements the
 // single-pass deterministic line classification of §24B.10. See the tech-spec
 // at _bmad-output/implementation-artifacts/tech-spec-map-parser.md.
+import { withPaletteLifted } from '../palettes/directive';
 import {
   MAP_BINNED_MAX_CLASSES,
   MAP_BINNED_MIN_CLASSES,
@@ -114,6 +115,13 @@ export function stripInlineComment(line: string): string {
 }
 
 export function parseMap(content: string, palette?: PaletteColors): ParsedMap {
+  // The app's previews call this on raw source, so the palette block must be
+  // lifted here, or its `accent #0d7680` rows read as names with a bad
+  // colour (#2110, #3422).
+  return withPaletteLifted(content, (lifted) => parseMapRaw(lifted, palette));
+}
+
+function parseMapRaw(content: string, palette?: PaletteColors): ParsedMap {
   // A public entry: U+2028 / U+2029 / lone CR make line regexes backtrack (#3415, #3514).
   content = normalizeLineSeparators(content);
   const result: Writable<ParsedMap> = {

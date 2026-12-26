@@ -232,7 +232,7 @@ tag Place as pl
     thought: Fair shares for all
 
 [The Plunder]
-  Weigh the silver score: 5, emotion: Gleeful, pl: Hold
+  Weigh the loot score: 5, emotion: Gleeful, pl: Hold
     description: 900 pounds, 3 weighings
     pain: Scale sticks in rough seas
     opportunity: Weigh twice, witness each count

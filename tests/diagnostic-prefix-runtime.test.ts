@@ -80,8 +80,8 @@ describe('diagnostic code prefix matches runtime severity (#3426)', () => {
     [
       'hex colour literal in a colour slot',
       'scatter\nx-axis GDP\ny-axis Power\n\n[North America] #e6194b\n  United States 76300 12700',
-      'E_INVALID_COLOR',
-      'error',
+      'W_INVALID_COLOR',
+      'warning',
     ],
     [
       'unknown colour word in a trailing slot',

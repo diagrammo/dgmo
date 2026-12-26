@@ -222,7 +222,7 @@ describe('sankey — invalid link color', () => {
       )
     );
     expect(diags[0]?.message).toContain('grey');
-    expect(diags[0]?.message).toMatch(/Did you mean.*gray/);
+    expect(diags[0]?.message).toMatch(/Nearest: gray/);
   });
 
   it('leaves valid link colors working (no regression)', () => {

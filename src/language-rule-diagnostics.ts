@@ -19,9 +19,9 @@
 //                           "Unexpected line" / "Unrecognized line" texts (#3420)
 //   W_UNKNOWN_METADATA_KEY ← the uncoded "Unknown metadata key" texts,
 //                           W_FAMILY_UNKNOWN_KEY, W_WHITEBOARD_UNKNOWN_KEY (#3421)
-//   W_INVALID_COLOR       ← E_INVALID_COLOR. The warning paths emit it since
-//                           #3426; the hex/rgb()/hsl() literal still emits
-//                           E_INVALID_COLOR at error until #3422
+//   W_INVALID_COLOR       ← E_INVALID_COLOR, the "Unknown color" and "not a
+//                           valid DGMO color" texts and the bracketed-colour
+//                           warning (#3422)
 //   E_UNSUPPORTED_ARROW   ← the per-parser bidirectional texts (#3423)
 //   E_UNCLOSED_BRACKET    ← W_UNCLOSED_BRACKET (#3424)
 // W_UNKNOWN_DIRECTIVE (#3419) and W_DIRECTIVE_AFTER_CONTENT (#3425) keep
@@ -74,9 +74,15 @@ const INVALID_COLOR_WARNING_DX: DiagnosticSpec = {
   chartType: null,
   title: 'Not a DGMO colour',
   message: (p) =>
-    `"${text(p.token, 'crimson')}" is not a DGMO colour, so the element keeps its default colour. Use one of: ${RECOGNIZED_COLOR_NAMES.join(', ')}.` +
-    (typeof p.nearest === 'string' ? ` Nearest: ${p.nearest}.` : ''),
-  hint: 'Use one of the 11 named colours. Hex, rgb(), hsl() and CSS colour names work only inside a palette block.',
+    typeof p.bare === 'string' && p.bare
+      ? `"${text(p.token, 'Done(green)')}" puts its colour in brackets. Parentheses never mean colour in DGMO, so the brackets stay in the name. Write "${p.bare}".`
+      : `"${text(p.token, 'crimson')}" is not a DGMO colour, so ` +
+        (p.inName ? 'it stays in the name and ' : '') +
+        `the element keeps its default colour. Use one of: ${RECOGNIZED_COLOR_NAMES.join(', ')}.` +
+        (typeof p.nearest === 'string' && p.nearest
+          ? ` Nearest: ${p.nearest}.`
+          : ''),
+  hint: 'Use one of the 11 named colours, after the name with a space (`Scout red`). Hex, rgb(), hsl(), CSS colour names and brackets are not colour syntax.',
   example: 'cycle\nScout crimson\nBoard',
 };
 
@@ -181,6 +187,31 @@ export function unknownKeyInName(
   if (!m) return null;
   const key = m[1]!;
   return isKnown(key) ? null : key;
+}
+
+/**
+ * The one diagnostic for a bad colour (#3422, §1.5, §26.9). Every colour
+ * slot emits through this: a hex, `rgb()` or `hsl()` value, a CSS colour
+ * name, a misspelt name, and a recognized name in brackets (`Done(green)`).
+ * `nearest` names the closest of the 11 colours. `inName` is set when the
+ * token sat in the trailing-colour position, where it stays name text.
+ * `bare` is the bracket form rewritten (`Done green`).
+ */
+export function invalidColor(
+  lineNumber: number,
+  token: string,
+  opts: {
+    readonly nearest?: string | null | undefined;
+    readonly inName?: boolean;
+    readonly bare?: string;
+  } = {}
+): DgmoError {
+  return emit(INVALID_COLOR_WARNING_DX, lineNumber, {
+    token,
+    nearest: opts.nearest ?? undefined,
+    inName: opts.inName === true,
+    bare: opts.bare,
+  });
 }
 
 /** The specs above, for the diagnostic registry. */

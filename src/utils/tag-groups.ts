@@ -11,7 +11,6 @@ import {
 import {
   CATEGORICAL_COLOR_ORDER,
   RECOGNIZED_COLOR_NAMES,
-  isRecognizedColorName,
   resolveColor,
 } from '../colors';
 import { makeDgmoError, suggest } from '../diagnostics';
@@ -643,36 +642,6 @@ export function resolveTagColor(
 const TYPING_CONTINUATION_RE = /^[\p{L}\p{N} _-]*$/u;
 
 /**
- * `Exists(green)` — a value with a recognized colour name in brackets. The
- * `(?<!\s)` stops the lazy value at a whitespace run's start; without it the
- * `\s*` scans the run again at every step, which is quadratic (#2878).
- */
-const BRACKETED_COLOR_RE = /^(.+?)(?<!\s)\s*\(\s*([A-Za-z]+)\s*\)$/;
-
-/**
- * Warn on a tag entry written `Value(colour)`. DGMO puts the colour after
- * the value as a bare token (`Exists green`); the bracketed form is parsed
- * as one value with an auto colour, so every node tagged `Exists` matches
- * nothing and the chart draws with no tag colours (#2894).
- */
-function warnBracketedTagColors(
-  tagGroups: ReadonlyArray<TagGroup>,
-  pushWarning: (lineNumber: number, message: string) => void
-): void {
-  for (const g of tagGroups) {
-    for (const e of g.entries) {
-      const m = BRACKETED_COLOR_RE.exec(e.value);
-      if (!m || !isRecognizedColorName(m[2]!)) continue;
-      pushWarning(
-        e.lineNumber,
-        `Tag value '${e.value}' puts its colour in brackets — ` +
-          `write '${m[1]} ${m[2]!.toLowerCase()}', with the colour after a space`
-      );
-    }
-  }
-}
-
-/**
  * Validate tag metadata values on a collection of entities against declared
  * tag groups. Emits warnings (via `pushWarning`) for unknown values with
  * did-you-mean suggestions.
@@ -692,8 +661,6 @@ export function validateTagValues(
   suggestFn?: (input: string, candidates: readonly string[]) => string | null
 ): void {
   if (tagGroups.length === 0) return;
-
-  warnBracketedTagColors(tagGroups, pushWarning);
 
   const groupMap = new Map<string, TagGroup>();
   for (const g of tagGroups) groupMap.set(tagAttrKey(g.name), g);

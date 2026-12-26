@@ -370,7 +370,7 @@ no-option-name       // off
 
 **A bad line gets one outcome on every chart type** (spec §26.9). An unrecognized line, an unsupported arrow (`A => B`) and an unclosed `[` are **errors**, so the chart does not draw. A misspelt option or metadata key, a colour outside the 11 names, and an option after content are **warnings**, so the chart draws without them. A misspelt option in the header (`no-legnd`) is ignored with one warning on every chart type, naming the nearest option. A misspelt metadata key (`Gate descripton: x`) gets one warning naming the nearest key. A `word:` near no key stays in the name with the same warning; quote the name to keep a colon in it. Some chart types still report the other mistakes differently until they are converted.
 
-A diagnostic code's prefix names its severity: `E_` is an error, `W_` and `I_` are warnings. Until every type is converted, a hex, `rgb()` or `hsl()` colour value is still the error `E_INVALID_COLOR`; any other bad colour is the warning `W_INVALID_COLOR`.
+A diagnostic code's prefix names its severity: `E_` is an error, `W_` and `I_` are warnings. Every bad colour, hex included, is the warning `W_INVALID_COLOR`. A colour-shaped word after a name (`Scout crimson`, `Done(green)`) stays in the name and gets the same warning; an ordinary word there is just part of the name.
 
 **Cross-cutting boolean directives** (recognized in every chart type that has the corresponding rendering surface):
 

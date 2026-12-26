@@ -22,8 +22,9 @@ A -> B
 describe('tag entry written Value(colour) (#2894)', () => {
   it('names the bracketed colour on the entry line', () => {
     const diags = parseBoxesAndLines(bracketed).diagnostics;
-    const hit = diags.find((d) => d.message.includes("'Exists(green)'"));
-    expect(hit?.message).toContain("write 'Exists green'");
+    const hit = diags.find((d) => d.message.includes('"Exists(green)"'));
+    expect(hit?.code).toBe('W_INVALID_COLOR');
+    expect(hit?.message).toContain('Write "Exists green"');
     expect(hit?.line).toBe(4);
   });
 
@@ -75,7 +76,7 @@ A p: Beta(internal)
       `Exists${' '.repeat(300)}(green)`
     );
     expect(
-      messages(spaced).some((m) => m.includes("write 'Exists green'"))
+      messages(spaced).some((m) => m.includes('Write "Exists green"'))
     ).toBe(true);
   });
 

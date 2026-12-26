@@ -22,6 +22,7 @@
 // bare name (quote / `as`-alias / trailing color); per-side key:value metadata
 // is NOT supported (declare persons standalone).
 
+import { withPaletteLifted } from '../palettes/directive';
 import type { ChartFrame } from '../utils/chart-frame-parse';
 import {
   parseChartFrameLine,
@@ -134,6 +135,18 @@ function matchFamilyOption(
 }
 
 export function parseFamily(
+  content: string,
+  palette?: PaletteColors
+): ParsedFamily {
+  // The app's previews call this on raw source, so the palette block must be
+  // lifted here, or its `accent #0d7680` rows read as names with a bad
+  // colour (#2110, #3422).
+  return withPaletteLifted(content, (lifted) =>
+    parseFamilyRaw(lifted, palette)
+  );
+}
+
+function parseFamilyRaw(
   content: string,
   palette?: PaletteColors
 ): ParsedFamily {

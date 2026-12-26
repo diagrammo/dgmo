@@ -7,7 +7,6 @@ import {
   resolveColorWithDiagnostic,
   nearestNamedColor,
   INVALID_COLOR_CODE,
-  INVALID_COLOR_LITERAL_CODE,
   RECOGNIZED_COLOR_NAMES,
   colorNames,
 } from '../src/colors';
@@ -191,17 +190,18 @@ describe('hex / CSS colors are rejected with an error diagnostic', () => {
     expect(resolveColor('hsl(0,100%,50%)')).toBeNull();
   });
 
-  it('resolveColorWithDiagnostic emits a hex-specific ERROR (not a typo warning)', () => {
+  it('resolveColorWithDiagnostic warns on hex with the 11 names (#3422)', () => {
     const diagnostics: DgmoError[] = [];
     const result = resolveColorWithDiagnostic('#e6194b', 1, diagnostics);
     expect(result).toBeUndefined();
     expect(diagnostics).toHaveLength(1);
-    expect(diagnostics[0].severity).toBe('error');
-    expect(diagnostics[0].message).toMatch(/hex or CSS color values/);
-    expect(diagnostics[0].message).toMatch(/named palette color/);
+    expect(diagnostics[0].severity).toBe('warning');
+    expect(diagnostics[0].code).toBe(INVALID_COLOR_CODE);
+    expect(diagnostics[0].message).toMatch(/is not a DGMO colour/);
+    expect(diagnostics[0].message).toMatch(/red, orange/);
   });
 
-  it('rgb()/hsl() literals also error', () => {
+  it('rgb()/hsl() literals also warn', () => {
     for (const literal of [
       'rgb(255,0,0)',
       'rgba(0,0,0,0.5)',
@@ -209,25 +209,22 @@ describe('hex / CSS colors are rejected with an error diagnostic', () => {
     ]) {
       const diagnostics: DgmoError[] = [];
       resolveColorWithDiagnostic(literal, 1, diagnostics);
-      expect(diagnostics[0]?.severity).toBe('error');
+      expect(diagnostics[0]?.severity).toBe('warning');
+      expect(diagnostics[0]?.code).toBe(INVALID_COLOR_CODE);
     }
   });
 
-  it('stamps E_INVALID_COLOR (error) on a hex literal and W_INVALID_COLOR (warning) on an unknown name', () => {
-    expect(INVALID_COLOR_LITERAL_CODE).toBe('E_INVALID_COLOR');
+  it('stamps W_INVALID_COLOR (warning) on a hex literal and on an unknown name (#3422)', () => {
     expect(INVALID_COLOR_CODE).toBe('W_INVALID_COLOR');
-    const hexD: DgmoError[] = [];
-    resolveColorWithDiagnostic('#e6194b', 1, hexD);
-    expect(hexD[0].code).toBe(INVALID_COLOR_LITERAL_CODE);
-    expect(hexD[0].severity).toBe('error');
-
-    const cssD: DgmoError[] = [];
-    resolveColorWithDiagnostic('crimson', 1, cssD);
-    expect(cssD[0].code).toBe(INVALID_COLOR_CODE);
-    // CSS color names stay a warning in the library (app/CLI degrade
-    // gracefully); the MCP gate blocks on the code regardless of severity.
-    expect(cssD[0].severity).toBe('warning');
-    expect(cssD[0].message).toMatch(/only these 11 named colors/);
+    for (const bad of ['#e6194b', 'crimson']) {
+      const d: DgmoError[] = [];
+      resolveColorWithDiagnostic(bad, 1, d);
+      expect(d[0].code).toBe(INVALID_COLOR_CODE);
+      // A warning in the library (app/CLI degrade gracefully); the MCP gate
+      // blocks on the code regardless of severity.
+      expect(d[0].severity).toBe('warning');
+      expect(d[0].message).toMatch(/is not a DGMO colour/);
+    }
   });
 
   it('hex diagnostic includes a nearest-named suggestion', () => {
@@ -248,7 +245,7 @@ describe('hex / CSS colors are rejected with an error diagnostic', () => {
     expect(nearestNamedColor('Zinfandel')).toBeNull();
   });
 
-  it('scatter [group] hex header errors and applies no color', () => {
+  it('scatter [group] hex header warns and applies no color', () => {
     const content = `scatter
 x-axis GDP
 y-axis Power
@@ -256,11 +253,9 @@ y-axis Power
 [North America] #e6194b
   United States 76300 12700`;
     const parsed = parseExtendedChart(content);
-    const errors = parsed.diagnostics.filter((d) => d.severity === 'error');
-    expect(errors.length).toBeGreaterThanOrEqual(1);
-    expect(errors.some((d) => /hex or CSS color values/.test(d.message))).toBe(
-      true
-    );
+    const bad = parsed.diagnostics.filter((d) => d.code === INVALID_COLOR_CODE);
+    expect(bad).toHaveLength(1);
+    expect(bad[0].severity).toBe('warning');
     // hex is never applied as the category color
     expect(parsed.categoryColors?.['North America']).toBeUndefined();
   });

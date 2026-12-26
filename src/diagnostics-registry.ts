@@ -82,7 +82,6 @@ import { MAP_DIAGNOSTICS } from './map/diagnostics';
 import { PERT_DIAGNOSTICS } from './pert/diagnostics';
 import { GRAPH_DIAGNOSTICS } from './graph/diagnostics';
 import { BOXES_AND_LINES_DIAGNOSTICS } from './boxes-and-lines/diagnostics';
-import { COLOR_DIAGNOSTICS } from './colors-diagnostics';
 import { LANGUAGE_RULE_DIAGNOSTICS } from './language-rule-diagnostics';
 import { SEQUENCE_DIAGNOSTICS } from './sequence/diagnostics';
 import { WHITEBOARD_DIAGNOSTICS } from './whiteboard/diagnostics';
@@ -363,7 +362,6 @@ const REGISTRY: DiagnosticSpec[] = [
   ...PERT_DIAGNOSTICS,
   ...GRAPH_DIAGNOSTICS,
   ...BOXES_AND_LINES_DIAGNOSTICS,
-  ...COLOR_DIAGNOSTICS,
   ...LANGUAGE_RULE_DIAGNOSTICS,
   ...SEQUENCE_DIAGNOSTICS,
   ...WHITEBOARD_DIAGNOSTICS,
@@ -390,7 +388,7 @@ export function listDiagnosticCodes(): DiagnosticSpec[] {
  * without it — `makeDgmoError`, a hand-built object literal, a `fail()` — and
  * their hints were therefore dropped even after `emit()` learned to copy one
  * (measured 2026-09-01: E_ARROW_SUBSTRING_IN_LABEL, E_CONTROL_CHAR_IN_LABEL,
- * E_INVALID_COLOR (now also W_INVALID_COLOR), E_TAG_DECLARED_AFTER_CONTENT, I_NAME_MERGED,
+ * E_INVALID_COLOR (since replaced by W_INVALID_COLOR), E_TAG_DECLARED_AFTER_CONTENT, I_NAME_MERGED,
  * W_ACTIVE_TAG_NO_MATCH, W_EMPTY_METADATA_VALUE). Backfilling by code at the
  * parse boundary means a hint travels no matter how its diagnostic was built,
  * so a new parser cannot silently opt out of it.

@@ -6,7 +6,11 @@ import {
   makeFail,
   suggest,
 } from '../diagnostics';
-import { resolveColorWithDiagnostic } from '../colors';
+import {
+  invalidColorDiagnostic,
+  isInvalidColorToken,
+  resolveColorWithDiagnostic,
+} from '../colors';
 import {
   KANBAN_REGISTRY,
   withTagAliases,
@@ -347,6 +351,25 @@ export function parseKanban(
           palette
         );
         tail = tail.substring(colorMatch[0].length).trim();
+      } else {
+        // A colour written wrong in the slot (`[Todo] #ff0000`,
+        // `[Done](green)`) warns and is dropped (§1.5, #3422).
+        const first = /^\S+/.exec(tail)?.[0] ?? '';
+        const bracketed = isInvalidColorToken(first)
+          ? null
+          : invalidColorDiagnostic(first, lineNumber, `[${colName}]${first}`);
+        if (isInvalidColorToken(first)) {
+          resolveColorWithDiagnostic(
+            first,
+            lineNumber,
+            result.diagnostics,
+            palette
+          );
+          tail = tail.substring(first.length).trim();
+        } else if (bracketed) {
+          result.diagnostics.push(bracketed);
+          tail = tail.substring(first.length).trim();
+        }
       }
 
       let colAlias: string | undefined;

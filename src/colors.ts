@@ -119,24 +119,17 @@ export function resolveColor(
 }
 
 import type { DgmoError } from './diagnostics';
-import { makeDgmoError, suggest } from './diagnostics';
+import { closestCandidate } from './diagnostics';
+import { invalidColor } from './language-rule-diagnostics';
 
 /**
- * Stable diagnostic code for a token that is not one of the 11 named palette
- * colours and is emitted as a `warning`: an unrecognized bare word such as
- * `crimson`, in a colour slot or in the trailing-colour position. The library
- * degrades gracefully (the element keeps its default colour). Consumers that
- * HARD-BLOCK invalid colours (the MCP render gate, `validateDiagram`) block on
- * this code; the hex/rgb()/hsl() case is already an error by severity.
+ * Stable diagnostic code for every bad colour, emitted as a `warning`
+ * (#3422, §26.9): a hex, `rgb()` or `hsl()` value, a CSS colour name, a
+ * misspelt name, or a colour in brackets. The library degrades gracefully
+ * (the element keeps its default colour). Consumers that HARD-BLOCK invalid
+ * colours (the MCP render gate, `validateDiagram`) block on this code.
  */
 export const INVALID_COLOR_CODE = 'W_INVALID_COLOR';
-
-/**
- * Stable diagnostic code for a hex, `rgb()` or `hsl()` literal in a colour
- * slot. Emitted as an `error` (spec §1.5); the prefix matches the severity
- * (#3426). Retired by the bad-colour row (#3422), which makes it a warning.
- */
-export const INVALID_COLOR_LITERAL_CODE = 'E_INVALID_COLOR';
 
 /**
  * CSS / X11 color names that are NOT one of DGMO's 11 — mapped to their hex so
@@ -313,32 +306,58 @@ export function isInvalidColorToken(token: string): boolean {
 }
 
 /**
- * Build a `W_INVALID_COLOR` diagnostic for an intended-but-invalid trailing
- * color token, or return null if `token` isn't color-like (so it stays label
- * text). Severity is `warning` so the library degrades gracefully (the value
- * just keeps the word); the MCP render gate blocks on the code regardless.
- * Used by `extractColor` to close the trailing-token "silent swallow" gap.
+ * `Done(green)`: a value with a recognized colour name in brackets. The
+ * `(?<!\s)` stops the lazy value at a whitespace run's start; without it the
+ * `\s*` scans the run again at every step, which is quadratic (#2878).
+ */
+const BRACKETED_COLOR_RE = /^(.+?)(?<!\s)\s*\(\s*([A-Za-z]+)\s*\)$/;
+
+/**
+ * The bracketed-colour form (`Done(green)`), rewritten as DGMO writes it
+ * (`Done green`), or null. Parentheses never mean colour (§1.5), so the
+ * caller keeps the brackets in the name and warns with this.
+ */
+export function bracketedColorRewrite(text: string): string | null {
+  const m = BRACKETED_COLOR_RE.exec(text.trim());
+  if (!m || !isRecognizedColorName(m[2]!.toLowerCase())) return null;
+  return `${m[1]} ${m[2]!.toLowerCase()}`;
+}
+
+/**
+ * Build the `W_INVALID_COLOR` diagnostic for a name region whose colour is
+ * written wrong, or return null when it holds none (so the text stays name
+ * text, silently). Two forms are flagged: an intended-but-invalid trailing
+ * token (`Scout crimson`, `Foo #e6194b`), and a recognized colour in
+ * brackets (`Done(green)`). Both stay in the name. Called by `extractColor`
+ * and `splitNameAndMeta`, the shared §1.5 colour peel.
  */
 export function invalidColorDiagnostic(
   token: string,
-  line: number
+  line: number,
+  nameRegion?: string
 ): DgmoError | null {
-  if (!isInvalidColorToken(token)) return null;
-  const nearest = nearestNamedColor(token);
-  const near = nearest ? ` Nearest: ${nearest}.` : '';
-  return makeDgmoError(
-    line,
-    `Color "${token}" is not a valid DGMO color — DGMO accepts only these 11 named colors: ${RECOGNIZED_COLOR_NAMES.join(', ')} (no hex, no CSS color names).${near}`,
-    'warning',
-    INVALID_COLOR_CODE
-  );
+  // Case is the escape hatch (§1.5): a capitalised CSS name (`Brown`, `Rose`)
+  // after a name is a word, not a colour. Hex and functions are colour in
+  // any case.
+  const colourShaped =
+    /^(#|rgba?\(|hsla?\()/i.test(token) || token === token.toLowerCase();
+  if (colourShaped && isInvalidColorToken(token))
+    return invalidColor(line, token, {
+      nearest: nearestNamedColor(token),
+      inName: true,
+    });
+  const bare = bracketedColorRewrite(nameRegion ?? token);
+  if (bare) return invalidColor(line, (nameRegion ?? token).trim(), { bare });
+  return null;
 }
 
 /**
  * Resolves a color name and pushes a warning diagnostic on failure.
  * Returns the hex string for valid names, or `undefined` for unknown
- * input (after pushing a diagnostic). Use this from parsers that have
- * a diagnostics array and a line number in scope.
+ * input (after pushing `W_INVALID_COLOR`). Use this from parsers that have
+ * a diagnostics array and a line number in scope. Hex, `rgb()`, `hsl()`
+ * and CSS names are not DGMO colours (§1.5): only the 11 names recolour
+ * correctly across every palette and theme.
  */
 export function resolveColorWithDiagnostic(
   color: string,
@@ -348,33 +367,10 @@ export function resolveColorWithDiagnostic(
 ): string | undefined {
   const resolved = resolveColor(color, palette);
   if (resolved !== null) return resolved;
-  // Literal color values (hex `#e6194b`, `rgb(...)`, `hsl(...)`) are NOT part
-  // of the DGMO language — only the 11 named palette colors are accepted, so
-  // that a single source recolors correctly across every palette and theme.
-  // Flag these with a precise error rather than a typo suggestion.
-  if (/^(#|rgba?\(|hsla?\()/i.test(color)) {
-    const nearest = nearestNamedColor(color);
-    const near = nearest ? ` Nearest: ${nearest}.` : '';
-    diagnostics.push(
-      makeDgmoError(
-        line,
-        `Color "${color}" is not supported — DGMO does not accept hex or CSS color values. Use a named palette color: ${RECOGNIZED_COLOR_NAMES.join(', ')}.${near}`,
-        'error',
-        INVALID_COLOR_LITERAL_CODE
-      )
-    );
-    return undefined;
-  }
-  const hint = suggest(color, RECOGNIZED_COLOR_NAMES);
-  const suggestion = hint ? ` ${hint}` : '';
-  diagnostics.push(
-    makeDgmoError(
-      line,
-      `Unknown color "${color}". DGMO accepts only these 11 named colors: ${RECOGNIZED_COLOR_NAMES.join(', ')} (no hex, no CSS color names).${suggestion}`,
-      'warning',
-      INVALID_COLOR_CODE
-    )
-  );
+  const nearest =
+    nearestNamedColor(color) ??
+    closestCandidate(color.trim().toLowerCase(), RECOGNIZED_COLOR_NAMES);
+  diagnostics.push(invalidColor(line, color.trim(), { nearest }));
   return undefined;
 }
 

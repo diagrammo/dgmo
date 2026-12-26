@@ -30,7 +30,7 @@ import {
 const SLOPE_ONLY: ReadonlySet<string> = new Set(['slope']);
 import { chartTypes, RETIRED_CHART_TYPES } from '../chart-types';
 import type { PaletteColors } from '../palettes';
-import { resolveColorWithDiagnostic } from '../colors';
+import { invalidColorDiagnostic, resolveColorWithDiagnostic } from '../colors';
 import {
   formatDgmoError,
   makeDgmoError,
@@ -354,9 +354,11 @@ function parseVisualizationFull(
   const TL_TRAILING_COLOR =
     /(?<!\s)\s+(red|orange|yellow|green|blue|purple|teal|cyan|gray|black|white)\s*$/;
   const splitTrailingColor = (
-    s: string
+    s: string,
+    lineNumber: number
   ): { label: string; color: string | null } => {
     const m = s.match(TL_TRAILING_COLOR);
+    if (!m) peelTrailingColorName(s.trim(), result.diagnostics, lineNumber);
     return m
       ? { label: s.slice(0, m.index).trim(), color: m[1]!.toLowerCase() }
       : { label: s.trim(), color: null };
@@ -404,7 +406,7 @@ function parseVisualizationFull(
   const tlEra = (body: string, lineNumber: number): boolean => {
     const split = splitEraArrow(body);
     if (!split?.left || !split.right) return false;
-    const tail = splitTrailingColor(split.right);
+    const tail = splitTrailingColor(split.right, lineNumber);
     const ls = tlLeadingDate(split.left);
     const startDate = ls && !ls.rest.trim() ? ls.iso : '';
     const le = tlLeadingDate(tail.label);
@@ -455,7 +457,7 @@ function parseVisualizationFull(
   // the element's start once every event is read (§15.4, #2407).
   const tlMarkerRefs = new Map<TimelineMarker, string>();
   const tlMarker = (body: string, lineNumber: number): boolean => {
-    const tail = splitTrailingColor(body);
+    const tail = splitTrailingColor(body, lineNumber);
     if (!tail.label) return false;
     const d = tlLeadingDate(tail.label);
     // A word date (`May`) could also be an event's name; the name wins.
@@ -748,7 +750,9 @@ function parseVisualizationFull(
 
         if (trailing) {
           const { label: peeled, colorName } = peelTrailingColorName(
-            ' ' + trailing
+            ' ' + trailing,
+            result.diagnostics,
+            lineNumber
           );
           if (colorName && peeled.trim() === '') {
             color =
@@ -815,9 +819,12 @@ function parseVisualizationFull(
       }
     }
 
-    // [Group] for arc (original narrow regex)
+    // [Group] for arc: the word after the bracket is its colour slot, so a
+    // bad colour there warns (#3422) rather than leaving the line unread.
     const groupMatch = line.match(
-      /^\[(.+?)\](?:\s+(red|orange|yellow|green|blue|purple|teal|cyan|gray|black|white))?\s*$/
+      result.type === 'arc'
+        ? /^\[(.+?)\](?:\s+(\S+))?\s*$/
+        : /^\[(.+?)\](?:\s+(red|orange|yellow|green|blue|purple|teal|cyan|gray|black|white))?\s*$/
     );
     if (groupMatch) {
       if (result.type === 'arc') {
@@ -1246,8 +1253,11 @@ function parseVisualizationFull(
       ) {
         // Peel a trailing color word from the whole line first so the
         // remaining text is `Name [alias <alias>]` / `Name [as <alias>]`.
-        const { label: lineWithoutColor, colorName } =
-          peelTrailingColorName(vennBody);
+        const { label: lineWithoutColor, colorName } = peelTrailingColorName(
+          vennBody,
+          result.diagnostics,
+          lineNumber
+        );
         let color: string | null = null;
         if (colorName) {
           color =
@@ -1266,6 +1276,11 @@ function parseVisualizationFull(
           // Capture group 1 guaranteed by the regex match.
           const name = setDeclMatch[1]!.trim();
           const alias = setDeclMatch[2]?.trim() ?? null;
+          // `Name(red) as sw`: the alias hid the brackets from the peel.
+          if (alias && !colorName) {
+            const d = invalidColorDiagnostic('', lineNumber, name);
+            if (d) result.diagnostics.push(d);
+          }
           result.vennSets.push({
             name,
             alias,
@@ -1334,7 +1349,11 @@ function parseVisualizationFull(
         const position = quadrantMatch[1]!.toLowerCase();
         const labelPart = quadrantMatch[2]!.trim();
         // Peel trailing recognized color word from the label.
-        const { label: text, colorName } = peelTrailingColorName(labelPart);
+        const { label: text, colorName } = peelTrailingColorName(
+          labelPart,
+          result.diagnostics,
+          lineNumber
+        );
         const color = colorName
           ? (resolveColorWithDiagnostic(
               colorName,
@@ -1646,7 +1665,7 @@ function parseVisualizationFull(
 
         // Color annotation (§1.5 trailing-token): `Label color` → split.
         const { label: labelPart, colorName: colorWord } =
-          peelTrailingColorName(joinedLabel);
+          peelTrailingColorName(joinedLabel, result.diagnostics, lineNumber);
         const colorPart = colorWord
           ? (resolveColorWithDiagnostic(
               colorWord,
@@ -1790,7 +1809,9 @@ function parseVisualizationFull(
           // `Label color weight`: a trailing colour before the number, as
           // in data rows (§15) — never empties the word.
           const { label: wordText, colorName } = peelTrailingColorName(
-            line.substring(0, lastSpace).trim()
+            line.substring(0, lastSpace).trim(),
+            result.diagnostics,
+            lineNumber
           );
           result.words.push({
             text: wordText,

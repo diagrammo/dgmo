@@ -98,7 +98,7 @@ function parseItemLine(
     undefined,
     diagnostics,
     lineNumber,
-    { peelAlias: false, misspeltKeyCut: false }
+    { peelAlias: false, misspeltKeyCut: false, badColorCheck: false }
   );
   warnUnknownMetaKeys(split.meta, registry, (msg, code) =>
     diagnostics.push(makeDgmoError(lineNumber, msg, 'warning', code))

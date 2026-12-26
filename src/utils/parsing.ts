@@ -92,17 +92,17 @@ export function extractColor(
     label.lastIndexOf(' '),
     label.lastIndexOf('\t')
   );
-  if (lastSpaceIdx < 0) return { label };
-  const trailing = label.substring(lastSpaceIdx + 1);
+  const trailing = lastSpaceIdx < 0 ? '' : label.substring(lastSpaceIdx + 1);
   // Case-sensitive lowercase match against the closed 11-name palette.
   if (!RECOGNIZED_COLOR_SET.has(trailing)) {
     // Not a valid color. If it nonetheless LOOKS like an intended color (a hex
-    // literal or a CSS color name like `pink`), flag it — otherwise the
-    // trailing-token rule would silently swallow it into the label with no
-    // diagnostic, and the MCP color gate would have nothing to block on. A
-    // genuine label word (`Zinfandel`) is not color-like, so it stays as-is.
+    // literal, a CSS color name like `pink`, or `Done(green)`), flag it:
+    // otherwise the trailing-token rule would silently swallow it into the
+    // label. A genuine label word (`Zinfandel`) is not color-like, so it
+    // stays as-is. A one-word label is never a colour (the peel never
+    // empties a name), so only the bracket form is checked there.
     if (diagnostics && line !== undefined) {
-      const diag = invalidColorDiagnostic(trailing, line);
+      const diag = invalidColorDiagnostic(trailing, line, label);
       if (diag) diagnostics.push(diag);
     }
     return { label };
@@ -801,7 +801,11 @@ export function parseSeriesNames(
  * Returns `{ label, colorName? }`. If the trailing token is not a recognized
  * lowercase color, returns the original label and `colorName: undefined`.
  */
-export function peelTrailingColorName(label: string): {
+export function peelTrailingColorName(
+  label: string,
+  diagnostics?: DgmoError[],
+  line?: number
+): {
   label: string;
   colorName?: string;
 } {
@@ -809,9 +813,16 @@ export function peelTrailingColorName(label: string): {
     label.lastIndexOf(' '),
     label.lastIndexOf('\t')
   );
-  if (lastSpaceIdx < 0) return { label };
-  const trailing = label.substring(lastSpaceIdx + 1);
-  if (!RECOGNIZED_COLOR_SET.has(trailing)) return { label };
+  const trailing = lastSpaceIdx < 0 ? '' : label.substring(lastSpaceIdx + 1);
+  if (!RECOGNIZED_COLOR_SET.has(trailing)) {
+    // A colour written wrong (`Scout crimson`, `Done(green)`) stays in the
+    // name, with the one bad-colour warning (§1.5, #3422).
+    if (diagnostics && line !== undefined) {
+      const diag = invalidColorDiagnostic(trailing, line, label);
+      if (diag) diagnostics.push(diag);
+    }
+    return { label };
+  }
   return {
     label: label.substring(0, lastSpaceIdx).trimEnd(),
     colorName: trailing,
@@ -1247,6 +1258,12 @@ export interface SplitNameAndMetaOptions {
    * `word:` (#3421). Default: true.
    */
   readonly misspeltKeyCut?: boolean;
+  /**
+   * When `false`, a colour-shaped last word (`crimson`) does not warn.
+   * Set this where the name has no colour slot (swot items are prose:
+   * "The navy") (#3422). Default: true.
+   */
+  readonly badColorCheck?: boolean;
 }
 
 /**
@@ -1302,7 +1319,11 @@ export function splitNameAndMeta(
   // Use the raw-color-name peel (not the hex-resolved one) so the
   // returned `color` field matches the storage shape most parsers
   // expect — callers wanting hex pass through `resolveColor()`.
-  const colorResult = peelTrailingColorName(nameRegion);
+  const colorResult = peelTrailingColorName(
+    nameRegion,
+    options.badColorCheck === false ? undefined : diagnostics,
+    lineNumber
+  );
   let postColorName = colorResult.label;
 
   let alias: string | undefined;

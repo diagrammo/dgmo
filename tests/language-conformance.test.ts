@@ -57,9 +57,61 @@ function lastContentLine(lines: string[]): number {
   return -1;
 }
 
+/**
+ * Where a type's colour slot is, when the last element line is not one: the
+ * fixture text to replace, and the same text with `{c}` where the colour
+ * goes (#3422). A valid name there must add nothing (checked below), so each
+ * site is a real colour slot.
+ */
+const INVALID_COLOR_SITES: Record<string, [string, string]> = {
+  'boxes-and-lines': ['\nFlagship\n', '\nFlagship {c}\n'],
+  swimlane: ['lane Writer gray', 'lane Writer {c}'],
+  'version-control': ['feature/login from main', 'feature/login from main {c}'],
+  ownership: ['Holdings Ltd\n', 'Holdings Ltd {c}\n'],
+  bar: ['Nassau 1100', 'Nassau {c} 1100'],
+  line: ['Mar 505', 'Mar {c} 505'],
+  pie: ['Marines 15', 'Marines {c} 15'],
+  radar: ['Armor 60', 'Armor {c} 60'],
+  'polar-area': ['Leadership 85', 'Leadership {c} 85'],
+  scatter: ['Anne Bonny 70 28', 'Anne Bonny {c} 70 28'],
+  function: ['45 degrees red:', '45 degrees {c}:'],
+  funnel: ['Paid plans 90', 'Paid plans {c} 90'],
+  boxplot: ['[Payments]', '[Payments] {c}'],
+  slope: ['Bartholomew Roberts 12 52', 'Bartholomew Roberts {c} 12 52'],
+  waterfall: ['Down -25', 'Down {c} -25'],
+  dot: ['series Before, After', 'series Before, After {c}'],
+  wordcloud: ['seamanship 46', 'seamanship {c} 46'],
+  arc: ['[Caribbean] red', '[Caribbean] {c}'],
+  timeline: ['[Blackbeard]', '[Blackbeard] {c}'],
+  'event-line': ['2021-01 Public launch', '2021-01 Public launch {c}'],
+  treemap: ['\nProvisions\n', '\nProvisions {c}\n'],
+  er: ['\nships\n', '\nships {c}\n'],
+  sitemap: ['  Shop\n', '  Shop {c}\n'],
+  bracket: ['bracket AL Playoffs', 'bracket AL Playoffs {c}'],
+};
+
+function colorProbe(s: string, id: string, color: string): string | null {
+  const site = INVALID_COLOR_SITES[id];
+  if (site) {
+    if (!s.includes(site[0])) return null;
+    return s.replace(site[0], site[1].replace('{c}', color));
+  }
+  const l = s.trimEnd().split('\n');
+  const i = lastContentLine(l);
+  if (i < 0) return null;
+  const m = /\s[\w-]+: /.exec(l[i]);
+  l[i] = m
+    ? `${l[i].slice(0, m.index)} ${color}${l[i].slice(m.index)}`
+    : `${l[i]} ${color}`;
+  return `${l.join('\n')}\n`;
+}
+
 // ── Probes ── each returns the probed source, or null when the fixture has no
 // site for it (the type must then be listed in NOT_APPLICABLE).
-const PROBES: Record<RuleConstruct, (src: string) => string | null> = {
+const PROBES: Record<
+  RuleConstruct,
+  (src: string, id: string) => string | null
+> = {
   // A line no chart type reads as anything.
   'unrecognized-line': (s) => `${s.trimEnd()}\n~~ frobnicate ~~\n`,
   // A misspelt universal option, in the header.
@@ -76,18 +128,10 @@ const PROBES: Record<RuleConstruct, (src: string) => string | null> = {
     l[i] += /\w: /.test(l[i]) ? ', descripton: x' : ' descripton: x';
     return `${l.join('\n')}\n`;
   },
-  // A colour outside the 11 names, in the trailing-colour slot of the last
-  // element line (before its metadata, if it has any).
-  'invalid-color': (s) => {
-    const l = s.trimEnd().split('\n');
-    const i = lastContentLine(l);
-    if (i < 0) return null;
-    const m = /\s[\w-]+: /.exec(l[i]);
-    l[i] = m
-      ? `${l[i].slice(0, m.index)} crimson${l[i].slice(m.index)}`
-      : `${l[i]} crimson`;
-    return `${l.join('\n')}\n`;
-  },
+  // A colour outside the 11 names, in a trailing-colour slot: the type's
+  // INVALID_COLOR_SITES line when it has one, else the last element line
+  // (before its metadata, if it has any).
+  'invalid-color': (s, id) => colorProbe(s, id, 'crimson'),
   // The first arrow in the fixture becomes `=>`, which no type accepts.
   'unsupported-arrow': (s) => (s.includes('->') ? s.replace('->', '=>') : null),
   // The first `[Group]` header loses its closing bracket.
@@ -162,10 +206,19 @@ const NOT_APPLICABLE: Record<RuleConstruct, Record<string, string>> = {
     state: 'state reserves no key; only declared tag aliases cut a line',
   },
   'invalid-color': {
+    pert: 'an activity has no colour slot ("count gold" is a name)',
     'live-link': NO_ELEMENTS,
     countdown: NO_ELEMENTS,
     goal: NO_ELEMENTS,
     qr: NO_ELEMENTS,
+    flowchart:
+      'a node shape takes no trailing colour (W_FLOWCHART_NODE_SUFFIX)',
+    wireframe: 'a wireframe element takes no colour',
+    histogram: 'a histogram has one series and no colour slot',
+    swot: 'a swot item is prose with no colour slot ("The navy")',
+    infra: 'an infra node takes no trailing colour',
+    whiteboard:
+      'whiteboard keeps its own colour set and code, W_WHITEBOARD_UNKNOWN_COLOR (decision #65)',
   },
   'unsupported-arrow': Object.fromEntries(
     [
@@ -342,62 +395,20 @@ const KNOWN_NONCONFORMING: Record<RuleConstruct, readonly string[]> = {
     'wordcloud',
   ],
   'invalid-color': [
-    'arc',
-    'bar',
     'block',
     'body',
-    'boxes-and-lines',
-    'boxplot',
-    'bracket',
     'c4',
     'calendar',
     'class',
     'clock',
     'comparison',
-    'cycle',
-    'dot',
-    'er',
-    'event-line',
-    'family',
-    'flowchart',
-    'function',
-    'funnel',
-    'gantt',
     'heatmap',
-    'histogram',
-    'infra',
-    'journey-map',
-    'kanban',
-    'line',
-    'map',
-    'mindmap',
-    'org',
-    'ownership',
-    'pert',
-    'pestle',
-    'pie',
-    'polar-area',
-    'pyramid',
     'quadrant',
     'raci',
-    'radar',
-    'ring',
-    'scatter',
     'sequence',
-    'sitemap',
-    'slope',
     'state',
-    'swimlane',
-    'swot',
     'tech-radar',
-    'timeline',
-    'treemap',
     'venn',
-    'version-control',
-    'waterfall',
-    'whiteboard',
-    'wireframe',
-    'wordcloud',
   ],
   'unsupported-arrow': [
     'arc',
@@ -509,7 +520,7 @@ const KNOWN_NONCONFORMING: Record<RuleConstruct, readonly string[]> = {
  * Lower this when you shrink KNOWN_NONCONFORMING. Never raise it, except in
  * the change that adds a construct (#3427 raised it by its own list).
  */
-const KNOWN_NONCONFORMING_CEILING = 175;
+const KNOWN_NONCONFORMING_CEILING = 133;
 
 const CONSTRUCTS = Object.keys(LANGUAGE_RULE) as RuleConstruct[];
 
@@ -538,7 +549,7 @@ function outcome(construct: RuleConstruct, id: string): Outcome {
   const reason = NOT_APPLICABLE[construct][id];
   if (reason) return { kind: 'na', reason };
   const base = fixture(id);
-  const probed = PROBES[construct](base);
+  const probed = PROBES[construct](base, id);
   if (probed === null) return { kind: 'no-site' };
   const rule = LANGUAGE_RULE[construct];
   const got = added(base, probed);
@@ -591,6 +602,16 @@ describe('language rule — registry', () => {
         expect(known.has(id), `${c}: ${id}`).toBe(true);
     }
   });
+
+  it.each(Object.keys(INVALID_COLOR_SITES))(
+    '%s: the invalid-color site is a colour slot (a valid name adds nothing)',
+    (id) => {
+      const base = fixture(id);
+      const probed = colorProbe(base, id, 'red');
+      expect(probed, 'the site text is not in the fixture').not.toBeNull();
+      expect(added(base, probed!)).toEqual([]);
+    }
+  );
 
   it('KNOWN_NONCONFORMING only shrinks', () => {
     const size = CONSTRUCTS.reduce(
