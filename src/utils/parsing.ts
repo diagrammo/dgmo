@@ -1,3 +1,4 @@
+// cspell:ignore descripton assigne -- misspelt-key examples (#3421)
 /**
  * Shared parser utilities — extracted from individual parsers to eliminate
  * duplication of measureIndent, extractColor, header regexes, and
