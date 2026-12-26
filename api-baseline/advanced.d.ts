@@ -9440,6 +9440,13 @@ declare function renderSequenceDiagram(container: HTMLDivElement, parsed: Parsed
  */
 declare function buildNoteMessageMap(elements: readonly SequenceElement[]): Map<number, number>;
 
+/**
+ * The canonical, closed set of color names accepted by the DGMO language.
+ * See `docs/dgmo-language-spec.md` §1.5. Users cannot extend this list —
+ * palettes only provide the per-theme hex values for these names.
+ */
+declare const RECOGNIZED_COLOR_NAMES: readonly ["red", "orange", "yellow", "green", "blue", "purple", "teal", "cyan", "gray", "black", "white"];
+
 /** Complete 16-entry Nord palette. */
 declare const nord: {
     nord0: string;
@@ -9461,12 +9468,7 @@ declare const nord: {
 };
 /** Color name → Nord hex for inline `(color)` annotations. */
 declare const colorNames: Record<string, string>;
-/**
- * The canonical, closed set of color names accepted by the DGMO language.
- * See `docs/dgmo-language-spec.md` §1.5. Users cannot extend this list —
- * palettes only provide the per-theme hex values for these names.
- */
-declare const RECOGNIZED_COLOR_NAMES: readonly ["red", "orange", "yellow", "green", "blue", "purple", "teal", "cyan", "gray", "black", "white"];
+
 /**
  * Returns true iff `name` is one of the 11 recognized DGMO color names.
  */

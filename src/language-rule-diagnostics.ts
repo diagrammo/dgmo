@@ -31,7 +31,7 @@
 
 import type { DiagnosticSpec, DgmoError, DgmoSeverity } from './diagnostics';
 import { closestCandidate, emit } from './diagnostics';
-import { RECOGNIZED_COLOR_NAMES } from './colors';
+import { RECOGNIZED_COLOR_NAMES } from './color-names';
 
 const text = (v: unknown, fallback: string): string =>
   typeof v === 'string' && v.length > 0 ? v : fallback;

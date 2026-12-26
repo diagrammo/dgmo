@@ -41,24 +41,9 @@ export const colorNames: Record<string, string> = {
   white: nord.nord6,
 };
 
-/**
- * The canonical, closed set of color names accepted by the DGMO language.
- * See `docs/dgmo-language-spec.md` §1.5. Users cannot extend this list —
- * palettes only provide the per-theme hex values for these names.
- */
-export const RECOGNIZED_COLOR_NAMES = Object.freeze([
-  'red',
-  'orange',
-  'yellow',
-  'green',
-  'blue',
-  'purple',
-  'teal',
-  'cyan',
-  'gray',
-  'black',
-  'white',
-] as const);
+// Lives in a leaf module so language-rule-diagnostics.ts can name the 11
+// colours without importing this file, which imports it (#3422).
+export { RECOGNIZED_COLOR_NAMES } from './color-names';
 
 /**
  * The canonical order in which the categorical (non-neutral) color names are
@@ -120,6 +105,7 @@ export function resolveColor(
 
 import type { DgmoError } from './diagnostics';
 import { closestCandidate } from './diagnostics';
+import { RECOGNIZED_COLOR_NAMES } from './color-names';
 import { invalidColor } from './language-rule-diagnostics';
 
 /**
