@@ -446,13 +446,21 @@ function parseOrgRaw(content: string, palette?: PaletteColors): ParsedOrg {
     }
 
     // Generic header options (space-separated: `key value` or bare boolean `key`)
-    // Only match non-indented lines with known option keys
-    if (!contentStarted && !currentTagGroup && measureIndent(line) === 0) {
+    // Only match non-indented lines with known option keys. An option after
+    // the first node is still applied, with a warning (§1.9, #3425).
+    if (!currentTagGroup && measureIndent(line) === 0) {
+      const late = (word: string) => {
+        if (contentStarted)
+          result.diagnostics.push(
+            emit(DIRECTIVE_AFTER_CONTENT_DX, lineNumber, { word })
+          );
+      };
       const optMatch = trimmed.match(OPTION_NOCOLON_RE);
       if (optMatch) {
         // Capture groups 1 and 2 guaranteed by OPTION_NOCOLON_RE match.
         const key = optMatch[1]!.trim().toLowerCase();
         if (KNOWN_OPTIONS.has(key)) {
+          late(key);
           options[key] = optMatch[2]!.trim();
           if (key === 'focus') focusOptionLine = lineNumber;
           if (key === 'active-tag') activeTagOptionLine = lineNumber;
@@ -462,6 +470,7 @@ function parseOrgRaw(content: string, palette?: PaletteColors): ParsedOrg {
       // Bare boolean option (single keyword, no value)
       if (KNOWN_BOOLEANS.has(trimmed.toLowerCase())) {
         const boolKey = trimmed.toLowerCase();
+        late(boolKey);
         // The direction booleans are a mutually-exclusive pair (§1.9,
         // last one wins) — clear the sibling so only the latest survives.
         if (boolKey === 'direction-lr' || boolKey === 'direction-tb') {
@@ -473,19 +482,10 @@ function parseOrgRaw(content: string, palette?: PaletteColors): ParsedOrg {
       }
     }
 
-    // A misspelled setting, a setting below the first node, or an unclosed
-    // `[` — each still becomes a node, as before, but no longer silently
-    // (#2503).
+    // A misspelled setting or an unclosed `[` — each still becomes a node,
+    // as before, but no longer silently (#2503).
     {
-      const word = trimmed.split(/\s+/)[0]!;
       if (
-        contentStarted &&
-        (KNOWN_OPTIONS.has(word) || KNOWN_BOOLEANS.has(word))
-      ) {
-        result.diagnostics.push(
-          emit(DIRECTIVE_AFTER_CONTENT_DX, lineNumber, { word })
-        );
-      } else if (
         !contentStarted &&
         measureIndent(line) === 0 &&
         removedDirectionWarning(trimmed, lineNumber)

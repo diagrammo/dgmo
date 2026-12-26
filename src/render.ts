@@ -25,7 +25,7 @@ import {
   liftUnsupportedHighlight,
 } from './utils/emphasis';
 import { parseDgmoChartType } from './chart-type-detect';
-import { liftUnknownOptions } from './unknown-option';
+import { liftLateOptions, liftUnknownOptions } from './unknown-option';
 import { qrContrastWarnings } from './qr/contrast';
 import type { CompactViewState } from './sharing';
 import type { MapDataSource } from './d3';
@@ -359,6 +359,11 @@ export async function render(
 
   const parsed = parseDgmo(content);
   const chartType = parsed.chartType;
+  // An option after the first content line warns in `parseDgmo` and is still
+  // applied (#3425): the chart is drawn from the source with it moved up into
+  // the header.
+  const lateOptions = liftLateOptions(content, chartType);
+  const drawn = lateOptions.content;
   let diagnostics = [
     ...directive.diagnostics,
     ...parsed.diagnostics,
@@ -539,7 +544,7 @@ export async function render(
       };
       // Framed to what it draws (#1638), as renderForExport frames the rest.
       const raw = fitSvgToContent(
-        await renderDataChartD3(content, theme, paletteColors, sizeRequest),
+        await renderDataChartD3(drawn, theme, paletteColors, sizeRequest),
         sizeRequest
       );
       // Bake pure-CSS hover while jsdom is still installed (the injector scans
@@ -580,7 +585,7 @@ export async function render(
   await acquireDom();
   let svg: string;
   try {
-    svg = await renderForExport(content, theme, paletteColors, viewState, {
+    svg = await renderForExport(drawn, theme, paletteColors, viewState, {
       // `render()` returns a static SVG string — the CLI, embeds, the MCP
       // server — so it renders the way the app's export does. Unset, every
       // renderer that keys its legend on this flag drew the app's capsule,
@@ -639,8 +644,16 @@ export async function render(
   // (The layout stage has no diagnostics producer, so there is nothing to merge.)
   // When the map assets failed to load, exportMap never resolved and the
   // out-param stays null — keep the parser diagnostics, as before.
+  // It read `drawn`, so its lines map back through the late-option lift, and
+  // the lift's own warnings join them.
   if (chartType === 'map' && mapDiag.current) {
-    diagnostics = [...directive.diagnostics, ...mapDiag.current];
+    diagnostics = [
+      ...directive.diagnostics,
+      ...lateOptions.diagnostics,
+      ...mapDiag.current.map((d) =>
+        d.line > 0 ? { ...d, line: lateOptions.toOriginal(d.line) } : d
+      ),
+    ];
   }
 
   return {

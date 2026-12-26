@@ -119,7 +119,7 @@ describe('sequence: multiple recoverable errors', () => {
     expect(result.messages).toHaveLength(1);
   });
 
-  it('collects options-after-content error and continues', () => {
+  it('warns on an option after content, applies it and continues (#3425)', () => {
     const content = [
       'sequence',
       'User -request-> API',
@@ -128,9 +128,10 @@ describe('sequence: multiple recoverable errors', () => {
     ].join('\n');
 
     const result = parseSequenceDgmo(content);
-    const errors = result.diagnostics.filter((d) => d.severity === 'error');
-    expect(errors).toHaveLength(1);
-    expect(errors[0].message).toContain('before the first message');
+    expect(result.diagnostics.map((d) => `${d.line}:${d.code}`)).toEqual([
+      '3:W_DIRECTIVE_AFTER_CONTENT',
+    ]);
+    expect(result.options.activations).toBe('off');
     // Both messages parsed
     expect(result.messages).toHaveLength(2);
   });

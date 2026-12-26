@@ -147,9 +147,9 @@ describe('family', () => {
 describe('wordcloud', () => {
   it('warns on an out-of-range max and an unknown rotate', () => {
     const w = typoWarnings(
-      'wordcloud\nhello 5\nworld 3\nmax 0\nrotate sideways\n'
+      'wordcloud\nmax 0\nrotate sideways\nhello 5\nworld 3\n'
     );
-    expect(w.map((d) => d.line)).toEqual([4, 5]);
+    expect(w.map((d) => d.line)).toEqual([2, 3]);
     expect(w[0]!.message).toContain('max must be a whole number above 0');
     expect(w[1]!.message).toContain("'none', 'mixed' or 'angled'");
   });

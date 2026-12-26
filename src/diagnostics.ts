@@ -524,11 +524,11 @@ export const DIRECTIVE_AFTER_CONTENT_DX: DiagnosticSpec = {
   code: 'W_DIRECTIVE_AFTER_CONTENT',
   severity: 'warning',
   chartType: null,
-  title: 'Setting after the first node',
+  title: 'Option after content',
   message: (p: DiagnosticMessageParams) =>
-    `"${paramText(p.word, 'active-tag')}" is a setting, but it comes after the first node, so the line was read as a node.`,
-  hint: 'Move the setting above the first node.',
-  example: 'org\nAlice\nactive-tag Rank\n',
+    `"${paramText(p.word, 'no-legend')}" is an option, but it comes after the first content line. It is still applied; options belong in the header.`,
+  hint: 'Move the option above the first content line.',
+  example: 'org\nAlice\nno-legend\n',
 };
 
 /**

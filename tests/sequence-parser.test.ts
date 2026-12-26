@@ -605,25 +605,37 @@ describe('Story 47.3 — parser validation', () => {
       expect(result.options.activations).toBe('off');
     });
 
-    it('option after a section produces error', () => {
+    it('option after a section warns and still applies (#3425)', () => {
       const result = parseSequenceDgmo(
         'sequence\n== Auth\nno-activations\nA -login-> B'
       );
-      expect(result.error).toMatch(/Line 3.*must appear before/);
+      expect(result.error).toBeNull();
+      expect(result.options.activations).toBe('off');
+      expect(result.diagnostics.map((d) => `${d.line}:${d.code}`)).toEqual([
+        '3:W_DIRECTIVE_AFTER_CONTENT',
+      ]);
     });
 
-    it('option after a participant declaration produces error', () => {
+    it('option after a participant declaration warns and still applies (#3425)', () => {
       const result = parseSequenceDgmo(
         'sequence\nAPI is a database\nno-activations\nAPI -query-> DB'
       );
-      expect(result.error).toMatch(/Line 3.*must appear before/);
+      expect(result.error).toBeNull();
+      expect(result.options.activations).toBe('off');
+      expect(result.diagnostics.map((d) => `${d.line}:${d.code}`)).toEqual([
+        '3:W_DIRECTIVE_AFTER_CONTENT',
+      ]);
     });
 
-    it('option after a group produces error', () => {
+    it('option after a group warns and still applies (#3425)', () => {
       const result = parseSequenceDgmo(
         'sequence\n[Backend]\n  API\nno-activations\nAPI -query-> DB'
       );
-      expect(result.error).toMatch(/Line 4.*must appear before/);
+      expect(result.error).toBeNull();
+      expect(result.options.activations).toBe('off');
+      expect(result.diagnostics.map((d) => `${d.line}:${d.code}`)).toEqual([
+        '4:W_DIRECTIVE_AFTER_CONTENT',
+      ]);
     });
   });
 

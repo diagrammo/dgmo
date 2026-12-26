@@ -106,6 +106,19 @@ function colorProbe(s: string, id: string, color: string): string | null {
   return `${l.join('\n')}\n`;
 }
 
+/**
+ * Types whose parser rejects `no-title` in the header, with the universal
+ * option it does read there (#3425). Neither is read everywhere yet: the
+ * header gap is its own defect, not the late-option rule's.
+ */
+const LATE_OPTION_PROBE: Record<string, string> = {
+  block: 'no-legend',
+  bracket: 'no-legend',
+  swimlane: 'direction-tb',
+  timeline: 'no-legend',
+  treemap: 'no-legend',
+};
+
 // ── Probes ── each returns the probed source, or null when the fixture has no
 // site for it (the type must then be listed in NOT_APPLICABLE).
 const PROBES: Record<
@@ -145,8 +158,11 @@ const PROBES: Record<
     l[i] = l[i].slice(0, k) + l[i].slice(k + 1);
     return l.join('\n');
   },
-  // A universal option after the first content line.
-  'option-after-content': (s) => `${s.trimEnd()}\nno-legend\n`,
+  // A universal option after the last content line: one the type reads in
+  // its header, so the probe tests where the option is, not whether the type
+  // reads it at all (#3425).
+  'option-after-content': (s, id) =>
+    `${s.trimEnd()}\n${LATE_OPTION_PROBE[id] ?? 'no-title'}\n`,
   // A tag group heading after the last content line (no entries, so only the
   // heading is probed).
   'tag-after-content': (s) => `${s.trimEnd()}\ntag Zone\n`,
@@ -277,6 +293,9 @@ const NOT_APPLICABLE: Record<RuleConstruct, Record<string, string>> = {
   'unclosed-bracket': {},
   'option-after-content': {
     'live-link': 'a live link is one line; it has no content to come after',
+    countdown:
+      'a countdown is all options; it has no content for an option to come after',
+    qr: 'a qr card is one payload block and its options, in any order (§45)',
   },
   'tag-after-content': Object.fromEntries(
     [
@@ -358,67 +377,8 @@ const KNOWN_NONCONFORMING: Record<RuleConstruct, readonly string[]> = {
   'unsupported-arrow': [],
   // #3424: liftUnclosedBrackets (src/utils/unclosed-bracket.ts), at the router.
   'unclosed-bracket': [],
-  'option-after-content': [
-    'arc',
-    'bar',
-    'block',
-    'body',
-    'boxes-and-lines',
-    'boxplot',
-    'bracket',
-    'c4',
-    'calendar',
-    'class',
-    'clock',
-    'comparison',
-    'countdown',
-    'cycle',
-    'dot',
-    'er',
-    'event-line',
-    'family',
-    'flowchart',
-    'function',
-    'funnel',
-    'gantt',
-    'goal',
-    'heatmap',
-    'histogram',
-    'infra',
-    'journey-map',
-    'kanban',
-    'line',
-    'map',
-    'mindmap',
-    'ownership',
-    'pert',
-    'pestle',
-    'pie',
-    'polar-area',
-    'pyramid',
-    'qr',
-    'quadrant',
-    'raci',
-    'radar',
-    'ring',
-    'sankey',
-    'scatter',
-    'sequence',
-    'sitemap',
-    'slope',
-    'state',
-    'swimlane',
-    'swot',
-    'tech-radar',
-    'timeline',
-    'treemap',
-    'venn',
-    'version-control',
-    'waterfall',
-    'whiteboard',
-    'wireframe',
-    'wordcloud',
-  ],
+  // #3425: liftLateOptions (src/unknown-option.ts), at the router.
+  'option-after-content': [],
   // Added by #3427. These read a late `tag` heading silently or as content.
   'tag-after-content': [
     'body',
@@ -445,7 +405,7 @@ const KNOWN_NONCONFORMING: Record<RuleConstruct, readonly string[]> = {
  * Lower this when you shrink KNOWN_NONCONFORMING. Never raise it, except in
  * the change that adds a construct (#3427 raised it by its own list).
  */
-const KNOWN_NONCONFORMING_CEILING = 114;
+const KNOWN_NONCONFORMING_CEILING = 55;
 
 const CONSTRUCTS = Object.keys(LANGUAGE_RULE) as RuleConstruct[];
 

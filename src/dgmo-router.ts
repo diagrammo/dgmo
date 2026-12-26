@@ -17,7 +17,7 @@ import {
   resolveCanvasSize,
 } from './canvas-size-directive';
 import { liftUnsupportedHighlight } from './utils/emphasis';
-import { liftUnknownOptions } from './unknown-option';
+import { liftLateOptions, liftUnknownOptions } from './unknown-option';
 import {
   detectBorrowedArrows,
   liftUnsupportedArrows,
@@ -210,6 +210,11 @@ function parseDgmoUndeduped(content: string): {
   // And a `[` left open (#3424): one error, and the parser reads the line
   // closed.
   const brackets = liftUnclosedBrackets(arrows.content);
+  // And an option after the first content line (#3425): one warning, and
+  // the parser reads it moved up into the header, so it is still applied.
+  // Last, because it reorders lines: every other lift counts the author's
+  // lines, and the parser's diagnostics are mapped back through `toOriginal`.
+  const late = liftLateOptions(brackets.content, chartType);
   const lifted = {
     content: brackets.content,
     diagnostics: [
@@ -217,6 +222,7 @@ function parseDgmoUndeduped(content: string): {
       ...options.diagnostics,
       ...arrows.diagnostics,
       ...brackets.diagnostics,
+      ...late.diagnostics,
     ],
   };
   const liftedLines = new Set([...arrows.lines, ...brackets.lines]);
@@ -224,7 +230,15 @@ function parseDgmoUndeduped(content: string): {
 
   const parser = PARSER_BY_ID.get(chartType);
   if (parser) {
-    const parsed = parser(body);
+    const read = parser(late.content);
+    const parsed =
+      late.content === body
+        ? read
+        : {
+            diagnostics: read.diagnostics.map((d) =>
+              d.line > 0 ? { ...d, line: late.toOriginal(d.line) } : d
+            ),
+          };
     // The parser read a lifted arrow line as `->` and a lifted bracket line
     // closed; what it says about that line is about the rewrite, so the
     // lifted error stands alone.

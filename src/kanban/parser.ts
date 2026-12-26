@@ -1,6 +1,8 @@
 import type { PaletteColors } from '../palettes';
 import { AliasRegistry } from '../utils/alias-registry';
 import {
+  DIRECTIVE_AFTER_CONTENT_DX,
+  emit,
   formatDgmoError,
   makeDgmoError,
   makeFail,
@@ -273,21 +275,30 @@ export function parseKanban(
       currentTagGroup = null;
     }
 
-    // Generic header options (space-separated: `key value` or bare boolean `key`)
-    // Only match known option keys to avoid swallowing content lines
-    if (!contentStarted && !currentTagGroup && measureIndent(line) === 0) {
+    // Generic header options (space-separated: `key value` or bare boolean `key`).
+    // Only match known option keys to avoid swallowing content lines. An
+    // option after the first column is still applied, with a warning (§1.9,
+    // #3425).
+    if (!currentTagGroup && measureIndent(line) === 0) {
+      const late = (word: string) => {
+        if (contentStarted)
+          result.diagnostics.push(
+            emit(DIRECTIVE_AFTER_CONTENT_DX, lineNumber, { word })
+          );
+      };
       const optMatch = trimmed.match(OPTION_NOCOLON_RE);
       if (optMatch && !COLUMN_RE.test(trimmed)) {
         // OPTION_NOCOLON_RE has 2 capture groups; both exist when matched.
         const key = optMatch[1]!.trim().toLowerCase();
         if (KNOWN_OPTIONS.has(key)) {
+          late(key);
           options[key] = optMatch[2]!.trim();
           if (key === 'active-tag') activeTagOptionLine = lineNumber;
           continue;
         }
       }
       const removedMsg = REMOVED_BOOLEANS[trimmed.toLowerCase()];
-      if (removedMsg && !COLUMN_RE.test(trimmed)) {
+      if (removedMsg && !contentStarted && !COLUMN_RE.test(trimmed)) {
         warn(lineNumber, removedMsg);
         continue;
       }
@@ -295,6 +306,7 @@ export function parseKanban(
         KNOWN_BOOLEANS.has(trimmed.toLowerCase()) &&
         !COLUMN_RE.test(trimmed)
       ) {
+        late(trimmed.toLowerCase());
         options[trimmed.toLowerCase()] = 'on';
         continue;
       }

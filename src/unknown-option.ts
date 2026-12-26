@@ -27,7 +27,12 @@
 // what content does is the unrecognized-line rule (#3420).
 
 import { parseFirstLine } from './utils/parsing';
-import { closestCandidate, emit, UNKNOWN_DIRECTIVE_DX } from './diagnostics';
+import {
+  closestCandidate,
+  DIRECTIVE_AFTER_CONTENT_DX,
+  emit,
+  UNKNOWN_DIRECTIVE_DX,
+} from './diagnostics';
 import type { DgmoError } from './diagnostics';
 import {
   COMPLETION_REGISTRY,
@@ -199,4 +204,206 @@ export function liftUnknownOptions(
   return changed
     ? { content: lines.join('\n'), diagnostics }
     : { content, diagnostics };
+}
+
+// ============================================================
+// Option after content — one warning on every chart type (#3425)
+// ============================================================
+//
+// Spec §1.9 and §26.9, decision #67: an option written after the first
+// content line warns `W_DIRECTIVE_AFTER_CONTENT` and is still applied. It
+// used to get a different outcome on every chart type: silently honoured,
+// read as a node, an error, or an unrecognized line.
+//
+// The lift moves each late option up to the end of the header, so every
+// parser reads it as a header option. That moves the content lines between
+// the header and the option down by one, so `toOriginal` maps a line of the
+// rewritten source back to the line the author wrote; the router maps every
+// parser diagnostic through it.
+//
+// 🔴 Precision first (#2503). A line is a late option only when ALL hold:
+// - it comes after the header (see `headerEnd`), at indent 0;
+// - its first word is a lowercase option of this chart type that the
+//   completion registry lists, its parser owns, or §1.9 makes universal,
+//   written bare or `key value` (no colon, no arrow);
+// - the word is not legal anywhere (`ANYWHERE`) and is not a structural
+//   keyword (`tag`, `lane`, …), which is content.
+
+/**
+ * Words the spec allows anywhere in the file, so they are never "late":
+ * palette, subtitle, footnote, size, aspect (§1.9, §1.13, §1.14, §1.16); the
+ * data-chart `marker`, `band`, `era` and `note`; the base `year`; the
+ * sankey/treemap `highlight` and `dim`; sequence `view`; and the
+ * boxes-and-lines rank hints `same-rank` and `order`. The spec places each
+ * "anywhere" in its own section.
+ */
+const ANYWHERE: ReadonlySet<string> = new Set([
+  'palette',
+  'subtitle',
+  'footnote',
+  'size',
+  'aspect',
+  'marker',
+  'band',
+  'era',
+  'note',
+  'year',
+  'highlight',
+  'dim',
+  'view',
+  'same-rank',
+  'order',
+]);
+
+/** The §1.9 options of every chart type (decisions #48, #50). */
+const UNIVERSAL = ['no-title', 'no-legend', 'legend-inline'];
+
+/**
+ * Option words that, once the content starts, belong to the element above
+ * them: a goal measure's `actual` / `target` / `bands`, a bracket's `seed`
+ * entries. They are never late.
+ */
+const ELEMENT_KEYS: ReadonlyMap<string, readonly string[]> = new Map([
+  ['goal', ['actual', 'target', 'bands', 'note']],
+  ['bracket', ['seed']],
+]);
+
+const LATE_BY_TYPE = new Map<string, ReadonlySet<string>>();
+function lateOptionsOf(chartType: string): ReadonlySet<string> {
+  let s = LATE_BY_TYPE.get(chartType);
+  if (s) return s;
+  const content = new Set([
+    ...(STRUCTURAL_KEYWORDS.get(chartType) ?? []),
+    ...(ENTITY_TYPES.get(chartType) ?? []),
+    ...(ELEMENT_KEYS.get(chartType) ?? []),
+  ]);
+  s = new Set(
+    [
+      ...Object.keys(COMPLETION_REGISTRY.get(chartType)?.directives ?? {}),
+      ...(PARSER_OWNED[chartType] ?? []),
+      ...UNIVERSAL,
+    ].filter((w) => WORD_RE.test(w) && !content.has(w) && !ANYWHERE.has(w))
+  );
+  LATE_BY_TYPE.set(chartType, s);
+  return s;
+}
+
+/**
+ * Structural keywords that open a header block, not content: tag groups and
+ * the declaration blocks that, like them, come before the elements (raci
+ * `roles`, tech-radar `rings`, comparison `criteria`, journey-map `persona`,
+ * the gantt calendar), plus cycle's layout flags. Every other structural or
+ * entity keyword (`lane`, `poi`, `wifi`, `strengths`, `rectangle`, …) starts
+ * an element, so it ends the header.
+ */
+const HEADER_KEYWORDS: ReadonlySet<string> = new Set([
+  'tag',
+  'roles',
+  'rings',
+  'criteria',
+  'persona',
+  'holiday',
+  'workweek',
+  'era',
+  'marker',
+  'direction-counterclockwise',
+  'circle-nodes',
+  'center',
+  'autonumber',
+]);
+
+const ELEMENTS_BY_TYPE = new Map<string, ReadonlySet<string>>();
+function elementKeywordsOf(chartType: string): ReadonlySet<string> {
+  let s = ELEMENTS_BY_TYPE.get(chartType);
+  if (!s) {
+    s = new Set(
+      [
+        ...(STRUCTURAL_KEYWORDS.get(chartType) ?? []),
+        ...(ENTITY_TYPES.get(chartType) ?? []),
+      ].filter((w) => !HEADER_KEYWORDS.has(w))
+    );
+    // A qr card is one payload block and its options, in any order (§45):
+    // it has no content for an option to come after.
+    if (chartType === 'qr') s = new Set();
+    ELEMENTS_BY_TYPE.set(chartType, s);
+  }
+  return s;
+}
+
+/**
+ * Index of the first content line of `lines`: the first line after the
+ * chart-type line, at indent 0, that opens an element or that the header
+ * scan of `liftUnknownOptions` reads as content. -1 when the first line
+ * declares no `chartType` or the file has no content.
+ */
+function headerEnd(lines: readonly string[], chartType: string): number {
+  let i = 0;
+  for (; i < lines.length; i++) {
+    const t = lines[i]!.trim();
+    if (!t || t.startsWith('//')) continue;
+    if (parseFirstLine(t)?.chartType !== chartType) return -1;
+    break;
+  }
+  for (i++; i < lines.length; i++) {
+    const line = lines[i]!;
+    const t = line.trim();
+    if (!t || t.startsWith('//') || /^\s/.test(line)) continue;
+    const first = t.split(/[\s:]/)[0]!;
+    if (elementKeywordsOf(chartType).has(first)) return i;
+    // A bare hyphenated word is option-shaped even when this type does not
+    // know it (`show-values` on boxes-and-lines): liftUnknownOptions warns
+    // about it, and it does not start the content.
+    if (HYPHENATED_RE.test(first) && !/->|<-|:/.test(t)) continue;
+    if (classify(t, chartType, i + 1) === 'content') return i;
+  }
+  return -1;
+}
+
+/**
+ * Move every option written after the first content line of `content` up to
+ * the end of the header, and warn once for each (`W_DIRECTIVE_AFTER_CONTENT`).
+ * `toOriginal` maps a 1-based line of the returned content to the line of
+ * `content` it came from.
+ */
+export function liftLateOptions(
+  content: string,
+  chartType: string | null
+): {
+  content: string;
+  diagnostics: DgmoError[];
+  toOriginal: (line: number) => number;
+} {
+  const same = { content, diagnostics: [], toOriginal: (n: number) => n };
+  if (!chartType) return same;
+  const lines = content.split('\n');
+  const h = headerEnd(lines, chartType);
+  if (h < 0) return same;
+  const words = lateOptionsOf(chartType);
+  const late: number[] = [];
+  const diagnostics: DgmoError[] = [];
+  for (let i = h; i < lines.length; i++) {
+    const line = lines[i]!;
+    if (/^\s/.test(line)) continue;
+    const t = line.trim();
+    if (!t || t.startsWith('//') || /->|<-|~>|<~/.test(t)) continue;
+    const [word, ...rest] = t.split(/\s+/);
+    if (!words.has(word!)) continue;
+    // `mean 40 40` after the rows is a data row named "mean", not an option.
+    if (rest.length && rest.every((r) => /^[-+]?[\d.,_]+%?$/.test(r))) continue;
+    diagnostics.push(emit(DIRECTIVE_AFTER_CONTENT_DX, i + 1, { word: word! }));
+    // The option moves with its indented block (`stack` and its series).
+    late.push(i);
+    while (i + 1 < lines.length && /^\s+\S/.test(lines[i + 1]!)) late.push(++i);
+  }
+  if (!late.length) return same;
+  const moved = new Set(late);
+  const order: number[] = [];
+  for (let i = 0; i < h; i++) order.push(i);
+  order.push(...late);
+  for (let i = h; i < lines.length; i++) if (!moved.has(i)) order.push(i);
+  return {
+    content: order.map((i) => lines[i]!).join('\n'),
+    diagnostics,
+    toOriginal: (n) => (n >= 1 && n <= order.length ? order[n - 1]! + 1 : n),
+  };
 }

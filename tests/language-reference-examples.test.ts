@@ -380,7 +380,11 @@ describe('the CATEGORIZE rule places active-tag and names the types it skips', (
         ...lines.slice(at),
       ].join('\n');
       const { errors, warnings } = validateDgmoSource(src);
-      const reported = [...errors, ...warnings].some((d) => d.line === at + 1);
+      // A fixture whose tag group follows content gets the line late, which
+      // warns but applies it (#3425): that is not a refusal.
+      const reported = [...errors, ...warnings].some(
+        (d) => d.line === at + 1 && d.code !== 'W_DIRECTIVE_AFTER_CONTENT'
+      );
       const { svg } = await render(src, { onError: 'silent' });
       if (reported || />[^<]*active-tag/.test(svg)) refusing.add(id);
     }

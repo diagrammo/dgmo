@@ -25,6 +25,8 @@ import { TAG_DECLARED_AFTER_CONTENT_MESSAGE } from '../diagnostics';
 import type { PaletteColors } from '../palettes/types';
 import { extractPaletteDirective } from '../palettes/directive';
 import {
+  DIRECTIVE_AFTER_CONTENT_DX,
+  emit,
   formatDgmoError,
   makeDgmoError,
   makeFail,
@@ -1464,13 +1466,11 @@ export function parseSequenceDgmo(
       if (optLower.startsWith('no-')) {
         const base = optLower.substring(3);
         if (KNOWN_SEQ_BOOLEANS.has(base) || NO_PREFIX_ONLY_BOOLEANS.has(base)) {
-          if (contentStarted) {
-            pushError(
-              lineNumber,
-              `Options like '${trimmed}' must appear before the first message or declaration`
+          // §1.9 (#3425): after content it is still applied, with a warning.
+          if (contentStarted)
+            result.diagnostics.push(
+              emit(DIRECTIVE_AFTER_CONTENT_DX, lineNumber, { word: optLower })
             );
-            continue;
-          }
           result.options[base] = 'off';
           continue;
         }
@@ -1482,13 +1482,10 @@ export function parseSequenceDgmo(
         const optKey = spaceMatch[1]!.toLowerCase();
         const optVal = spaceMatch[2]!.trim();
         if (KNOWN_SEQ_OPTIONS.has(optKey) || KNOWN_SEQ_BOOLEANS.has(optKey)) {
-          if (contentStarted) {
-            pushError(
-              lineNumber,
-              `Options like '${trimmed}' must appear before the first message or declaration`
+          if (contentStarted)
+            result.diagnostics.push(
+              emit(DIRECTIVE_AFTER_CONTENT_DX, lineNumber, { word: optKey })
             );
-            continue;
-          }
           result.options[optKey] = optVal;
           if (optKey === 'active-tag') activeTagOptionLine = lineNumber;
           continue;
@@ -1496,13 +1493,10 @@ export function parseSequenceDgmo(
       }
       // Bare boolean keyword: fill family (§1.9) / `no-title`
       if (KNOWN_SEQ_BOOLEANS.has(optLower)) {
-        if (contentStarted) {
-          pushError(
-            lineNumber,
-            `Options like '${trimmed}' must appear before the first message or declaration`
+        if (contentStarted)
+          result.diagnostics.push(
+            emit(DIRECTIVE_AFTER_CONTENT_DX, lineNumber, { word: optLower })
           );
-          continue;
-        }
         if (FILL_FAMILY_TOKENS.has(optLower)) {
           for (const t of FILL_FAMILY_TOKENS) delete result.options[t];
           if (optLower === 'fill-tint') continue;
