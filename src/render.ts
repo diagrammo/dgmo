@@ -32,6 +32,7 @@ import type { MapDataSource } from './d3';
 import type * as Jsdom from 'jsdom';
 import { MIN_READABLE_TYPE_PX } from './utils/text-measure';
 import { normalizeLineSeparators } from './utils/line-separators';
+import { stripXmlIllegalChars } from './utils/xml-chars';
 
 /**
  * The diagram's own title, read from its parsed model, for the root
@@ -289,6 +290,17 @@ export async function render(
    *  failed. Embed callers use it to pick the default embed background. */
   chartType: string | undefined;
 }> {
+  // The one exit every branch passes through: whatever the source held, the
+  // SVG returned is well-formed XML (#3524).
+  const out = await renderUnchecked(source, options);
+  return { ...out, svg: stripXmlIllegalChars(out.svg) };
+}
+
+/** `render()`'s body; its SVG may still hold XML-illegal characters. */
+async function renderUnchecked(
+  source: string,
+  options: Parameters<typeof render>[1]
+): ReturnType<typeof render> {
   // The file's `palette` line is lifted out before anything parses it; the
   // rest of this function only ever sees the source with that line commented.
   // So is a `highlight` line on a type that cannot read it (#2040): commented

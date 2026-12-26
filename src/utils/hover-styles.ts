@@ -177,6 +177,9 @@ const TRANSITION_DECL = 'transition:filter .12s ease, opacity .12s ease';
  * so a raw `&` in a label-derived selector (e.g. `Cooks & Surgeons`) is a
  * malformed entity reference and aborts the parse. `\26 ` keeps the CSS matching
  * the raw attribute value while emitting no `&` into the SVG.
+ *
+ * `>` is hex-escaped (`\3e `) so `]]>` — illegal in XML character data — never
+ * lands literally in the `<style>` from a node named `<![CDATA[x]]>` (#3524).
  */
 export function escCssString(value: string): string {
   let out = '';
@@ -185,6 +188,7 @@ export function escCssString(value: string): string {
     if (ch === '"') out += '\\"';
     else if (ch === '\\') out += '\\\\';
     else if (ch === '<') out += '\\3c ';
+    else if (ch === '>') out += '\\3e ';
     else if (ch === '&') out += '\\26 ';
     else if (code < 0x20 || code === 0x7f)
       out += '\\' + code.toString(16) + ' ';
