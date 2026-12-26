@@ -5,7 +5,7 @@
 //
 // Spec §26.9, decision #71. A misspelt option in the header (`no-legnd`,
 // `legend-inlin`, `default-rps: 100`) used to get a different outcome on
-// every chart type: silent, an uncoded "Unexpected line", an error, or a node
+// every chart type: silent, an "Unexpected line" with no code, an error, or a node
 // named after the typo. It is now lifted out before any parser reads it, the
 // way `palette` and an unsupported `highlight` are, and warns
 // `W_UNKNOWN_DIRECTIVE` once. The line is commented out, so the chart draws
