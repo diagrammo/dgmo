@@ -13,6 +13,7 @@
 // resvg→PNG in the CLI). resvg has no color-mix(); all colors are pre-resolved.
 
 import { truncateText, measureText } from './utils/text-measure';
+import { stripXmlIllegalChars } from './utils/xml-chars';
 import { FONT_FAMILY, MONO_FAMILY } from './fonts';
 import { encodeDiagramUrl } from './sharing';
 import { parseDgmoChartType } from './dgmo-router';
@@ -237,13 +238,18 @@ export function renderErrorCard(
     ? ''
     : `<rect width="100%" height="100%" fill="${c.bg}"/>`;
 
-  return [
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${height}" viewBox="0 0 ${W} ${height}" font-family="${FONT_FAMILY}">`,
-    pageBg,
-    `<rect x="0.5" y="0.5" width="${W - 1}" height="${height - 1}" rx="10" fill="${card}" stroke="${border}" stroke-width="1"/>`,
-    parts.join(''),
-    `</svg>`,
-  ].join('');
+  // The card quotes the source and the messages, and the public render(), the
+  // CLI and the embed return it without passing src/render.ts's strip, so it
+  // strips XML-illegal characters on its own way out (#3524).
+  return stripXmlIllegalChars(
+    [
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${height}" viewBox="0 0 ${W} ${height}" font-family="${FONT_FAMILY}">`,
+      pageBg,
+      `<rect x="0.5" y="0.5" width="${W - 1}" height="${height - 1}" rx="10" fill="${card}" stroke="${border}" stroke-width="1"/>`,
+      parts.join(''),
+      `</svg>`,
+    ].join('')
+  );
 }
 
 // Greedy word-wrap where the first line is narrower (it shares its row with

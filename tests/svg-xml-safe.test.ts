@@ -12,6 +12,9 @@ import { join } from 'node:path';
 import { describe, it, expect } from 'vitest';
 import { JSDOM } from 'jsdom';
 import { render } from '../src/render';
+import { render as publicRender } from '../src/index';
+import { renderErrorCard } from '../src/error-card';
+import { palettes } from '../src/palettes';
 import { CHART_TYPE_REGISTRY } from '../src/chart-type-registry';
 import { escCssString } from '../src/utils/hover-styles';
 
@@ -76,6 +79,38 @@ describe('render() output is well-formed XML (#3524)', () => {
     for (const m of svg.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)) {
       expect(m[1]).not.toContain(']]>');
     }
+    expect(() => parseXml(svg)).not.toThrow();
+  });
+});
+
+// The error card quotes the offending source line, so it is a second way out
+// of the public `render()` (and the CLI and embed) that never passes through
+// src/render.ts's strip (#3524).
+describe('the error card is well-formed XML (#3524)', () => {
+  const BAD = `bar ${HOSTILE}\nnot-a-valid-line \u0001 ::: \uFFFE\n`;
+
+  it('public render(): an erroring source holding XML-illegal characters', async () => {
+    const { svg, diagnostics } = await publicRender(BAD);
+    expect(diagnostics.some((d) => d.severity === 'error')).toBe(true);
+    expect(svg.length).toBeGreaterThan(0);
+    expect(hasXmlIllegal(svg)).toBe(false);
+    expect(() => parseXml(svg)).not.toThrow();
+  });
+
+  it('renderErrorCard() strips them from the quoted source line', () => {
+    const svg = renderErrorCard(
+      [
+        {
+          line: 1,
+          column: 1,
+          message: `bad \u0001 \uDC00`,
+          severity: 'error',
+        } as never,
+      ],
+      `pie T\u0001x\uFFFE`,
+      palettes.slate
+    );
+    expect(hasXmlIllegal(svg)).toBe(false);
     expect(() => parseXml(svg)).not.toThrow();
   });
 });
