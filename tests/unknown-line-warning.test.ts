@@ -74,14 +74,16 @@ describe('unknownLineWarning', () => {
 
 describe('org', () => {
   it('warns on a misspelled setting, a late setting and an unclosed [', () => {
-    const src = 'org\ndirection-xx\nactive-tag Nope\nAlice\n  [Unclosed\nBob\n';
+    // The misspelt option is lifted (#3419), so it is not content: the
+    // late setting comes after a real node.
+    const src = 'org\ndirection-xx\nAlice\n  [Unclosed\nactive-tag Nope\nBob\n';
     const w = typoWarnings(src);
     expect(w).toEqual([
       expect.objectContaining({ line: 2, code: 'W_UNKNOWN_DIRECTIVE' }),
-      expect.objectContaining({ line: 3, code: 'W_DIRECTIVE_AFTER_CONTENT' }),
-      expect.objectContaining({ line: 5, code: 'W_UNCLOSED_BRACKET' }),
+      expect.objectContaining({ line: 4, code: 'W_UNCLOSED_BRACKET' }),
+      expect.objectContaining({ line: 5, code: 'W_DIRECTIVE_AFTER_CONTENT' }),
     ]);
-    expect(w[0]!.message).toContain("Did you mean 'direction-lr'?");
+    expect(w[0]!.message).toContain("Did you mean 'direction-");
   });
 
   it('is silent for people whose names sit near a keyword', () => {

@@ -388,6 +388,18 @@ describe('the CATEGORIZE rule places active-tag and names the types it skips', (
     expect(refusing.size, 'the probes found no refusing type').toBeGreaterThan(
       0
     );
+    // Since #3419 every type that has no `active-tag` option warns on the
+    // line, those with no tag group too; a type the rule says takes no tag
+    // group is not one that takes the group but refuses the line.
+    const untagged =
+      rule
+        .match(/\*\*([^*]+)\*\* take no tag group at all/)?.[1]
+        .toLowerCase()
+        .split(/,\s*|\s+and\s+/)
+        .map((s) => s.trim())
+        .filter(Boolean) ?? [];
+    expect(untagged.length).toBeGreaterThan(0);
+    for (const t of untagged) refusing.delete(t);
     expect([...named].sort()).toEqual([...refusing].sort());
   }, 60_000);
 

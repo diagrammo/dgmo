@@ -25,6 +25,7 @@ import {
   liftUnsupportedHighlight,
 } from './utils/emphasis';
 import { parseDgmoChartType } from './chart-type-detect';
+import { liftUnknownOptions } from './unknown-option';
 import { qrContrastWarnings } from './qr/contrast';
 import type { CompactViewState } from './sharing';
 import type { MapDataSource } from './d3';
@@ -299,10 +300,19 @@ export async function render(
   const palette = extractPaletteDirective(
     applyHighlightOverride(math.content, options?.highlight)
   );
-  const lifted = liftUnsupportedHighlight(
+  const highlight = liftUnsupportedHighlight(
     palette.content,
     parseDgmoChartType(palette.content)
   );
+  // And a misspelt header option (#3419), so it never draws as a node.
+  const unknownOpts = liftUnknownOptions(
+    highlight.content,
+    parseDgmoChartType(highlight.content)
+  );
+  const lifted = {
+    content: unknownOpts.content,
+    diagnostics: [...highlight.diagnostics, ...unknownOpts.diagnostics],
+  };
   // The file's `size` / `aspect` line (#1966), lifted the same way. The
   // caller's width and height beat it, one dimension at a time.
   const sized = extractCanvasSizeDirective(

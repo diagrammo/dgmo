@@ -17,6 +17,7 @@ import {
   resolveCanvasSize,
 } from './canvas-size-directive';
 import { liftUnsupportedHighlight } from './utils/emphasis';
+import { liftUnknownOptions } from './unknown-option';
 import { detectBorrowedArrows } from './utils/borrowed-arrows';
 export {
   parseDgmoChartType,
@@ -195,7 +196,14 @@ function parseDgmoUndeduped(content: string): {
 
   // A lowercase `highlight` line on a type that cannot read it is lifted out
   // here, so it warns instead of drawing an element named "highlight …".
-  const lifted = liftUnsupportedHighlight(content, chartType);
+  const highlight = liftUnsupportedHighlight(content, chartType);
+  // So is a misspelt header option (#3419): it warns instead of becoming a
+  // node, an error or nothing.
+  const options = liftUnknownOptions(highlight.content, chartType);
+  const lifted = {
+    content: options.content,
+    diagnostics: [...highlight.diagnostics, ...options.diagnostics],
+  };
   const body = lifted.content;
 
   const parser = PARSER_BY_ID.get(chartType);
