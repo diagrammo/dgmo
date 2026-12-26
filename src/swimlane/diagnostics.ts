@@ -30,17 +30,6 @@ lane L
   Foo
   Foo`,
   },
-  UNKNOWN_NODE: {
-    code: 'E_SWIMLANE_UNKNOWN_NODE',
-    severity: 'error',
-    chartType: 'swimlane',
-    title: 'Unknown node in edge',
-    message: (p) => `Edge references unknown node '${p.node ?? 'Bar'}'`,
-    hint: 'A bare-task target must be declared as a line-head in some lane; delimited endpoints ((…)/<…>/[[…]]) auto-create. Check for a typo, or qualify a cross-lane name as Lane.Node.',
-    example: `swimlane T
-lane L
-  Foo -> Bar`,
-  },
   AMBIGUOUS_NODE: {
     code: 'W_SWIMLANE_AMBIGUOUS_NODE',
     severity: 'warning',

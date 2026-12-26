@@ -15,7 +15,7 @@ describe('target-not-found suggestions', () => {
         'c4\nWeb App is a system\nDatabase is a container\nWeb App\n  -> Databse',
         palette
       );
-      const diag = r.diagnostics.find((d) => d.message.includes('not found'));
+      const diag = r.diagnostics.find((d) => d.code === 'E_UNDECLARED_TARGET');
       expect(diag).toBeDefined();
       expect(diag!.message).toContain('"Databse"');
       expect(diag!.message).toContain('Did you mean');
@@ -23,7 +23,7 @@ describe('target-not-found suggestions', () => {
 
     it('no suggestion for completely unrelated target', () => {
       const r = parseC4('c4\nWeb App is a system\n  -> Zzzzzzz', palette);
-      const diag = r.diagnostics.find((d) => d.message.includes('not found'));
+      const diag = r.diagnostics.find((d) => d.code === 'E_UNDECLARED_TARGET');
       expect(diag).toBeDefined();
       expect(diag!.message).not.toContain('Did you mean');
     });

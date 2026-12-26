@@ -123,7 +123,7 @@ Acme Holdings
 Fund LP
   40% -> Acme Lab
 `);
-    expect(codes(p)).toEqual(['E_OWNERSHIP_UNKNOWN_ENTITY']);
+    expect(codes(p)).toEqual(['E_UNDECLARED_TARGET']);
     expect(p.diagnostics[0]!.message).toContain("Did you mean 'Acme Labs'?");
     expect(p.diagnostics[0]!.line).toBe(6);
   });

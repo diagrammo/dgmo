@@ -10,6 +10,7 @@
 // 4. (Optional) Critical path: backward pass to find zero-slack chain
 
 import { emit, formatDgmoError, makeDgmoError } from '../diagnostics';
+import { undeclaredTarget } from '../language-rule-diagnostics';
 import { GANTT_DX, GANTT_MAX_SPAN_DAYS } from './limits';
 import type { DgmoError } from '../diagnostics';
 import type {
@@ -175,7 +176,26 @@ export function calculateSchedule(parsed: ParsedGantt): ResolvedSchedule {
     for (const dep of task.dependencies) {
       const resolved = resolveTaskName(dep.targetName, allTasks);
       if (isResolverError(resolved)) {
-        warn(dep.lineNumber, `\`-> ${dep.targetName}\` — ${resolved.message}`);
+        if (resolved.kind === 'not_found') {
+          // Tasks are curated: `-> Name` with no duration never creates one
+          // (§1.7, #3428). `-> Name 3d` declares it and never gets here.
+          const diag = undeclaredTarget(
+            dep.lineNumber,
+            dep.targetName,
+            'task',
+            {
+              candidates: allTasks.map((t) => t.label),
+              fix: `To declare it here, give it a duration ('-> ${dep.targetName} 3d').`,
+            }
+          );
+          diagnostics.push(diag);
+          result.error ??= formatDgmoError(diag);
+        } else {
+          warn(
+            dep.lineNumber,
+            `\`-> ${dep.targetName}\` — ${resolved.message}`
+          );
+        }
         continue;
       }
 

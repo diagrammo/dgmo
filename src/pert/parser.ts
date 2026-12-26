@@ -19,6 +19,7 @@ import {
 } from '../utils/chart-frame-parse';
 import type { ChartFrame } from '../utils/chart-frame-parse';
 import { PERT_DX } from './diagnostics';
+import { undeclaredTarget } from '../language-rule-diagnostics';
 import { parseDuration, removedSprintSuffix } from '../utils/duration';
 import {
   isNowWord,
@@ -1210,10 +1211,12 @@ export function parsePert(
       ...declarationsByAlias.keys(),
       ...[...declarationsByName.values()].map((d) => d.name),
     ];
-    const hint = suggest(trimmed, candidates);
-    error(
-      lineNumber,
-      `Unknown activity '${trimmed}'.${hint ? ` ${hint}` : ''}`
+    // Activities are curated: an arrow never declares one (§1.7).
+    diagnostics.push(
+      undeclaredTarget(lineNumber, trimmed, 'activity', {
+        candidates,
+        fix: `Declare it on its own line ('${trimmed} 1 2 4').`,
+      })
     );
     return null;
   }

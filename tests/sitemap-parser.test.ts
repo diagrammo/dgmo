@@ -332,7 +332,8 @@ describe('parseSitemap', () => {
       expect(
         result.diagnostics.some(
           (d) =>
-            d.message.includes('Arrow target "Abot" not found') &&
+            d.code === 'E_UNDECLARED_TARGET' &&
+            d.message.includes('No page named "Abot" is declared') &&
             d.message.includes('Did you mean')
         )
       ).toBe(true);

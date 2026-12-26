@@ -69,6 +69,7 @@ import {
 } from '../utils/tag-groups';
 import type { TagGroup } from '../utils/tag-groups';
 import { OWNERSHIP_DX } from './diagnostics';
+import { undeclaredTarget } from '../language-rule-diagnostics';
 import { layoutOwnership } from './layout';
 import { ENTITY_TYPES } from './types';
 import type {
@@ -444,10 +445,12 @@ function parseOwnershipRaw(
   for (const arrow of pendingArrows) {
     const target = byName.get(normalizeName(arrow.name));
     if (!target) {
-      report(OWNERSHIP_DX.UNKNOWN_ENTITY, arrow.lineNumber, {
-        name: arrow.name,
-        hint: suggest(arrow.name, names) ?? undefined,
+      // Entities are curated: a `NN% -> Name` link never creates one (§1.7).
+      const diag = undeclaredTarget(arrow.lineNumber, arrow.name, 'entity', {
+        candidates: names,
       });
+      diagnostics.push(diag);
+      result.error ??= formatDgmoError(diag);
       continue;
     }
     if (target === arrow.owner) {

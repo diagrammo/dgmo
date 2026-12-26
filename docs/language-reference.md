@@ -471,6 +471,15 @@ Every edge type reads `->` and the labelled `-label->`. A few read more:
 
 Any other arrow is the error `E_UNSUPPORTED_ARROW`, which names the arrows the type reads: `=>`, `<->` off boxes-and-lines, `<~>`, `~>` off the types above, and on the graph types a left arrow (`<-`, `<-label-`) or a `--` or `..` between two names. The chart reads the line as `->`, so nothing else is reported on it. Arrows point left to right; a two-way edge is two edges. A token inside quotes, a `key: value` value or a free-text line is text. Borrowed arrows (`-->`, `==>`, `-.->`) keep `W_BORROWED_ARROW`.
 
+#### An arrow to a name that is never declared
+
+| Chart types                                                                     | `A -> Ghost`, `Ghost` declared nowhere                        |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| flowchart, state, boxes-and-lines, class, er, infra, sequence, sankey, arc, map | the arrow creates `Ghost` as a node                           |
+| sitemap, cycle, c4, gantt, timeline, pert, swimlane, ownership                  | error `E_UNDECLARED_TARGET`, naming the nearest declared name |
+
+On the second row, declare every target on its own line, before or after the arrow. Gantt's and timeline's `-> Ghost 3d` declares the task inline; pert declares an activity only on its own line (`ghost 1 2 4`). A swimlane creates a delimited target (`(…)`, `<…>`, `[[…]]`), never a bare task.
+
 ### 1.10 The Palette Line
 
 `palette` works on **every** chart type and is rare: most diagrams never carry one and take the palette of wherever they are shown. It goes at the **bottom** of the file. The line is lifted out before the chart is parsed, so it never becomes a node, task or row. Lowercase only — `Palette 70` stays a data row.
@@ -2487,7 +2496,7 @@ lane Social green
 
 - `lane <Name> [color]` declares a row (occupant-neutral; person, system, or org) **and opens its block** — the indented lines beneath are its nodes and their inline edges. The trailing color (§1.5) tints the band and is the default node fill. Lane order is first-appearance; re-opening a lane resumes it.
 - A node is owned by the lane where it is a **line-head** (bare node or arrow source); elsewhere the name is a reference. References may point forward. Names are **lane-scoped** — resolve own-lane-first → global-unique → ambiguous; qualify a shared name `Lane.Node`.
-- An unresolved target auto-creates only if **delimited** (`(…)`/`<…>`/`[[…]]`, taking the edge's lane/phase); an unresolved **bare task** is `E_SWIMLANE_UNKNOWN_NODE` (typo protection).
+- An unresolved target auto-creates only if **delimited** (`(…)`/`<…>`/`[[…]]`, taking the edge's lane/phase); an unresolved **bare task** is `E_UNDECLARED_TARGET` (typo protection).
 - `[Phase]` opens a phase column (3-deep: phase ▸ `lane` block ▸ nodes). With no `[Phase]`, the diagram is 2-deep (lane ▸ nodes). A node's phase membership can only push it right, never left of its column.
 
 ### Node tokens
@@ -6701,7 +6710,7 @@ The title row has the title on the left and, on the right, the legend and under 
 | Code                           | Fires on                                                                                     |
 | ------------------------------ | -------------------------------------------------------------------------------------------- |
 | `E_OWNERSHIP_OVER_100`         | the owners of one entity hold more than 100% between them                                    |
-| `E_OWNERSHIP_UNKNOWN_ENTITY`   | a `NN% -> Name` naming no entity; the message suggests the nearest name                      |
+| `E_UNDECLARED_TARGET`          | a `NN% -> Name` naming no entity; the message suggests the nearest name (§1.7)               |
 | `W_OWNERSHIP_CYCLE`            | ownership that goes round in a circle; it draws, and effective ownership stops at the circle |
 | `W_OWNERSHIP_FORCED_CROSSING`  | two lines the structure forces to cross; the message names both links                        |
 | `E_OWNERSHIP_BAD_STAKE`        | a stake that is not above 0% and at most 100%                                                |

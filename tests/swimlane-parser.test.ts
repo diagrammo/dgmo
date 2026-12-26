@@ -101,7 +101,7 @@ L
     const p = parseSwimlane(`swimlane T
 lane L
   Foo -> Bar`);
-    expect(codes(p.diagnostics)).toContain('E_SWIMLANE_UNKNOWN_NODE');
+    expect(codes(p.diagnostics)).toContain('E_UNDECLARED_TARGET');
   });
 });
 

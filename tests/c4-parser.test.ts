@@ -718,13 +718,13 @@ describe('parseC4', () => {
       ).toBe(true);
     });
 
-    it('warns about unresolved relationship targets', () => {
+    it('errors on an unresolved relationship target (E_UNDECLARED_TARGET)', () => {
       const result = parseC4('c4\nBanking is a system\n  -calls-> NonExistent');
-      const warning = result.diagnostics.find((d) =>
-        d.message.includes('not found')
+      const diag = result.diagnostics.find(
+        (d) => d.code === 'E_UNDECLARED_TARGET'
       );
-      expect(warning).toBeDefined();
-      expect(warning!.severity).toBe('warning');
+      expect(diag).toBeDefined();
+      expect(diag!.severity).toBe('error');
     });
 
     it('warns about unresolved deployment container refs', () => {
@@ -824,6 +824,9 @@ describe('parseC4', () => {
         '            description: Provides account information',
         '            -Reads accounts-> Accounts Repository',
         '',
+        '          User Repository is a component',
+        '          Accounts Repository is a component',
+        '',
         '      Worker is a container tech: Node.js, t: Payments',
         '        description: Async job processor',
         '        ~Consumes events~> Event Bus tech: AMQP',
@@ -914,7 +917,8 @@ describe('parseC4', () => {
       const api = banking.groups[1].children.find((c) => c.name === 'API');
       expect(api).toBeDefined();
       expect(api!.sectionHeader).toBe('components');
-      expect(api!.children).toHaveLength(2);
+      expect(api!.children).toHaveLength(4);
+      expect(api!.children[3].name).toBe('Accounts Repository');
       expect(api!.children[0].name).toBe('Auth Controller');
       expect(api!.children[0].importPath).toBe('auth-classes.dgmo');
 
@@ -939,7 +943,8 @@ describe('parseC4', () => {
     it('-label-> produces sync relationship', () => {
       const result = parseC4(`c4
 API is a system
-  -Makes calls-> Backend`);
+  -Makes calls-> Backend
+Backend is a system`);
       expect(result.error).toBeNull();
       const rels = result.elements[0].relationships;
       expect(rels).toHaveLength(1);
@@ -953,7 +958,8 @@ API is a system
     it('~label~> produces async relationship', () => {
       const result = parseC4(`c4
 API is a system
-  ~Sends events~> Queue`);
+  ~Sends events~> Queue
+Queue is a system`);
       expect(result.error).toBeNull();
       const rels = result.elements[0].relationships;
       expect(rels).toHaveLength(1);
@@ -992,7 +998,8 @@ API is a system
       // form for technology annotations.
       const result = parseC4(`c4
 WebApp is a system
-  -Makes calls [JSON/HTTPS]-> API`);
+  -Makes calls [JSON/HTTPS]-> API
+API is a system`);
       expect(result.error).toBeNull();
       const rels = result.elements[0].relationships;
       expect(rels).toHaveLength(1);
@@ -1007,7 +1014,8 @@ WebApp is a system
     it('TD-5: technology metadata via pipe on target works', () => {
       const result = parseC4(`c4
 WebApp is a system
-  -Makes calls-> API tech: JSON/HTTPS`);
+  -Makes calls-> API tech: JSON/HTTPS
+API is a system`);
       expect(result.error).toBeNull();
       const rels = result.elements[0].relationships;
       expect(rels).toHaveLength(1);
@@ -1023,7 +1031,9 @@ WebApp is a system
       const result = parseC4(`c4
 API is a system
   -Calls-> Backend
-  -> Database`);
+  -> Database
+Backend is a system
+Database is a system`);
       expect(result.error).toBeNull();
       const rels = result.elements[0].relationships;
       expect(rels).toHaveLength(2);

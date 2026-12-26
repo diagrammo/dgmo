@@ -30,7 +30,7 @@
 // resolve own-lane-first, then global-unique, then ambiguous; a `Lane.Node`
 // qualifier picks one lane. An unresolved reference auto-creates a leaf ONLY
 // when delimited (terminal/gateway/subprocess); an unresolved bare task is an
-// UNKNOWN_NODE error (typo protection).
+// E_UNDECLARED_TARGET error (typo protection, §1.7).
 //
 // Two passes: a scan collects node declarations + raw edges, then a resolve
 // pass wires the edges (so edges may point at not-yet-declared nodes).
@@ -38,7 +38,10 @@
 
 import { emit, type DgmoError } from '../diagnostics';
 import { withPaletteLifted } from '../palettes/directive';
-import { unrecognizedLine } from '../language-rule-diagnostics';
+import {
+  undeclaredTarget,
+  unrecognizedLine,
+} from '../language-rule-diagnostics';
 import { SWIMLANE_DX } from './diagnostics';
 import {
   measureIndent,
@@ -759,7 +762,7 @@ function parseSwimlaneRaw(
    * unresolved reference is materialized as a leaf node ONLY when it is
    * **delimited** — a terminal `(…)`, gateway `<…>`, or subprocess `[[…]]`,
    * i.e. an intentional endpoint. An unresolved **bare task** is an
-   * `E_SWIMLANE_UNKNOWN_NODE` error, so a typo'd target name is caught instead
+   * `E_UNDECLARED_TARGET` error, so a typo'd target name is caught instead
    * of silently spawning a phantom node.
    */
   const resolveEndpoint = (
@@ -814,9 +817,7 @@ function parseSwimlaneRaw(
       if (hit) return finish(hit);
       if (delimited) return implicit(qLane);
       diagnostics.push(
-        emit(SWIMLANE_DX.UNKNOWN_NODE, lineNum, {
-          node: `${qLane}.${cleanLabel}`,
-        })
+        undeclaredTarget(lineNum, `${qLane}.${cleanLabel}`, 'task')
       );
       return null;
     }
@@ -846,7 +847,10 @@ function parseSwimlaneRaw(
     }
     if (delimited && laneId) return implicit(laneId);
     diagnostics.push(
-      emit(SWIMLANE_DX.UNKNOWN_NODE, lineNum, { node: parsed.label })
+      undeclaredTarget(lineNum, parsed.label, 'task', {
+        candidates: [...draftsByLabel.values()].flat().map((d) => d.label),
+        fix: 'A delimited target ((…), <…>, [[…]]) is created; a bare task must be a line-head in some lane, or qualified as Lane.Node.',
+      })
     );
     return null;
   };

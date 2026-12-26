@@ -107,6 +107,67 @@ function colorProbe(s: string, id: string, color: string): string | null {
 }
 
 /**
+ * Where each edge type's fixture gets an arrow to `Ghost`, a name declared
+ * nowhere (#3428, §1.7): the fixture text to replace and its replacement.
+ * A type in UNDECLARED_TARGET_CREATES draws Ghost as a new node and must add
+ * nothing; every other type here must add E_UNDECLARED_TARGET.
+ */
+const UNDECLARED_TARGET_SITES: Record<string, [string, string]> = {
+  // Curated node sets: the arrow is an error.
+  c4: ['-Plots the next raid-> TreasureMap', '-Plots the next raid-> Ghost'],
+  cycle: ['\nBoard\n', '\nBoard\n  -> Ghost\n'],
+  gantt: ['Deck Sealing 5bd', 'Deck Sealing 5bd\n  -> Ghost'],
+  timeline: [
+    '  1718-11 Last stand at Ocracoke',
+    '  1718-11 Last stand at Ocracoke\n    -> Ghost',
+  ],
+  ownership: ['40% -> Labs Ltd', '40% -> Ghost Ltd'],
+  pert: ['  -> sail to atoll', '  -> sail to atoll\n  -> ghost'],
+  sitemap: ['-buy-> Checkout', '-buy-> Ghost'],
+  swimlane: ['Draft Post -> Review', 'Draft Post -> Ghost'],
+  // Free-form node sets: the arrow creates the node.
+  arc: ['Blackbeard -> Vane 5', 'Blackbeard -> Ghost 5'],
+  'boxes-and-lines': ['-orders-> Watchtower', '-orders-> Ghost'],
+  class: ['Galleon extends Vessel', 'Galleon extends Vessel\n  -> Ghost'],
+  er: [
+    '1-aboard-* crew_members',
+    '1-aboard-* crew_members\n  1-haunts-* ghosts',
+  ],
+  flowchart: ['-no-> (Reach Port)', '-no-> (Ghost)'],
+  infra: ['  -> Flagship', '  -> Flagship\n  -> Ghost'],
+  map: ['poi Singapore', 'poi Singapore\nLondon -> Tokyo'],
+  sankey: [
+    '  Nassau Distillery 2500',
+    '  Nassau Distillery 2500\nNassau Distillery -> Ghost 100',
+  ],
+  sequence: [
+    'MapDB -Claim accepted-> ClaimAPI',
+    'MapDB -Claim accepted-> Ghost',
+  ],
+  state: ['-outgunned-> [*]', '-outgunned-> Ghost'],
+};
+
+/** §1.7: the types whose arrow creates an undeclared target. */
+const UNDECLARED_TARGET_CREATES = new Set([
+  'arc',
+  'boxes-and-lines',
+  'class',
+  'er',
+  'flowchart',
+  'infra',
+  'map',
+  'sankey',
+  'sequence',
+  'state',
+]);
+
+function undeclaredTargetProbe(s: string, id: string): string | null {
+  const site = UNDECLARED_TARGET_SITES[id];
+  if (!site || !s.includes(site[0])) return null;
+  return s.replace(site[0], site[1]);
+}
+
+/**
  * Types whose parser rejects `no-title` in the header, with the universal
  * option it does read there (#3425). Neither is read everywhere yet: the
  * header gap is its own defect, not the late-option rule's.
@@ -166,6 +227,8 @@ const PROBES: Record<
   // A tag group heading after the last content line (no entries, so only the
   // heading is probed).
   'tag-after-content': (s) => `${s.trimEnd()}\ntag Zone\n`,
+  // An arrow to `Ghost`, declared nowhere (UNDECLARED_TARGET_SITES).
+  'undeclared-target': undeclaredTargetProbe,
 };
 
 const BARE_LINE_IS_ELEMENT =
@@ -323,6 +386,18 @@ const NOT_APPLICABLE: Record<RuleConstruct, Record<string, string>> = {
       'wordcloud',
     ].map((id) => [id, NO_TAGS])
   ),
+  // §1.7 (#3428): types with no arrow to a name, and the free-form types,
+  // where an arrow creates its target (checked to add nothing, below).
+  'undeclared-target': Object.fromEntries(
+    IDS.filter((id) => !(id in UNDECLARED_TARGET_SITES))
+      .map((id) => [id, 'no arrow on this type names a target'])
+      .concat(
+        [...UNDECLARED_TARGET_CREATES].map((id) => [
+          id,
+          'nodes are free-form: an arrow creates its target (§1.7)',
+        ])
+      )
+  ),
 };
 
 // Pairs that do not conform yet. Each follow-up row removes its own.
@@ -399,6 +474,8 @@ const KNOWN_NONCONFORMING: Record<RuleConstruct, readonly string[]> = {
     'timeline',
     'whiteboard',
   ],
+  // #3428: every curated type emits undeclaredTarget.
+  'undeclared-target': [],
 };
 
 /**
@@ -493,6 +570,16 @@ describe('language rule — registry', () => {
     (id) => {
       const base = fixture(id);
       const probed = colorProbe(base, id, 'red');
+      expect(probed, 'the site text is not in the fixture').not.toBeNull();
+      expect(added(base, probed!)).toEqual([]);
+    }
+  );
+
+  it.each([...UNDECLARED_TARGET_CREATES])(
+    '%s: an arrow to an undeclared name creates it, with no diagnostic (§1.7)',
+    (id) => {
+      const base = fixture(id);
+      const probed = undeclaredTargetProbe(base, id);
       expect(probed, 'the site text is not in the fixture').not.toBeNull();
       expect(added(base, probed!)).toEqual([]);
     }

@@ -195,13 +195,14 @@ describe('errors read like gantt', () => {
     expect(p.timelineEvents.map((e) => e.label)).toEqual(['A', 'B']);
   });
 
-  it('warns on an arrow to an unknown event', () => {
+  it('errors on an arrow to an unknown event (E_UNDECLARED_TARGET)', () => {
     const p = parse('timeline X\n\nA 1w\n  -> Nope\n');
     expect(p.diagnostics).toHaveLength(1);
     expect(p.diagnostics[0]).toMatchObject({
       line: 4,
-      severity: 'warning',
-      message: expect.stringContaining('No task found with name "Nope"'),
+      severity: 'error',
+      code: 'E_UNDECLARED_TARGET',
+      message: expect.stringContaining('No task named "Nope" is declared'),
     });
   });
 

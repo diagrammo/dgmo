@@ -20,16 +20,6 @@ export const OWNERSHIP_DX = {
     hint: 'Check each stake written into this entity, under its parent and in every `NN% -> Name` line.',
     example: `ownership Group\n\nHoldings Ltd\n  60% Sub Ltd\nFund LP\n  40% -> Sub Ltd`,
   },
-  UNKNOWN_ENTITY: {
-    code: 'E_OWNERSHIP_UNKNOWN_ENTITY',
-    severity: 'error',
-    chartType: 'ownership',
-    title: 'Link to an entity that does not exist',
-    message: (p) =>
-      `'${(p.name as string) ?? 'name'}' is not an entity in this chart.${p.hint ? ` ${p.hint as string}` : ''}`,
-    hint: 'A `NN% -> Name` line points at an entity declared elsewhere in the chart. Check the spelling, or declare the entity.',
-    example: `ownership Group\n\nHoldings Ltd\n  100% Sub Ltd\nFund LP\n  40% -> Sub Ltd`,
-  },
   CYCLE: {
     code: 'W_OWNERSHIP_CYCLE',
     severity: 'warning',

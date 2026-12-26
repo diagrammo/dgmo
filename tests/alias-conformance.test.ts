@@ -137,7 +137,8 @@ Alice is a person as al
   -uses-> os`,
     freshAfter: `c4
 Carol is a person as al
-  -talks to-> os`,
+  -talks to-> Shop
+Shop is a system`,
     run(src) {
       const r = parseC4(src, palette);
       return {

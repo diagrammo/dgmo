@@ -25,6 +25,10 @@
 //   E_UNSUPPORTED_ARROW   ← the per-parser bidirectional texts (#3423)
 //   E_UNCLOSED_BRACKET    ← W_UNCLOSED_BRACKET, block's uncoded text and
 //                           wireframe's auto-close warning (#3424)
+//   E_UNDECLARED_TARGET   ← c4's and gantt's "not found" warnings, the
+//                           sitemap, cycle and pert error texts,
+//                           E_SWIMLANE_UNKNOWN_NODE, E_OWNERSHIP_UNKNOWN_ENTITY
+//                           (#3428)
 // W_UNKNOWN_DIRECTIVE (#3419) and W_DIRECTIVE_AFTER_CONTENT (#3425) keep
 // their codes and live in diagnostics.ts.
 // E_TAG_DECLARED_AFTER_CONTENT (#3427) is older than the rule and lives in
@@ -108,6 +112,48 @@ const UNCLOSED_BRACKET_ERROR_DX: DiagnosticSpec = {
   hint: 'Add the closing "]".',
   example: 'kanban\n[Backlog\n  Task',
 };
+
+const UNDECLARED_TARGET_ERROR_DX: DiagnosticSpec = {
+  code: 'E_UNDECLARED_TARGET',
+  severity: 'error',
+  chartType: null,
+  title: 'Arrow to a name that is not declared',
+  message: (p) =>
+    `No ${text(p.kind, 'page')} named "${text(p.name, 'Checkout')}" is declared, so the arrow is not drawn.` +
+    didYouMean(p.suggestion) +
+    (typeof p.fix === 'string' && p.fix ? ` ${p.fix}` : ''),
+  hint: 'On this chart type an arrow points at something declared elsewhere in the file. Check the spelling, or declare it. Section 1.7 of the language reference lists the chart types where an arrow creates its target instead.',
+  example: 'sitemap\nHome\n  -buy-> Checkout',
+};
+
+/**
+ * The one diagnostic for an arrow to a name that was never declared, on a
+ * chart type whose node set is curated (#3428, spec §1.7, §26.9): sitemap,
+ * cycle, c4, gantt, pert, swimlane (a bare task) and ownership. Free-form
+ * graph types create the target instead and never call this. `kind` is the
+ * type's word for a node ("page", "step", "task"). `candidates` are the
+ * declared names; the nearest becomes "Did you mean …?". `fix` is one more
+ * sentence on how to declare it.
+ */
+export function undeclaredTarget(
+  lineNumber: number,
+  name: string,
+  kind: string,
+  opts: {
+    readonly candidates?: readonly string[];
+    readonly fix?: string;
+  } = {}
+): DgmoError {
+  const suggestion = opts.candidates?.length
+    ? (closestCandidate(name, opts.candidates) ?? '')
+    : '';
+  return emit(UNDECLARED_TARGET_ERROR_DX, lineNumber, {
+    name,
+    kind,
+    suggestion,
+    fix: opts.fix,
+  });
+}
 
 /**
  * The one diagnostic for a line this chart type cannot read (#3420, §26.9).
@@ -256,6 +302,7 @@ export const LANGUAGE_RULE_DIAGNOSTICS: DiagnosticSpec[] = [
   INVALID_COLOR_WARNING_DX,
   UNSUPPORTED_ARROW_DX,
   UNCLOSED_BRACKET_ERROR_DX,
+  UNDECLARED_TARGET_ERROR_DX,
 ];
 
 /** The constructs the rule covers. */
@@ -267,7 +314,8 @@ export type RuleConstruct =
   | 'unsupported-arrow'
   | 'unclosed-bracket'
   | 'option-after-content'
-  | 'tag-after-content';
+  | 'tag-after-content'
+  | 'undeclared-target';
 
 /** The rule: one outcome per construct, on every chart type (spec §26.9). */
 export const LANGUAGE_RULE: Readonly<
@@ -292,4 +340,7 @@ export const LANGUAGE_RULE: Readonly<
     code: 'E_TAG_DECLARED_AFTER_CONTENT',
     severity: 'error',
   },
+  // §1.7 (#3428): on the curated types only. The free-form graph types
+  // create the target; the conformance test checks they add nothing.
+  'undeclared-target': { code: 'E_UNDECLARED_TARGET', severity: 'error' },
 };

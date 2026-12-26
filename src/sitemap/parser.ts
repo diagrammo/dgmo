@@ -18,6 +18,7 @@ import {
   withTagAliases,
 } from '../utils/reserved-key-registry';
 import { normalizeName } from '../utils/name-normalize';
+import { undeclaredTarget } from '../language-rule-diagnostics';
 import type { TagGroup } from '../utils/tag-groups';
 import type { Writable } from '../utils/brand';
 import {
@@ -656,11 +657,15 @@ function parseSitemapRaw(
       // Node target: look up in labelToNode (existing behavior)
       const targetNode = labelToNode.get(targetKey);
       if (!targetNode) {
-        const allLabels = Array.from(labelToNode.keys());
-        let msg = `Arrow target "${arrow.targetLabel}" not found`;
-        const hint = suggest(targetKey, allLabels);
-        if (hint) msg += `. ${hint}`;
-        pushError(arrow.lineNumber, msg);
+        // A sitemap's pages are curated: an arrow never creates one (§1.7).
+        const diag = undeclaredTarget(
+          arrow.lineNumber,
+          arrow.targetLabel,
+          'page',
+          { candidates: Array.from(labelToNode.values(), (n) => n.label) }
+        );
+        result.diagnostics.push(diag);
+        result.error ??= formatDgmoError(diag);
         continue;
       }
       result.edges.push({

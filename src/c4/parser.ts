@@ -12,7 +12,9 @@ import {
   suggest,
 } from '../diagnostics';
 import { TAG_DECLARED_AFTER_CONTENT_MESSAGE } from '../diagnostics';
+import type { DgmoError } from '../diagnostics';
 import {
+  undeclaredTarget,
   unrecognizedLine,
   unsupportedArrow,
 } from '../language-rule-diagnostics';
@@ -372,6 +374,8 @@ function parseC4Raw(content: string, palette?: PaletteColors): ParsedC4 {
 
   // Name uniqueness tracking
   const knownNames = new Map<string, number>(); // name → lineNumber
+  // The names as written, for the did-you-mean of an undeclared target.
+  const declaredNames: string[] = [];
 
   // Sidecar: each element's metadata is a mutable Record we own. The
   // C4Element.metadata field types it as Readonly, so post-construction
@@ -1020,6 +1024,7 @@ function parseC4Raw(content: string, palette?: PaletteColors): ParsedC4 {
         );
       } else {
         knownNames.set(key, lineNumber);
+        declaredNames.push(namePart);
       }
 
       attachElement(element, indent, stack, result);
@@ -1108,6 +1113,7 @@ function parseC4Raw(content: string, palette?: PaletteColors): ParsedC4 {
         );
       } else {
         knownNames.set(key, lineNumber);
+        declaredNames.push(namePart);
       }
 
       // Attach to parent or push to top-level
@@ -1188,7 +1194,10 @@ function parseC4Raw(content: string, palette?: PaletteColors): ParsedC4 {
   finalizeAutoTagColors(result.tagGroups as Writable<TagGroup>[], palette);
 
   // ── Post-parse validation ───────────────────────────────
-  validateRelationshipTargets(result, knownNames, pushError);
+  validateRelationshipTargets(result, knownNames, declaredNames, (d) => {
+    result.diagnostics.push(d);
+    result.error ??= formatDgmoError(d);
+  });
   validateDeploymentRefs(result, knownNames, pushError);
   validateTagGroupNames(result.tagGroups, (line, msg) =>
     pushError(line, msg, 'warning')
@@ -1449,26 +1458,28 @@ function attachElement(
 // Post-parse validation
 // ============================================================
 
+/**
+ * c4's node set is curated: a relationship target must be a declared element
+ * (spec §1.7, #3428), so an undeclared one is E_UNDECLARED_TARGET.
+ */
 function validateRelationshipTargets(
   result: ParsedC4,
   knownNames: Map<string, number>,
-  pushWarning: (
-    line: number,
-    message: string,
-    severity?: 'error' | 'warning'
-  ) => void
+  declaredNames: readonly string[],
+  push: (d: DgmoError) => void
 ): void {
-  const allNames = Array.from(knownNames.keys());
+  const check = (rel: C4Relationship) => {
+    if (knownNames.has(normalizeName(rel.target))) return;
+    push(
+      undeclaredTarget(rel.lineNumber, rel.target, 'element', {
+        candidates: declaredNames,
+        fix: `Declare it first ('${rel.target} is a container').`,
+      })
+    );
+  };
   function walkRels(elements: readonly C4Element[]) {
     for (const el of elements) {
-      for (const rel of el.relationships) {
-        if (!knownNames.has(normalizeName(rel.target))) {
-          let msg = `Relationship target "${rel.target}" not found — declare it first (e.g. '${rel.target} is a container'), then reference it in the arrow`;
-          const hint = suggest(normalizeName(rel.target), allNames);
-          if (hint) msg += `. ${hint}`;
-          pushWarning(rel.lineNumber, msg, 'warning');
-        }
-      }
+      el.relationships.forEach(check);
       walkRels(el.children);
       for (const g of el.groups) {
         walkRels(g.children);
@@ -1478,14 +1489,7 @@ function validateRelationshipTargets(
   walkRels(result.elements);
 
   // Also check top-level relationships
-  for (const rel of result.relationships) {
-    if (!knownNames.has(normalizeName(rel.target))) {
-      let msg = `Relationship target "${rel.target}" not found`;
-      const hint = suggest(normalizeName(rel.target), allNames);
-      if (hint) msg += `. ${hint}`;
-      pushWarning(rel.lineNumber, msg, 'warning');
-    }
-  }
+  result.relationships.forEach(check);
 }
 
 function validateDeploymentRefs(

@@ -335,7 +335,8 @@ C
     expect(result.diagnostics[0]).toMatchObject({
       line: 6,
       severity: 'error',
-      message: "No step named 'T9'. The arrow is not drawn.",
+      code: 'E_UNDECLARED_TARGET',
+      message: 'No step named "T9" is declared, so the arrow is not drawn.',
     });
   });
 

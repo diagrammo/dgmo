@@ -24,6 +24,7 @@ import {
   tagAttrKey,
 } from '../utils/tag-groups';
 import { suggest } from '../diagnostics';
+import { undeclaredTarget } from '../language-rule-diagnostics';
 import {
   extractColor,
   measureIndent,
@@ -571,11 +572,11 @@ export function parseCycle(
         (n) => n.label.trim().toLowerCase() === wanted
       );
       if (found === -1) {
-        const hint = suggest(named, labels);
-        warn(
-          edge.lineNumber!,
-          `No step named '${named}'.${hint ? ` ${hint}` : ''} The arrow is not drawn.`,
-          'error'
+        // A cycle's steps are curated: an arrow never creates one (§1.7).
+        result.diagnostics.push(
+          undeclaredTarget(edge.lineNumber!, named, 'step', {
+            candidates: labels,
+          })
         );
         continue;
       }
