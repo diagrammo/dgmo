@@ -7954,6 +7954,12 @@ interface BlockNode {
     readonly label: string;
     /** Column span (≥ 1). Resolved/clamped during the layout-inference pass. */
     span: number;
+    /** Row span (≥ 1), `rows: N`. Clamped to the rows left in its grid. */
+    rows: number;
+    /** First column the block occupies (0-based), set by the placement pass. */
+    col: number;
+    /** `- note` lines from the block's indented body, drawn inside the box. */
+    notes?: string[];
     /** Authored `collapsed` flag — container starts folded (collapse-bar). */
     collapsed: boolean;
     readonly metadata: Record<string, string>;
@@ -7965,6 +7971,8 @@ interface BlockNode {
 interface EmptyCell {
     readonly empty: true;
     span: number;
+    /** First column the cell occupies (0-based), set by the placement pass. */
+    col: number;
 }
 type BlockCell = BlockNode | EmptyCell;
 interface BlockGrid {
@@ -8026,6 +8034,10 @@ interface BlockLayoutItem {
     labelLines?: string[];
     /** Font size the label lines were wrapped at. */
     labelFs?: number;
+    /** A leaf's `- note` lines as drawn: one array of wrapped lines per note. */
+    noteLines?: string[][];
+    /** Font size the note lines were wrapped at. */
+    noteFs?: number;
 }
 interface BlockLayoutResult {
     width: number;

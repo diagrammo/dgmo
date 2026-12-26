@@ -256,6 +256,8 @@ export const ATTRIBUTE_KEYS = new Set([
   // keyword classification wins and a duplicate entry would be dead weight.
   'tech',
   'span',
+  // Block (§30): `rows:` makes a box N rows tall (#2841).
+  'rows',
   'split',
   // Map (§24B) + boxes-and-lines per-element numeric channel keys (decision #20):
   // `heat:` (region/box colour ramp), `size:` (POI marker), `width:` (edge stroke).

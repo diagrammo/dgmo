@@ -39,6 +39,10 @@ import {
   layoutBlock,
   type BlockLayoutItem,
   BLOCK_HEADER_H,
+  BLOCK_NOTE_LEAD,
+  BLOCK_NOTE_TOP,
+  NOTE_BULLET_W,
+  NOTE_INSET,
   blockLineH,
   blockHeaderFs,
 } from './layout';
@@ -504,6 +508,10 @@ function drawItems(
     const fs = it.labelFs ?? 13;
     const lines = it.labelLines ?? [it.label ?? ''];
     const lineH = blockLineH(fs);
+    if (it.noteLines && it.noteLines.length > 0) {
+      drawNotes(cell, it, lines, fs, ctx);
+      continue;
+    }
     setLabelLines(
       cell
         .append('text')
@@ -517,6 +525,58 @@ function drawItems(
       it.x + it.w / 2,
       lineH
     );
+  }
+}
+
+/**
+ * A block with `- note` lines (#2841): the label at the top left, then one
+ * bulleted note per line under it, a wrapped note's lines aligned past its
+ * bullet.
+ */
+function drawNotes(
+  cell: GSel,
+  it: BlockLayoutItem,
+  lines: readonly string[],
+  fs: number,
+  ctx: DrawCtx
+): void {
+  const { palette } = ctx;
+  const lineH = blockLineH(fs);
+  const x = it.x + NOTE_INSET;
+  setLabelLines(
+    cell
+      .append('text')
+      .attr('x', x)
+      .attr('y', it.y + BLOCK_NOTE_TOP)
+      .attr('text-anchor', 'start')
+      .attr('font-size', fs)
+      .attr('font-weight', 'bold')
+      .attr('fill', palette.text),
+    lines,
+    x,
+    lineH
+  );
+  const noteFs = it.noteFs ?? 12;
+  const noteH = blockLineH(noteFs);
+  let y = it.y + BLOCK_NOTE_TOP + (lines.length - 1) * lineH + BLOCK_NOTE_LEAD;
+  const notes = cell.append('g').attr('class', 'block-notes');
+  for (const noteLines of it.noteLines ?? []) {
+    y += noteH;
+    notes
+      .append('text')
+      .attr('x', x)
+      .attr('y', y)
+      .attr('font-size', noteFs)
+      .attr('fill', palette.textMuted)
+      .text('•');
+    const text = notes
+      .append('text')
+      .attr('x', x + NOTE_BULLET_W)
+      .attr('y', y)
+      .attr('font-size', noteFs)
+      .attr('fill', palette.text);
+    setLabelLines(text, noteLines, x + NOTE_BULLET_W, noteH);
+    y += (noteLines.length - 1) * noteH;
   }
 }
 

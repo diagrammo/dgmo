@@ -9,6 +9,9 @@
 // tag cascades to children. Columns are inferred from the widest row unless
 // `columns N` is given; short rows that evenly divide the column count spread to
 // fill, a lone block fills the width, and an over-long span clamps to the count.
+// A `rows: N` block covers N rows; the rows below place their cells in the
+// first free columns, so they flow around it (#2841). A block alone on its line
+// whose indented body is `- note` lines carries those notes instead of a grid.
 
 import type { DgmoError } from '../diagnostics';
 import type { PaletteColors } from '../palettes';
@@ -56,6 +59,52 @@ import {
 } from '../utils/chart-frame-parse';
 
 type ContentLine = { indent: number; trimmed: string; lineNumber: number };
+
+/** A `- note` line in a block's indented body; the match is the marker. */
+const NOTE_RE = /^-(?:\s+|$)/;
+
+/**
+ * Place a grid's cells, CSS-grid style: each row fills left to right, and a
+ * cell takes the first columns at or after the previous cell's end that no
+ * tall (`rows: N`) block above still covers and that fit inside `cols`. A cell
+ * that fits nowhere inside goes after the last one, past the edge, as an
+ * over-wide row always has. Sets each cell's `col`; returns the widest row's
+ * end column and the rows a tall block starts in or covers.
+ */
+function placeCells(
+  grid: BlockGrid,
+  cols: number
+): { width: number; tallRows: Set<number> } {
+  const covered: Set<number>[] = grid.rows.map(() => new Set<number>());
+  const tallRows = new Set<number>();
+  let width = 0;
+  grid.rows.forEach((row, r) => {
+    const taken = covered[r]!;
+    const free = (c: number, span: number): boolean => {
+      for (let k = c; k < c + span; k++) if (taken.has(k)) return false;
+      return true;
+    };
+    let cursor = 0;
+    for (const cell of row) {
+      const span = cell.span || 1;
+      let c = cursor;
+      while (c < cols && !(c + span <= cols && free(c, span))) c++;
+      if (!(c + span <= cols && free(c, span))) {
+        c = cursor;
+        while (!free(c, span)) c++;
+      }
+      cell.col = c;
+      const rows = isBlockNode(cell) ? cell.rows : 1;
+      for (let rr = r; rr < r + rows && rr < grid.rows.length; rr++) {
+        for (let k = c; k < c + span; k++) covered[rr]!.add(k);
+        if (rows > 1) tallRows.add(rr);
+      }
+      cursor = c + span;
+      width = Math.max(width, cursor);
+    }
+  });
+  return { width, tallRows };
+}
 
 export function parseBlock(
   content: string,
@@ -270,7 +319,8 @@ function parseBlockRaw(content: string, palette?: PaletteColors): ParsedBlock {
           pushDiagError
         );
         idx++;
-        // A lone block followed by an indented body is a CONTAINER.
+        // A lone block followed by an indented body is a CONTAINER — or, when
+        // the body is `- note` lines, a block with notes drawn inside it.
         const only = cells.length === 1 ? cells[0]! : null;
         if (
           only &&
@@ -278,7 +328,40 @@ function parseBlockRaw(content: string, palette?: PaletteColors): ParsedBlock {
           idx < contentLines.length &&
           contentLines[idx]!.indent > base
         ) {
-          only.grid = parseGrid(contentLines[idx]!.indent);
+          if (NOTE_RE.test(contentLines[idx]!.trimmed)) {
+            const notes: string[] = [];
+            while (
+              idx < contentLines.length &&
+              contentLines[idx]!.indent > base &&
+              NOTE_RE.test(contentLines[idx]!.trimmed)
+            ) {
+              const text = contentLines[idx]!.trimmed.replace(NOTE_RE, '');
+              if (text) notes.push(text);
+              idx++;
+            }
+            if (notes.length > 0) only.notes = notes;
+          } else {
+            only.grid = parseGrid(contentLines[idx]!.indent);
+          }
+        } else if (
+          cells.length > 1 &&
+          idx < contentLines.length &&
+          contentLines[idx]!.indent > base &&
+          NOTE_RE.test(contentLines[idx]!.trimmed)
+        ) {
+          // Notes under a row of several blocks have no one block to go in.
+          while (
+            idx < contentLines.length &&
+            contentLines[idx]!.indent > base &&
+            NOTE_RE.test(contentLines[idx]!.trimmed)
+          ) {
+            const ln2 = contentLines[idx]!;
+            pushWarning(
+              ln2.lineNumber,
+              `Note "${ln2.trimmed}" is under a row of ${cells.length} blocks — notes go under a block alone on its line; ignored`
+            );
+            idx++;
+          }
         }
         if (cells.length > 0) grid.rows.push(cells);
         continue;
@@ -299,25 +382,34 @@ function parseBlockRaw(content: string, palette?: PaletteColors): ParsedBlock {
   result.top = parseGrid(baseIndent);
   if (topCols !== null && result.top.cols === null) result.top.cols = topCols;
 
-  // --- Layout inference: columns, span clamp, even-fill (recursive) ---
+  // --- Layout inference: row clamp, columns, span clamp, even-fill,
+  // placement (recursive) ---
   const inferGrid = (grid: BlockGrid): void => {
-    const cols =
-      grid.cols ??
-      Math.max(
-        1,
-        ...grid.rows.map((r) => r.reduce((s, c) => s + (c.span || 1), 0))
-      );
+    // A tall block covers at most the rows left in its grid.
+    grid.rows.forEach((row, r) => {
+      for (const c of row)
+        if (isBlockNode(c) && c.rows > grid.rows.length - r)
+          c.rows = grid.rows.length - r;
+    });
+    const natural = placeCells(grid, Infinity);
+    const cols = grid.cols ?? Math.max(1, natural.width);
     grid.cols = cols;
-    for (const row of grid.rows) {
+    const touched = natural.tallRows;
+    grid.rows.forEach((row, r) => {
       for (const c of row) if (c.span > cols) c.span = cols; // clamp overflow
+      // A row a tall block starts in or passes through keeps its spans: the
+      // free columns there are not the whole width.
+      if (touched.has(r)) return;
       const cnt = row.length;
       const allOne = row.every((c) => (c.span || 1) === 1);
       if (allOne && cnt > 0 && cnt < cols && cols % cnt === 0) {
         const sp = cols / cnt;
         for (const c of row) c.span = sp; // even-fill divisible short rows
       }
+    });
+    placeCells(grid, cols);
+    for (const row of grid.rows)
       for (const c of row) if (isBlockNode(c) && c.grid) inferGrid(c.grid);
-    }
   };
   inferGrid(result.top);
 
@@ -387,7 +479,7 @@ function parseRow(
 
     const gap = line.slice(i).match(/^(_|space)(?=\s|$)/);
     if (gap) {
-      cells.push({ empty: true, span: 1 });
+      cells.push({ empty: true, span: 1, col: 0 });
       i += gap[1]!.length;
       continue;
     }
@@ -421,7 +513,7 @@ function parseRow(
         i = e;
       }
 
-      const { meta, span, collapsed, removedCollapsed } = parseBlockTail(
+      const { meta, span, rows, collapsed, removedCollapsed } = parseBlockTail(
         tail,
         aliasMap
       );
@@ -433,6 +525,8 @@ function parseRow(
         id: `block-node-${nextId()}`,
         label,
         span: span ?? 1,
+        rows: rows ?? 1,
+        col: 0,
         collapsed,
         metadata: meta,
         lineNumber,
@@ -447,14 +541,16 @@ function parseRow(
 }
 
 /** Parse the metadata tail after a `]`: comma-separated `key: value` pairs
- *  (boxes-and-lines idiom), plus the `span:` key and the bare `collapsed`
- *  flag. `removedCollapsed` is the value of a removed `collapsed: <v>` (#3430). */
+ *  (boxes-and-lines idiom), plus the `span:` and `rows:` keys and the bare
+ *  `collapsed` flag. `removedCollapsed` is the value of a removed
+ *  `collapsed: <v>` (#3430). */
 function parseBlockTail(
   tail: string,
   aliasMap: Map<string, string>
 ): {
   meta: Record<string, string>;
   span?: number;
+  rows?: number;
   collapsed: boolean;
   removedCollapsed?: string;
 } {
@@ -466,6 +562,7 @@ function parseBlockTail(
 
   const meta: Record<string, string> = {};
   let span: number | undefined;
+  let rows: number | undefined;
   let removedCollapsed: string | undefined;
   for (const seg of stripped.split(',')) {
     const t = seg.trim();
@@ -477,6 +574,9 @@ function parseBlockTail(
     if (rawKey === 'span') {
       const num = parseInt(value, 10);
       if (Number.isFinite(num) && num >= 1) span = num;
+    } else if (rawKey === 'rows') {
+      const num = parseInt(value, 10);
+      if (Number.isFinite(num) && num >= 1) rows = num;
     } else if (rawKey === 'collapsed') {
       removedCollapsed = value;
     } else if (value) {
@@ -487,6 +587,7 @@ function parseBlockTail(
   return {
     meta,
     ...(span !== undefined && { span }),
+    ...(rows !== undefined && { rows }),
     collapsed,
     ...(removedCollapsed !== undefined && { removedCollapsed }),
   };

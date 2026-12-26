@@ -5435,11 +5435,33 @@ Declare the `tag` group before content; named palette colours only. See §1.3.
 
 For an **uneven** span (a block covering some but not all columns), use the same outside-metadata idiom: `[Ingress] span: 2`. A span larger than the column count clamps to it.
 
+### Tall boxes
+
+`rows: N` makes a block **N rows tall**: `[Key Partners] rows: 2`. The rows below it place their blocks in the first columns it leaves free, so they flow around it — you never write a placeholder for a covered cell. A `rows:` value past the last row stops at it. A row a tall block starts in or covers keeps its spans as written (no spread-to-fill).
+
+```
+block Business Model Canvas
+[Key Partners] rows: 2, span: 2 [Key Activities] span: 2 [Value Propositions] rows: 2, span: 2 [Customer Relationships] span: 2 [Customer Segments] rows: 2, span: 2
+[Key Resources] span: 2 [Channels] span: 2
+[Cost Structure] span: 5 [Revenue Streams] span: 5
+```
+
+### Notes
+
+`- note` lines indented under a block **alone on its line** are drawn inside the box, as bullets under its label; the box grows to hold them. Notes under a row of several blocks warn and are left out — no one box owns them.
+
+```
+[Frontend]
+  - React and Vite
+  - Served from the edge
+```
+
 ### Node Metadata
 
 | Key         | Type           | Default | Description                                |
 | ----------- | -------------- | ------- | ------------------------------------------ |
 | `span`      | integer ≥ 1    | 1       | Column span (clamps to the column count)   |
+| `rows`      | integer ≥ 1    | 1       | Row span (stops at the last row)           |
 | `collapsed` | flag           | —       | Start this container folded (collapse-bar) |
 | `<tag>`     | declared value | —       | Tag value via the group's alias or name    |
 

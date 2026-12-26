@@ -10,8 +10,11 @@ import type { ChartFrame } from '../utils/chart-frame-parse';
 // source line = one row; `[Label]` is a block; `_` is an empty cell. A block
 // becomes a CONTAINER by indenting a sub-grid under it (siblings stack
 // vertically; the horizontal grid is for the leaf blocks inside a container).
-// Metadata (tags, `span:`, `collapsed`) goes OUTSIDE the bracket — the
-// boxes-and-lines group idiom — and a group's tag cascades to its children.
+// Metadata (tags, `span:`, `rows:`, `collapsed`) goes OUTSIDE the bracket —
+// the boxes-and-lines group idiom — and a group's tag cascades to its
+// children. A `rows: N` block is TALL: it covers N rows, and the rows below
+// flow their cells around it, CSS-grid style (#2841). `- note` lines indented
+// under a block alone on its line are drawn as text inside the box.
 // See the block § of docs/dgmo-language-spec.md for the canonical grammar.
 
 /** A single block. Becomes a container when `grid` is present. */
@@ -20,6 +23,12 @@ export interface BlockNode {
   readonly label: string;
   /** Column span (≥ 1). Resolved/clamped during the layout-inference pass. */
   span: number;
+  /** Row span (≥ 1), `rows: N`. Clamped to the rows left in its grid. */
+  rows: number;
+  /** First column the block occupies (0-based), set by the placement pass. */
+  col: number;
+  /** `- note` lines from the block's indented body, drawn inside the box. */
+  notes?: string[];
   /** Authored `collapsed` flag — container starts folded (collapse-bar). */
   collapsed: boolean;
   readonly metadata: Record<string, string>;
@@ -32,6 +41,8 @@ export interface BlockNode {
 export interface EmptyCell {
   readonly empty: true;
   span: number;
+  /** First column the cell occupies (0-based), set by the placement pass. */
+  col: number;
 }
 
 export type BlockCell = BlockNode | EmptyCell;
