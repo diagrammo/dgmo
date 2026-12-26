@@ -23,6 +23,7 @@ import {
   emptyMetadataValueMessage,
   unkeyedMetadataMessage,
   metadataKeyInValueMessage,
+  TAG_DECLARED_AFTER_CONTENT_MESSAGE,
   MISTYPED_CHART_TYPE_DX,
   UNKNOWN_DIRECTIVE_DX,
   DIRECTIVE_AFTER_CONTENT_DX,
@@ -122,8 +123,7 @@ export const UNIVERSAL_DIAGNOSTICS: DiagnosticSpec[] = [
     severity: 'error',
     chartType: null,
     title: 'Tag declared after content',
-    message:
-      'A `tag` declaration appears after the first content line — declare all tags before any content.',
+    message: TAG_DECLARED_AFTER_CONTENT_MESSAGE,
     hint: 'Move `tag` declarations to the top of the diagram.',
     example: 'block\n[A]\ntag warn red',
   },

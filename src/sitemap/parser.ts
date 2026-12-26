@@ -6,6 +6,7 @@ import type { PaletteColors } from '../palettes';
 import { withPaletteLifted } from '../palettes/directive';
 import { AliasRegistry } from '../utils/alias-registry';
 import type { DgmoError } from '../diagnostics';
+import { TAG_DECLARED_AFTER_CONTENT_MESSAGE } from '../diagnostics';
 import {
   formatDgmoError,
   makeDgmoError,
@@ -188,8 +189,8 @@ function parseSitemapRaw(
 
   const fail = makeFail(result);
 
-  const pushError = (line: number, message: string): void => {
-    const diag = makeDgmoError(line, message);
+  const pushError = (line: number, message: string, code?: string): void => {
+    const diag = makeDgmoError(line, message, 'error', code);
     result.diagnostics.push(diag);
     result.error ??= formatDgmoError(diag);
   };
@@ -286,7 +287,11 @@ function parseSitemapRaw(
     const tagBlockMatch = matchTagBlockHeading(trimmed);
     if (tagBlockMatch) {
       if (contentStarted) {
-        pushError(lineNumber, 'Tag groups must appear before sitemap content');
+        pushError(
+          lineNumber,
+          TAG_DECLARED_AFTER_CONTENT_MESSAGE,
+          'E_TAG_DECLARED_AFTER_CONTENT'
+        );
         continue;
       }
       const newTagGroup: Writable<TagGroup> = {

@@ -444,8 +444,8 @@ describe('parseSitemap', () => {
       const content = 'Home\ntag Auth\n  Public green';
       const result = parseSitemap(content);
       expect(
-        result.diagnostics.some((d) =>
-          d.message.includes('Tag groups must appear before')
+        result.diagnostics.some(
+          (d) => d.code === 'E_TAG_DECLARED_AFTER_CONTENT'
         )
       ).toBe(true);
     });

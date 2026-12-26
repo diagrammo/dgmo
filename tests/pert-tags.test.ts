@@ -74,8 +74,8 @@ describe('PERT tag declarations', () => {
     const parsed = parsePert(
       `pert\n` + `task A 1\n` + `tag Crew as c\n  Captain red`
     );
-    const tagErr = parsed.diagnostics.find((d) =>
-      d.message.includes("'tag' declarations must appear before activities")
+    const tagErr = parsed.diagnostics.find(
+      (d) => d.code === 'E_TAG_DECLARED_AFTER_CONTENT'
     );
     expect(tagErr).toBeDefined();
   });

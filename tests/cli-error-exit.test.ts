@@ -178,4 +178,25 @@ describe('dgmo validate', () => {
     expect(out.warnings).toBe(1);
     expect(out.files.map((f) => f.chartType)).toEqual(['cycle', 'bar']);
   });
+
+  it('--json gives each diagnostic its code and hint (#3427)', () => {
+    const r = validate({ 'v-j3': 'org\nJane\ntag Zone\n  North blue\n' }, [
+      '--json',
+    ]);
+    const out = JSON.parse(r.stdout) as {
+      files: {
+        diagnostics: {
+          line: number;
+          severity: string;
+          code?: string;
+          hint?: string;
+        }[];
+      }[];
+    };
+    const d = out.files[0]!.diagnostics.find(
+      (x) => x.code === 'E_TAG_DECLARED_AFTER_CONTENT'
+    );
+    expect(d).toMatchObject({ line: 3, severity: 'error' });
+    expect(d?.hint).toMatch(/top of the diagram/);
+  });
 });

@@ -6,6 +6,7 @@ import {
   makeFail,
   suggest,
 } from '../diagnostics';
+import { TAG_DECLARED_AFTER_CONTENT_MESSAGE } from '../diagnostics';
 import type { TagGroup } from '../utils/tag-groups';
 import type { Writable } from '../utils/brand';
 import {
@@ -214,8 +215,8 @@ export function parseMindmap(
 
   const fail = makeFail(result);
 
-  const pushError = (line: number, message: string): void => {
-    const diag = makeDgmoError(line, message);
+  const pushError = (line: number, message: string, code?: string): void => {
+    const diag = makeDgmoError(line, message, 'error', code);
     result.diagnostics.push(diag);
     result.error ??= formatDgmoError(diag);
   };
@@ -333,7 +334,11 @@ export function parseMindmap(
     const tagBlockMatch = matchTagBlockHeading(trimmed);
     if (tagBlockMatch) {
       if (contentStarted) {
-        pushError(lineNumber, 'Tag groups must appear before mindmap content');
+        pushError(
+          lineNumber,
+          TAG_DECLARED_AFTER_CONTENT_MESSAGE,
+          'E_TAG_DECLARED_AFTER_CONTENT'
+        );
         continue;
       }
       currentTagGroup = openTagGroup(

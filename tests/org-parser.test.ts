@@ -288,7 +288,8 @@ describe('parseOrg', () => {
 
     it('error on tag group after content', () => {
       const result = parseOrg('Jane Smith\ntag Location\n  NY blue');
-      expect(result.error).toMatch(/Tag groups must appear before org content/);
+      expect(result.error).toMatch(/declare all tags before any content/);
+      expect(result.diagnostics[0]?.code).toBe('E_TAG_DECLARED_AFTER_CONTENT');
     });
 
     it('auto-assigns a palette color to a bare tag value (no error, not dropped)', () => {

@@ -11,6 +11,7 @@
 // for the design rationale; AC1.* for the contract this parser meets.
 
 import { emit, makeDgmoError, suggest } from '../diagnostics';
+import { TAG_DECLARED_AFTER_CONTENT_MESSAGE } from '../diagnostics';
 import type { DgmoError } from '../diagnostics';
 import {
   parseChartFrameLine,
@@ -825,7 +826,8 @@ export function parsePert(
       // `tag …` after content has started — must live at the top of the file.
       error(
         lineNumber,
-        `'tag' declarations must appear before activities and groups.`
+        TAG_DECLARED_AFTER_CONTENT_MESSAGE,
+        'E_TAG_DECLARED_AFTER_CONTENT'
       );
       continue;
     }

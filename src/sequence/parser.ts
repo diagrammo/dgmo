@@ -17,6 +17,7 @@ import { inferParticipantType } from './participant-inference';
 import { ARROW_PATTERN } from './detect';
 import type { Brand, Writable } from '../utils/brand';
 import type { DgmoError } from '../diagnostics';
+import { TAG_DECLARED_AFTER_CONTENT_MESSAGE } from '../diagnostics';
 import type { PaletteColors } from '../palettes/types';
 import { extractPaletteDirective } from '../palettes/directive';
 import {
@@ -1294,7 +1295,11 @@ export function parseSequenceDgmo(
     const tagBlockMatch = matchTagBlockHeading(trimmed);
     if (tagBlockMatch) {
       if (contentStarted) {
-        pushError(lineNumber, 'Tag groups must appear before sequence content');
+        pushError(
+          lineNumber,
+          TAG_DECLARED_AFTER_CONTENT_MESSAGE,
+          'E_TAG_DECLARED_AFTER_CONTENT'
+        );
         continue;
       }
       const newTagGroup: Writable<TagGroup> = {

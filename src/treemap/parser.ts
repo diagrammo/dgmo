@@ -19,6 +19,7 @@ import {
   makeFail,
   suggest,
 } from '../diagnostics';
+import { TAG_DECLARED_AFTER_CONTENT_MESSAGE } from '../diagnostics';
 import type { DgmoError } from '../diagnostics';
 import { TREEMAP_DX } from './diagnostics';
 import type { Writable } from '../utils/brand';
@@ -202,7 +203,7 @@ function parseTreemapRaw(
       if (contentStarted) {
         pushError(
           lineNumber,
-          'Tag groups must appear before treemap content',
+          TAG_DECLARED_AFTER_CONTENT_MESSAGE,
           'E_TAG_DECLARED_AFTER_CONTENT'
         );
         continue;

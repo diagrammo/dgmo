@@ -1374,9 +1374,7 @@ describe('tag group declarations', () => {
     const content = ['A -req-> B', 'tag Concern', '  Caching blue'].join('\n');
     const result = parseSequenceDgmo(content);
     expect(
-      result.diagnostics.some((d) =>
-        d.message.includes('before sequence content')
-      )
+      result.diagnostics.some((d) => d.code === 'E_TAG_DECLARED_AFTER_CONTENT')
     ).toBe(true);
   });
 

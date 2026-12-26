@@ -2,6 +2,7 @@ import type { PaletteColors } from '../palettes';
 import { withPaletteLifted } from '../palettes/directive';
 import { AliasRegistry } from '../utils/alias-registry';
 import type { DgmoError } from '../diagnostics';
+import { TAG_DECLARED_AFTER_CONTENT_MESSAGE } from '../diagnostics';
 import { MAX_ORG_NODES, ORG_DX } from './limits';
 import {
   formatDgmoError,
@@ -254,8 +255,8 @@ function parseOrgRaw(content: string, palette?: PaletteColors): ParsedOrg {
   const fail = makeFail(result);
 
   /** Push a recoverable error and continue parsing. */
-  const pushError = (line: number, message: string): void => {
-    const diag = makeDgmoError(line, message);
+  const pushError = (line: number, message: string, code?: string): void => {
+    const diag = makeDgmoError(line, message, 'error', code);
     result.diagnostics.push(diag);
     result.error ??= formatDgmoError(diag);
   };
@@ -369,7 +370,11 @@ function parseOrgRaw(content: string, palette?: PaletteColors): ParsedOrg {
     const tagBlockMatch = matchTagBlockHeading(trimmed);
     if (tagBlockMatch) {
       if (contentStarted) {
-        pushError(lineNumber, 'Tag groups must appear before org content');
+        pushError(
+          lineNumber,
+          TAG_DECLARED_AFTER_CONTENT_MESSAGE,
+          'E_TAG_DECLARED_AFTER_CONTENT'
+        );
         continue;
       }
       currentTagGroup = {

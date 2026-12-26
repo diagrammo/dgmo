@@ -25,6 +25,8 @@
 //   E_UNCLOSED_BRACKET    ← W_UNCLOSED_BRACKET (#3424)
 // W_UNKNOWN_DIRECTIVE (#3419) and W_DIRECTIVE_AFTER_CONTENT (#3425) keep
 // their codes and live in diagnostics.ts.
+// E_TAG_DECLARED_AFTER_CONTENT (#3427) is older than the rule and lives in
+// diagnostics-registry.ts.
 
 import type { DiagnosticSpec, DgmoSeverity } from './diagnostics';
 import { RECOGNIZED_COLOR_NAMES } from './colors';
@@ -110,7 +112,8 @@ export type RuleConstruct =
   | 'invalid-color'
   | 'unsupported-arrow'
   | 'unclosed-bracket'
-  | 'option-after-content';
+  | 'option-after-content'
+  | 'tag-after-content';
 
 /** The rule: one outcome per construct, on every chart type (spec §26.9). */
 export const LANGUAGE_RULE: Readonly<
@@ -128,5 +131,11 @@ export const LANGUAGE_RULE: Readonly<
   'option-after-content': {
     code: 'W_DIRECTIVE_AFTER_CONTENT',
     severity: 'warning',
+  },
+  // §1.3; decision #67 keeps it an error. Every parser that reads tag groups
+  // sends one wording since #3427.
+  'tag-after-content': {
+    code: 'E_TAG_DECLARED_AFTER_CONTENT',
+    severity: 'error',
   },
 };

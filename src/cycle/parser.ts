@@ -3,6 +3,7 @@
 // ============================================================
 
 import { emit, formatDgmoError, makeDgmoError, makeFail } from '../diagnostics';
+import { TAG_DECLARED_AFTER_CONTENT_MESSAGE } from '../diagnostics';
 import { CYCLE_DX, CYCLE_MAX_STEPS } from './limits';
 import {
   parseChartFrameLine,
@@ -204,7 +205,7 @@ export function parseCycle(
         result.diagnostics.push(
           makeDgmoError(
             lineNum,
-            'Tag groups must appear before cycle content',
+            TAG_DECLARED_AFTER_CONTENT_MESSAGE,
             'error',
             'E_TAG_DECLARED_AFTER_CONTENT'
           )

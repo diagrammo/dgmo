@@ -137,6 +137,7 @@ Commands:
   dgmo share <input>       Print a Snapshot link (a frozen copy) and copy it to the clipboard
   dgmo validate <file...>  Check diagrams without rendering; exit codes as below.
                            Reads stdin with no file. --json for a report
+                           that gives each diagnostic's code
   dgmo types               List all supported chart types
   dgmo diagnostics         List every error/warning code (add --json for full catalog)
   dgmo install [target]    Set up AI assistants (auto-detects all if no target).
@@ -628,6 +629,12 @@ interface ValidateReport {
   chartType: string | null;
   errors: string[];
   warnings: string[];
+  /**
+   * Every diagnostic as a structured record, so `--json` carries each one's
+   * code and hint (#3427). `errors` and `warnings` hold the same diagnostics
+   * as formatted text.
+   */
+  diagnostics: DgmoError[];
 }
 
 // `dgmo validate <file...>` — every diagnostic the render would raise, without
@@ -666,6 +673,7 @@ async function runValidateCommand(args: string[]): Promise<number> {
         chartType: null,
         errors: [`Cannot read ${name}`],
         warnings: [],
+        diagnostics: [],
       });
       continue;
     }
@@ -691,6 +699,7 @@ async function runValidateCommand(args: string[]): Promise<number> {
       chartType: v.chartType,
       errors: all.filter((d) => d.severity === 'error').map(formatDgmoError),
       warnings: all.filter((d) => d.severity !== 'error').map(formatDgmoError),
+      diagnostics: all,
     });
   }
 

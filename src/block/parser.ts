@@ -18,6 +18,7 @@ import {
   makeFail,
   suggest,
 } from '../diagnostics';
+import { TAG_DECLARED_AFTER_CONTENT_MESSAGE } from '../diagnostics';
 import type { Writable } from '../utils/brand';
 import type { TagGroup } from '../utils/tag-groups';
 import {
@@ -208,7 +209,7 @@ function parseBlockRaw(content: string, palette?: PaletteColors): ParsedBlock {
     if (contentStarted && matchTagBlockHeading(trimmed)) {
       pushError(
         lineNumber,
-        'Tag groups must appear before block content',
+        TAG_DECLARED_AFTER_CONTENT_MESSAGE,
         'E_TAG_DECLARED_AFTER_CONTENT'
       );
       continue;

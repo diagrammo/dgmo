@@ -547,7 +547,9 @@ describe('parseC4', () => {
         )
       );
       expect(
-        result.diagnostics.some((d) => d.message.includes('must appear before'))
+        result.diagnostics.some(
+          (d) => d.code === 'E_TAG_DECLARED_AFTER_CONTENT'
+        )
       ).toBe(true);
     });
 

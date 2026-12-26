@@ -417,8 +417,8 @@ describe('boxes-and-lines parser', () => {
         'boxes-and-lines\nAPI\ntag Team as t Backend blue'
       );
       expect(
-        result.diagnostics.some((d) =>
-          d.message.includes('before diagram content')
+        result.diagnostics.some(
+          (d) => d.code === 'E_TAG_DECLARED_AFTER_CONTENT'
         )
       ).toBe(true);
     });

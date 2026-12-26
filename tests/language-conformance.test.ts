@@ -101,6 +101,9 @@ const PROBES: Record<RuleConstruct, (src: string) => string | null> = {
   },
   // A universal option after the first content line.
   'option-after-content': (s) => `${s.trimEnd()}\nno-legend\n`,
+  // A tag group heading after the last content line (no entries, so only the
+  // heading is probed).
+  'tag-after-content': (s) => `${s.trimEnd()}\ntag Zone\n`,
 };
 
 const BARE_LINE_IS_ELEMENT =
@@ -108,6 +111,8 @@ const BARE_LINE_IS_ELEMENT =
 const NO_GROUP = 'the fixture has no [Group] header to leave open';
 const NO_ARROW = 'the fixture has no arrow to misspell';
 const NO_ELEMENTS = 'the type has no element line to carry it';
+const NO_TAGS =
+  'the type takes no tag group (language reference, the tag-group rule)';
 
 const NOT_APPLICABLE: Record<RuleConstruct, Record<string, string>> = {
   'unrecognized-line': Object.fromEntries(
@@ -269,6 +274,32 @@ const NOT_APPLICABLE: Record<RuleConstruct, Record<string, string>> = {
   'option-after-content': {
     'live-link': 'a live link is one line; it has no content to come after',
   },
+  'tag-after-content': Object.fromEntries(
+    [
+      ...DATA_CHARTS,
+      'arc',
+      'class',
+      'clock',
+      'countdown',
+      'dot',
+      'flowchart',
+      'goal',
+      'live-link',
+      'pestle',
+      'pyramid',
+      'qr',
+      'quadrant',
+      'raci',
+      'ring',
+      'slope',
+      'tech-radar',
+      'venn',
+      'version-control',
+      'waterfall',
+      'wireframe',
+      'wordcloud',
+    ].map((id) => [id, NO_TAGS])
+  ),
 };
 
 // Pairs that do not conform yet. Each follow-up row removes its own.
@@ -566,10 +597,33 @@ const KNOWN_NONCONFORMING: Record<RuleConstruct, readonly string[]> = {
     'wireframe',
     'wordcloud',
   ],
+  // Added by #3427. These read a late `tag` heading silently or as content.
+  'tag-after-content': [
+    'body',
+    'bracket',
+    'calendar',
+    'comparison',
+    'er',
+    'family',
+    'gantt',
+    'infra',
+    'journey-map',
+    'kanban',
+    'map',
+    'ownership',
+    'state',
+    'swimlane',
+    'swot',
+    'timeline',
+    'whiteboard',
+  ],
 };
 
-/** Lower this when you shrink KNOWN_NONCONFORMING. Never raise it. */
-const KNOWN_NONCONFORMING_CEILING = 279;
+/**
+ * Lower this when you shrink KNOWN_NONCONFORMING. Never raise it, except in
+ * the change that adds a construct (#3427 raised it by its own list).
+ */
+const KNOWN_NONCONFORMING_CEILING = 296;
 
 const CONSTRUCTS = Object.keys(LANGUAGE_RULE) as RuleConstruct[];
 

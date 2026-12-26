@@ -3,6 +3,7 @@
 // ============================================================
 
 import { makeDgmoError, suggest, emit } from '../diagnostics';
+import { TAG_DECLARED_AFTER_CONTENT_MESSAGE } from '../diagnostics';
 import { BL_PIPE_IN_NAME_DX } from './diagnostics';
 import type { DgmoError } from '../diagnostics';
 import { parseInArrowLabel } from '../utils/arrows';
@@ -504,8 +505,9 @@ export function parseBoxesAndLines(
         result.diagnostics.push(
           makeDgmoError(
             lineNum,
-            'Tag groups must appear before diagram content',
-            'error'
+            TAG_DECLARED_AFTER_CONTENT_MESSAGE,
+            'error',
+            'E_TAG_DECLARED_AFTER_CONTENT'
           )
         );
         continue;

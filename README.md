@@ -69,7 +69,7 @@ dgmo diagram.dgmo --theme dark --palette catppuccin
 dgmo validate *.dgmo                   # check without rendering, for CI
 ```
 
-Exit codes: `0` clean, `1` an error, `2` drawn with warnings. `dgmo validate` uses the same three.
+Exit codes: `0` clean, `1` an error, `2` drawn with warnings. `dgmo validate` uses the same three. `dgmo validate --json` lists each diagnostic with its line, severity, code and hint; `dgmo diagnostics` explains every code.
 
 | Flag                  | Values                                               | Default       |
 | --------------------- | ---------------------------------------------------- | ------------- |

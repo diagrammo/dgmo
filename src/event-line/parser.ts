@@ -20,6 +20,7 @@ import {
   makeFail,
   suggest,
 } from '../diagnostics';
+import { TAG_DECLARED_AFTER_CONTENT_MESSAGE } from '../diagnostics';
 import type { DgmoError } from '../diagnostics';
 import { EVENT_LINE_DX, EVENT_LINE_MAX_EVENTS } from './diagnostics';
 import type { Writable } from '../utils/brand';
@@ -255,7 +256,7 @@ function parseEventLineRaw(
       if (contentStarted) {
         pushError(
           lineNumber,
-          'Tag groups must appear before event-line content',
+          TAG_DECLARED_AFTER_CONTENT_MESSAGE,
           'E_TAG_DECLARED_AFTER_CONTENT'
         );
         continue;

@@ -11,6 +11,7 @@ import {
   makeFail,
   suggest,
 } from '../diagnostics';
+import { TAG_DECLARED_AFTER_CONTENT_MESSAGE } from '../diagnostics';
 import { parseInArrowLabel } from '../utils/arrows';
 import { normalizeName } from '../utils/name-normalize';
 import type { TagGroup } from '../utils/tag-groups';
@@ -433,7 +434,12 @@ function parseC4Raw(content: string, palette?: PaletteColors): ParsedC4 {
     const tagBlockMatch = matchTagBlockHeading(trimmed);
     if (tagBlockMatch) {
       if (contentStarted) {
-        pushError(lineNumber, 'Tag groups must appear before content');
+        pushError(
+          lineNumber,
+          TAG_DECLARED_AFTER_CONTENT_MESSAGE,
+          'error',
+          'E_TAG_DECLARED_AFTER_CONTENT'
+        );
         continue;
       }
       currentTagGroup = {

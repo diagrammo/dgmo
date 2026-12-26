@@ -390,6 +390,14 @@ export const METADATA_DIAGNOSTIC_CODES = {
 } as const;
 
 /**
+ * Canonical message for `E_TAG_DECLARED_AFTER_CONTENT`. Every chart type
+ * that reads tag groups emits this one wording (#3427); before, eleven
+ * parsers each wrote their own, and seven of them sent it with no code.
+ */
+export const TAG_DECLARED_AFTER_CONTENT_MESSAGE =
+  'A `tag` declaration appears after the first content line — declare all tags before any content.';
+
+/**
  * Canonical message for `W_EMPTY_METADATA_VALUE`. Emitted when a
  * `key:` token has no value following the colon.
  */
