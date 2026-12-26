@@ -74,6 +74,17 @@ describe('header lines and no data rows (#3524)', () => {
     expect(errorCodes('pie T\nhole 50\na: 1\nb: 2')).toEqual([]);
   });
 
+  it('a bracket with seeds and no matches is the day-0 skeleton, not empty (#3543)', () => {
+    expect(errorCodes('bracket T\nseed 1 A\nseed 2 B')).toEqual([]);
+    expect(
+      errorCodes('bracket T\nrounds Semi, Final\nseed 1 A\nseed 2 B')
+    ).toEqual([]);
+    // Its header lines alone are still empty.
+    expect(errorCodes('bracket T\nrounds Semi, Final')).toEqual([
+      'E_EMPTY_DIAGRAM',
+    ]);
+  });
+
   it("a mindmap's indented children under its root are content", () => {
     const codes = parseDgmo('mindmap Root\n  Only Child').diagnostics.map(
       (d) => d.code

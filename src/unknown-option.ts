@@ -391,6 +391,9 @@ export function isHeaderOnly(content: string, chartType: string): boolean {
     if (underChartLine) continue;
     const word = t.split(/[\s:]/)[0]!;
     const shaped = HYPHENATED_RE.test(word) && !/->|<-|:/.test(t);
+    // A bracket's `seed` is an option word (so it is never late) yet opens an
+    // entrant: seeds alone are the day-0 skeleton, not an empty diagram.
+    if (ELEMENT_KEYS.get(chartType)?.includes(word)) return false;
     if (elements.has(word) || !(options.includes(word) || shaped)) return false;
   }
   return true;
