@@ -751,7 +751,8 @@ function parseNodeLabel(
   warnUnknownMetaKeys(
     split.meta,
     registry,
-    (msg) => diagnostics?.push(makeDgmoError(lineNumber, msg, 'warning')),
+    (msg, code) =>
+      diagnostics?.push(makeDgmoError(lineNumber, msg, 'warning', code)),
     split.name
   );
   // §2.2 quotes are delimiters, not label text — peel before the label is

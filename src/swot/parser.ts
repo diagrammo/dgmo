@@ -89,7 +89,8 @@ function parseItemLine(
   const text = trimmed.startsWith('- ') ? trimmed.slice(2).trim() : trimmed;
   const registry = withTagAliases(SWOT_REGISTRY, new Set(metaAliasMap.keys()));
   // `peelAlias: false`: an item is prose with no reference grammar, so
-  // "Known as Bob" keeps its last two words.
+  // "Known as Bob" keeps its last two words. Prose may hold any `word:`,
+  // so a misspelt key neither cuts nor warns (#3421).
   const split = splitNameAndMeta(
     text,
     registry,
@@ -97,13 +98,10 @@ function parseItemLine(
     undefined,
     diagnostics,
     lineNumber,
-    { peelAlias: false }
+    { peelAlias: false, misspeltKeyCut: false }
   );
-  warnUnknownMetaKeys(
-    split.meta,
-    registry,
-    (msg) => diagnostics.push(makeDgmoError(lineNumber, msg, 'warning')),
-    split.name
+  warnUnknownMetaKeys(split.meta, registry, (msg, code) =>
+    diagnostics.push(makeDgmoError(lineNumber, msg, 'warning', code))
   );
   const name = peelQuotedName(split.name);
   // Items have no colour slot, so the §1.5 trailing-token peel gives back what

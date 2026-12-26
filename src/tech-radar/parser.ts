@@ -95,8 +95,8 @@ export function parseTechRadar(content: string): ParsedTechRadar {
 
   const fail = makeFail(result);
 
-  const warn = (line: number, message: string): void => {
-    result.diagnostics.push(makeDgmoError(line, message, 'warning'));
+  const warn = (line: number, message: string, code?: string): void => {
+    result.diagnostics.push(makeDgmoError(line, message, 'warning', code));
   };
 
   if (!content?.trim()) {
@@ -247,7 +247,7 @@ export function parseTechRadar(content: string): ParsedTechRadar {
       warnUnknownMetaKeys(
         split.meta,
         TECH_RADAR_REGISTRY,
-        (msg) => warn(lineNumber, msg),
+        (msg, code) => warn(lineNumber, msg, code),
         split.name
       );
       const segments: string[] = [split.name];
@@ -326,7 +326,7 @@ export function parseTechRadar(content: string): ParsedTechRadar {
         warnUnknownMetaKeys(
           split.meta,
           TECH_RADAR_REGISTRY,
-          (msg) => warn(lineNumber, msg),
+          (msg, code) => warn(lineNumber, msg, code),
           split.name
         );
         const segments: string[] = [split.name];

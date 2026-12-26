@@ -612,7 +612,7 @@ function parseC4Raw(content: string, palette?: PaletteColors): ParsedC4 {
         warnUnknownMetaKeys(
           metadata,
           withTagAliases(C4_REGISTRY, new Set(metaAliasMap.keys())),
-          (msg) => pushError(lineNumber, msg, 'warning'),
+          (msg, code) => pushError(lineNumber, msg, 'warning', code),
           nodeName
         );
         const shape = inferC4Shape(
@@ -692,6 +692,12 @@ function parseC4Raw(content: string, palette?: PaletteColors): ParsedC4 {
       if (metaMatch) {
         containerMeta = parseC4MetaTail(metaMatch[2]!, metaAliasMap);
         if (Object.keys(containerMeta).length === 0) metaMatch = null;
+        else
+          warnUnknownMetaKeys(
+            containerMeta,
+            withTagAliases(C4_REGISTRY, new Set(metaAliasMap.keys())),
+            (msg, code) => pushError(lineNumber, msg, 'warning', code)
+          );
       }
     }
     if (containerMatch || metaMatch) {
@@ -784,7 +790,7 @@ function parseC4Raw(content: string, palette?: PaletteColors): ParsedC4 {
         warnUnknownMetaKeys(
           targetParsed.metadata,
           withTagAliases(C4_REGISTRY, new Set(metaAliasMap.keys())),
-          (msg) => pushError(lineNumber, msg, 'warning'),
+          (msg, code) => pushError(lineNumber, msg, 'warning', code),
           targetParsed.name
         );
         const target = targetParsed.name;
@@ -960,6 +966,11 @@ function parseC4Raw(content: string, palette?: PaletteColors): ParsedC4 {
       }
 
       const metadata = parseC4MetaTail(metaTail, metaAliasMap);
+      warnUnknownMetaKeys(
+        metadata,
+        withTagAliases(C4_REGISTRY, new Set(metaAliasMap.keys())),
+        (msg, code) => pushError(lineNumber, msg, 'warning', code)
+      );
 
       const shape =
         explicitShape ??
@@ -1015,7 +1026,7 @@ function parseC4Raw(content: string, palette?: PaletteColors): ParsedC4 {
       warnUnknownMetaKeys(
         parsed.metadata,
         withTagAliases(C4_REGISTRY, new Set(metaAliasMap.keys())),
-        (msg) => pushError(lineNumber, msg, 'warning'),
+        (msg, code) => pushError(lineNumber, msg, 'warning', code),
         parsed.name
       );
       // §2.2: peel the quote delimiters before the shape check and the

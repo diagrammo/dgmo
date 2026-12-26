@@ -464,8 +464,8 @@ export function parseTimelineEventLine(
     );
 
   const split = splitNameAndMeta(prefix.remainder, tlRegistry, aliasMap);
-  warnUnknownMetaKeys(split.meta, tlRegistry, (msg) =>
-    diagnostics.push(makeDgmoError(lineNumber, msg, 'warning'))
+  warnUnknownMetaKeys(split.meta, tlRegistry, (msg, code) =>
+    diagnostics.push(makeDgmoError(lineNumber, msg, 'warning', code))
   );
 
   const name = split.name;

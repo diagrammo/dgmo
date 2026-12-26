@@ -54,6 +54,7 @@ import {
   type TagEntry,
   type TagGroup,
 } from '../utils/tag-groups';
+import { unknownMetadataKey } from '../language-rule-diagnostics';
 import {
   WHITEBOARD_DIAGNOSTIC_CODES as CODES,
   whiteboardMessage,
@@ -412,7 +413,7 @@ export function parseWhiteboard(
   const checkKeys = (
     meta: Map<string, string>,
     kind: string,
-    element: string,
+    _element: string,
     line: number
   ): void => {
     const valid = [
@@ -424,12 +425,9 @@ export function parseWhiteboard(
     ];
     for (const key of meta.keys()) {
       if (key === '' || valid.includes(key)) continue;
-      warn(line, CODES.UNKNOWN_KEY, {
-        key,
-        element,
-        valid: valid.map((k) => `${k}:`).join(', '),
-        hint: suggest(key, valid) ?? '',
-      });
+      result.diagnostics.push(
+        unknownMetadataKey(line, key, { candidates: valid })
+      );
     }
   };
 

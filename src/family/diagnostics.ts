@@ -67,16 +67,6 @@ Carol + Anne`,
     example: `family
   Carol`,
   },
-  UNKNOWN_KEY: {
-    code: 'W_FAMILY_UNKNOWN_KEY',
-    severity: 'warning',
-    chartType: 'family',
-    title: 'Unknown metadata key',
-    message: (p) => `Unknown metadata key "${p.key ?? 'favouritecolor'}".`,
-    hint: 'Recognized person keys: sex, b, d, bp, dp, occupation, military, education, religion, burial. Union key: m.',
-    example: `family
-Anne favouritecolor: red`,
-  },
   DUPLICATE_METADATA: {
     code: 'W_FAMILY_DUPLICATE_METADATA',
     severity: 'warning',

@@ -244,7 +244,7 @@ describe('whiteboard meanings (#2689)', () => {
       'whiteboard\nrectangle A at: 0 0, size: 10 10, l: Tracker'
     );
     expect(p.diagnostics.map((d) => d.code)).toEqual([
-      'W_WHITEBOARD_UNKNOWN_KEY',
+      'W_UNKNOWN_METADATA_KEY',
     ]);
   });
 

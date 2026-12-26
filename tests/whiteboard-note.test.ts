@@ -86,7 +86,7 @@ describe('whiteboard sticky notes — parse', () => {
     );
     expect(p.diagnostics.map((d) => d.code)).toEqual([
       'W_WHITEBOARD_BAD_GEOMETRY',
-      'W_WHITEBOARD_UNKNOWN_KEY',
+      'W_UNKNOWN_METADATA_KEY',
     ]);
     expect(p.elements).toHaveLength(1);
   });

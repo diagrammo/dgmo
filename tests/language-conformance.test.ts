@@ -155,6 +155,11 @@ const NOT_APPLICABLE: Record<RuleConstruct, Record<string, string>> = {
     countdown: NO_ELEMENTS,
     goal: NO_ELEMENTS,
     qr: NO_ELEMENTS,
+    // The issue's prose exemptions (#3421): free text may hold any `word:`.
+    class: 'class members are prose and type expressions, not metadata',
+    er: 'the probe line is a column; ER columns are space-separated, not key: value',
+    swot: 'a swot item is prose, so a `word:` in it is item text',
+    state: 'state reserves no key; only declared tag aliases cut a line',
   },
   'invalid-color': {
     'live-link': NO_ELEMENTS,
@@ -314,40 +319,20 @@ const KNOWN_NONCONFORMING: Record<RuleConstruct, readonly string[]> = {
     'arc',
     'block',
     'body',
-    'boxes-and-lines',
     'bracket',
-    'c4',
     'calendar',
-    'class',
     'clock',
     'comparison',
-    'cycle',
     'dot',
-    'er',
     'event-line',
-    'family',
-    'gantt',
     'infra',
-    'journey-map',
-    'kanban',
     'map',
-    'mindmap',
-    'org',
     'ownership',
     'pert',
-    'pestle',
-    'pyramid',
     'quadrant',
     'raci',
-    'ring',
-    'sequence',
-    'sitemap',
     'slope',
-    'state',
     'swimlane',
-    'swot',
-    'tech-radar',
-    'timeline',
     'treemap',
     'venn',
     'version-control',
@@ -524,7 +509,7 @@ const KNOWN_NONCONFORMING: Record<RuleConstruct, readonly string[]> = {
  * Lower this when you shrink KNOWN_NONCONFORMING. Never raise it, except in
  * the change that adds a construct (#3427 raised it by its own list).
  */
-const KNOWN_NONCONFORMING_CEILING = 195;
+const KNOWN_NONCONFORMING_CEILING = 175;
 
 const CONSTRUCTS = Object.keys(LANGUAGE_RULE) as RuleConstruct[];
 

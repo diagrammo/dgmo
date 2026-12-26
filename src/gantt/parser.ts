@@ -832,7 +832,7 @@ function parseGanttRaw(content: string, palette?: PaletteColors): ParsedGantt {
               warnUnknownMetaKeys(
                 split.meta,
                 depRegistry,
-                (msg) => warn(lineNumber, msg),
+                (msg, code) => warn(lineNumber, msg, code),
                 split.name
               );
               targetSegment = split.name;
@@ -1112,7 +1112,7 @@ function parseGanttRaw(content: string, palette?: PaletteColors): ParsedGantt {
       warnUnknownMetaKeys(
         split.meta,
         registry,
-        (msg) => warn(lineNumber, msg),
+        (msg, code) => warn(lineNumber, msg, code),
         split.name
       );
       const rawDur = split.meta['duration'];
@@ -1422,7 +1422,7 @@ function parseGanttRaw(content: string, palette?: PaletteColors): ParsedGantt {
           warnUnknownMetaKeys(
             split.meta,
             groupRegistry,
-            (msg) => warn(lineNumber, msg),
+            (msg, code) => warn(lineNumber, msg, code),
             split.name
           );
           metadata = split.meta;
@@ -1703,7 +1703,7 @@ function parseGanttRaw(content: string, palette?: PaletteColors): ParsedGantt {
     warnUnknownMetaKeys(
       split.meta,
       registry,
-      (msg) => warn(ln, msg),
+      (msg, code) => warn(ln, msg, code),
       split.name
     );
 
@@ -1844,7 +1844,7 @@ function parseGanttRaw(content: string, palette?: PaletteColors): ParsedGantt {
       warnUnknownMetaKeys(
         split.meta,
         registry,
-        (msg) => warn(ln, msg),
+        (msg, code) => warn(ln, msg, code),
         split.name
       );
       if (Object.keys(split.meta).length > 0) {

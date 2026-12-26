@@ -22,8 +22,6 @@ import type { ParsedRing, RingLayer } from './types';
 import { normalizeLineSeparators } from '../utils/line-separators';
 
 const MAX_LAYERS = 15;
-/** Pipe-metadata keys ring layers recognize. Anything else emits a warning. */
-const KNOWN_PIPE_KEYS = new Set(['color', 'description']);
 
 /**
  * Parse a `.dgmo` ring diagram document.
@@ -61,9 +59,10 @@ export function parseRing(content: string): ParsedRing {
   const warn = (
     line: number,
     message: string,
-    severity: 'warning' | 'error' = 'warning'
+    severity: 'warning' | 'error' = 'warning',
+    code?: string
   ): void => {
-    result.diagnostics.push(makeDgmoError(line, message, severity));
+    result.diagnostics.push(makeDgmoError(line, message, severity, code));
   };
 
   const flushLayer = (): void => {
@@ -134,7 +133,7 @@ export function parseRing(content: string): ParsedRing {
       warnUnknownMetaKeys(
         split.meta,
         RING_REGISTRY,
-        (msg) => warn(lineNum, msg),
+        (msg, code) => warn(lineNum, msg, 'warning', code),
         split.name
       );
       const label = split.name;
@@ -165,15 +164,6 @@ export function parseRing(content: string): ParsedRing {
       const descFromMeta = restMeta['description'];
       if (descFromMeta) description.push(descFromMeta);
       delete restMeta['description'];
-
-      for (const key of Object.keys(restMeta)) {
-        if (!KNOWN_PIPE_KEYS.has(key)) {
-          warn(
-            lineNum,
-            `Unknown metadata key "${key}" on ring layer; allowed keys are: ${[...KNOWN_PIPE_KEYS].join(', ')}.`
-          );
-        }
-      }
 
       if (!label) {
         warn(lineNum, 'Empty layer label.');

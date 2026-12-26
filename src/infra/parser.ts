@@ -460,8 +460,8 @@ function parseInfraRaw(content: string): ParsedInfra {
     result.error ??= formatDgmoError(diag);
   };
 
-  const warn = (line: number, message: string) => {
-    result.diagnostics.push(makeDgmoError(line, message, 'warning'));
+  const warn = (line: number, message: string, code?: string) => {
+    result.diagnostics.push(makeDgmoError(line, message, 'warning', code));
   };
 
   const unreadable = (line: number, text: string, expected: string): void => {
@@ -490,7 +490,7 @@ function parseInfraRaw(content: string): ParsedInfra {
     warnUnknownMetaKeys(
       nodeTags,
       withTagAliases(INFRA_REGISTRY, tagAliasSet),
-      (msg) => warn(lineNumber, msg)
+      (msg, code) => warn(lineNumber, msg, code)
     );
     // A bare reference line may be an alias for an already-declared node
     // (its label-slug differs from the alias, e.g. "Web App" as web). Resolve
@@ -726,7 +726,7 @@ function parseInfraRaw(content: string): ParsedInfra {
           warnUnknownMetaKeys(
             groupMeta,
             withTagAliases(INFRA_REGISTRY, tagAliasSet),
-            (msg) => warn(lineNumber, msg)
+            (msg, code) => warn(lineNumber, msg, code)
           );
         }
         const hasMeta = groupMeta && Object.keys(groupMeta).length > 0;
@@ -763,7 +763,7 @@ function parseInfraRaw(content: string): ParsedInfra {
         warnUnknownMetaKeys(
           tags,
           withTagAliases(INFRA_REGISTRY, tagAliasSet),
-          (msg) => warn(lineNumber, msg)
+          (msg, code) => warn(lineNumber, msg, code)
         );
         // A bare reference line may be an alias for an already-declared node
         // (its label-slug differs from the alias, e.g. "Web App" as web). Resolve
@@ -940,8 +940,8 @@ function parseInfraRaw(content: string): ParsedInfra {
         const pipeMeta = extractPipeMetadata(targetRaw);
         const targetName = pipeMeta.clean || targetRaw;
         warnUnparsedPipeMeta(targetName, lineNumber, warn);
-        warnUnknownMetaKeys(pipeMeta.tags, EDGE_PIPE_REGISTRY, (msg) =>
-          warn(lineNumber, msg)
+        warnUnknownMetaKeys(pipeMeta.tags, EDGE_PIPE_REGISTRY, (msg, code) =>
+          warn(lineNumber, msg, code)
         );
         const { split, fanout, timeoutMs, retries } = parseEdgeMeta(
           pipeMeta.tags,
@@ -976,8 +976,8 @@ function parseInfraRaw(content: string): ParsedInfra {
         const pipeMeta = extractPipeMetadata(targetRaw);
         const targetName = pipeMeta.clean || targetRaw;
         warnUnparsedPipeMeta(targetName, lineNumber, warn);
-        warnUnknownMetaKeys(pipeMeta.tags, EDGE_PIPE_REGISTRY, (msg) =>
-          warn(lineNumber, msg)
+        warnUnknownMetaKeys(pipeMeta.tags, EDGE_PIPE_REGISTRY, (msg, code) =>
+          warn(lineNumber, msg, code)
         );
         const { split, fanout, timeoutMs, retries } = parseEdgeMeta(
           pipeMeta.tags,
@@ -1018,8 +1018,8 @@ function parseInfraRaw(content: string): ParsedInfra {
         const pipeMeta = extractPipeMetadata(targetRaw);
         const targetName = pipeMeta.clean || targetRaw;
         warnUnparsedPipeMeta(targetName, lineNumber, warn);
-        warnUnknownMetaKeys(pipeMeta.tags, EDGE_PIPE_REGISTRY, (msg) =>
-          warn(lineNumber, msg)
+        warnUnknownMetaKeys(pipeMeta.tags, EDGE_PIPE_REGISTRY, (msg, code) =>
+          warn(lineNumber, msg, code)
         );
         const { split, fanout, timeoutMs, retries } = parseEdgeMeta(
           pipeMeta.tags,
@@ -1054,8 +1054,8 @@ function parseInfraRaw(content: string): ParsedInfra {
         const pipeMeta = extractPipeMetadata(targetRaw);
         const targetName = pipeMeta.clean || targetRaw;
         warnUnparsedPipeMeta(targetName, lineNumber, warn);
-        warnUnknownMetaKeys(pipeMeta.tags, EDGE_PIPE_REGISTRY, (msg) =>
-          warn(lineNumber, msg)
+        warnUnknownMetaKeys(pipeMeta.tags, EDGE_PIPE_REGISTRY, (msg, code) =>
+          warn(lineNumber, msg, code)
         );
         const { split, fanout, timeoutMs, retries } = parseEdgeMeta(
           pipeMeta.tags,
@@ -1214,7 +1214,7 @@ function parseInfraRaw(content: string): ParsedInfra {
         warnUnknownMetaKeys(
           tags,
           withTagAliases(INFRA_REGISTRY, tagAliasSet),
-          (msg) => warn(lineNumber, msg)
+          (msg, code) => warn(lineNumber, msg, code)
         );
         // A bare reference line may be an alias for an already-declared node
         // (its label-slug differs from the alias, e.g. "Web App" as web). Resolve

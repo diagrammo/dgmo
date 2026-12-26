@@ -386,7 +386,7 @@ export function parseRaci(
           warnUnknownMetaKeys(
             split.meta,
             RACI_REGISTRY,
-            (msg) => warn(j + 1, msg),
+            (msg, code) => warn(j + 1, msg, code),
             split.name
           );
           const roleLabel = split.name;

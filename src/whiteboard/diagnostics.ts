@@ -12,7 +12,6 @@ export const WHITEBOARD_DIAGNOSTIC_CODES = {
   BAD_GEOMETRY: 'W_WHITEBOARD_BAD_GEOMETRY',
   OUT_OF_RANGE: 'W_WHITEBOARD_OUT_OF_RANGE',
   UNKNOWN_COLOR: 'W_WHITEBOARD_UNKNOWN_COLOR',
-  UNKNOWN_KEY: 'W_WHITEBOARD_UNKNOWN_KEY',
   UNKNOWN_STYLE: 'W_WHITEBOARD_UNKNOWN_STYLE',
   BAD_VALUE: 'W_WHITEBOARD_BAD_VALUE',
   BAD_INK: 'W_WHITEBOARD_BAD_INK',
@@ -59,16 +58,6 @@ export const WHITEBOARD_DIAGNOSTICS: DiagnosticSpec[] = [
       `Unknown colour "${s(p.color)}" — drawn in ${p.fallback ? s(p.fallback) : 'ink'} (valid: ink, red, green, blue, teal, purple, orange, yellow, cyan, gray)${p.hint ? `. ${s(p.hint)}` : ''}`,
     hint: 'Colours are palette names, never hex values.',
     example: 'whiteboard\ntext Ship it at: 0 0, color: crimson',
-  },
-  {
-    code: WHITEBOARD_DIAGNOSTIC_CODES.UNKNOWN_KEY,
-    severity: 'warning',
-    chartType: 'whiteboard',
-    title: 'Unknown metadata key',
-    message: (p) =>
-      `Unknown key "${s(p.key)}" on ${s(p.element)} — ignored (valid here: ${s(p.valid)})${p.hint ? `. ${s(p.hint)}` : ''}`,
-    hint: 'Quote a label that itself contains "word:" so it is not read as a key.',
-    example: 'whiteboard\ntext Ship at: 0 0, colour: red',
   },
   {
     code: WHITEBOARD_DIAGNOSTIC_CODES.UNKNOWN_STYLE,

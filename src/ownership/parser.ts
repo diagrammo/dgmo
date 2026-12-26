@@ -222,7 +222,7 @@ function parseOwnershipRaw(
     warnUnknownMetaKeys(
       split.meta,
       reg,
-      (msg) => warn(lineNumber, msg),
+      (msg, code) => warn(lineNumber, msg, code),
       split.name
     );
     const peeled = peelQuotedName(split.name);

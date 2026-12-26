@@ -75,9 +75,10 @@ export function parsePyramid(content: string): ParsedPyramid {
   const warn = (
     line: number,
     message: string,
-    severity: 'warning' | 'error' = 'warning'
+    severity: 'warning' | 'error' = 'warning',
+    code?: string
   ): void => {
-    result.diagnostics.push(makeDgmoError(line, message, severity));
+    result.diagnostics.push(makeDgmoError(line, message, severity, code));
   };
 
   const flushLayer = (): void => {
@@ -143,7 +144,7 @@ export function parsePyramid(content: string): ParsedPyramid {
       warnUnknownMetaKeys(
         split.meta,
         PYRAMID_REGISTRY,
-        (msg) => warn(lineNum, msg),
+        (msg, code) => warn(lineNum, msg, 'warning', code),
         split.name
       );
       const label = split.name;

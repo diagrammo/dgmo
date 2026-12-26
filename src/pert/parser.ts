@@ -363,7 +363,8 @@ function tokenizeActivityLine(
       warnUnknownMetaKeys(
         split.meta,
         registry,
-        (msg) => diagnostics.push(makeDgmoError(lineNumber, msg, 'warning')),
+        (msg, code) =>
+          diagnostics.push(makeDgmoError(lineNumber, msg, 'warning', code)),
         split.name
       );
     }

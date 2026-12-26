@@ -170,7 +170,7 @@ describe('family parser — diagnostics (AC8)', () => {
 
   it('unknown metadata key is a warning, not an error', () => {
     const p = parseFamily('family\nAnne favouritecolor: red');
-    const d = p.diagnostics.find((x) => x.code === 'W_FAMILY_UNKNOWN_KEY');
+    const d = p.diagnostics.find((x) => x.code === 'W_UNKNOWN_METADATA_KEY');
     expect(d).toBeDefined();
     expect(d!.severity).toBe('warning');
     expect(p.error).toBeFalsy();

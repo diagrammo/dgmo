@@ -594,7 +594,7 @@ function parseStepLine(
   lineNumber: number,
   counter: number,
   aliasMap: Map<string, string>,
-  warn: (line: number, message: string) => void,
+  warn: (line: number, message: string, code?: string) => void,
   diagnostics?: DgmoError[]
 ): Writable<JourneyMapStep> {
   let score: number | undefined;
@@ -618,7 +618,7 @@ function parseStepLine(
   warnUnknownMetaKeys(
     split.meta,
     registry,
-    (msg) => warn(lineNumber, msg),
+    (msg, code) => warn(lineNumber, msg, code),
     split.name
   );
   const title = split.name;

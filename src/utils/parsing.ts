@@ -31,6 +31,10 @@ import {
   type ReservedKeyRegistry,
 } from './reserved-key-registry';
 import { checkAliasSyntax } from './alias-registry';
+import {
+  unknownMetadataKey,
+  unknownKeyInName,
+} from '../language-rule-diagnostics';
 import { readAxisLine, rejectOldAxisLine, type AxisLine } from './axis-spec';
 
 const RECOGNIZED_COLOR_SET: ReadonlySet<string> = new Set(
@@ -1001,10 +1005,26 @@ function scanTokens(line: string): ScanToken[] {
  *
  * Quoted-token contents (a `:` inside `"..."`) never trigger the cut.
  */
+/**
+ * A key-shaped word (lowercase, 4+ characters) that is no reserved key or
+ * declared alias but is near one: `descripton`, `assigne`. Such a word before
+ * a colon is a typo of a key, not name text, so the metadata cut takes it
+ * (#3421, §1.4.1). A key-shaped word near nothing (`two:` in
+ * `Phase two: build`) stays in the name.
+ */
+function isMisspeltKey(word: string, registry: ReservedKeyRegistry): boolean {
+  if (!/^[a-z][a-z0-9_-]{3,}$/.test(word)) return false;
+  if (isReservedKey(registry, word)) return false;
+  return (
+    closestCandidate(word, [...registry.keys, ...registry.tagAliases]) !== null
+  );
+}
+
 function findMetadataCutOffset(
   line: string,
   tokens: ScanToken[],
-  registry: ReservedKeyRegistry
+  registry: ReservedKeyRegistry,
+  misspeltKeyCut = true
 ): number {
   for (let i = 0; i < tokens.length; i++) {
     const tok = tokens[i]!;
@@ -1017,6 +1037,15 @@ function findMetadataCutOffset(
       if (
         RESERVED_KEY_RE.test(keyPart) &&
         isReservedKey(registry, keyPart.toLowerCase())
+      ) {
+        return tok.start;
+      }
+      // A misspelt key (`descripton:`) cuts too, so it warns
+      // W_UNKNOWN_METADATA_KEY rather than being drawn as name text (#3421).
+      if (
+        misspeltKeyCut &&
+        inlineColon === tok.text.length - 1 &&
+        isMisspeltKey(keyPart, registry)
       ) {
         return tok.start;
       }
@@ -1211,6 +1240,12 @@ export interface SplitNameAndMetaOptions {
    * the typical reason to disable. Default: true.
    */
   readonly peelAlias?: boolean;
+  /**
+   * When `false`, a misspelt key (`descripton:`) does not cut the line.
+   * Set this for prose types (swot items), whose text may hold any
+   * `word:` (#3421). Default: true.
+   */
+  readonly misspeltKeyCut?: boolean;
 }
 
 /**
@@ -1240,7 +1275,12 @@ export function splitNameAndMeta(
   options: SplitNameAndMetaOptions = {}
 ): SplitNameAndMetaResult {
   const tokens = scanTokens(line);
-  const cutOffset = findMetadataCutOffset(line, tokens, registry);
+  const cutOffset = findMetadataCutOffset(
+    line,
+    tokens,
+    registry,
+    options.misspeltKeyCut !== false
+  );
 
   let nameRegion: string;
   let metaRegion: string;
@@ -1312,33 +1352,37 @@ export function splitNameAndMeta(
   };
 }
 
-const POTENTIAL_META_RE = /\b([\w-]+)\s*:/;
-
+/**
+ * The shared check for metadata keys this chart type does not reserve
+ * (#3421, §26.9): one `W_UNKNOWN_METADATA_KEY` per key, with a did-you-mean
+ * against the reserved keys and declared tag aliases.
+ *
+ * - A key in `meta` (after a reserved key or a misspelt key cut the line)
+ *   warns; the parser decides what the pair does.
+ * - A key-shaped token in `nameToScan` (`Rum descripton: x`, where nothing
+ *   cut the line) stays in the name, as §1.4.1 says; the warning says so.
+ *
+ * `warn` receives the message and its code; pass both to the parser's
+ * diagnostic list.
+ */
 export function warnUnknownMetaKeys(
   meta: Record<string, string>,
   registry: ReservedKeyRegistry,
-  warn: (message: string) => void,
+  warn: (message: string, code: string) => void,
   nameToScan?: string
 ): void {
-  const candidates = Array.from(registry.keys);
+  const candidates = [...registry.keys, ...registry.tagAliases];
+  const send = (d: DgmoError) => warn(d.message, d.code!);
 
   for (const key of Object.keys(meta)) {
     if (isReservedKey(registry, key)) continue;
-    const hint = suggest(key, candidates);
-    warn(`Unknown metadata key "${key}".${hint ? ' ' + hint : ''}`);
+    send(unknownMetadataKey(0, key, { candidates }));
   }
 
   if (nameToScan) {
-    const m = nameToScan.match(POTENTIAL_META_RE);
-    if (m) {
-      const key = m[1]!.toLowerCase();
-      if (!isReservedKey(registry, key)) {
-        const hint = suggest(key, candidates);
-        if (hint) {
-          warn(`Unknown metadata key "${key}". ${hint}`);
-        }
-      }
-    }
+    const key = unknownKeyInName(nameToScan, (k) => isReservedKey(registry, k));
+    if (key)
+      send(unknownMetadataKey(0, key, { candidates, name: nameToScan.trim() }));
   }
 }
 

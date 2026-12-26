@@ -41,7 +41,7 @@ describe('boxes-and-lines — undeclared metadata keys warn (#1929)', () => {
     expect(warnings(src)).toEqual([
       {
         line: 2,
-        message: expect.stringContaining('stays in the box name "API zzz: q"'),
+        message: expect.stringContaining('stays in the name "API zzz: q"'),
       },
     ]);
   });
@@ -49,7 +49,7 @@ describe('boxes-and-lines — undeclared metadata keys warn (#1929)', () => {
   it('warns when an unquoted word: stays in an edge target name', () => {
     const src = 'boxes-and-lines\nA\nA -> B zzz: q\n';
     expect(warnings(src)).toEqual([
-      { line: 3, message: expect.stringContaining('"zzz:"') },
+      { line: 3, message: expect.stringContaining('"zzz"') },
     ]);
   });
 

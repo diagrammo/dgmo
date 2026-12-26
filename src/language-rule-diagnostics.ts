@@ -14,10 +14,11 @@
 // KNOWN_NONCONFORMING table; rows #3419–#3425 convert them.
 //
 // The codes below are NEW. Each replaces an older code the follow-up row
-// retires; only W_INVALID_COLOR is emitted by a parser so far:
+// retires:
 //   E_UNRECOGNIZED_LINE   ← W_UNRECOGNIZED_LINE and the uncoded
 //                           "Unexpected line" / "Unrecognized line" texts (#3420)
-//   W_UNKNOWN_METADATA_KEY ← the uncoded "Unknown metadata key" texts (#3421)
+//   W_UNKNOWN_METADATA_KEY ← the uncoded "Unknown metadata key" texts,
+//                           W_FAMILY_UNKNOWN_KEY, W_WHITEBOARD_UNKNOWN_KEY (#3421)
 //   W_INVALID_COLOR       ← E_INVALID_COLOR. The warning paths emit it since
 //                           #3426; the hex/rgb()/hsl() literal still emits
 //                           E_INVALID_COLOR at error until #3422
@@ -52,16 +53,19 @@ export const UNRECOGNIZED_LINE_ERROR_DX: DiagnosticSpec = {
   example: 'gantt Plan\nstart-date 2026-01-05\nfrobnicate\nBuild 5d',
 };
 
-const UNKNOWN_METADATA_KEY_DX: DiagnosticSpec = {
+export const UNKNOWN_METADATA_KEY_DX: DiagnosticSpec = {
   code: 'W_UNKNOWN_METADATA_KEY',
   severity: 'warning',
   chartType: null,
   title: 'Unknown metadata key',
   message: (p) =>
-    `Unknown metadata key "${text(p.key, 'descripton')}"; the pair is dropped.` +
+    `Unknown metadata key "${text(p.key, 'descripton')}"` +
+    (typeof p.name === 'string' && p.name
+      ? `, so it stays in the name "${p.name}".`
+      : '.') +
     didYouMean(p.suggestion ?? (p.key === undefined ? 'description' : '')),
-  hint: 'Correct the key. Section 1.4 of the language reference lists the reserved keys, and a declared tag group adds its own.',
-  example: 'org\nAlice descripton: Founder',
+  hint: 'Correct the key, or declare a tag group for it. Section 1.4 of the language reference lists the reserved keys. To keep a colon in a name, quote the name.',
+  example: 'org\nAlice\n  descripton: Founder',
 };
 
 const INVALID_COLOR_WARNING_DX: DiagnosticSpec = {
@@ -127,6 +131,56 @@ export function unrecognizedLine(
     expected: opts.expected,
     suggestion,
   });
+}
+
+/**
+ * The one diagnostic for a metadata key this chart type does not reserve
+ * (#3421, §26.9). `candidates` are the type's reserved keys and declared tag
+ * aliases; the nearest one becomes "Did you mean …?". `name` is set when the
+ * key sat in the name region (no reserved key before it), where the grammar
+ * keeps the text in the name (§1.4.1).
+ */
+export function unknownMetadataKey(
+  lineNumber: number,
+  key: string,
+  opts: {
+    readonly candidates?: readonly string[];
+    readonly name?: string | undefined;
+  } = {}
+): DgmoError {
+  const suggestion = opts.candidates?.length
+    ? (closestCandidate(key, opts.candidates) ?? '')
+    : '';
+  return emit(UNKNOWN_METADATA_KEY_DX, lineNumber, {
+    key,
+    suggestion,
+    name: opts.name,
+  });
+}
+
+/**
+ * The key-shaped token in a name: a lowercase word right before a colon,
+ * with whitespace or the end after it (`descripton: x`). Not `12:30`, not
+ * `Note: x`, not `a:b`.
+ */
+const NAME_KEY_RE = /(?:^|\s)([a-z][\w-]*):(?=\s|$)/;
+
+/**
+ * The key-shaped token of an unquoted name that `isKnown` rejects, or null.
+ * §1.4.1 cuts metadata only at a reserved key or a declared tag alias, so
+ * such a token stays in the name; the caller warns with `unknownMetadataKey`
+ * and passes the name.
+ */
+export function unknownKeyInName(
+  name: string,
+  isKnown: (key: string) => boolean
+): string | null {
+  const trimmed = name.trim();
+  if (trimmed.startsWith('"')) return null;
+  const m = NAME_KEY_RE.exec(trimmed);
+  if (!m) return null;
+  const key = m[1]!;
+  return isKnown(key) ? null : key;
 }
 
 /** The specs above, for the diagnostic registry. */

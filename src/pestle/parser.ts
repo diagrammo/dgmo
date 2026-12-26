@@ -254,7 +254,8 @@ function parsePestleRaw(
     warnUnknownMetaKeys(
       split.meta,
       PESTLE_REGISTRY,
-      (msg) => diagnostics.push(makeDgmoError(lineNumber, msg, 'warning')),
+      (msg, code) =>
+        diagnostics.push(makeDgmoError(lineNumber, msg, 'warning', code)),
       split.name
     );
     const name = peelQuotedName(split.name);

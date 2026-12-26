@@ -611,8 +611,10 @@ function parseERDiagramRaw(
     warnUnknownMetaKeys(
       split.meta,
       registry,
-      (msg) =>
-        result.diagnostics.push(makeDgmoError(lineNumber, msg, 'warning')),
+      (msg, code) =>
+        result.diagnostics.push(
+          makeDgmoError(lineNumber, msg, 'warning', code)
+        ),
       split.name
     );
 

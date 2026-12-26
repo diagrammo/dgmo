@@ -131,7 +131,7 @@ describe('whiteboard shapes line and glyphs', () => {
       codes(
         'whiteboard\nshapes network\nrouter at: 0 0, size: 48 48, fill: solid, label: top\n'
       )
-    ).toEqual(['W_WHITEBOARD_UNKNOWN_KEY', 'W_WHITEBOARD_UNKNOWN_KEY']);
+    ).toEqual(['W_UNKNOWN_METADATA_KEY', 'W_UNKNOWN_METADATA_KEY']);
   });
 
   it('suggests a glyph for a misspelt element word', () => {

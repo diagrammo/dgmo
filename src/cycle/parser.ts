@@ -120,9 +120,10 @@ export function parseCycle(
   const warn = (
     line: number,
     message: string,
-    severity: 'warning' | 'error' = 'warning'
+    severity: 'warning' | 'error' = 'warning',
+    code?: string
   ): void => {
-    result.diagnostics.push(makeDgmoError(line, message, severity));
+    result.diagnostics.push(makeDgmoError(line, message, severity, code));
   };
 
   function addTagEntry(
@@ -323,7 +324,7 @@ export function parseCycle(
       warnUnknownMetaKeys(
         split.meta,
         nodeRegistry,
-        (msg) => warn(lineNum, msg),
+        (msg, code) => warn(lineNum, msg, 'warning', code),
         split.name
       );
       const label = split.name;
@@ -410,7 +411,7 @@ export function parseCycle(
         warnUnknownMetaKeys(
           edgeSplit.meta,
           CYCLE_REGISTRY,
-          (msg) => warn(lineNum, msg),
+          (msg, code) => warn(lineNum, msg, 'warning', code),
           edgeSplit.name
         );
         const explicitTarget = edgeSplit.name || undefined;

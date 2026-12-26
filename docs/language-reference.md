@@ -368,7 +368,7 @@ no-option-name       // off
 - Bare keyword = on; `no-` prefix = off
 - Must appear before diagram content (an option after content still applies, with a warning; `palette`, `subtitle`, `footnote` and `size` may go anywhere)
 
-**A bad line gets one outcome on every chart type** (spec §26.9). An unrecognized line, an unsupported arrow (`A => B`) and an unclosed `[` are **errors**, so the chart does not draw. A misspelt option or metadata key, a colour outside the 11 names, and an option after content are **warnings**, so the chart draws without them. A misspelt option in the header (`no-legnd`) is ignored with one warning on every chart type, naming the nearest option. Some chart types still report the other mistakes differently until they are converted.
+**A bad line gets one outcome on every chart type** (spec §26.9). An unrecognized line, an unsupported arrow (`A => B`) and an unclosed `[` are **errors**, so the chart does not draw. A misspelt option or metadata key, a colour outside the 11 names, and an option after content are **warnings**, so the chart draws without them. A misspelt option in the header (`no-legnd`) is ignored with one warning on every chart type, naming the nearest option. A misspelt metadata key (`Gate descripton: x`) gets one warning naming the nearest key. A `word:` near no key stays in the name with the same warning; quote the name to keep a colon in it. Some chart types still report the other mistakes differently until they are converted.
 
 A diagnostic code's prefix names its severity: `E_` is an error, `W_` and `I_` are warnings. Until every type is converted, a hex, `rgb()` or `hsl()` colour value is still the error `E_INVALID_COLOR`; any other bad colour is the warning `W_INVALID_COLOR`.
 

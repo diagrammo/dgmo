@@ -40,6 +40,7 @@ import {
   tryParseSharedOption,
   unknownLineWarning,
 } from '../utils/parsing';
+import { unknownMetadataKey } from '../language-rule-diagnostics';
 import {
   FAMILY_PERSON_REGISTRY,
   FAMILY_UNION_REGISTRY,
@@ -305,7 +306,11 @@ export function parseFamily(
         p.metadata[k] = v;
         continue;
       }
-      diagnostics.push(emit(FAMILY_DX.UNKNOWN_KEY, lineNum, { key: k }));
+      diagnostics.push(
+        unknownMetadataKey(lineNum, k, {
+          candidates: [...FAMILY_PERSON_REGISTRY.keys, ...tagAttrKeys],
+        })
+      );
     }
   };
 
@@ -378,7 +383,9 @@ export function parseFamily(
         !isReservedKey(personRegistry, um[1]!.toLowerCase())
       ) {
         diagnostics.push(
-          emit(FAMILY_DX.UNKNOWN_KEY, lineNum, { key: um[1]!.toLowerCase() })
+          unknownMetadataKey(lineNum, um[1]!.toLowerCase(), {
+            candidates: [...FAMILY_PERSON_REGISTRY.keys, ...tagAttrKeys],
+          })
         );
         cleanName = cleanName.slice(0, um.index).trim();
       }
@@ -534,7 +541,11 @@ export function parseFamily(
         for (const [k, v] of Object.entries(meta)) {
           if (k === 'm') unionMeta['m'] = v;
           else
-            diagnostics.push(emit(FAMILY_DX.UNKNOWN_KEY, lineNum, { key: k }));
+            diagnostics.push(
+              unknownMetadataKey(lineNum, k, {
+                candidates: [...FAMILY_UNION_REGISTRY.keys],
+              })
+            );
         }
       }
       const parentPersons = parentSides.map(

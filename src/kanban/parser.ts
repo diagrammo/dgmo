@@ -377,7 +377,7 @@ export function parseKanban(
         warnUnknownMetaKeys(
           split.meta,
           registry,
-          (msg) => warn(lineNumber, msg),
+          (msg, code) => warn(lineNumber, msg, code),
           split.name
         );
         Object.assign(columnMetadata, split.meta);
@@ -581,7 +581,8 @@ function parseCardLine(
   warnUnknownMetaKeys(
     split.meta,
     registry,
-    (msg) => diagnostics?.push(makeDgmoError(lineNumber, msg, 'warning')),
+    (msg, code) =>
+      diagnostics?.push(makeDgmoError(lineNumber, msg, 'warning', code)),
     split.name
   );
   // §2.2 quoting is the escape hatch for reserved characters in a name —

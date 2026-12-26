@@ -18,8 +18,18 @@ describe('unknown metadata key warnings', () => {
     expect(diag!.message).toContain("Did you mean 'color'");
   });
 
-  it('does not warn on distant mismatch in name (mindmap)', () => {
+  it('warns on a key-shaped word that stays in the name (mindmap, #3421)', () => {
     const r = parseMindmap('mindmap\nRoot xyz: hello', palette);
+    const diag = r.diagnostics.find((d) =>
+      d.message.includes('Unknown metadata key')
+    );
+    expect(diag?.code).toBe('W_UNKNOWN_METADATA_KEY');
+    expect(diag!.message).toContain('stays in the name "Root xyz: hello"');
+    expect(r.roots[0].label).toBe('Root xyz: hello');
+  });
+
+  it('does not warn on a quoted name holding a colon (mindmap)', () => {
+    const r = parseMindmap('mindmap\n"Root xyz: hello"', palette);
     const diag = r.diagnostics.find((d) =>
       d.message.includes('Unknown metadata key')
     );
@@ -36,7 +46,7 @@ describe('unknown metadata key warnings', () => {
 
   it('does not warn on tag alias key (kanban)', () => {
     const r = parseKanban(
-      'kanban\ntag Status\n  Open\n  Done\n\n[To Do]\n  Task s: Open',
+      'kanban\ntag Status as s\n  Open\n  Done\n\n[To Do]\n  Task s: Open',
       palette
     );
     const diag = r.diagnostics.find((d) =>

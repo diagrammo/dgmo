@@ -6,6 +6,7 @@ import { makeDgmoError, suggest, emit } from '../diagnostics';
 import { TAG_DECLARED_AFTER_CONTENT_MESSAGE } from '../diagnostics';
 import { BL_PIPE_IN_NAME_DX } from './diagnostics';
 import type { DgmoError } from '../diagnostics';
+import { unknownMetadataKey } from '../language-rule-diagnostics';
 import { parseInArrowLabel } from '../utils/arrows';
 import { normalizeName } from '../utils/name-normalize';
 import { AliasRegistry } from '../utils/alias-registry';
@@ -94,7 +95,7 @@ function measureIndent(line: string): number {
 function parseTailMeta(
   rawTail: string,
   metaAliasMap: Map<string, string>,
-  warnUnknown?: (message: string) => void
+  warnUnknown?: (d: DgmoError) => void
 ): { metadata: Record<string, string>; description?: string[] } {
   const segment = rawTail.trim();
   if (!segment) return { metadata: {} };
@@ -115,12 +116,13 @@ function parseTailMeta(
       } else if (warnUnknown && !isKnownTailKey(rawKey, metaAliasMap)) {
         // An undeclared key is dropped with a warning, never kept as silent
         // tag data that cascades to members and draws nothing (#1929).
-        const hint = suggest(rawKey, [
-          ...BOXES_AND_LINES_REGISTRY.keys,
-          ...metaAliasMap.keys(),
-        ]);
         warnUnknown(
-          `Unknown metadata key "${rawKey}" — ignored.${hint ? ' ' + hint : ''}`
+          unknownMetadataKey(0, rawKey, {
+            candidates: [
+              ...BOXES_AND_LINES_REGISTRY.keys,
+              ...metaAliasMap.keys(),
+            ],
+          })
         );
       } else {
         const resolvedKey = metaAliasMap.get(rawKey) ?? rawKey;
@@ -688,8 +690,8 @@ export function parseBoxesAndLines(
       const targetLabel = groupEdgeMatch[3];
       const rawTail = groupEdgeMatch[4] ?? '';
 
-      const edgeMeta = parseTailMeta(rawTail, metaAliasMap, (msg) =>
-        pushWarning(lineNum, msg)
+      const edgeMeta = parseTailMeta(rawTail, metaAliasMap, (d) =>
+        pushWarning(lineNum, d.message, d.code)
       ).metadata;
 
       result.edges.push({
@@ -716,8 +718,8 @@ export function parseBoxesAndLines(
       const targetLabel = labeledGroupEdgeMatch[4];
       const rawTail = labeledGroupEdgeMatch[5] ?? '';
 
-      const edgeMeta = parseTailMeta(rawTail, metaAliasMap, (msg) =>
-        pushWarning(lineNum, msg)
+      const edgeMeta = parseTailMeta(rawTail, metaAliasMap, (d) =>
+        pushWarning(lineNum, d.message, d.code)
       ).metadata;
 
       const labeledEdgeLabel = (biLabel ?? uniLabel)?.trim();
@@ -765,8 +767,8 @@ export function parseBoxesAndLines(
       // `collapsed: true` metadata (#3430) warns and is dropped, so it
       // neither cascades to members nor draws as a value.
       const groupPeel = peelTrailingCollapsedFlag(groupMatch[2] ?? '');
-      const groupMeta = parseTailMeta(groupPeel.rest, metaAliasMap, (msg) =>
-        pushWarning(lineNum, msg)
+      const groupMeta = parseTailMeta(groupPeel.rest, metaAliasMap, (d) =>
+        pushWarning(lineNum, d.message, d.code)
       ).metadata;
       const groupCollapsed = groupPeel.collapsed;
       if (groupMeta['collapsed'] !== undefined) {
@@ -1244,11 +1246,12 @@ function parseNodeLine(
     diagnostics,
     lineNum
   );
-  warnUnknownMetaKeys(split.meta, registry, (msg) =>
-    diagnostics.push(makeDgmoError(lineNum, msg, 'warning'))
-  );
-  warnColonInName(split.name, registry, (msg) =>
-    diagnostics.push(makeDgmoError(lineNum, msg, 'warning'))
+  warnUnknownMetaKeys(
+    split.meta,
+    registry,
+    (msg, code) =>
+      diagnostics.push(makeDgmoError(lineNum, msg, 'warning', code)),
+    split.name
   );
 
   let label = peelQuotedName(split.name);
@@ -1312,7 +1315,7 @@ function parseNodeLine(
 function splitTargetAndMeta(
   rest: string,
   metaAliasMap: Map<string, string>,
-  warn?: (message: string) => void
+  warn?: (message: string, code: string) => void
 ): { target: string; metadata: Record<string, string> } {
   // §1.4 same-line: cut at the first reserved-key colon. If the
   // target is wrapped in `[brackets]` (group endpoint), keep the
@@ -1322,7 +1325,8 @@ function splitTargetAndMeta(
     new Set(metaAliasMap.keys())
   );
   const split = splitNameAndMeta(rest, registry, metaAliasMap);
-  if (warn) warnColonInName(split.name, registry, warn);
+  // The target's name region: a key-shaped token there stays in the name.
+  if (warn) warnUnknownMetaKeys({}, registry, warn, split.name);
   let target = split.name;
   if (split.color !== undefined) {
     // Colors as trailing tokens stay on the target literal for
@@ -1444,10 +1448,11 @@ function parseEdgeLine(
     const { target: biTarget, metadata } = splitTargetAndMeta(
       rest,
       metaAliasMap,
-      (msg) => diagnostics.push(makeDgmoError(lineNum, msg, 'warning'))
+      (msg, code) =>
+        diagnostics.push(makeDgmoError(lineNum, msg, 'warning', code))
     );
-    warnUnknownMetaKeys(metadata, edgeRegistry, (msg) =>
-      diagnostics.push(makeDgmoError(lineNum, msg, 'warning'))
+    warnUnknownMetaKeys(metadata, edgeRegistry, (msg, code) =>
+      diagnostics.push(makeDgmoError(lineNum, msg, 'warning', code))
     );
     rest = biTarget;
 
@@ -1488,10 +1493,11 @@ function parseEdgeLine(
     const { target: plainTarget, metadata } = splitTargetAndMeta(
       rest,
       metaAliasMap,
-      (msg) => diagnostics.push(makeDgmoError(lineNum, msg, 'warning'))
+      (msg, code) =>
+        diagnostics.push(makeDgmoError(lineNum, msg, 'warning', code))
     );
-    warnUnknownMetaKeys(metadata, edgeRegistry, (msg) =>
-      diagnostics.push(makeDgmoError(lineNum, msg, 'warning'))
+    warnUnknownMetaKeys(metadata, edgeRegistry, (msg, code) =>
+      diagnostics.push(makeDgmoError(lineNum, msg, 'warning', code))
     );
     rest = plainTarget;
 
@@ -1537,10 +1543,11 @@ function parseEdgeLine(
       const { target: labeledTarget, metadata } = splitTargetAndMeta(
         rest,
         metaAliasMap,
-        (msg) => diagnostics.push(makeDgmoError(lineNum, msg, 'warning'))
+        (msg, code) =>
+          diagnostics.push(makeDgmoError(lineNum, msg, 'warning', code))
       );
-      warnUnknownMetaKeys(metadata, edgeRegistry, (msg) =>
-        diagnostics.push(makeDgmoError(lineNum, msg, 'warning'))
+      warnUnknownMetaKeys(metadata, edgeRegistry, (msg, code) =>
+        diagnostics.push(makeDgmoError(lineNum, msg, 'warning', code))
       );
       rest = labeledTarget;
 
@@ -1590,10 +1597,11 @@ function parseEdgeLine(
   const { target: plainTarget, metadata } = splitTargetAndMeta(
     rest,
     metaAliasMap,
-    (msg) => diagnostics.push(makeDgmoError(lineNum, msg, 'warning'))
+    (msg, code) =>
+      diagnostics.push(makeDgmoError(lineNum, msg, 'warning', code))
   );
-  warnUnknownMetaKeys(metadata, edgeRegistry, (msg) =>
-    diagnostics.push(makeDgmoError(lineNum, msg, 'warning'))
+  warnUnknownMetaKeys(metadata, edgeRegistry, (msg, code) =>
+    diagnostics.push(makeDgmoError(lineNum, msg, 'warning', code))
   );
   rest = plainTarget;
 
@@ -1619,30 +1627,4 @@ function parseEdgeLine(
     lineNumber: lineNum,
     metadata,
   };
-}
-
-/**
- * §1.4.1 cuts metadata only at a reserved key or a declared tag alias, so an
- * unquoted `word:` that is neither stays in the box name. That is the grammar,
- * but silently it reads as a dropped key and draws a second box when an edge
- * names the short form (#1929). Warn, and say how to keep the colon on purpose.
- */
-const NAME_KEY_RE = /(?:^|\s)([a-z][\w-]*):(?=\s|$)/;
-function warnColonInName(
-  name: string,
-  registry: ReturnType<typeof withTagAliases>,
-  warn: (message: string) => void
-): void {
-  const trimmed = name.trim();
-  if (trimmed.startsWith('"')) return;
-  const m = trimmed.match(NAME_KEY_RE);
-  if (!m) return;
-  const key = m[1]!;
-  if (isReservedKey(registry, key)) return;
-  const hint = suggest(key, [...registry.keys, ...registry.tagAliases]);
-  warn(
-    `"${key}:" is not a metadata key here, so it stays in the box name "${trimmed}". ` +
-      `Declare a tag group for it, or quote the name to keep the colon.` +
-      (hint ? ' ' + hint : '')
-  );
 }

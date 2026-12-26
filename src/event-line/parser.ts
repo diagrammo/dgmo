@@ -904,7 +904,7 @@ function parseEventHeader(
   warnUnknownMetaKeys(
     split.meta,
     registry,
-    (msg) => pushWarning(lineNumber, msg),
+    (msg, code) => pushWarning(lineNumber, msg, code),
     split.name
   );
 

@@ -318,14 +318,14 @@ describe('parseWhiteboard — leniency', () => {
       'note a at: 0 0, style: dashed',
       'text a at: 0 0, style: dashed',
     ]) {
-      expect(codes(`whiteboard\n${src}`)).toEqual(['W_WHITEBOARD_UNKNOWN_KEY']);
+      expect(codes(`whiteboard\n${src}`)).toEqual(['W_UNKNOWN_METADATA_KEY']);
     }
   });
 
   it('warns on an unknown key but keeps the element', () => {
     const p = parseWhiteboard('whiteboard\ntext a at: 0 0, colour: red');
     expect(p.diagnostics.map((d) => d.code)).toEqual([
-      'W_WHITEBOARD_UNKNOWN_KEY',
+      'W_UNKNOWN_METADATA_KEY',
     ]);
     expect(p.diagnostics[0]!.message).toMatch(/color/);
     expect(p.elements).toHaveLength(1);
@@ -391,7 +391,7 @@ describe('parseWhiteboard — fill, heads and bend', () => {
     ]) {
       const p = parseWhiteboard(`whiteboard\n${line}`);
       expect(p.diagnostics.map((d) => d.code)).toEqual([
-        'W_WHITEBOARD_UNKNOWN_KEY',
+        'W_UNKNOWN_METADATA_KEY',
       ]);
     }
   });

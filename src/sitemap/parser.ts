@@ -195,8 +195,8 @@ function parseSitemapRaw(
     result.error ??= formatDgmoError(diag);
   };
 
-  const pushWarning = (line: number, message: string): void => {
-    result.diagnostics.push(makeDgmoError(line, message, 'warning'));
+  const pushWarning = (line: number, message: string, code?: string): void => {
+    result.diagnostics.push(makeDgmoError(line, message, 'warning', code));
   };
 
   if (!content?.trim()) {
@@ -716,7 +716,7 @@ function parseNodeLabel(
   _palette: PaletteColors | undefined,
   counter: number,
   metaAliasMap: Map<string, string> = new Map(),
-  warnFn?: (line: number, msg: string) => void,
+  warnFn?: (line: number, msg: string, code?: string) => void,
   _diagnostics?: DgmoError[],
   nameAliasMap?: AliasRegistry
 ): Writable<SitemapNode> {
@@ -746,7 +746,7 @@ function parseNodeLabel(
     warnUnknownMetaKeys(
       split.meta,
       registry,
-      (msg) => warnFn(lineNumber, msg),
+      (msg, code) => warnFn(lineNumber, msg, code),
       split.name
     );
   }
