@@ -208,7 +208,7 @@ describe('errors read like gantt', () => {
   it('names an undated root with no duration, as gantt does', () => {
     const msgs = messages('timeline X\n\nKickoff\n  -> Build 4w\n');
     expect(msgs).toHaveLength(1);
-    expect(msgs[0]).toContain('Expected task with duration');
+    expect(msgs[0]).toContain('Line not understood');
   });
 });
 

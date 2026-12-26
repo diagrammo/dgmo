@@ -9,7 +9,6 @@
 import type { DiagnosticMessageParams, DiagnosticSpec } from '../diagnostics';
 
 export const WHITEBOARD_DIAGNOSTIC_CODES = {
-  UNKNOWN_ELEMENT: 'W_WHITEBOARD_UNKNOWN_ELEMENT',
   BAD_GEOMETRY: 'W_WHITEBOARD_BAD_GEOMETRY',
   OUT_OF_RANGE: 'W_WHITEBOARD_OUT_OF_RANGE',
   UNKNOWN_COLOR: 'W_WHITEBOARD_UNKNOWN_COLOR',
@@ -31,16 +30,6 @@ const s = (v: unknown): string =>
   typeof v === 'string' || typeof v === 'number' ? String(v) : '?';
 
 export const WHITEBOARD_DIAGNOSTICS: DiagnosticSpec[] = [
-  {
-    code: WHITEBOARD_DIAGNOSTIC_CODES.UNKNOWN_ELEMENT,
-    severity: 'warning',
-    chartType: 'whiteboard',
-    title: 'Unknown whiteboard element',
-    message: (p) =>
-      `Unknown element "${s(p.word)}" — a whiteboard line starts with rectangle, ellipse, database, queue, file, note, arrow, line, text, image or ink; line skipped${p.hint ? `. ${s(p.hint)}` : ''}`,
-    hint: 'Start the line with one of the ten element keywords.',
-    example: 'whiteboard\nsquare Start at: 0 0, size: 120 60',
-  },
   {
     code: WHITEBOARD_DIAGNOSTIC_CODES.BAD_GEOMETRY,
     severity: 'warning',

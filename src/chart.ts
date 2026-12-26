@@ -54,6 +54,7 @@ export interface FillBetween {
 
 import { HINTS } from './diagnostic-hints';
 import type { DgmoError } from './diagnostics';
+import { unrecognizedLine } from './language-rule-diagnostics';
 import { withPaletteLifted } from './palettes/directive';
 import type { ChartFrame } from './utils/chart-frame-parse';
 import {
@@ -1253,10 +1254,11 @@ function parseChartRaw(content: string, palette?: PaletteColors): ParsedChart {
       result.diagnostics.push(notOverlay);
       continue;
     }
-    let msg = `Unexpected line: '${trimmed}'.`;
-    const hint = suggest(firstToken, [...KNOWN_OPTIONS, ...KNOWN_BOOLEANS]);
-    if (hint) msg += ` ${hint}`;
-    result.diagnostics.push(makeDgmoError(lineNumber, msg, 'warning'));
+    const unread = unrecognizedLine(lineNumber, trimmed, {
+      keywords: [...KNOWN_OPTIONS, ...KNOWN_BOOLEANS],
+    });
+    result.diagnostics.push(unread);
+    result.error ??= formatDgmoError(unread);
   }
 
   // A repeated category label puts two rows on one x slot (#2256): a line

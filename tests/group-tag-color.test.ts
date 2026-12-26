@@ -208,7 +208,7 @@ describe('a tag value on a group line colors the frame (#585)', () => {
         expect(
           parsed.diagnostics.map((d) => d.message).join('\n'),
           `expected a diagnostic for "[Backend]${tail}"`
-        ).toContain('Unexpected content');
+        ).toContain('Line not understood');
       }
     });
 

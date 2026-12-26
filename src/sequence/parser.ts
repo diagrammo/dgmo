@@ -17,6 +17,7 @@ import { inferParticipantType } from './participant-inference';
 import { ARROW_PATTERN } from './detect';
 import type { Brand, Writable } from '../utils/brand';
 import type { DgmoError } from '../diagnostics';
+import { unrecognizedLine } from '../language-rule-diagnostics';
 import { TAG_DECLARED_AFTER_CONTENT_MESSAGE } from '../diagnostics';
 import type { PaletteColors } from '../palettes/types';
 import { extractPaletteDirective } from '../palettes/directive';
@@ -2130,10 +2131,13 @@ export function parseSequenceDgmo(
     }
 
     // Catch-all: nothing matched this line
-    pushWarning(
-      lineNumber,
-      `Unexpected line: '${trimmed}'. Expected a message ('A -> B' or 'A -label-> B'), participant ('Name', '"Two Words"' or 'Name is a actor'), note ('note right of A Text'), section ('== Name =='), or block ('if/loop/parallel <label>').`
-    );
+    {
+      const diag = unrecognizedLine(lineNumber, trimmed, {
+        expected: `Expected a message ('A -> B' or 'A -label-> B'), participant ('Name', '"Two Words"' or 'Name is a actor'), note ('note right of A Text'), section ('== Name =='), or block ('if/loop/parallel <label>').`,
+      });
+      result.diagnostics.push(diag);
+      result.error ??= formatDgmoError(diag);
+    }
   }
 
   // A note read before its participant could be told is placed now that the

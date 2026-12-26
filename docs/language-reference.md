@@ -67,7 +67,7 @@ LLMs default to Mermaid / PlantUML habits; DGMO differs. These rules prevent the
 - **Show-everything is the default.** Every label / value / percent renders by default. Emit `no-name` / `no-value` / `no-percent` / `no-*` ONLY when the user explicitly asks to hide something — never defensively.
 - **`//` comments only** (never `#`). **Indentation closes blocks** — never `end`.
 - **Declare before reference.** An edge target must be declared on a prior line; put metadata and edges on/under one declaration to avoid `Duplicate node` warnings.
-- **No reference scaffolding in output.** Emit only DGMO source. This doc is organized with HTML-comment anchors (the `TYPE`, `TIPS`, and `AI-CORE` markers, each wrapped in comment delimiters); never copy any such `<!-- … -->` comment into a diagram. They mark sections of the docs, not DGMO syntax; the parser flags a stray HTML comment as an `Unexpected line` warning. (DGMO's only comment form is `//`.)
+- **No reference scaffolding in output.** Emit only DGMO source. This doc is organized with HTML-comment anchors (the `TYPE`, `TIPS`, and `AI-CORE` markers, each wrapped in comment delimiters); never copy any such `<!-- … -->` comment into a diagram. They mark sections of the docs, not DGMO syntax; the parser flags a stray HTML comment as the error `E_UNRECOGNIZED_LINE` (§26.9). (DGMO's only comment form is `//`.)
 
 Two traps in the _other_ direction (DGMO wants a colon / a space where you might not expect):
 
@@ -6457,7 +6457,7 @@ The TOWS strategy cross-matrix, scores or weights are not part of this chart.
 
 | Code                       | Fires on                                                                                                   |
 | -------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `E_SWOT_UNKNOWN_SECTION`   | an unknown word at indent 0, including `[Strengths]` and `strength`; the message names the nearest keyword |
+| `E_UNRECOGNIZED_LINE`      | an unknown word at indent 0, including `[Strengths]` and `strength`; the message names the nearest keyword |
 | `E_SWOT_DUPLICATE_SECTION` | the same section twice                                                                                     |
 | `E_SWOT_ORPHAN_ITEM`       | an item before any section                                                                                 |
 | `E_SWOT_TOO_DEEP`          | nesting below the detail level                                                                             |
@@ -6741,7 +6741,7 @@ Not in this version: stacked steps (one step split into parts) and a percent axi
 
 | Code                        | Fires on                                                          |
 | --------------------------- | ----------------------------------------------------------------- |
-| `E_WATERFALL_BAD_VALUE`     | a row with no number that is not a `total`                        |
+| `E_UNRECOGNIZED_LINE`       | a row with no number that is not a `total`                        |
 | `E_WATERFALL_NO_ROWS`       | a chart with no rows                                              |
 | `W_WATERFALL_SIGNED_TOTAL`  | a `total` row whose number carries a sign                         |
 | `W_WATERFALL_BAD_DIRECTION` | `direction` with any value other than `down`; the line is ignored |
@@ -6812,7 +6812,7 @@ Designer 141
 
 | Code                         | Fires on                                                              |
 | ---------------------------- | --------------------------------------------------------------------- |
-| `E_DOT_BAD_VALUE`            | a row with no number after its name                                   |
+| `E_UNRECOGNIZED_LINE`        | a row with no number after its name                                   |
 | `E_DOT_NO_ROWS`              | a chart with no rows                                                  |
 | `W_DOT_VALUE_COUNT`          | a row whose value count differs from `series` (one with no `series`)  |
 | `W_DOT_GAP_ONE_SERIES`       | `gap` or `sort gap` on a chart with one series; the line is ignored   |
@@ -7018,7 +7018,7 @@ PESTLE takes no tag group.
 | Code                         | Fires on                                                        |
 | ---------------------------- | --------------------------------------------------------------- |
 | `E_PESTLE_NO_SECTIONS`       | no section at all                                               |
-| `E_PESTLE_UNKNOWN_SECTION`   | an unknown word at indent 0; the message names the nearest one  |
+| `E_UNRECOGNIZED_LINE`        | an unknown word at indent 0; the message names the nearest one  |
 | `E_PESTLE_DUPLICATE_SECTION` | the same section twice                                          |
 | `E_PESTLE_ORPHAN_FACTOR`     | a factor before any section                                     |
 | `E_PESTLE_TOO_DEEP`          | nesting below the note level                                    |

@@ -130,8 +130,8 @@ from 03-01 to 2026-05-31
 
   it('names the option a mistyped header word was meant to be', () => {
     const p = parseCalendar('calendar\nyaer 2026\n2026-01-01 1');
-    expect(p.diagnostics[0]!.code).toBe('E_CALENDAR_BAD_ENTRY');
-    expect(p.diagnostics[0]!.message).toContain('year');
+    expect(p.diagnostics[0]!.code).toBe('E_UNRECOGNIZED_LINE');
+    expect(p.diagnostics[0]!.message).toContain("'year'");
   });
 
   it('refuses another chart type on the first line', () => {
@@ -471,7 +471,7 @@ describe('calendar diagnostics (§41.8)', () => {
     [
       'a line that is not an entry',
       'calendar\nRan a lot',
-      'E_CALENDAR_BAD_ENTRY',
+      'E_UNRECOGNIZED_LINE',
     ],
     ['a bad year', 'calendar\nyear 26\n2026-01-01 1', 'E_CALENDAR_BAD_OPTION'],
     ['max of zero', 'calendar\nmax 0\n2026-01-01 1', 'E_CALENDAR_BAD_OPTION'],

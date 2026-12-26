@@ -59,7 +59,7 @@ describe('chart frame, flows family (#1827)', () => {
 
   it('infra: the exported root height follows the grown viewBox', async () => {
     const src =
-      'infra T\nEdge\n  rps 100\n  -> App\nApp\n  rps 50\nsubtitle S\nfootnote F\n  B\n';
+      'infra T\nEdge\n  rps: 100\n  -> App\nApp\n  rps: 50\nsubtitle S\nfootnote F\n  B\n';
     const svg = await renderForExport(src, 'light');
     const root = new JSDOM(svg, { contentType: 'image/svg+xml' }).window
       .document.documentElement;

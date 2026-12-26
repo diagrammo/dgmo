@@ -11,7 +11,7 @@ const NEW_CODES = new Set([
   'W_UNKNOWN_DIRECTIVE',
   'W_DIRECTIVE_AFTER_CONTENT',
   'W_UNCLOSED_BRACKET',
-  'W_UNRECOGNIZED_LINE',
+  'E_UNRECOGNIZED_LINE',
 ]);
 
 const lines = (src: string) =>
@@ -114,10 +114,10 @@ describe('class', () => {
 });
 
 describe('sankey', () => {
-  it('warns on a wrong arrow instead of dropping the link', () => {
+  it('errors on a wrong arrow instead of dropping the link', () => {
     const w = typoWarnings('sankey\nA -> B 10\nB => C 10\n');
     expect(w).toEqual([
-      expect.objectContaining({ line: 3, code: 'W_UNRECOGNIZED_LINE' }),
+      expect.objectContaining({ line: 3, code: 'E_UNRECOGNIZED_LINE' }),
     ]);
     expect(w[0]!.message).toContain("Did you mean '->'?");
   });
@@ -164,8 +164,8 @@ describe('state', () => {
   it('reads an arrow-shaped orphan as a typo', () => {
     const w = typoWarnings('state\nIdle -> Active\n=>\n-x-\n');
     expect(w.map((d) => [d.line, d.code])).toEqual([
-      [3, 'W_UNRECOGNIZED_LINE'],
-      [4, 'W_UNRECOGNIZED_LINE'],
+      [3, 'E_UNRECOGNIZED_LINE'],
+      [4, 'E_UNRECOGNIZED_LINE'],
     ]);
     expect(w[0]!.message).toContain("'A -> B'");
   });

@@ -12,6 +12,7 @@ import {
   suggest,
 } from '../diagnostics';
 import { TAG_DECLARED_AFTER_CONTENT_MESSAGE } from '../diagnostics';
+import { unrecognizedLine } from '../language-rule-diagnostics';
 import { parseInArrowLabel } from '../utils/arrows';
 import { normalizeName } from '../utils/name-normalize';
 import type { TagGroup } from '../utils/tag-groups';
@@ -73,7 +74,7 @@ const CONTAINER_RE = /^\[([^\]]+)\](?:\s+(collapsed)|\s+collapsed:\s*(\S+))?$/;
 // `[Backend] s: Red` (diagrammo/diagrammo#585). Kept as a SECOND pattern rather
 // than loosening the anchor above, because the `$` there is load-bearing: a
 // tail that is not metadata must stay out of both patterns so the existing
-// `Unexpected content` diagnostic still fires on it. The tail is accepted only
+// unrecognized-line error still fires on it. The tail is accepted only
 // when `parseC4MetaTail` finds at least one `key: value` pair.
 const CONTAINER_META_RE = /^\[([^\]]+)\]\s+(.+)$/;
 
@@ -683,7 +684,7 @@ function parseC4Raw(content: string, palette?: PaletteColors): ParsedC4 {
     const containerMatch = trimmed.match(CONTAINER_RE);
     // A boundary with a metadata tail is the same construct; it is matched
     // separately so a non-metadata tail keeps falling through to the
-    // `Unexpected content` diagnostic exactly as before (#585).
+    // unrecognized-line error exactly as before (#585).
     let containerMeta: Record<string, string> = {};
     let metaMatch: RegExpMatchArray | null = null;
     if (!containerMatch) {
@@ -1153,10 +1154,11 @@ function parseC4Raw(content: string, palette?: PaletteColors): ParsedC4 {
       }
       desc.push(descResult.text);
     } else {
-      pushError(
-        lineNumber,
-        `Unexpected content: "${trimmed}". Expected an element ('Web App is a container'), a relationship ('-Uses-> Database'), indented metadata ('tech: React'), or a group ('[Backend]'). (§8)`
-      );
+      const diag = unrecognizedLine(lineNumber, trimmed, {
+        expected: `Expected an element ('Web App is a container'), a relationship ('-Uses-> Database'), indented metadata ('tech: React'), or a group ('[Backend]'). (§8)`,
+      });
+      result.diagnostics.push(diag);
+      result.error ??= formatDgmoError(diag);
     }
   }
 

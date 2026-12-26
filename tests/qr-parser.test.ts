@@ -459,7 +459,7 @@ describe('qr — warnings', () => {
     expect(diagnostics.map((d) => [d.line, d.severity])).toEqual([
       [2, 'warning'],
       [4, 'warning'],
-      [5, 'warning'],
+      [5, 'error'],
     ]);
   });
 });

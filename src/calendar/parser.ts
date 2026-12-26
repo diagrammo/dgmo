@@ -34,6 +34,7 @@ import type {
   DiagnosticParams,
   DiagnosticSpec,
 } from '../diagnostics';
+import { unrecognizedLine } from '../language-rule-diagnostics';
 import { withPaletteLifted } from '../palettes/directive';
 import type { Writable } from '../utils/brand';
 import {
@@ -236,6 +237,16 @@ function parseCalendarRaw(content: string): ParsedCalendar {
     if (diag.severity === 'error') result.error ??= formatDgmoError(diag);
   };
 
+  const pushUnrecognized = (line: number, text: string): void => {
+    const diag = unrecognizedLine(line, text, {
+      expected:
+        'Expected a date (YYYY-MM-DD, MM-DD under `year`, or a day number under a YYYY-MM header) or a known option.',
+      keywords: OPTION_WORDS,
+    });
+    diagnostics.push(diag);
+    result.error ??= formatDgmoError(diag);
+  };
+
   if (!content?.trim()) return fail(0, 'No content provided');
 
   const lines = content.split('\n');
@@ -339,7 +350,7 @@ function parseCalendarRaw(content: string): ParsedCalendar {
         entries.push(currentEntry);
         continue;
       }
-      report(CALENDAR_DX.BAD_ENTRY, lineNumber, { line: trimmed });
+      pushUnrecognized(lineNumber, trimmed);
       continue;
     }
 
@@ -519,10 +530,7 @@ function parseCalendarRaw(content: string): ParsedCalendar {
     }
 
     if (!isDateToken(word)) {
-      const hint = suggest(keyword, OPTION_WORDS);
-      report(CALENDAR_DX.BAD_ENTRY, lineNumber, {
-        line: hint ? `${trimmed}' (${hint})` : trimmed,
-      });
+      pushUnrecognized(lineNumber, trimmed);
       continue;
     }
     currentEntry = {

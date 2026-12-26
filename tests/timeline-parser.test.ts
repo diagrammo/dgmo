@@ -548,9 +548,13 @@ tag Crew as p
       );
     });
 
-    it('warns on bare name without date', () => {
-      const w = warnings('timeline\nJust A Name');
-      expect(w.some((d) => d.message.includes('Expected a date'))).toBe(true);
+    it('errors on bare name without date (E_UNRECOGNIZED_LINE)', () => {
+      const r = parseVisualization('timeline\nJust A Name');
+      expect(
+        r.diagnostics.some(
+          (d) => d.code === 'E_UNRECOGNIZED_LINE' && d.severity === 'error'
+        )
+      ).toBe(true);
     });
 
     it('warns when line starts with invalid numeric prefix', () => {

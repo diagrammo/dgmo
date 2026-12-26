@@ -8,16 +8,6 @@
 import type { DiagnosticSpec } from '../diagnostics';
 
 export const WATERFALL_DX = {
-  BAD_VALUE: {
-    code: 'E_WATERFALL_BAD_VALUE',
-    severity: 'error',
-    chartType: 'waterfall',
-    title: 'Value is not a number',
-    message: (p) =>
-      `'${(p.line as string) ?? 'line'}' has no number, and it is not a total.`,
-    hint: 'End each step with a change (`Churn -180`), or write `total` to draw the running total (`FY25 total`).',
-    example: `waterfall Revenue bridge\n\nFY24 1200 total\nChurn -180\nFY25 total`,
-  },
   SIGNED_TOTAL: {
     code: 'W_WATERFALL_SIGNED_TOTAL',
     severity: 'warning',

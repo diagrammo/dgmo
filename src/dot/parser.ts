@@ -18,6 +18,7 @@
 // `format` / `unit` / `locale`, `no-title`, and the chart frame lines.
 
 import { emit, formatDgmoError, makeFail, suggest } from '../diagnostics';
+import { unrecognizedLine } from '../language-rule-diagnostics';
 import { withPaletteLifted } from '../palettes/directive';
 import type {
   DgmoError,
@@ -220,10 +221,13 @@ function parseDotRaw(content: string): ParsedDot {
       raw.unshift(tokens.pop()!);
     }
     if (values.length === 0) {
-      const hint = tokens.length === 1 ? suggest(word, OPTION_WORDS) : null;
-      report(DOT_DX.BAD_VALUE, lineNumber, {
-        line: hint ? `${trimmed}' (${hint})` : trimmed,
+      const diag = unrecognizedLine(lineNumber, trimmed, {
+        expected:
+          "Expected a data row ('Label value', space-separated) or a known option.",
+        keywords: OPTION_WORDS,
       });
+      diagnostics.push(diag);
+      result.error ??= formatDgmoError(diag);
       continue;
     }
     read.push({ label: tokens.join(' '), values, raw, lineNumber });

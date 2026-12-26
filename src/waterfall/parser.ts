@@ -19,6 +19,7 @@
 // and the chart frame lines.
 
 import { emit, formatDgmoError, makeFail, suggest } from '../diagnostics';
+import { unrecognizedLine } from '../language-rule-diagnostics';
 import { withPaletteLifted } from '../palettes/directive';
 import type {
   DgmoError,
@@ -157,10 +158,13 @@ function parseWaterfallRaw(content: string): ParsedWaterfall {
       body.length >= 2 ? NUMBER_RE.exec(body[body.length - 1]!) : null;
     const numToken = numMatch ? body.pop()! : null;
     if (!isTotal && !numToken) {
-      const hint = tokens.length === 1 ? suggest(word, OPTION_WORDS) : null;
-      report(WATERFALL_DX.BAD_VALUE, lineNumber, {
-        line: hint ? `${trimmed}' (${hint})` : trimmed,
+      const diag = unrecognizedLine(lineNumber, trimmed, {
+        expected:
+          "Expected a step ('Label 120' or 'Label -45'), a total ('Label total'), or a known option.",
+        keywords: OPTION_WORDS,
       });
+      diagnostics.push(diag);
+      result.error ??= formatDgmoError(diag);
       continue;
     }
     const { label, color } = extractColor(

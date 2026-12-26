@@ -19,6 +19,7 @@ import {
   suggest,
 } from '../diagnostics';
 import { TAG_DECLARED_AFTER_CONTENT_MESSAGE } from '../diagnostics';
+import { unrecognizedLine } from '../language-rule-diagnostics';
 import type { Writable } from '../utils/brand';
 import type { TagGroup } from '../utils/tag-groups';
 import {
@@ -274,10 +275,13 @@ function parseBlockRaw(content: string, palette?: PaletteColors): ParsedBlock {
         continue;
       }
 
-      pushWarning(
-        ln.lineNumber,
-        `Unrecognized line "${ln.trimmed}" — block rows are bracketed (e.g. [A] [B]) or a "columns N" directive`
-      );
+      {
+        const diag = unrecognizedLine(ln.lineNumber, ln.trimmed, {
+          expected: `Block rows are bracketed (e.g. [A] [B]) or a "columns N" directive.`,
+        });
+        result.diagnostics.push(diag);
+        result.error ??= formatDgmoError(diag);
+      }
       idx++;
     }
     return grid;

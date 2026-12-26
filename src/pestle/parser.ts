@@ -2,6 +2,7 @@ import type { PaletteColors } from '../palettes';
 import { withPaletteLifted } from '../palettes/directive';
 import { resolveColorWithDiagnostic } from '../colors';
 import {
+  closestCandidate,
   emit,
   formatDgmoError,
   makeDgmoError,
@@ -23,7 +24,7 @@ import {
   warnUnknownMetaKeys,
 } from '../utils/parsing';
 import type { Writable } from '../utils/brand';
-import { nearestKeyword } from '../utils/nearest-keyword';
+import { unrecognizedLine } from '../language-rule-diagnostics';
 import {
   parseChartFrameLine,
   takeFootnoteBlock,
@@ -386,10 +387,15 @@ function parsePestleRaw(
         continue;
       }
 
-      report(PESTLE_DX.UNKNOWN_SECTION, lineNumber, {
-        word,
-        nearest: nearestKeyword(word, SECTION_KEYS),
+      const diag = unrecognizedLine(lineNumber, trimmed, {
+        expected:
+          'A line at indent 0 opens a section: political, economic, social, technological, legal, environmental, ethical or demographic.',
+        suggestion:
+          closestCandidate(word.replace(/[^a-zA-Z]/g, ''), SECTION_KEYS) ??
+          undefined,
       });
+      diagnostics.push(diag);
+      result.error ??= formatDgmoError(diag);
       // The factors under it belong to the mistyped section; do not also
       // report each one as an orphan.
       currentSection = null;

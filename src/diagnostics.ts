@@ -542,17 +542,6 @@ export const UNCLOSED_BRACKET_DX: DiagnosticSpec = {
   example: 'org\nAlice\n  [Unclosed\n',
 };
 
-export const UNRECOGNIZED_LINE_DX: DiagnosticSpec = {
-  code: 'W_UNRECOGNIZED_LINE',
-  severity: 'warning',
-  chartType: null,
-  title: 'Line not understood',
-  message: (p: DiagnosticMessageParams) =>
-    `Line not understood: "${paramText(p.text, 'B => C 10')}". ${paramText(p.detail, "Did you mean '->'?")}`,
-  hint: 'Correct the line. It was skipped or read as something else.',
-  example: 'sankey\nA -> B 10\nB => C 10\n',
-};
-
 /**
  * A file with only its chart-type line (#2505). An error in every chart type,
  * so every one draws the error card and the CLI exits 1. The message is the

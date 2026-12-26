@@ -233,7 +233,7 @@ describe('1. Valid syntax', () => {
 
     it('function chart', () => {
       const r = parseExtendedChart(
-        'function Trajectories\nxlabel Distance\nylabel Height\nx-axis 0..250\n15 degrees: -0.001*x^2 + 0.27*x',
+        'function Trajectories\nx-axis Distance 0..250\ny-axis Height\n15 degrees: -0.001*x^2 + 0.27*x',
         palette
       );
       expect(hasNoErrors(r)).toBe(true);
@@ -369,15 +369,15 @@ describe('1. Valid syntax', () => {
       expect(r.diagnostics[0].message).toContain('minimum 2 periods');
     });
 
-    it('slope: too few numeric values', () => {
+    it('slope: a row with no number is an unrecognized line (#3420)', () => {
       const r = parseVisualization(
         'slope\nperiod 2020 2025\nRevenue abc',
         palette
       );
-      expect(r.error).toBeNull();
-      const warnings = r.diagnostics.filter((d) => d.severity === 'warning');
-      expect(warnings.length).toBeGreaterThan(0);
-      expect(warnings[0].message).toContain('numeric value');
+      expect(r.diagnostics[0]).toMatchObject({
+        code: 'E_UNRECOGNIZED_LINE',
+        severity: 'error',
+      });
     });
 
     it('slope: period block with blank line then data', () => {

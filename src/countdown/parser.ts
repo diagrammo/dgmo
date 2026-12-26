@@ -28,6 +28,7 @@
 import type { PaletteColors } from '../palettes';
 import { withPaletteLifted } from '../palettes/directive';
 import { makeDgmoError, makeFail } from '../diagnostics';
+import { unrecognizedLine } from '../language-rule-diagnostics';
 import type { Writable } from '../utils/brand';
 import {
   parseChartFrameLine,
@@ -448,7 +449,12 @@ function parseCountdownRaw(
         break;
 
       default:
-        warn(lineNum, `Unrecognized line "${trimmed}".`);
+        result.diagnostics.push(
+          unrecognizedLine(lineNum, trimmed, {
+            expected:
+              'Expected a countdown option (target, since, every, on-day, note, ...) or a date.',
+          })
+        );
     }
   }
 

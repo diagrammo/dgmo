@@ -282,7 +282,7 @@ describe('parseC4', () => {
       );
       expect(result.elements[0].description).toBeUndefined();
       expect(
-        result.diagnostics.some((d) => d.message.includes('Unexpected content'))
+        result.diagnostics.some((d) => d.code === 'E_UNRECOGNIZED_LINE')
       ).toBe(true);
     });
 

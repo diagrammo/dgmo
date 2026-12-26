@@ -222,7 +222,6 @@ describe('parseWhiteboard — leniency', () => {
     const p = parseWhiteboard(
       [
         'whiteboard',
-        'square at: 0 0, size: 5 5',
         'rectangle at: 0, size: 5 5',
         'rectangle at: 0 0',
         'rectangle at: 0 0, size: 0 5',
@@ -242,7 +241,6 @@ describe('parseWhiteboard — leniency', () => {
     expect(p.elements).toHaveLength(1);
     expect(p.diagnostics.every((d) => d.severity === 'warning')).toBe(true);
     expect(p.diagnostics.map((d) => d.code)).toEqual([
-      'W_WHITEBOARD_UNKNOWN_ELEMENT',
       'W_WHITEBOARD_BAD_GEOMETRY',
       'W_WHITEBOARD_BAD_GEOMETRY',
       'W_WHITEBOARD_OUT_OF_RANGE',
@@ -257,7 +255,7 @@ describe('parseWhiteboard — leniency', () => {
       'W_WHITEBOARD_OUT_OF_RANGE',
     ]);
     expect(p.diagnostics.map((d) => d.line)).toEqual([
-      2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14,
+      2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13,
     ]);
   });
 
@@ -497,9 +495,8 @@ describe('parseWhiteboard — multi-line labels', () => {
     const p = parseWhiteboard(
       'whiteboard\nsquare at: 0 0, size: 9 9\n  rectangle at: 0 0, size: 9 9\ntext a at: 0 0'
     );
-    expect(p.diagnostics.map((d) => d.code)).toEqual([
-      'W_WHITEBOARD_UNKNOWN_ELEMENT',
-    ]);
+    expect(p.diagnostics.map((d) => d.code)).toEqual(['E_UNRECOGNIZED_LINE']);
+    expect(p.error).not.toBeNull();
     expect(p.elements).toHaveLength(1);
   });
 });

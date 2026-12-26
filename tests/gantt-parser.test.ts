@@ -807,9 +807,7 @@ describe('gantt parser', () => {
       expect(result.error).toBeNull();
       expect(
         result.diagnostics.some(
-          (d) =>
-            d.severity === 'error' &&
-            d.message.includes('Expected task with duration/start')
+          (d) => d.severity === 'error' && d.code === 'E_UNRECOGNIZED_LINE'
         )
       ).toBe(true);
       expect(result.nodes).toHaveLength(1);
@@ -1313,9 +1311,7 @@ describe('gantt parser', () => {
       const result = parseGantt('gantt\nTask Name', palette);
       expect(
         result.diagnostics.some(
-          (d) =>
-            d.severity === 'error' &&
-            d.message.includes('Expected task with duration/start')
+          (d) => d.severity === 'error' && d.code === 'E_UNRECOGNIZED_LINE'
         )
       ).toBe(true);
       expect(result.nodes).toHaveLength(0);

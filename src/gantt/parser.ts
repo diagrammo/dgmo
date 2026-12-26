@@ -8,6 +8,7 @@ import {
 } from '../utils/chart-frame-parse';
 import { withPaletteLifted } from '../palettes/directive';
 import { emit, formatDgmoError, makeDgmoError } from '../diagnostics';
+import { unrecognizedLine } from '../language-rule-diagnostics';
 import { GANTT_DX, GANTT_MAX_SPAN_DAYS, GANTT_MAX_TASKS } from './limits';
 import { collectTasks, isResolverError, resolveTaskName } from './resolver';
 import {
@@ -1472,9 +1473,10 @@ function parseGanttRaw(content: string, palette?: PaletteColors): ParsedGantt {
           !content.explicitStart &&
           !lineOffset
         ) {
-          softError(
-            lineNumber,
-            `Expected task with duration/start (e.g., "${content.name} 5d"), group brackets (e.g., "[Group]"), or keyword. Got: "${line}"`
+          diagnostics.push(
+            unrecognizedLine(lineNumber, line, {
+              expected: `Expected a task with a duration or start (e.g., "${content.name} 5d"), group brackets (e.g., "[Group]"), or a known option.`,
+            })
           );
           continue;
         }

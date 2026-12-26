@@ -82,15 +82,25 @@ describe('CLI exit code on an error card', () => {
 // read a typo as a clean diagram. Warnings now exit 2; the image is still written.
 describe('CLI exit code on warnings', () => {
   it('a stray line: prints the warning, writes the image, exits 2', () => {
-    const r = run('stray-line', 'bar\nA 1\nB 2\nthis is junk line\n');
+    const r = run('stray-line', 'bar\nA 1\nB 2\nextremes\n');
     expect(r.status).toBe(2);
-    expect(r.stderr).toMatch(/⚠ Line 4: Unexpected line/);
+    expect(r.stderr).toMatch(
+      /⚠ Line 4: "extremes" is not a statistics overlay/
+    );
     expect(existsSync(r.output)).toBe(true);
+  });
+
+  it('a junk line on a bar is an error: exits 1 (#3420)', () => {
+    const r = run('junk-line', 'bar\nA 1\nB 2\nthis is junk line\n');
+    expect(r.status).toBe(1);
+    expect(r.stderr).toMatch(
+      /Line 4: Line not understood: "this is junk line"/
+    );
   });
 
   it('--json lists the warnings and still exits 2', () => {
     const input = join(dir, 'stray-json.dgmo');
-    writeFileSync(input, 'bar\nA 1\nB 2\nthis is junk line\n');
+    writeFileSync(input, 'bar\nA 1\nB 2\nextremes\n');
     const r = spawnSync(
       process.execPath,
       [cli, input, '--json', '-o', join(dir, 'stray-json.svg')],
@@ -102,9 +112,10 @@ describe('CLI exit code on warnings', () => {
       warnings: string[];
     };
     expect(out.success).toBe(true);
-    expect(out.warnings).toEqual([
-      "Line 4: Unexpected line: 'this is junk line'.",
-    ]);
+    expect(out.warnings).toHaveLength(1);
+    expect(out.warnings[0]).toMatch(
+      /^Line 4: "extremes" is not a statistics overlay/
+    );
   });
 
   it('a render-pass warning (an ambiguous place) is printed once and exits 2', () => {
@@ -140,9 +151,11 @@ describe('dgmo validate', () => {
   });
 
   it('warnings only: exits 2, each line names its file', () => {
-    const r = validate({ 'v-warn': 'bar\nA 1\nB 2\nthis is junk line\n' });
+    const r = validate({ 'v-warn': 'bar\nA 1\nB 2\nextremes\n' });
     expect(r.status).toBe(2);
-    expect(r.stderr).toMatch(/v-warn\.dgmo: ⚠ Line 4: Unexpected line/);
+    expect(r.stderr).toMatch(
+      /v-warn\.dgmo: ⚠ Line 4: "extremes" is not a statistics overlay/
+    );
   });
 
   it('any error among several files exits 1; an unreadable file is an error', () => {
@@ -165,7 +178,7 @@ describe('dgmo validate', () => {
 
   it('--json reports per file and in total', () => {
     const r = validate(
-      { 'v-j1': 'cycle\n', 'v-j2': 'bar\nA 1\nB 2\nthis is junk line\n' },
+      { 'v-j1': 'cycle\n', 'v-j2': 'bar\nA 1\nB 2\nextremes\n' },
       ['--json']
     );
     expect(r.status).toBe(1);

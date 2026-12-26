@@ -103,7 +103,9 @@ describe('no-title — parser recognition', () => {
   });
 
   it('d3 visualization (typed `noTitle` boolean)', () => {
-    const r = parseVisualization('arc Network\n\nno-title\n\nA - B\nB - C');
+    const r = parseVisualization(
+      'arc Network\n\nno-title\n\nA -> B 1\nB -> C 1'
+    );
     expect(r.error).toBeNull();
     expect(r.noTitle).toBe(true);
   });

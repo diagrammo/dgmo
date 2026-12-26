@@ -22,6 +22,7 @@
 import type { PaletteColors } from '../palettes';
 import { withPaletteLifted } from '../palettes/directive';
 import { emit, makeDgmoError, makeFail } from '../diagnostics';
+import { unrecognizedLine } from '../language-rule-diagnostics';
 import { GOAL_DX, GOAL_MAX_CELLS, GOAL_MAX_MEASURES } from './limits';
 import type { Writable } from '../utils/brand';
 import { resolveColor } from '../colors';
@@ -392,7 +393,12 @@ function parseGoalRaw(content: string, palette?: PaletteColors): ParsedGoal {
       continue;
     }
 
-    warn(lineNum, `Unrecognized line "${trimmed}".`);
+    result.diagnostics.push(
+      unrecognizedLine(lineNum, trimmed, {
+        expected:
+          'Expected a goal line (actual, target, note, bands, or a known option).',
+      })
+    );
   }
 
   /** A `note` followed by more of the same measure's lines sits inside it. */

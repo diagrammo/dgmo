@@ -406,3 +406,22 @@ describe('swimlane parser — direction & tags', () => {
     );
   });
 });
+
+describe('unrecognized line and active-tag (#3420)', () => {
+  it('reads active-tag as an option, not a stray line', () => {
+    const p = parseSwimlane(
+      'swimlane T\ntag Tier as t\n  Alpha blue\n  Beta red\nactive-tag Tier\nlane Ops\n  Start t: Alpha\n'
+    );
+    expect(p.options['active-tag']).toBe('Tier');
+    expect(p.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
+  });
+
+  it('makes a stray indent-0 line the error E_UNRECOGNIZED_LINE', () => {
+    const p = parseSwimlane(
+      'swimlane T\nlane Ops\n  Start\n~~ frobnicate ~~\n'
+    );
+    expect(p.diagnostics).toContainEqual(
+      expect.objectContaining({ code: 'E_UNRECOGNIZED_LINE', line: 4 })
+    );
+  });
+});

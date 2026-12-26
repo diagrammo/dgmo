@@ -18,6 +18,7 @@ import {
   suggest,
 } from '../diagnostics';
 import { GRAPH_DX } from '../graph/diagnostics';
+import { unrecognizedLine } from '../language-rule-diagnostics';
 import { INFRA_DX, INFRA_MAX_NODES } from './limits';
 import { tryStripDescriptionKeyword } from '../utils/description-helpers';
 import { parseInArrowLabel } from '../utils/arrows';
@@ -461,6 +462,12 @@ function parseInfraRaw(content: string): ParsedInfra {
 
   const warn = (line: number, message: string) => {
     result.diagnostics.push(makeDgmoError(line, message, 'warning'));
+  };
+
+  const unreadable = (line: number, text: string, expected: string): void => {
+    const diag = unrecognizedLine(line, text, { expected });
+    result.diagnostics.push(diag);
+    result.error ??= formatDgmoError(diag);
   };
 
   // A component line inside a group: the node it declares, with the group's
@@ -1162,9 +1169,10 @@ function parseInfraRaw(content: string): ParsedInfra {
         pushDescription(currentNode, descResult.text);
         continue;
       }
-      warn(
+      unreadable(
         lineNumber,
-        `Unexpected line inside component '${currentNode.label}'. Expected a property (key: value), connection (-> Target), or a description (description: text).`
+        trimmed,
+        `Inside component '${currentNode.label}', expected a property (key: value), connection (-> Target), or a description (description: text).`
       );
       continue;
     }
@@ -1232,11 +1240,12 @@ function parseInfraRaw(content: string): ParsedInfra {
     }
 
     // Catch-all: nothing matched this line
-    warn(
+    unreadable(
       lineNumber,
+      trimmed,
       currentGroup
-        ? `Unexpected line: '${trimmed}'. Inside a group, indent a component name under the '[Group]'.`
-        : `Unexpected line: '${trimmed}'. Expected a node ('Api Gateway'), a group ('[Backend]'), a tag group ('tag Tier as t'), or an option ('default-rps 100'); node properties go indented under a node as 'key: value'.`
+        ? `Inside a group, indent a component name under the '[Group]'.`
+        : `Expected a node ('Api Gateway'), a group ('[Backend]'), a tag group ('tag Tier as t'), or an option ('default-rps 100'); node properties go indented under a node as 'key: value'.`
     );
   }
 

@@ -142,9 +142,7 @@ describe('parsePestle — diagnostics', () => {
   it('an unknown section is an error naming the nearest', () => {
     const parsed = parsePestle('pestle\npolitics\n  A');
     expect(parsed.error).toMatch(/Did you mean 'political'/);
-    expect(codes('pestle\npolitics\n  A')).toContain(
-      'E_PESTLE_UNKNOWN_SECTION'
-    );
+    expect(codes('pestle\npolitics\n  A')).toContain('E_UNRECOGNIZED_LINE');
   });
 
   it('a duplicate section, an orphan factor and no sections are errors', () => {

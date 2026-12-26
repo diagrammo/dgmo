@@ -1,4 +1,5 @@
 import { resolveColorWithDiagnostic } from '../colors';
+import { unrecognizedLine } from '../language-rule-diagnostics';
 import { withPaletteLifted } from '../palettes/directive';
 import type { PaletteColors } from '../palettes';
 import { AliasRegistry } from '../utils/alias-registry';
@@ -658,13 +659,13 @@ function parseERDiagramRaw(
     }
 
     // Catch-all: nothing matched this line
-    result.diagnostics.push(
-      makeDgmoError(
-        lineNumber,
-        `Unexpected line: '${trimmed}'. A table is a bare name at indent 0 ('users'); columns are indented and SPACE-separated, no colon ('id int pk'); relationships are indented ('1--* orders'). (§9)`,
-        'warning'
-      )
-    );
+    {
+      const diag = unrecognizedLine(lineNumber, trimmed, {
+        expected: `A table is a bare name at indent 0 ('users'); columns are indented and SPACE-separated, no colon ('id int pk'); relationships are indented ('1--* orders'). (§9)`,
+      });
+      result.diagnostics.push(diag);
+      result.error ??= formatDgmoError(diag);
+    }
   }
 
   // Validation

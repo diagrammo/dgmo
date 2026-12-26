@@ -23,6 +23,7 @@ import {
   type DiagnosticSpec,
   type DgmoError,
 } from '../diagnostics';
+import { unrecognizedLine } from '../language-rule-diagnostics';
 import { withPaletteLifted } from '../palettes/directive';
 import type { Writable } from '../utils/brand';
 import {
@@ -243,12 +244,11 @@ function parseQrRaw(content: string): ParsedQr {
       unknownLineWarning(trimmed, lineNumber, TOP_LEVEL_WORDS, {
         directiveRegion: true,
       }) ??
-        makeDgmoError(
-          lineNumber,
-          `Unrecognized line "${trimmed}". Fields such as \`network:\` are indented under their kind.`,
-          'warning'
-        )
+        unrecognizedLine(lineNumber, trimmed, {
+          expected: 'Fields such as `network:` are indented under their kind.',
+        })
     );
+    result.error ??= formatDgmoError(diagnostics[diagnostics.length - 1]!);
   }
 
   if (result.titleLineNumber === null)

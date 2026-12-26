@@ -19,16 +19,6 @@ export const PESTLE_DX = {
     hint: 'Write a section line at indent 0, then its factors indented under it.',
     example: `pestle\n\npolitical\n  + Grant scheme extended`,
   },
-  UNKNOWN_SECTION: {
-    code: 'E_PESTLE_UNKNOWN_SECTION',
-    severity: 'error',
-    chartType: 'pestle',
-    title: 'Unknown section',
-    message: (p) =>
-      `Unknown section '${(p.word as string) ?? 'word'}'. Did you mean '${(p.nearest as string) ?? 'political'}'?`,
-    hint: 'A line at indent 0 opens one of: political, economic, social, technological, legal, environmental, ethical, demographic.',
-    example: `pestle\n\npolitics\n  + Grant scheme extended`,
-  },
   DUPLICATE_SECTION: {
     code: 'E_PESTLE_DUPLICATE_SECTION',
     severity: 'error',

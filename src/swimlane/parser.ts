@@ -38,6 +38,7 @@
 
 import { emit, type DgmoError } from '../diagnostics';
 import { withPaletteLifted } from '../palettes/directive';
+import { unrecognizedLine } from '../language-rule-diagnostics';
 import { SWIMLANE_DX } from './diagnostics';
 import {
   measureIndent,
@@ -423,6 +424,15 @@ function parseSwimlaneRaw(
       for (const t of FILL_FAMILY_TOKENS) delete options[t];
       if (trimmed.toLowerCase() !== 'fill-tint')
         options[trimmed.toLowerCase()] = 'on';
+      continue;
+    }
+
+    // `active-tag <Group>` (§1.3): export.ts reads it from options. It was
+    // never parsed, so the line fell through as a bare header (#3420).
+    const activeTag =
+      indent === 0 ? /^active-tag\s+(.+)$/i.exec(trimmed) : null;
+    if (activeTag) {
+      options['active-tag'] = activeTag[1]!.trim();
       continue;
     }
 
@@ -847,6 +857,10 @@ function parseSwimlaneRaw(
   let currentPool: SwimPool | null = null;
   let laneIndent = -1; // indent at which the current lane block was opened
   let flowSource: string | null = null; // last bare/header token (fan source)
+  // Indent-0 bare lines kept as possible fan sources; one never used as a
+  // source and naming no declared node is an unreadable line.
+  const bareHeaders: Array<{ text: string; lineNum: number; used: boolean }> =
+    [];
   // The task a boundary event attaches to: the last bare task line, while
   // lines stay indented beneath it.
   let host: { draft: Draft; indent: number } | null = null;
@@ -880,6 +894,7 @@ function parseSwimlaneRaw(
     if (indent === 0 && /^direction(?:\s+|-(?:lr|tb)$)/i.test(trimmed))
       continue;
     if (indent === 0 && FILL_FAMILY_TOKENS.has(trimmed.toLowerCase())) continue;
+    if (indent === 0 && /^active-tag\s+/i.test(trimmed)) continue;
     if (matchTagBlockHeading(trimmed) && indent === 0) {
       inTagBlock = true;
       continue;
@@ -1002,6 +1017,7 @@ function parseSwimlaneRaw(
       let headText: string | null;
       if (parts[0]!.text === '') {
         headText = flowSource;
+        for (const h of bareHeaders) if (h.text === flowSource) h.used = true;
       } else {
         headText = parts[0]!.text;
         if (inLane) {
@@ -1064,12 +1080,23 @@ function parseSwimlaneRaw(
     // is a back-compat flow source-group header (indent 0) referencing a node.
     if (indent === 0) {
       flowSource = trimmed; // resolved lazily as an edge source below
+      bareHeaders.push({ text: trimmed, lineNum, used: false });
       continue;
     }
     const { token } = splitNodeMeta(trimmed);
     const nodeLabel = parseNodeToken(splitQualifier(token).rest).label;
     diagnostics.push(
       emit(SWIMLANE_DX.UNKNOWN_LANE, lineNum, { node: nodeLabel })
+    );
+  }
+
+  for (const h of bareHeaders) {
+    if (h.used || draftsByLabel.has(normKey(h.text))) continue;
+    diagnostics.push(
+      unrecognizedLine(h.lineNum, h.text, {
+        expected:
+          "Expected a 'lane Name' or 'pool Name' header, a '[Phase]' header, an option, or a node line indented under a lane.",
+      })
     );
   }
 

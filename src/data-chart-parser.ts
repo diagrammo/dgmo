@@ -356,8 +356,8 @@ import {
   TITLE_DIRECTIVE_DX,
   NEGATIVE_VALUE_DX,
   HEATMAP_SCALE_DX,
-  UNRECOGNIZED_LINE_DX,
 } from './diagnostics';
+import { unrecognizedLine } from './language-rule-diagnostics';
 import { resolveColorWithDiagnostic } from './colors';
 import {
   collectIndentedValues,
@@ -926,9 +926,9 @@ function parseExtendedChartFull(
       const bad = sankeyWrongArrow(trimmed);
       if (bad) {
         result.diagnostics.push(
-          emit(UNRECOGNIZED_LINE_DX, lineNumber, {
-            text: trimmed,
-            detail: `"${bad}" is not a link arrow. Did you mean '->'?`,
+          unrecognizedLine(lineNumber, trimmed, {
+            expected: `"${bad}" is not a link arrow.`,
+            suggestion: '->',
           })
         );
         continue;
@@ -1445,13 +1445,12 @@ function parseExtendedChartFull(
     if (result.type === 'boxplot') {
       if (boxplotStrayLine(trimmed, lineNumber, boxplot, result.diagnostics))
         continue;
-      result.diagnostics.push(
-        makeDgmoError(
-          lineNumber,
-          `Unexpected line: '${trimmed}'. Expected numbers (12 15 17.5), a [Group] header or a known option.`,
-          'warning'
-        )
-      );
+      const unread = unrecognizedLine(lineNumber, trimmed, {
+        expected:
+          'Expected numbers (12 15 17.5), a [Group] header or a known option.',
+      });
+      result.diagnostics.push(unread);
+      result.error ??= formatDgmoError(unread);
       continue;
     }
 
@@ -1462,14 +1461,14 @@ function parseExtendedChartFull(
       )
         continue;
       const notOverlay = unknownOverlay(trimmed, lineNumber);
-      result.diagnostics.push(
+      const unread =
         notOverlay ??
-          makeDgmoError(
-            lineNumber,
-            `Unexpected line: '${trimmed}'. Expected numbers (12 15 17.5), a pre-counted row (10-20 31) or a known option.`,
-            'warning'
-          )
-      );
+        unrecognizedLine(lineNumber, trimmed, {
+          expected:
+            'Expected numbers (12 15 17.5), a pre-counted row (10-20 31) or a known option.',
+        });
+      result.diagnostics.push(unread);
+      if (!notOverlay) result.error ??= formatDgmoError(unread);
       continue;
     }
 
@@ -1511,13 +1510,12 @@ function parseExtendedChartFull(
       result.diagnostics.push(notOverlay);
       continue;
     }
-    result.diagnostics.push(
-      makeDgmoError(
-        lineNumber,
-        `Unexpected line: '${trimmed}'. Expected a data row ('Label value', space-separated) or a known option.`,
-        'warning'
-      )
-    );
+    const unread = unrecognizedLine(lineNumber, trimmed, {
+      expected:
+        "Expected a data row ('Label value', space-separated) or a known option.",
+    });
+    result.diagnostics.push(unread);
+    result.error ??= formatDgmoError(unread);
   }
 
   const warn = (line: number, message: string): void => {

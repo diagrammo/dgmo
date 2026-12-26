@@ -1,3 +1,5 @@
+import { withPaletteLifted } from '../palettes/directive';
+import { unrecognizedLine } from '../language-rule-diagnostics';
 import type { DgmoError } from '../diagnostics';
 import type { PaletteColors } from '../palettes';
 import {
@@ -168,6 +170,17 @@ export function parseFlowchart(
   content: string,
   palette?: PaletteColors
 ): ParsedGraph {
+  // The app's previews call this on raw source, so the palette block must be
+  // lifted here, or its rows are unrecognized lines (#2110, #3420).
+  return withPaletteLifted(content, (lifted) =>
+    parseFlowchartRaw(lifted, palette)
+  );
+}
+
+function parseFlowchartRaw(
+  content: string,
+  palette?: PaletteColors
+): ParsedGraph {
   // A public entry: U+2028 / U+2029 / lone CR make line regexes backtrack (#3415, #3514).
   content = normalizeLineSeparators(content);
   const lines = content.split('\n');
@@ -218,6 +231,19 @@ export function parseFlowchart(
     result.diagnostics.push(
       emit(GRAPH_DX.FLOWCHART_NODE_SUFFIX, lineNumber, { trailing })
     );
+  }
+
+  // A line that names no node shape and no known alias: one error per line.
+  const unreadableLines = new Set<number>();
+  function reportUnreadable(lineNumber: number, line: string): void {
+    if (unreadableLines.has(lineNumber)) return;
+    unreadableLines.add(lineNumber);
+    const diag = unrecognizedLine(lineNumber, line, {
+      expected:
+        'Expected a node shape ([Process], (Terminal), <Decision?>, /Input/, [[Subroutine]], [Document~]), an arrow chain, or a note.',
+    });
+    result.diagnostics.push(diag);
+    result.error ??= formatDgmoError(diag);
   }
 
   function getOrCreateNode(ref: NodeRef, lineNumber: number): GraphNode {
@@ -339,6 +365,7 @@ export function parseFlowchart(
         indentStack.push({ nodeId: aliasResolved, indent });
         return aliasResolved;
       }
+      reportUnreadable(lineNumber, trimmed);
       return null;
     }
 
@@ -390,7 +417,10 @@ export function parseFlowchart(
           ref = loose.ref;
         }
       }
-      if (!ref) continue;
+      if (!ref) {
+        if (peeled.head.trim()) reportUnreadable(lineNumber, trimmed);
+        continue;
+      }
 
       const node = getOrCreateNode(ref, lineNumber);
       if (peeled.alias) nameAliasMap.set(peeled.alias, node.id);

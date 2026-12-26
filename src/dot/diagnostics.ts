@@ -15,16 +15,6 @@ import type { DiagnosticSpec } from '../diagnostics';
 export const DOT_MAX_ROWS = 50;
 
 export const DOT_DX = {
-  BAD_VALUE: {
-    code: 'E_DOT_BAD_VALUE',
-    severity: 'error',
-    chartType: 'dot',
-    title: 'Row has no value',
-    message: (p) =>
-      `'${(p.line as string) ?? 'line'}' has no number after its name.`,
-    hint: 'End each row with its value, or one value per series: `Engineering 71 78`.',
-    example: `dot Engagement score\nseries 2020, 2025\n\nEngineering 71 78`,
-  },
   VALUE_COUNT: {
     code: 'W_DOT_VALUE_COUNT',
     severity: 'warning',

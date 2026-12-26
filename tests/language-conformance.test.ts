@@ -121,11 +121,13 @@ const NOT_APPLICABLE: Record<RuleConstruct, Record<string, string>> = {
       'clock',
       'comparison',
       'cycle',
+      'event-line',
       'family',
       'journey-map',
       'mindmap',
       'org',
       'ownership',
+      'pert',
       'pyramid',
       'raci',
       'ring',
@@ -304,49 +306,8 @@ const NOT_APPLICABLE: Record<RuleConstruct, Record<string, string>> = {
 
 // Pairs that do not conform yet. Each follow-up row removes its own.
 const KNOWN_NONCONFORMING: Record<RuleConstruct, readonly string[]> = {
-  'unrecognized-line': [
-    'arc',
-    'bar',
-    'block',
-    'body',
-    'boxplot',
-    'bracket',
-    'c4',
-    'calendar',
-    'class',
-    'countdown',
-    'dot',
-    'er',
-    'event-line',
-    'flowchart',
-    'function',
-    'funnel',
-    'gantt',
-    'goal',
-    'heatmap',
-    'histogram',
-    'infra',
-    'kanban',
-    'line',
-    'live-link',
-    'map',
-    'pert',
-    'pestle',
-    'pie',
-    'polar-area',
-    'qr',
-    'quadrant',
-    'radar',
-    'scatter',
-    'sequence',
-    'slope',
-    'swimlane',
-    'swot',
-    'tech-radar',
-    'timeline',
-    'waterfall',
-    'whiteboard',
-  ],
+  // #3420: every type emits unrecognizedLine (src/language-rule-diagnostics.ts).
+  'unrecognized-line': [],
   // #3419: every type warns, through liftUnknownOptions (src/unknown-option.ts).
   'unknown-option': [],
   'unknown-metadata-key': [
@@ -563,7 +524,7 @@ const KNOWN_NONCONFORMING: Record<RuleConstruct, readonly string[]> = {
  * Lower this when you shrink KNOWN_NONCONFORMING. Never raise it, except in
  * the change that adds a construct (#3427 raised it by its own list).
  */
-const KNOWN_NONCONFORMING_CEILING = 236;
+const KNOWN_NONCONFORMING_CEILING = 195;
 
 const CONSTRUCTS = Object.keys(LANGUAGE_RULE) as RuleConstruct[];
 

@@ -145,14 +145,14 @@ describe('parseSwot — rulings', () => {
     'unknown word %s at indent 0 is an error naming a keyword',
     (word, near) => {
       const parsed = parseSwot(`swot\n${word}\n  A\n`);
-      expect(parsed.diagnostics[0]!.code).toBe('E_SWOT_UNKNOWN_SECTION');
+      expect(parsed.diagnostics[0]!.code).toBe('E_UNRECOGNIZED_LINE');
       expect(parsed.diagnostics[0]!.severity).toBe('error');
       expect(parsed.error).not.toBeNull();
       const keywords = near
         ? [near]
         : ['strengths', 'weaknesses', 'opportunities', 'threats'];
       expect(
-        keywords.some((k) => parsed.diagnostics[0]!.message.includes(`'${k}'`))
+        keywords.some((k) => parsed.diagnostics[0]!.message.includes(k))
       ).toBe(true);
     }
   );

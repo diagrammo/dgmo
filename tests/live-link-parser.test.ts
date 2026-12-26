@@ -192,14 +192,15 @@ describe('live-link — the diagnostics inventory (§38.4)', () => {
     expect(r.id).toBeNull();
   });
 
-  it('row 6 / AC8a: any other directive is a warning and the file still parses', () => {
+  it('row 6 / AC8a: any other directive is an unrecognized-line error and the id still parses', () => {
     const r = parseLiveLink(
       'live-link Roadmap plan\nurl dgm_7f2a91\nrefresh hourly'
     );
-    expect(errors(r)).toHaveLength(0);
-    expect(warnings(r)).toHaveLength(1);
-    expect(warnings(r)[0]!.message).toContain('refresh');
-    expect(r.error).toBeNull();
+    expect(errors(r)).toHaveLength(1);
+    expect(warnings(r)).toHaveLength(0);
+    expect(errors(r)[0]!.code).toBe('E_UNRECOGNIZED_LINE');
+    expect(errors(r)[0]!.message).toContain('refresh');
+    expect(r.error).not.toBeNull();
     expect(r.id).toBe('dgm_7f2a91');
   });
 
@@ -219,13 +220,13 @@ describe('live-link — the diagnostics inventory (§38.4)', () => {
     expect(r.id).toBe('dgm_7f2a91');
   });
 
-  it('a `#` line is content, not a comment (§1.2), so it warns', () => {
+  it('a `#` line is content, not a comment (§1.2), so it is an error', () => {
     // `#` is a comment ONLY in pert. Silently dropping the line here would make
     // this the second chart type where it is, without anyone deciding so.
     const r = parseLiveLink('live-link Roadmap plan\nurl dgm_7f2a91\n# note');
-    expect(errors(r)).toHaveLength(0);
-    expect(warnings(r)).toHaveLength(1);
-    expect(warnings(r)[0]!.message).toContain('#');
+    expect(errors(r)).toHaveLength(1);
+    expect(warnings(r)).toHaveLength(0);
+    expect(errors(r)[0]!.message).toContain('#');
   });
 
   it('a pinned revision is only reported when stripping it WOULD resolve', () => {

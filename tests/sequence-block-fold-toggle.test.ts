@@ -75,7 +75,6 @@ const IF_ELSE = [
   'Orders -done-> Payments',
   'loop nothing yet',
   '  note right of Orders: to do',
-  'end',
 ].join('\n');
 const FOLDED = IF_ELSE.replace(
   'if score below 0.8',
@@ -175,8 +174,6 @@ describe('#2959 the block label is a fold toggle', () => {
         '  A -try-> B',
         '  if failed',
         '    B -error-> A',
-        '  end',
-        'end',
       ].join('\n')
     );
     const byLine = new Map(
@@ -197,7 +194,6 @@ describe('#2959 the block label is a fold toggle', () => {
         '== Setup ==',
         'if ready',
         '  A -go-> B',
-        'end',
         '== Run ==',
         'B -done-> A',
       ].join('\n')
@@ -327,19 +323,16 @@ describe('#2959 toggles follow the source order', () => {
         'sequence Order',
         'if first',
         '  A -one-> B',
-        'end',
         'loop second collapsed',
         '  B -two-> A',
-        'end',
         'parallel third',
         '  A -three-> B',
-        'end',
       ].join('\n')
     );
     expect(
       [...svg.querySelectorAll('[data-block-toggle]')].map((t) =>
         t.getAttribute('data-line-number')
       )
-    ).toEqual(['2', '5', '8']);
+    ).toEqual(['2', '4', '6']);
   });
 });

@@ -880,9 +880,7 @@ APIServer
 `);
       expect(result.nodes[0].description).toBeUndefined();
       expect(
-        result.diagnostics.some((d) =>
-          d.message.includes('Unexpected line inside component')
-        )
+        result.diagnostics.some((d) => d.code === 'E_UNRECOGNIZED_LINE')
       ).toBe(true);
     });
   });

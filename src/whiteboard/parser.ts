@@ -36,7 +36,15 @@ import {
   parseChartFrameLine,
   takeFootnoteBlock,
 } from '../utils/chart-frame-parse';
-import { makeDgmoError, makeFail, suggest, type DgmoFix } from '../diagnostics';
+import {
+  closestCandidate,
+  formatDgmoError,
+  makeDgmoError,
+  makeFail,
+  suggest,
+  type DgmoFix,
+} from '../diagnostics';
+import { unrecognizedLine } from '../language-rule-diagnostics';
 import { extractPaletteDirective } from '../palettes/directive';
 import type { Writable } from '../utils/brand';
 import { parseFirstLine, recognizeGlobalBoolean } from '../utils/parsing';
@@ -790,11 +798,17 @@ export function parseWhiteboard(
       continue;
     }
 
-    warn(lineNumber, CODES.UNKNOWN_ELEMENT, {
-      word,
-      hint:
-        suggest(word, [...WHITEBOARD_ELEMENT_KEYWORDS, ...GLYPH_NAMES]) ?? '',
+    const diag = unrecognizedLine(lineNumber, trimmed, {
+      expected:
+        'A whiteboard line starts with rectangle, ellipse, database, queue, file, note, arrow, line, text, image or ink, or a shape-set glyph name.',
+      suggestion:
+        closestCandidate(word, [
+          ...WHITEBOARD_ELEMENT_KEYWORDS,
+          ...GLYPH_NAMES,
+        ]) ?? undefined,
     });
+    result.diagnostics.push(diag);
+    result.error ??= formatDgmoError(diag);
   }
 
   if (!firstLineSeen) return fail(0, 'No content provided');

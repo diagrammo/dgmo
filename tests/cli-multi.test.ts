@@ -21,7 +21,7 @@ import { build } from 'esbuild';
 
 const REPO = resolve(__dirname, '..');
 const CLEAN = 'bar Hauls\n\nTortuga 40\nNassau 31\n';
-const WARNS = 'bar Two\n\nX 1\nstray line here\n';
+const WARNS = 'bar Two\n\nX 1\nY 2\nextremes\n';
 const ERRORS = 'cycle\n';
 
 let root: string;

@@ -3,6 +3,7 @@ import type { PaletteColors } from '../palettes';
 import { withPaletteLifted } from '../palettes/directive';
 import { resolveColorWithDiagnostic } from '../colors';
 import {
+  closestCandidate,
   emit,
   formatDgmoError,
   makeDgmoError,
@@ -15,7 +16,7 @@ import type {
   DiagnosticSpec,
 } from '../diagnostics';
 import { normalizeName } from '../utils/name-normalize';
-import { nearestKeyword } from '../utils/nearest-keyword';
+import { unrecognizedLine } from '../language-rule-diagnostics';
 import { SWOT_REGISTRY, withTagAliases } from '../utils/reserved-key-registry';
 import {
   extractColor,
@@ -329,10 +330,15 @@ function parseSwotRaw(content: string, palette?: PaletteColors): ParsedSwot {
         continue;
       }
 
-      report(SWOT_DX.UNKNOWN_SECTION, lineNumber, {
-        word,
-        nearest: nearestKeyword(word, SECTION_KEYS),
+      const diag = unrecognizedLine(lineNumber, trimmed, {
+        expected:
+          'A line at indent 0 opens a section: strengths, weaknesses, opportunities or threats.',
+        suggestion:
+          closestCandidate(word.replace(/[^a-zA-Z]/g, ''), SECTION_KEYS) ??
+          undefined,
       });
+      diagnostics.push(diag);
+      result.error ??= formatDgmoError(diag);
       // The items under it belong to the mistyped section; do not also report
       // each one as an orphan.
       currentSection = null;

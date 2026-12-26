@@ -14,8 +14,8 @@ A -> C 3`;
 
 const FUNCTION_INPUT = `function Test Function
 x-axis -5..5
-f(x) x^2
-g(x) sin(x)`;
+f(x): x^2
+g(x): sin(x)`;
 
 const HEATMAP_INPUT = `heatmap Test Heatmap
 columns Mon, Tue, Wed

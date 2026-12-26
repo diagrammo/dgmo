@@ -35,6 +35,7 @@ import {
   fillModeFromToken,
   parseFirstLine,
 } from '../utils/parsing';
+import { unrecognizedLine } from '../language-rule-diagnostics';
 import { BODY_DX } from './diagnostics';
 import { getFigure, resolvePartKey } from './catalog';
 import type { BodyOptions, BodyPart, BodyView, ParsedBody } from './types';
@@ -78,6 +79,7 @@ function parseBodyRaw(content: string, palette?: PaletteColors): ParsedBody {
   let currentTagGroup: Writable<TagGroup> | null = null;
   let currentPart: Writable<BodyPart> | null = null;
   let contentStarted = false;
+  let firstError: DgmoError | null = null;
   const frameHolder: { frame?: ChartFrame } = {};
 
   // The footnote block and its markdown body (#2093), before any line is read.
@@ -257,6 +259,14 @@ function parseBodyRaw(content: string, palette?: PaletteColors): ParsedBody {
         continue;
       }
     }
+
+    // Catch-all: nothing matched this line
+    const unreadable = unrecognizedLine(lineNumber, trimmed, {
+      expected:
+        "Expected a body part ('chest  e: Primary'), a directive ('front', 'male', 'muscle'), or a tag group ('tag Effort as e').",
+    });
+    diagnostics.push(unreadable);
+    firstError ??= unreadable;
   }
 
   finalizeAutoTagColors(tagGroups, palette);
@@ -282,6 +292,7 @@ function parseBodyRaw(content: string, palette?: PaletteColors): ParsedBody {
     tagGroups,
     parts,
     diagnostics,
+    ...(firstError && { error: firstError }),
     ...(frameHolder.frame && { frame: frameHolder.frame }),
   };
 }

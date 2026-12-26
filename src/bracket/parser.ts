@@ -24,6 +24,7 @@
 import type { PaletteColors } from '../palettes';
 import { withPaletteLifted } from '../palettes/directive';
 import { makeDgmoError, makeFail } from '../diagnostics';
+import { unrecognizedLine } from '../language-rule-diagnostics';
 import type { Writable } from '../utils/brand';
 import {
   parseChartFrameLine,
@@ -477,7 +478,12 @@ function parseBracketRaw(
       continue;
     }
 
-    warn(lineNum, `Unrecognized line "${trimmed}".`);
+    result.diagnostics.push(
+      unrecognizedLine(lineNum, trimmed, {
+        expected:
+          "Expected a match ('A beats B 2-1' or 'A vs B') or a roster line ('Team key: value').",
+      })
+    );
   }
 
   // Double-elim is reserved (§7) — parse it, warn, render the winners' side only.

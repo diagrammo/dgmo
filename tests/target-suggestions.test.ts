@@ -64,27 +64,21 @@ describe('target-not-found suggestions', () => {
 describe('contextual unexpected-line hints', () => {
   it('sequence: hints at valid line types', () => {
     const r = parseSequenceDgmo('sequence\n\nUser -> API\n???invalid???');
-    const diag = r.diagnostics.find((d) =>
-      d.message.includes('Unexpected line')
-    );
+    const diag = r.diagnostics.find((d) => d.code === 'E_UNRECOGNIZED_LINE');
     expect(diag).toBeDefined();
     expect(diag!.message).toContain("Expected a message ('A -> B'");
   });
 
   it('infra: hints at top level', () => {
     const r = parseInfra('infra\n???invalid???');
-    const diag = r.diagnostics.find((d) =>
-      d.message.includes('Unexpected line')
-    );
+    const diag = r.diagnostics.find((d) => d.code === 'E_UNRECOGNIZED_LINE');
     expect(diag).toBeDefined();
     expect(diag!.message).toContain("Expected a node ('Api Gateway')");
   });
 
   it('kanban: hints inside column', () => {
     const r = parseKanban('kanban\n[To Do]\n???invalid???', palette);
-    const diag = r.diagnostics.find((d) =>
-      d.message.includes('Unexpected line')
-    );
+    const diag = r.diagnostics.find((d) => d.code === 'E_UNRECOGNIZED_LINE');
     expect(diag).toBeDefined();
     expect(diag!.message).toContain('indented card name');
   });

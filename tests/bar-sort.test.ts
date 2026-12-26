@@ -54,7 +54,7 @@ describe('bar sort (#1978)', () => {
   });
 
   it('grouped: bare sort uses the first series', () => {
-    expect(labels(`sort\n${GROUPED}`)).toEqual([
+    expect(labels(`${GROUPED}\nsort`)).toEqual([
       'Revenge',
       'Whydah',
       'Fortune',

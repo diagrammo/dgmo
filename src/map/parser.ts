@@ -13,6 +13,7 @@ import {
   emit,
   NEGATIVE_VALUE_DX,
 } from '../diagnostics';
+import { unrecognizedLine } from '../language-rule-diagnostics';
 import {
   parseChartFrameLine,
   takeFootnoteBlock,
@@ -835,6 +836,18 @@ export function parseMap(content: string, palette?: PaletteColors): ParsedMap {
     const parts = trimmed.split(ARROW_SPLIT);
     // parts = [ep0, tok0, ep1, tok1, ep2, ...]
     if (parts.length < 3) {
+      // A bare tilde token at the end ("~~ frobnicate ~~") is no arrow: it
+      // has neither a dash nor a head, so the line is not an edge at all.
+      const arrow = ARROW_SPLIT.exec(` ${trimmed} `)?.[1] ?? '';
+      if (!/[->]/.test(arrow)) {
+        const diag = unrecognizedLine(line, trimmed, {
+          expected:
+            "A map line is a region name, 'poi', 'route', an edge 'A -> B', a tag, or a known option.",
+        });
+        diagnostics.push(diag);
+        result.error ??= formatDgmoError(diag);
+        return;
+      }
       pushError(
         line,
         `Malformed edge: "${trimmed}" — an edge is 'A -> B' (or 'A -label-> B', '~>' for arc, '--' undirected), both endpoints non-empty. (§24B)`

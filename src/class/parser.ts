@@ -1,4 +1,5 @@
 import { resolveColorWithDiagnostic } from '../colors';
+import { unrecognizedLine } from '../language-rule-diagnostics';
 import { withPaletteLifted } from '../palettes/directive';
 import type { PaletteColors } from '../palettes';
 import { AliasRegistry } from '../utils/alias-registry';
@@ -596,13 +597,13 @@ function parseClassDiagramRaw(
     }
 
     // Catch-all: nothing matched this line
-    result.diagnostics.push(
-      makeDgmoError(
-        lineNumber,
-        `Unexpected line: '${trimmed}'. Classes start uppercase at indent 0 ('Ship'); members are indented and colon-typed ('+ name: string', '+ sail(): void'); relationships are indented arrows ('--|> Vessel'). (§10)`,
-        'warning'
-      )
-    );
+    {
+      const diag = unrecognizedLine(lineNumber, trimmed, {
+        expected: `Classes start uppercase at indent 0 ('Ship'); members are indented and colon-typed ('+ name: string', '+ sail(): void'); relationships are indented arrows ('--|> Vessel'). (§10)`,
+      });
+      result.diagnostics.push(diag);
+      result.error ??= formatDgmoError(diag);
+    }
   }
 
   // Resolve note refs against class names (forward refs OK — runs after all

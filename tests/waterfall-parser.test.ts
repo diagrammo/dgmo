@@ -148,12 +148,12 @@ describe('waterfall diagnostics (#1850)', () => {
   it('errors on a row with no number that is not a total', () => {
     const p = parseWaterfall('waterfall\n\nChurn lots');
     expect(p.error).not.toBeNull();
-    expect(codes('waterfall\n\nChurn lots')).toContain('E_WATERFALL_BAD_VALUE');
+    expect(codes('waterfall\n\nChurn lots')).toContain('E_UNRECOGNIZED_LINE');
   });
 
   it('suggests the option a misspelled one-word line meant', () => {
     const d = parseWaterfall('waterfall\nno-conectors\n\nA 1').diagnostics[0]!;
-    expect(d.code).toBe('E_WATERFALL_BAD_VALUE');
+    expect(d.code).toBe('E_UNRECOGNIZED_LINE');
     expect(d.message).toContain('no-connectors');
   });
 

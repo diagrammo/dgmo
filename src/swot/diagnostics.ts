@@ -9,16 +9,6 @@
 import type { DiagnosticSpec } from '../diagnostics';
 
 export const SWOT_DX = {
-  UNKNOWN_SECTION: {
-    code: 'E_SWOT_UNKNOWN_SECTION',
-    severity: 'error',
-    chartType: 'swot',
-    title: 'Unknown section',
-    message: (p) =>
-      `Unknown section '${(p.word as string) ?? 'word'}'. Did you mean '${(p.nearest as string) ?? 'strengths'}'?`,
-    hint: 'A line at indent 0 opens one of: strengths, weaknesses, opportunities, threats. There are no brackets.',
-    example: `swot\n\n[Strengths]\n  Loyal crew`,
-  },
   DUPLICATE_SECTION: {
     code: 'E_SWOT_DUPLICATE_SECTION',
     severity: 'error',

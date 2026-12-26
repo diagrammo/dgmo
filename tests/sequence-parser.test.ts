@@ -1221,12 +1221,16 @@ describe('Story 47.5 — note syntax', () => {
       ).toBe(true);
     });
 
+    // A bare `note` before any message is read as a participant, so its
+    // indented body is a line no rule reads: E_UNRECOGNIZED_LINE (#3420).
     it('default note with no preceding message in multi-line form is skipped', () => {
       const content = ['sequence', 'note', '  body text', 'A -hello-> B'].join(
         '\n'
       );
       const result = parseSequenceDgmo(content);
-      expect(result.error).toBeNull();
+      expect(result.diagnostics).toContainEqual(
+        expect.objectContaining({ code: 'E_UNRECOGNIZED_LINE', line: 3 })
+      );
       expect(result.messages).toHaveLength(1);
     });
 
@@ -1577,9 +1581,7 @@ describe('pipe metadata on participants', () => {
 
   it('suggests a form that works in the unexpected-line warning', () => {
     const result = parseSequenceDgmo(['A -x-> B', 'what is this'].join('\n'));
-    const w = result.diagnostics.find((d) =>
-      d.message.startsWith('Unexpected line')
-    );
+    const w = result.diagnostics.find((d) => d.code === 'E_UNRECOGNIZED_LINE');
     expect(w?.message).toContain('"Two Words"');
   });
 
@@ -2055,8 +2057,9 @@ describe('multi-word participant names', () => {
     const result = parseSequenceDgmo(
       ['sequence', 'A -hi-> B', 'Stray'].join('\n')
     );
-    const warnings = result.diagnostics.filter((d) => d.severity === 'warning');
-    expect(warnings.some((w) => w.message.includes("'Stray'"))).toBe(true);
+    expect(result.diagnostics).toContainEqual(
+      expect.objectContaining({ code: 'E_UNRECOGNIZED_LINE', line: 3 })
+    );
   });
 });
 

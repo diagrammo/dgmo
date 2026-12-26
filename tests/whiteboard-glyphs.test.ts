@@ -138,7 +138,7 @@ describe('whiteboard shapes line and glyphs', () => {
     const parsed = parseWhiteboard(
       'whiteboard\nshapes network\nrooter at: 0 0, size: 48 48\n'
     );
-    expect(parsed.diagnostics[0]!.code).toBe('W_WHITEBOARD_UNKNOWN_ELEMENT');
+    expect(parsed.diagnostics[0]!.code).toBe('E_UNRECOGNIZED_LINE');
     expect(parsed.diagnostics[0]!.message).toContain('router');
   });
 

@@ -8,6 +8,7 @@
 // ============================================================
 
 import { HINTS } from '../diagnostic-hints';
+import { unrecognizedLine } from '../language-rule-diagnostics';
 import type { ChartNote, RawAnnotation } from '../annotations/types';
 import {
   malformedAnnotation,
@@ -214,6 +215,17 @@ function parseVisualizationFull(
 
   const warn = (line: number, message: string): void => {
     result.diagnostics.push(makeDgmoError(line, message, 'warning'));
+  };
+
+  // A line the chart type cannot read as anything: E_UNRECOGNIZED_LINE (#3420).
+  const unreadable = (
+    line: number,
+    text: string,
+    opts: Parameters<typeof unrecognizedLine>[2]
+  ): void => {
+    const diag = unrecognizedLine(line, text, opts);
+    result.diagnostics.push(diag);
+    result.error ??= formatDgmoError(diag);
   };
 
   // Wordcloud's `rotate` and `max`. A bad value used to be dropped without a
@@ -1115,7 +1127,9 @@ function parseVisualizationFull(
         ) &&
         !line.startsWith('[')
       ) {
-        warn(lineNumber, `Expected a date at the start — e.g., '1718 ${line}'`);
+        unreadable(lineNumber, line, {
+          expected: `Expected a date at the start — e.g., '1718 ${line}'.`,
+        });
         continue;
       }
     }
@@ -1602,6 +1616,14 @@ function parseVisualizationFull(
           }
         }
 
+        if (values.length === 0) {
+          unreadable(lineNumber, line, {
+            expected:
+              "Expected a data row ('Label value value', one number per period) or a known option.",
+          });
+          continue;
+        }
+
         if (values.length < P) {
           warn(
             lineNumber,
@@ -1661,7 +1683,10 @@ function parseVisualizationFull(
 
       // If we get here in a slope chart, it's an unrecognized line
       if (firstLineParsed) {
-        warn(lineNumber, `Unexpected line: '${line}'.`);
+        unreadable(lineNumber, line, {
+          expected:
+            "Expected a data row ('Label value value', one number per period) or a known option.",
+        });
       }
       continue;
     }
@@ -1796,7 +1821,9 @@ function parseVisualizationFull(
     // Catch-all: nothing matched this line
     // Skip on first line — chart type suggestion is handled post-loop
     if (firstLineParsed) {
-      warn(lineNumber, `Unexpected line: '${line}'.`);
+      unreadable(lineNumber, line, {
+        expected: 'Expected a known option or a data line for this chart type.',
+      });
     }
   }
 

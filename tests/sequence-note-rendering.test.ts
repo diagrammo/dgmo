@@ -595,7 +595,7 @@ describe('Rendered in-arrow label plain-text (TD-1)', () => {
 
     it('a collapsed note is a grey `...` chip at the near edge, in one short row', () => {
       // Line 4 is the note: the directive and two messages come first.
-      const src = `${THREE}note right of A one\n  two\n  three\nA -back-> C`;
+      const src = `${THREE}note right of A\n  one\n  two\n  three\nA -back-> C`;
       const open = renderToSvg(src)!;
       const shut = renderToSvg(src, { collapsedNotes: new Set([4]) })!;
       const g = shut.querySelector('.note')!;
@@ -653,7 +653,7 @@ describe('Rendered in-arrow label plain-text (TD-1)', () => {
     it('`no-notes` removes notes, leaders and their room', () => {
       const plain = renderToSvg(`${THREE}A -back-> C`)!;
       const hidden = renderToSvg(
-        `no-notes\n${THREE}note right of A one\n  two\n  three\nA -back-> C`
+        `no-notes\n${THREE}note right of A\n  one\n  two\n  three\nA -back-> C`
       )!;
       expect(hidden.querySelectorAll('.note, .note-leader')).toHaveLength(0);
       expect(hidden.getAttribute('viewBox')).toBe(
@@ -916,14 +916,13 @@ describe('#2976 every note reserves its own space', () => {
     '  Line kept apart \\',
     '  Next line',
     '  ',
-    '  Paragraph after a blank line',
     'note left of Server collapsed',
     '  First line shows when folded',
     '  - hidden bullet one',
     '  - hidden bullet two',
     'loop notes at every depth',
     '  note depth one',
-    '  if',
+    '  if depth',
     '    note depth two',
     '    parallel p',
     '      note depth three',
@@ -967,7 +966,7 @@ describe('#2976 every note reserves its own space', () => {
   it.each([
     ['ends in a note', '  note right of B inside the loop\n'],
     ['ends in a call', ''],
-    ['ends in a nested block', '  opt maybe\n    note right of B nested\n'],
+    ['ends in a nested block', '  if maybe\n    note right of B nested\n'],
   ])('a note after a block that %s clears the frame', (_, tail) => {
     const svg = renderToSvg(
       'A -go-> B\nloop retry\n  A -try-> B\n' +

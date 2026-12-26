@@ -175,7 +175,7 @@ describe('dot diagnostics (#1849)', () => {
   it('a row with no number is an error; an empty chart has no rows', () => {
     const bad = parseDot(`dot Scores\nEngineering\n`);
     expect(bad.error).not.toBeNull();
-    expect(bad.diagnostics.map((d) => d.code)).toContain('E_DOT_BAD_VALUE');
+    expect(bad.diagnostics.map((d) => d.code)).toContain('E_UNRECOGNIZED_LINE');
     expect(codes(`dot Scores\n`)).toEqual(['E_DOT_NO_ROWS']);
   });
 

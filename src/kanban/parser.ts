@@ -40,6 +40,7 @@ import {
   takeFootnoteBlock,
 } from '../utils/chart-frame-parse';
 import type { DgmoError } from '../diagnostics';
+import { unrecognizedLine } from '../language-rule-diagnostics';
 import type {
   ParsedKanban,
   KanbanColumn,
@@ -462,12 +463,15 @@ export function parseKanban(
     }
 
     // Un-indented non-column line in content phase — stray text
-    warn(
-      lineNumber,
-      currentColumn
-        ? `Unexpected line: '${trimmed}'. Expected an indented card name or column header like '[Column Name]'.`
-        : `Unexpected line: '${trimmed}'. Expected a column header like '[Column Name]'.`
-    );
+    {
+      const diag = unrecognizedLine(lineNumber, trimmed, {
+        expected: currentColumn
+          ? `Expected an indented card name or column header like '[Column Name]'.`
+          : `Expected a column header like '[Column Name]'.`,
+      });
+      result.diagnostics.push(diag);
+      result.error ??= formatDgmoError(diag);
+    }
   }
 
   // Finalize last card's endLineNumber

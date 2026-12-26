@@ -25,6 +25,7 @@
 // pre-check below, and it is explained where it happens.
 
 import { makeDgmoError, formatDgmoError } from '../diagnostics';
+import { unrecognizedLine } from '../language-rule-diagnostics';
 import { withPaletteLifted } from '../palettes/directive';
 import type { DgmoError } from '../diagnostics';
 import {
@@ -143,9 +144,6 @@ function parseLiveLinkRaw(content: string): ParsedLiveLink {
     diagnostics.push(diag);
     error ??= formatDgmoError(diag);
   };
-  const warn = (line: number, message: string): void => {
-    diagnostics.push(makeDgmoError(line, message, 'warning'));
-  };
 
   const lines = content.split('\n');
 
@@ -238,10 +236,11 @@ function parseLiveLinkRaw(content: string): ParsedLiveLink {
     }
     if (GLOBAL_DIRECTIVES.has(key)) continue;
 
-    warn(
-      i + 1,
-      `Unrecognized directive "${key}" — a live link takes only "url".`
-    );
+    const diag = unrecognizedLine(i + 1, trimmed, {
+      expected: 'A live link takes only a "url" line.',
+    });
+    diagnostics.push(diag);
+    error ??= formatDgmoError(diag);
   }
 
   const titleIsPhrase = titleSlot !== null && /\s/.test(titleSlot);

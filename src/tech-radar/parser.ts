@@ -1,4 +1,11 @@
-import { emit, makeDgmoError, makeFail, suggest } from '../diagnostics';
+import {
+  closestCandidate,
+  emit,
+  makeDgmoError,
+  makeFail,
+  suggest,
+} from '../diagnostics';
+import { unrecognizedLine } from '../language-rule-diagnostics';
 import { MAX_RADAR_BLIPS, MAX_RADAR_BLIPS_PER_RING, RADAR_DX } from './limits';
 import {
   parseChartFrameLine,
@@ -416,9 +423,14 @@ export function parseTechRadar(content: string): ParsedTechRadar {
     if (indent === 0 && !trimmed.includes('|') && headerParsed) {
       const hint = suggest(trimmed.split(/\s+/)[0]!, RADAR_KEYWORDS);
       if (result.rings.length > 0 || hint) {
-        warn(
-          lineNumber,
-          `Unrecognized line "${trimmed}".${hint ? ` ${hint}` : ''} A quadrant header is 'Name quadrant: <top-left|top-right|bottom-left|bottom-right>' (per §20).`
+        result.diagnostics.push(
+          unrecognizedLine(lineNumber, trimmed, {
+            expected:
+              "A quadrant header is 'Name quadrant: <top-left|top-right|bottom-left|bottom-right>' (per §20).",
+            suggestion:
+              closestCandidate(trimmed.split(/\s+/)[0]!, RADAR_KEYWORDS) ??
+              undefined,
+          })
         );
       }
     }

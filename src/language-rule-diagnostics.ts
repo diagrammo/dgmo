@@ -28,7 +28,8 @@
 // E_TAG_DECLARED_AFTER_CONTENT (#3427) is older than the rule and lives in
 // diagnostics-registry.ts.
 
-import type { DiagnosticSpec, DgmoSeverity } from './diagnostics';
+import type { DiagnosticSpec, DgmoError, DgmoSeverity } from './diagnostics';
+import { closestCandidate, emit } from './diagnostics';
 import { RECOGNIZED_COLOR_NAMES } from './colors';
 
 const text = (v: unknown, fallback: string): string =>
@@ -38,13 +39,14 @@ const text = (v: unknown, fallback: string): string =>
 const didYouMean = (v: unknown): string =>
   typeof v === 'string' && v.length > 0 ? ` Did you mean '${v}'?` : '';
 
-const UNRECOGNIZED_LINE_ERROR_DX: DiagnosticSpec = {
+export const UNRECOGNIZED_LINE_ERROR_DX: DiagnosticSpec = {
   code: 'E_UNRECOGNIZED_LINE',
   severity: 'error',
   chartType: null,
   title: 'Line not understood',
   message: (p) =>
     `Line not understood: "${text(p.text, 'frobnicate')}".` +
+    (typeof p.expected === 'string' && p.expected ? ` ${p.expected}` : '') +
     didYouMean(p.suggestion),
   hint: "Correct the line or delete it. The chart type's guide shows the lines it reads.",
   example: 'gantt Plan\nstart-date 2026-01-05\nfrobnicate\nBuild 5d',
@@ -94,6 +96,38 @@ const UNCLOSED_BRACKET_ERROR_DX: DiagnosticSpec = {
   hint: 'Add the closing "]".',
   example: 'kanban\n[Backlog\n  Task',
 };
+
+/**
+ * The one diagnostic for a line this chart type cannot read (#3420, §26.9).
+ * Every parser's catch-all emits through this, so the code, severity and
+ * wording are the same on every type. `expected` is one sentence naming what
+ * the type reads there ("Expected a data row ('Label value')."). `keywords`
+ * are this type's own line keywords: when the line's first word is lowercase
+ * and near one, the message adds "Did you mean …?". `suggestion` gives the
+ * did-you-mean directly.
+ */
+export function unrecognizedLine(
+  lineNumber: number,
+  line: string,
+  opts: {
+    readonly expected?: string | undefined;
+    readonly keywords?: readonly string[];
+    readonly suggestion?: string | undefined;
+  } = {}
+): DgmoError {
+  const trimmed = line.trim();
+  let suggestion = opts.suggestion;
+  if (suggestion === undefined && opts.keywords?.length) {
+    const word = trimmed.split(/\s+/)[0] ?? '';
+    if (/^[a-z][a-z0-9-]*$/.test(word) && !opts.keywords.includes(word))
+      suggestion = closestCandidate(word, opts.keywords) ?? undefined;
+  }
+  return emit(UNRECOGNIZED_LINE_ERROR_DX, lineNumber, {
+    text: trimmed,
+    expected: opts.expected,
+    suggestion,
+  });
+}
 
 /** The specs above, for the diagnostic registry. */
 export const LANGUAGE_RULE_DIAGNOSTICS: DiagnosticSpec[] = [
