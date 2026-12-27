@@ -4582,7 +4582,6 @@ interface Offset {
 }
 interface GanttDependency {
     readonly targetName: string;
-    readonly label?: string;
     readonly offset?: Offset;
     readonly lineNumber: number;
 }
