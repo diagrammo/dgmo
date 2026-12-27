@@ -427,6 +427,10 @@ describe('COMPLETION_REGISTRY', () => {
       'clock',
       'countdown',
       'raci',
+      // #3452 (decision #97)
+      'swot',
+      'pestle',
+      'waterfall',
     ];
     for (const type of expected) {
       it(`exposes the fill family for ${type}`, () => {
@@ -444,15 +448,7 @@ describe('COMPLETION_REGISTRY', () => {
     // Chart types where the family is a no-op (renderer opt-out, no shapeFill,
     // or no shape fills at all). These should NOT advertise the fill family in
     // completion to avoid misleading users.
-    const skipped = [
-      'gantt',
-      'infra',
-      'tech-radar',
-      'function',
-      'sankey',
-      'wordcloud',
-      'slope',
-    ];
+    const skipped = ['gantt', 'infra', 'tech-radar', 'wordcloud', 'slope'];
     for (const type of skipped) {
       it(`does not expose the fill family for ${type}`, () => {
         const spec = COMPLETION_REGISTRY.get(type);
@@ -463,6 +459,18 @@ describe('COMPLETION_REGISTRY', () => {
             `${type} should not expose ${token}`
           ).toBeUndefined();
         }
+      });
+    }
+
+    // Solid-only (#3452, decision #97): a hollow area or ribbon erases the
+    // chart, so fill-outline warns and is not offered.
+    for (const type of ['function', 'sankey']) {
+      it(`exposes only fill-tint and fill-solid for ${type}`, () => {
+        const spec = COMPLETION_REGISTRY.get(type);
+        expect(spec, `${type} not in registry`).toBeDefined();
+        expect(spec!.directives['fill-tint']).toBeDefined();
+        expect(spec!.directives['fill-solid']).toBeDefined();
+        expect(spec!.directives['fill-outline']).toBeUndefined();
       });
     }
   });
