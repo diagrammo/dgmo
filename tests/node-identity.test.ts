@@ -1,5 +1,5 @@
 // A node's identity is its name, not its shape (diagrammo/diagrammo#3440,
-// spec §5.1 and §6, decision #88). One case per form in the issue's findings
+// spec §5.2 and §6.2, decision #88). One case per form in the issue's findings
 // table: flowchart keyed `<shape>:<name>` made `[Done]` and `(Done)` two
 // nodes; state names have one shape, so they already were one key per name.
 
