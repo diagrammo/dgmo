@@ -6437,6 +6437,8 @@ interface EventLineOptions {
     readonly noBox: boolean;
     /** True when `no-legend` — hide the tag legend. */
     readonly noLegend: boolean;
+    /** §1.3 `active-tag <Group>|none`; absent ⇒ the first declared group. */
+    readonly activeTag?: string;
     /** §1.9 `legend-inline` — title left, legend flushed right on one row. */
     readonly legendInline?: boolean;
     /** §1.9 fill family: 'solid' | 'outline'; undefined ⇒ canonical soft tint. */
@@ -6846,6 +6848,8 @@ interface BodyOptions {
     readonly noLegend: boolean;
     /** True when `no-title` — hide the diagram title. */
     readonly noTitle: boolean;
+    /** §1.3 `active-tag <Group>|none`; absent ⇒ the first declared group. */
+    readonly activeTag?: string;
     /** §1.9 fill family (`fill-solid` / `fill-outline`); absent ⇒ default fill. */
     readonly fillMode?: FillMode;
 }
@@ -7982,6 +7986,8 @@ interface BlockGrid {
 interface BlockOptions {
     /** `no-legend` — hide the tag legend. */
     noLegend: boolean;
+    /** §1.3 `active-tag <Group>|none`; absent ⇒ the first declared group. */
+    activeTag?: string;
     /** §1.9 `legend-inline` — title left, legend flushed right on one row. */
     legendInline?: boolean;
     /** §1.9 fill family: 'solid' | 'outline'; absent ⇒ canonical 25% tint. */
