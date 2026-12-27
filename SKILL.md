@@ -574,12 +574,11 @@ er Schema
 users
   id int pk
   email varchar
+  1-writes-* posts
 
 posts
   id int pk
   user_id int fk
-
-users 1-writes-* posts
 ```
 
 ### Org chart

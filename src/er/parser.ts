@@ -1,5 +1,9 @@
 import { resolveColorWithDiagnostic } from '../colors';
-import { unrecognizedLine } from '../language-rule-diagnostics';
+import {
+  chainedArrows,
+  flatArrow,
+  unrecognizedLine,
+} from '../language-rule-diagnostics';
 import { withPaletteLifted } from '../palettes/directive';
 import type { PaletteColors } from '../palettes';
 import { AliasRegistry } from '../utils/alias-registry';
@@ -88,6 +92,17 @@ const INDENT_REL_RE = new RegExp(
   'u'
 );
 
+/** A cardinality standing alone in a target: a chain's second leg. */
+const ER_CARD_IN_TEXT_RE = /^[1*?]-.*?\s[1*?]-{1,2}(?:\S*?-{1,2})?[1*?]\s/;
+
+// A relationship written flat, after its source table name: `ships 1--* crew`,
+// `ships 1-aboard-* Dr. Smith`. Captures: [1]=qSrc [2]=bareSrc. Only ever
+// refused (§1.7).
+const FLAT_REL_RE = new RegExp(
+  String.raw`^(?:"([^"]+)"|(${BARE_NAME_START}[^":]*?))(?<!\s)\s+[1*?]-{1,2}(?:.+?-{1,2})?[1*?]\s+\S`,
+  'u'
+);
+
 // Constraint keywords
 const CONSTRAINT_MAP: Record<string, ERConstraint> = {
   pk: 'pk',
@@ -138,43 +153,13 @@ const KEYWORD_TO_SYMBOL: Record<string, string> = {
   zero: '?',
 };
 
-function parseRelationship(
+/** Keyword cardinality (`ships one-to-many crew`): an error naming the
+ * symbolic form. True when the line was one. */
+function keywordCardinality(
   trimmed: string,
   lineNumber: number,
   pushError: (line: number, message: string) => void
-): {
-  source: string;
-  target: string;
-  from: ERCardinality;
-  to: ERCardinality;
-  label?: string;
-} | null {
-  // Symbolic: 1--*, 1-*, ?--1, etc.
-  // Captures: [1]=qSrc [2]=bareSrc [3]=fromCard [4]=toCard [5]=qTarget [6]=bareTarget [7]=label
-  const sym = trimmed.match(REL_SYMBOLIC_RE);
-  if (sym) {
-    // Groups 3 and 4 are non-optional in REL_SYMBOLIC_RE — always defined on match.
-    const fromCard = parseCardSide(sym[3]!);
-    const toCard = parseCardSide(sym[4]!);
-    if (fromCard && toCard) {
-      const sourceName = (sym[1] ?? sym[2] ?? '').trim();
-      const targetName = (sym[5] ?? sym[6] ?? '').trim();
-      const label = sym[7]?.trim();
-      if (label) {
-        validateLabelCharacters(label, lineNumber).forEach((d) =>
-          pushError(d.line, d.message)
-        );
-      }
-      return {
-        source: tableId(sourceName),
-        target: tableId(targetName),
-        from: fromCard,
-        to: toCard,
-        ...(label !== undefined && { label }),
-      };
-    }
-  }
-
+): boolean {
   // Keyword / natural: produce helpful error with symbolic suggestion.
   // Captures: [1]=qSrc [2]=bareSrc [3]=fromKw [4]=toKw [5]=qTarget [6]=bareTarget [7]=label
   const kw = trimmed.match(REL_KEYWORD_RE);
@@ -190,10 +175,10 @@ function parseRelationship(
       lineNumber,
       `Use symbolic cardinality (1--*, ?--1, *--*) instead of "${fromKw}-to-${toKw}". Example: ${sourceName} ${fromSym}--${toSym} ${targetName}`
     );
-    return null;
+    return true;
   }
 
-  return null;
+  return false;
 }
 
 // ============================================================
@@ -522,6 +507,12 @@ function parseERDiagramRaw(
         const toCard = parseCardSide(indentRel[3]!);
         if (fromCard && toCard) {
           const rawTarget = (indentRel[4] ?? indentRel[5] ?? '').trim();
+          // One relationship per line (§1.7): `1--* a 1--* b` would be a
+          // table named "a 1--* b".
+          if (ER_CARD_IN_TEXT_RE.test(trimmed.replace(/"[^"]*"/g, '""'))) {
+            result.diagnostics.push(chainedArrows(lineNumber, trimmed, 'er'));
+            continue;
+          }
           // TD-18: resolve alias literal → canonical table name.
           const targetName = resolveAliasName(rawTarget);
           getOrCreateTable(targetName, lineNumber);
@@ -589,32 +580,32 @@ function parseERDiagramRaw(
       continue;
     }
 
-    // Reject top-level relationships — must be indented under source table
-    const rel = parseRelationship(trimmed, lineNumber, pushError);
-    if (rel) {
+    // A relationship at indent 0 (§1.7): ER relationships are indented under
+    // their source table. `ships 1-aboard-* crew` would otherwise be a table
+    // of that name; `1--* crew` has no source at all.
+    const flatRel = FLAT_REL_RE.exec(trimmed) ?? REL_SYMBOLIC_RE.exec(trimmed);
+    if (flatRel || INDENT_REL_RE.test(trimmed)) {
+      const source = (flatRel?.[1] ?? flatRel?.[2] ?? '').trim();
       result.diagnostics.push(
-        makeDgmoError(
-          lineNumber,
-          `Relationship "${rel.source} → ${rel.target}" must be indented under the source table "${rel.source}"`,
-          'warning'
-        )
+        flatArrow(lineNumber, trimmed, 'table', 'er', {
+          source,
+          rest: flatRel
+            ? trimmed
+                .slice(
+                  flatRel[1] !== undefined
+                    ? flatRel[1].length + 2
+                    : flatRel[2]!.length
+                )
+                .trim()
+            : trimmed,
+        })!
       );
       continue;
     }
 
-    // A relationship written in column 1 (`1--* orders`) is not a table: a
-    // bare name may start with a digit or `*` (§2.2, decision #87), so the
-    // table regex below would take it.
-    if (INDENT_REL_RE.test(trimmed)) {
-      result.diagnostics.push(
-        makeDgmoError(
-          lineNumber,
-          `Relationship "${trimmed}" must be indented under its source table`,
-          'warning'
-        )
-      );
-      continue;
-    }
+    // Keyword cardinality (`ships one-to-many crew`) errors and falls
+    // through, as before.
+    keywordCardinality(trimmed, lineNumber, pushError);
 
     // Try table declaration.
     //

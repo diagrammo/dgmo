@@ -19,7 +19,13 @@ import {
 } from '../utils/chart-frame-parse';
 import type { ChartFrame } from '../utils/chart-frame-parse';
 import { PERT_DX } from './diagnostics';
-import { duplicateName, undeclaredTarget } from '../language-rule-diagnostics';
+import {
+  chainedArrows,
+  duplicateName,
+  flatArrow,
+  isChainedArrowLine,
+  undeclaredTarget,
+} from '../language-rule-diagnostics';
 import { parseDuration, removedSprintSuffix } from '../utils/duration';
 import {
   isNowWord,
@@ -919,6 +925,11 @@ export function parsePert(
         edgeLag = parsedLabel.lag;
       }
 
+      // One arrow per line (§1.7): `-> b -> c` would look for "b -> c".
+      if (isChainedArrowLine(trimmed)) {
+        diagnostics.push(chainedArrows(lineNumber, trimmed, 'pert'));
+        continue;
+      }
       if (!currentSourceName) {
         error(
           lineNumber,
@@ -1080,6 +1091,19 @@ export function parsePert(
     if (/^milestone(\s|$)/i.test(trimmed)) {
       error(lineNumber, `Unknown keyword 'milestone'.`);
       continue;
+    }
+
+    // ── A flat `dig -> fill` (§1.7): pert arrows are indented under their
+    // source activity, so this would otherwise be an activity named
+    // "dig -> fill".
+    {
+      const flat = flatArrow(lineNumber, trimmed, 'activity', 'pert');
+      if (flat) {
+        contentStarted = true;
+        currentTagGroup = null;
+        diagnostics.push(flat);
+        continue;
+      }
     }
 
     // ── Activity declaration: `<name> <durs?> [as <id>] [| meta]`.

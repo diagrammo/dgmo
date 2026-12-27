@@ -8,7 +8,12 @@ import {
 } from '../utils/chart-frame-parse';
 import { withPaletteLifted } from '../palettes/directive';
 import { emit, formatDgmoError, makeDgmoError } from '../diagnostics';
-import { unrecognizedLine } from '../language-rule-diagnostics';
+import {
+  chainedArrows,
+  flatArrow,
+  isChainedArrowLine,
+  unrecognizedLine,
+} from '../language-rule-diagnostics';
 import { GANTT_DX, GANTT_MAX_SPAN_DAYS, GANTT_MAX_TASKS } from './limits';
 import { collectTasks, isResolverError, resolveTaskName } from './resolver';
 import {
@@ -765,6 +770,11 @@ function parseGanttRaw(content: string, palette?: PaletteColors): ParsedGantt {
     if (syntaxMode === 'new') {
       // 1. Arrow lines: `->`, `-3w->`, `--2w->`, `-label-> Target`
       const arrowResult = matchArrowLine(line);
+      // One arrow per line (§1.7): `-> B -> C` would look for "B -> C".
+      if (arrowResult && isChainedArrowLine(line)) {
+        diagnostics.push(chainedArrows(lineNumber, line, 'gantt'));
+        continue;
+      }
       if (arrowResult) {
         // Parse remainder as task content (name + optional duration +
         // metadata).
@@ -1471,6 +1481,16 @@ function parseGanttRaw(content: string, palette?: PaletteColors): ParsedGantt {
         });
         lastTaskNode = null;
         continue;
+      }
+
+      // A flat `A -> B` (§1.7): gantt arrows are indented under their
+      // source task, so this would otherwise be a task named "A -> B".
+      {
+        const flat = flatArrow(lineNumber, restAfterOffset, 'task', 'gantt');
+        if (flat) {
+          diagnostics.push(flat);
+          continue;
+        }
       }
 
       // Positional task: `[+offset] Name Duration [metadata]`

@@ -18,6 +18,8 @@ import { ARROW_PATTERN } from './detect';
 import type { Brand, Writable } from '../utils/brand';
 import type { DgmoError } from '../diagnostics';
 import {
+  chainedArrows,
+  isChainedArrowLine,
   unrecognizedLine,
   unsupportedArrow,
 } from '../language-rule-diagnostics';
@@ -1668,6 +1670,14 @@ export function parseSequenceDgmo(
     // Capture group 1 guaranteed present after successful match.
     if (asyncPrefixMatch && ARROW_PATTERN.test(asyncPrefixMatch[1]!)) {
       pushError(lineNumber, 'Use ~> for async messages: A ~> B: message');
+      continue;
+    }
+
+    // One message per line (§1.7): `A -> B -> C` would draw a message to a
+    // participant named "B -> C". A reply is its own line, so no chain.
+    if (!/^note(\s|$)/i.test(arrowCore) && isChainedArrowLine(arrowCore)) {
+      const d = chainedArrows(lineNumber, arrowCore, 'sequence');
+      pushError(lineNumber, d.message, d.code);
       continue;
     }
 

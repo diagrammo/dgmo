@@ -471,6 +471,17 @@ Every edge type reads `->` and the labelled `-label->`. A few read more:
 
 Any other arrow is the error `E_UNSUPPORTED_ARROW`, which names the arrows the type reads: `=>`, `<->` off boxes-and-lines, `<~>`, `~>` off the types above, and on the graph types a left arrow (`<-`, `<-label-`) or a `--` or `..` between two names. The chart reads the line as `->`, so nothing else is reported on it. Arrows point left to right; a two-way edge is two edges. A token inside quotes, a `key: value` value or a free-text line is text. Borrowed arrows (`-->`, `==>`, `-.->`) keep `W_BORROWED_ARROW`.
 
+#### Flat and chained arrows
+
+| Chart types                                 | Flat `A -> B`                | Chained `A -> B -> C`     |
+| ------------------------------------------- | ---------------------------- | ------------------------- |
+| flowchart, state, boxes-and-lines, swimlane | legal                        | legal: one edge per arrow |
+| sequence                                    | legal: every message is flat | error `E_CHAINED_ARROWS`  |
+| sitemap, pert, cycle, infra, c4, gantt      | error `E_FLAT_ARROW`         | error `E_CHAINED_ARROWS`  |
+| er (`a 1--* b`), class (`A --\|> B`)        | error `E_FLAT_ARROW`         | error `E_CHAINED_ARROWS`  |
+
+`E_FLAT_ARROW`: write the source on its own line and indent the arrow under it. `E_CHAINED_ARROWS`: put each arrow on its own line. Either way the line is not drawn, and no node named `A -> B` is made.
+
 #### An arrow to a name that is never declared
 
 | Chart types                                                                     | `A -> Ghost`, `Ghost` declared nowhere                        |

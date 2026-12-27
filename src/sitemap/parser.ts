@@ -18,7 +18,13 @@ import {
   withTagAliases,
 } from '../utils/reserved-key-registry';
 import { normalizeName } from '../utils/name-normalize';
-import { duplicateName, undeclaredTarget } from '../language-rule-diagnostics';
+import {
+  chainedArrows,
+  duplicateName,
+  flatArrow,
+  isChainedArrowLine,
+  undeclaredTarget,
+} from '../language-rule-diagnostics';
 import type { TagGroup } from '../utils/tag-groups';
 import type { Writable } from '../utils/brand';
 import {
@@ -430,6 +436,11 @@ function parseSitemapRaw(
       lineNumber,
       result.diagnostics
     );
+    if (arrowInfo && isChainedArrowLine(trimmed)) {
+      // One arrow per line (§1.7): `-> A -> B` would look for a page "A -> B".
+      result.diagnostics.push(chainedArrows(lineNumber, trimmed, 'sitemap'));
+      continue;
+    }
     if (arrowInfo) {
       // Find the source node: the most recent node on the indent stack
       // at a shallower indent (same pattern as metadata attachment)
@@ -448,6 +459,14 @@ function parseSitemapRaw(
           lineNumber,
         });
       }
+      continue;
+    }
+
+    // A flat `Shop -> Cart` (§1.7): sitemap arrows are indented under their
+    // source page, so this would otherwise be a page named "Shop -> Cart".
+    const flat = flatArrow(lineNumber, trimmed, 'page', 'sitemap');
+    if (flat) {
+      result.diagnostics.push(flat);
       continue;
     }
 

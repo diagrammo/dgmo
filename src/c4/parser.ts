@@ -15,6 +15,9 @@ import { TAG_DECLARED_AFTER_CONTENT_MESSAGE } from '../diagnostics';
 import type { DgmoError } from '../diagnostics';
 import {
   duplicateName,
+  chainedArrows,
+  flatArrow,
+  isChainedArrowLine,
   undeclaredTarget,
   unrecognizedLine,
   unsupportedArrow,
@@ -746,6 +749,14 @@ function parseC4Raw(content: string, palette?: PaletteColors): ParsedC4 {
       continue;
     }
 
+    // One arrow per line (§1.7): `-> A -> B` would look for "A -> B".
+    if (/^<?[-~]/.test(trimmed) && isChainedArrowLine(trimmed)) {
+      const diag = chainedArrows(lineNumber, trimmed, 'c4');
+      result.diagnostics.push(diag);
+      result.error ??= formatDgmoError(diag);
+      continue;
+    }
+
     // ── Labeled arrow relationships: -label->, ~label~>, <-label->, <~label~> ──
     // Must be checked BEFORE plain RELATIONSHIP_RE to avoid partial matches
     {
@@ -1191,9 +1202,13 @@ function parseC4Raw(content: string, palette?: PaletteColors): ParsedC4 {
       }
       desc.push(descResult.text);
     } else {
-      const diag = unrecognizedLine(lineNumber, trimmed, {
-        expected: `Expected an element ('Web App is a container'), a relationship ('-Uses-> Database'), indented metadata ('tech: React'), or a group ('[Backend]'). (§8)`,
-      });
+      // A flat `User -> App` (§1.7): c4 arrows are indented under their
+      // source element.
+      const diag =
+        flatArrow(lineNumber, trimmed, 'element', 'c4') ??
+        unrecognizedLine(lineNumber, trimmed, {
+          expected: `Expected an element ('Web App is a container'), a relationship ('-Uses-> Database'), indented metadata ('tech: React'), or a group ('[Backend]'). (§8)`,
+        });
       result.diagnostics.push(diag);
       result.error ??= formatDgmoError(diag);
     }

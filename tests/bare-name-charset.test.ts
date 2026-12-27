@@ -69,7 +69,7 @@ describe('bare-name character set (§2.2)', () => {
     const r = parseERDiagram('er\n\nusers\n1--* orders\n');
     expect(r.tables.map((t) => t.name)).toEqual(['users']);
     expect(r.diagnostics.map((d) => d.message)).toContain(
-      'Relationship "1--* orders" must be indented under its source table'
+      '"1--* orders" must be indented under its source table, so the arrow is not drawn.'
     );
   });
 

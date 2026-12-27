@@ -24,7 +24,13 @@ import {
   tagAttrKey,
 } from '../utils/tag-groups';
 import { suggest } from '../diagnostics';
-import { duplicateName, undeclaredTarget } from '../language-rule-diagnostics';
+import {
+  chainedArrows,
+  duplicateName,
+  flatArrow,
+  isChainedArrowLine,
+  undeclaredTarget,
+} from '../language-rule-diagnostics';
 import { normalizeName } from '../utils/name-normalize';
 import { AliasRegistry } from '../utils/alias-registry';
 import {
@@ -304,6 +310,13 @@ export function parseCycle(
       flushNode();
       contentStarted = true;
 
+      // A flat `Scout -> Board` (§1.7): cycle arrows are indented under
+      // their source step.
+      const flat = flatArrow(lineNum, trimmed, 'step', 'cycle');
+      if (flat) {
+        result.diagnostics.push(flat);
+        continue;
+      }
       // Validate: node labels cannot contain -> or <-
       if (trimmed.includes('->') || trimmed.includes('<-')) {
         warn(
@@ -396,6 +409,11 @@ export function parseCycle(
 
         if (!currentNode) {
           warn(lineNum, 'Edge line found outside of a node context.');
+          continue;
+        }
+        // One arrow per line (§1.7): `-> A -> B` would look for "A -> B".
+        if (isChainedArrowLine(trimmed)) {
+          result.diagnostics.push(chainedArrows(lineNum, trimmed, 'cycle'));
           continue;
         }
 

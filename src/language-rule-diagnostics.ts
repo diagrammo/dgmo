@@ -138,6 +138,116 @@ const DUPLICATE_NAME_ERROR_DX: DiagnosticSpec = {
   example: 'sitemap\nHome\n  Checkout\n  checkout',
 };
 
+const FLAT_ARROW_ERROR_DX: DiagnosticSpec = {
+  code: 'E_FLAT_ARROW',
+  severity: 'error',
+  chartType: null,
+  title: 'Arrow must be indented under its source',
+  message: (p) =>
+    `"${text(p.text, 'Home -> Checkout')}" must be indented under its source ${text(p.kind, 'page')}, so the arrow is not drawn.` +
+    (typeof p.source === 'string' && p.source && typeof p.arrow === 'string'
+      ? ` Write "${p.source}" on its own line and "${p.arrow}" indented below it.`
+      : ''),
+  hint: 'On this chart type an arrow is written on its own line, indented under the node it leaves. Section 1.7 of the language reference lists the chart types that also read the flat `A -> B` form.',
+  example: 'sitemap\nHome\nCheckout\nHome -> Checkout',
+};
+
+const CHAINED_ARROWS_ERROR_DX: DiagnosticSpec = {
+  code: 'E_CHAINED_ARROWS',
+  severity: 'error',
+  chartType: null,
+  title: 'Several arrows on one line',
+  message: (p) =>
+    `"${text(p.text, 'A -> B -> C')}" has more than one arrow. ${text(p.chart, 'This chart type')} draws one arrow per line, so the line is not drawn. Put each arrow on its own line.`,
+  hint: 'Only flowchart, state, swimlane and boxes-and-lines read a chain (`A -> B -> C`). Section 1.7 of the language reference lists them.',
+  example: 'sequence\nA -> B -> C',
+};
+
+/**
+ * `Source -label-> Target` split at its first arrow (`->`, `-label->`, `~>`,
+ * `~label~>`), with whitespace before the arrow, or null. Quoted text is
+ * never an arrow.
+ */
+const FLAT_ARROW_RE =
+  /^(.*?\S)\s+((?:-[^\s>-][^>]*?)?->|~(?:[^\s>~][^>]*?~)?>)\s*(\S.*)$/;
+
+/**
+ * The one diagnostic for a flat `Source -> Target` line on a chart type
+ * whose arrows are indented under their source (#3441, spec §1.7, decision
+ * #89): sitemap, pert, er, class, cycle, infra, c4 and gantt. Returns null
+ * when the line is not `name arrow name`. `kind` is the type's word for a
+ * node. A flat chain (`A -> B -> C`) gets `chainedArrows` instead, so the
+ * fix it names is one arrow per line. `split` gives the source and the
+ * arrow-and-target for class and er, whose arrows are not `->`.
+ */
+export function flatArrow(
+  lineNumber: number,
+  line: string,
+  kind: string,
+  chart: string,
+  split?: { readonly source: string; readonly rest: string }
+): DgmoError | null {
+  const trimmed = line.trim();
+  if (!split && isChainedArrowLine(trimmed) && FLAT_ARROW_RE.test(trimmed))
+    return chainedArrows(lineNumber, trimmed, chart);
+  let source = split?.source;
+  let rest = split?.rest;
+  if (!split) {
+    // Quoted text keeps its length but cannot hold an arrow.
+    const masked = trimmed.replace(
+      /"[^"]*"/g,
+      (q) => `"${' '.repeat(q.length - 2)}"`
+    );
+    const m = FLAT_ARROW_RE.exec(masked);
+    if (!m) return null;
+    source = trimmed.slice(0, m[1]!.length);
+    rest = trimmed.slice(masked.indexOf(m[2]!, m[1]!.length));
+  }
+  return emit(FLAT_ARROW_ERROR_DX, lineNumber, {
+    text: trimmed,
+    kind,
+    source: source ?? '',
+    arrow: rest ?? '',
+  });
+}
+
+/**
+ * True when the text after a line's first `->` or `~>` holds another arrow
+ * token, outside quotes: `A -> B -> C`, `-> B -> C`, `-x-> B -y-> C` (§1.7).
+ */
+export function isChainedArrowLine(line: string): boolean {
+  const s = line.replace(/"[^"]*"/g, '""');
+  const m = /->|~>/.exec(s);
+  // The second arrow starts a token: `A -bad->val-> B` is an arrow inside a
+  // label, which the type reports itself.
+  return (
+    m !== null &&
+    /(?:^|\s)(?:-[^\s>-][^>]*?)?->|(?:^|\s)~(?:[^\s>~][^>]*?~)?>/.test(
+      s.slice(m.index + 2)
+    )
+  );
+}
+
+/**
+ * The one diagnostic for several arrows on one line (`A -> B -> C`), on a
+ * chart type that draws one arrow per line (#3441, spec §1.7, decision #89):
+ * sequence, infra, c4, sitemap, cycle, gantt and pert. Flowchart, state,
+ * swimlane and boxes-and-lines draw each leg instead and never call this.
+ */
+export function chainedArrows(
+  lineNumber: number,
+  line: string,
+  chart: string
+): DgmoError {
+  return emit(CHAINED_ARROWS_ERROR_DX, lineNumber, {
+    text: line.trim(),
+    chart:
+      chart === 'er' || chart === 'pert'
+        ? chart.toUpperCase()
+        : chart.charAt(0).toUpperCase() + chart.slice(1),
+  });
+}
+
 /**
  * The one diagnostic for a second declaration of a name, on a chart type
  * whose node set is curated (#3429, spec §26.2, §26.9, decision #80):
@@ -339,6 +449,8 @@ export const LANGUAGE_RULE_DIAGNOSTICS: DiagnosticSpec[] = [
   UNCLOSED_BRACKET_ERROR_DX,
   UNDECLARED_TARGET_ERROR_DX,
   DUPLICATE_NAME_ERROR_DX,
+  FLAT_ARROW_ERROR_DX,
+  CHAINED_ARROWS_ERROR_DX,
 ];
 
 /** The constructs the rule covers. */
@@ -354,7 +466,9 @@ export type RuleConstruct =
   | 'undeclared-target'
   | 'duplicate-name'
   | 'collapsed-colon'
-  | 'alias-collision';
+  | 'alias-collision'
+  | 'flat-arrow'
+  | 'chained-arrows';
 
 /** The rule: one outcome per construct, on every chart type (spec §26.9). */
 export const LANGUAGE_RULE: Readonly<
@@ -393,4 +507,11 @@ export const LANGUAGE_RULE: Readonly<
   // §2A.6–§2A.7 (#3433): one alias on two names, on every type that binds
   // aliases. A type that takes no `as` keeps the words in the name.
   'alias-collision': { code: 'E_ALIAS_COLLISION', severity: 'error' },
+  // §1.7 (#3441): a flat `A -> B` on a type whose arrows are indented under
+  // their source. The types that read the flat form are checked to add
+  // nothing.
+  'flat-arrow': { code: 'E_FLAT_ARROW', severity: 'error' },
+  // §1.7 (#3441): `A -> B -> C` on a type that draws one arrow per line. The
+  // types that draw each leg are checked to add nothing.
+  'chained-arrows': { code: 'E_CHAINED_ARROWS', severity: 'error' },
 };

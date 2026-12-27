@@ -148,6 +148,68 @@ const UNDECLARED_TARGET_SITES: Record<string, [string, string]> = {
 };
 
 /**
+ * Flat and chained edges (#3441, §1.7, decision #89). Each entry is fixture
+ * text and its replacement; `null` appends the second string as a new line.
+ * The REFUSE tables must add exactly the rule's error; the ACCEPT tables, on
+ * the types where the form is legal, must add nothing (checked below).
+ */
+type EdgeSite = [string | null, string];
+const FLAT_ARROW_SITES: Record<string, EdgeSite> = {
+  sitemap: [null, 'Home -> Checkout'],
+  pert: [null, 'recruit crew -> sail to atoll'],
+  er: [null, 'crew_members *--1 ships'],
+  class: [null, 'Galleon --|> Vessel'],
+  cycle: [null, 'Scout -> Board'],
+  infra: [null, 'SignalFlags -> Flagship'],
+  c4: [null, 'Captain -> TreasureMap'],
+  gantt: [null, 'Hull Repairs -> Deck Sealing'],
+};
+const FLAT_ARROW_ACCEPT: Record<string, EdgeSite> = {
+  flowchart: [null, '(Weigh Anchor) -> (Reach Port)'],
+  state: [null, 'Sailing -> Engaging'],
+  'boxes-and-lines': [null, 'Watchtower -> Flagship'],
+  swimlane: ['\n  Schedule', '\n  Schedule -> Review'],
+  sequence: [null, 'User -> MapDB'],
+};
+const CHAINED_ARROWS_SITES: Record<string, EdgeSite> = {
+  sitemap: ['-buy-> Checkout', '-buy-> Checkout -> Home'],
+  pert: ['  -> sail to atoll', '  -> sail to atoll -> recruit crew'],
+  er: ['1-aboard-* crew_members', '1-aboard-* crew_members 1--* ships'],
+  class: [null, '  --|> Vessel --|> Galleon'],
+  cycle: ['\nBoard\n', '\nBoard\n  -> Celebrate -> Scout\n'],
+  // Appended under Flagship: replacing an edge would strand a node.
+  infra: [null, '  -> SignalFlags -> Flagship'],
+  c4: [
+    '-Plots the next raid-> TreasureMap',
+    '-Plots the next raid-> TreasureMap -> Captain',
+  ],
+  gantt: [
+    '  -> Rigging Overhaul 8bd',
+    '  -> Rigging Overhaul 8bd -> Deck Sealing',
+  ],
+  sequence: [
+    'MapDB -Claim accepted-> ClaimAPI',
+    'MapDB -Claim accepted-> ClaimAPI -> User',
+  ],
+};
+const CHAINED_ARROWS_ACCEPT: Record<string, EdgeSite> = {
+  flowchart: [null, '(Reach Port) -> [Set Sail] -> (Weigh Anchor)'],
+  state: [null, 'Sailing -> Engaging -> Sailing'],
+  'boxes-and-lines': [null, 'Watchtower -> Signal Flags -> Flagship'],
+  swimlane: ['  Draft Post -> Review', '  Draft Post -> Review -> Schedule'],
+};
+
+function edgeProbe(s: string, site: EdgeSite | undefined): string | null {
+  if (!site) return null;
+  const [from, to] = site;
+  if (from === null) return `${s.trimEnd()}\n${to}\n`;
+  return s.includes(from) ? s.replace(from, to) : null;
+}
+
+const EDGE_TYPES_OUT_OF_SCOPE =
+  'not an edge type decision #89 covers: no flat or chained node edge to refuse';
+
+/**
  * Where each folding type's fixture carries a fold (#3431, §1.8): the fixture
  * text to replace, and the same text with `{m}` where the marker goes. The
  * bare `collapsed` there must add nothing (checked below); the removed
@@ -418,6 +480,10 @@ const PROBES: Record<
   'collapsed-colon': (s, id) => collapsedProbe(s, id, 'collapsed: true'),
   // One alias on two declared names (ALIAS_COLLISION_SITES).
   'alias-collision': aliasCollisionProbe,
+  // A flat `A -> B` on a type that reads arrows indented (FLAT_ARROW_SITES).
+  'flat-arrow': (s, id) => edgeProbe(s, FLAT_ARROW_SITES[id]),
+  // `A -> B -> C` on a type that reads one arrow per line.
+  'chained-arrows': (s, id) => edgeProbe(s, CHAINED_ARROWS_SITES[id]),
 };
 
 const BARE_LINE_IS_ELEMENT =
@@ -610,6 +676,24 @@ const NOT_APPLICABLE: Record<RuleConstruct, Record<string, string>> = {
       'the type takes no `as`: it stays in the name (§2A.7)',
     ])
   ),
+  // §1.7 (#3441, decision #89): the types where a flat edge is legal (checked
+  // to add nothing, below), and the types with no node edges in scope.
+  'flat-arrow': Object.fromEntries(
+    IDS.filter((id) => !(id in FLAT_ARROW_SITES)).map((id) => [
+      id,
+      id in FLAT_ARROW_ACCEPT
+        ? 'a flat edge is legal on this type (§1.7)'
+        : EDGE_TYPES_OUT_OF_SCOPE,
+    ])
+  ),
+  'chained-arrows': Object.fromEntries(
+    IDS.filter((id) => !(id in CHAINED_ARROWS_SITES)).map((id) => [
+      id,
+      id in CHAINED_ARROWS_ACCEPT
+        ? 'a chain is legal on this type: one edge per arrow (§1.7)'
+        : EDGE_TYPES_OUT_OF_SCOPE,
+    ])
+  ),
   // §1.8 (#3431): only the types that fold carry the marker.
   'collapsed-colon': Object.fromEntries(
     IDS.filter((id) => !(id in COLLAPSED_SITES)).map((id) => [
@@ -701,6 +785,9 @@ const KNOWN_NONCONFORMING: Record<RuleConstruct, readonly string[]> = {
   'collapsed-colon': [],
   // #3433: venn keeps its own set resolution, with no AliasRegistry.
   'alias-collision': ['venn'],
+  // #3441: every edge type that refuses a form emits flatArrow/chainedArrows.
+  'flat-arrow': [],
+  'chained-arrows': [],
 };
 
 /**
@@ -807,6 +894,27 @@ describe('language rule — registry', () => {
       const base = fixture(id);
       const probed = duplicateNameProbe(base, id);
       expect(probed, `${id}: the duplicate-name site is gone`).not.toBeNull();
+      expect(added(base, probed!)).toEqual([]);
+    }
+  );
+
+  it.each([
+    ...Object.entries(FLAT_ARROW_ACCEPT).map(([id, site]) => [
+      'flat',
+      id,
+      site,
+    ]),
+    ...Object.entries(CHAINED_ARROWS_ACCEPT).map(([id, site]) => [
+      'chained',
+      id,
+      site,
+    ]),
+  ] as [string, string, EdgeSite][])(
+    'a %s edge on %s is legal, with no diagnostic (§1.7, decision #89)',
+    (_form, id, site) => {
+      const base = fixture(id);
+      const probed = edgeProbe(base, site);
+      expect(probed, 'the site text is not in the fixture').not.toBeNull();
       expect(added(base, probed!)).toEqual([]);
     }
   );

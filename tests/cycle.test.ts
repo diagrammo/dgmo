@@ -512,15 +512,13 @@ Node B`);
     expect(diag).toBeDefined();
   });
 
-  it('errors on -> in node label', () => {
+  it('a flat A -> B is E_FLAT_ARROW, not a step (§1.7)', () => {
     const result = parseCycle(`cycle Arrow Label
 
 A -> B
 Node C`);
-    const diag = result.diagnostics.find((d) =>
-      d.message.includes('cannot contain "->"')
-    );
-    expect(diag).toBeDefined();
+    expect(result.diagnostics.map((d) => d.code)).toContain('E_FLAT_ARROW');
+    expect(result.nodes.map((n) => n.label)).toEqual(['Node C']);
   });
 });
 

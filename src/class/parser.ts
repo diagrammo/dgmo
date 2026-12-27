@@ -1,5 +1,9 @@
 import { resolveColorWithDiagnostic } from '../colors';
-import { unrecognizedLine } from '../language-rule-diagnostics';
+import {
+  chainedArrows,
+  flatArrow,
+  unrecognizedLine,
+} from '../language-rule-diagnostics';
 import { withPaletteLifted } from '../palettes/directive';
 import type { PaletteColors } from '../palettes';
 import { AliasRegistry } from '../utils/alias-registry';
@@ -95,6 +99,10 @@ const INDENT_REL_ARROW_RE = new RegExp(
   String.raw`^(--\|>|\.\.\|>|\*--|o--|\.\.>|->)\s*(?:"([^"]+)"|(${BARE_NAME_START}[^":]*?))(?:(?<!\s)\s+:?\s*(.+))?$`,
   'u'
 );
+
+/** A relationship arrow standing alone in text: a chain's second leg. */
+const CLASS_ARROW_IN_TEXT_RE =
+  /(?:^|\s)(?:--\|>|\.\.\|>|\*--|o--|\.\.>|->)(?=\s|$)/;
 
 // Legacy top-level relationship regex (used only for detection/rejection)
 // Captures: [1]=qSrc [2]=bareSrc [3]=arrow [4]=qTarget [5]=bareTarget [6]=label
@@ -452,6 +460,13 @@ function parseClassDiagramRaw(
         const targetName = resolveAliasName(rawTarget) ?? rawTarget;
         const label = indentRel[4]?.trim();
 
+        // One relationship per line (§1.7): `--|> A --|> B` would read
+        // "--|> B" as the label.
+        if (label && CLASS_ARROW_IN_TEXT_RE.test(label)) {
+          result.diagnostics.push(chainedArrows(lineNumber, trimmed, 'class'));
+          continue;
+        }
+
         getOrCreateClass(targetName, lineNumber);
 
         if (label) {
@@ -490,14 +505,12 @@ function parseClassDiagramRaw(
     const relArrow = trimmed.match(REL_ARROW_RE);
     if (relArrow) {
       const sourceName = (relArrow[1] ?? relArrow[2] ?? '').trim();
-      const arrow = relArrow[3];
-      const targetName = (relArrow[4] ?? relArrow[5] ?? '').trim();
+      const arrow = relArrow[3]!;
       result.diagnostics.push(
-        makeDgmoError(
-          lineNumber,
-          `Relationship "${sourceName} ${arrow} ${targetName}" must be indented under the source class "${sourceName}"`,
-          'warning'
-        )
+        flatArrow(lineNumber, trimmed, 'class', 'class', {
+          source: sourceName,
+          rest: trimmed.slice(trimmed.indexOf(arrow)),
+        })!
       );
       continue;
     }

@@ -18,7 +18,12 @@ import {
   suggest,
 } from '../diagnostics';
 import { GRAPH_DX } from '../graph/diagnostics';
-import { unrecognizedLine } from '../language-rule-diagnostics';
+import {
+  chainedArrows,
+  flatArrow,
+  isChainedArrowLine,
+  unrecognizedLine,
+} from '../language-rule-diagnostics';
 import { INFRA_DX, INFRA_MAX_NODES } from './limits';
 import { tryStripDescriptionKeyword } from '../utils/description-helpers';
 import { parseInArrowLabel } from '../utils/arrows';
@@ -465,7 +470,10 @@ function parseInfraRaw(content: string): ParsedInfra {
   };
 
   const unreadable = (line: number, text: string, expected: string): void => {
-    const diag = unrecognizedLine(line, text, { expected });
+    // A flat `A -> B` (§1.7): infra arrows are indented under their source.
+    const diag =
+      flatArrow(line, text, 'node', 'infra') ??
+      unrecognizedLine(line, text, { expected });
     result.diagnostics.push(diag);
     result.error ??= formatDgmoError(diag);
   };
@@ -929,6 +937,14 @@ function parseInfraRaw(content: string): ParsedInfra {
           lineNumber,
           `'x${n}' fanout syntax is no longer supported — use 'fanout: ${n}' instead`
         );
+        continue;
+      }
+
+      // One arrow per line (§1.7): `-> A -> B` would be a node "A -> B".
+      if (/^[-~]/.test(trimmed) && isChainedArrowLine(trimmed)) {
+        const diag = chainedArrows(lineNumber, trimmed, 'infra');
+        result.diagnostics.push(diag);
+        result.error ??= formatDgmoError(diag);
         continue;
       }
 
