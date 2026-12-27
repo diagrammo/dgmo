@@ -61,6 +61,9 @@ const ACTIVE_TAG_RE = /^active-tag\s+(.+)$/;
 // stays a step (same reason `center` is lowercase-only).
 const TAG_KEYWORD_RE = /^tag\s/;
 
+/** The keys a cycle edge reads (§1.10.2); any other is W_EDGE_METADATA. */
+const CYCLE_EDGE_KEYS = new Set(['color', 'width', 'description']);
+
 /**
  * Parse a `.dgmo` cycle diagram document.
  *
@@ -83,8 +86,6 @@ const TAG_KEYWORD_RE = /^tag\s/;
  *   -Rework-> OtherStep color: red   (back edge, #2342)
  * ```
  */
-const CYCLE_EDGE_KEYS = new Set(['color', 'width', 'description']);
-
 export function parseCycle(
   content: string,
   palette?: PaletteColors
