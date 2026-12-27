@@ -24,6 +24,7 @@ import {
   tokenizeQuoteAware,
   warnUnknownMetaKeys,
   peelAsAlias,
+  BARE_NAME_START,
 } from '../utils/parsing';
 import {
   matchTagBlockHeading,
@@ -70,8 +71,10 @@ function tableId(name: string): string {
 //   2: bare-name (trimmed at call site), or undefined
 //   3: trailing-token color (recognized palette word), or undefined
 //   4: pipe metadata (without leading `|`), or undefined
-const TABLE_DECL_RE =
-  /^(?:"([^"]+)"|([\p{L}_][^|":(]*?))(?<!\s)(?:\s+(red|orange|yellow|green|blue|purple|teal|cyan|gray|black|white))?(?:\s*\|(.+))?$/u;
+const TABLE_DECL_RE = new RegExp(
+  String.raw`^(?:"([^"]+)"|(${BARE_NAME_START}[^|":(]*?))(?<!\s)(?:\s+(red|orange|yellow|green|blue|purple|teal|cyan|gray|black|white))?(?:\s*\|(.+))?$`,
+  'u'
+);
 
 // Column: name [type] [constraints...]  — space-separated, no colon, no brackets
 // First token is always the name. Second token is the type if it's not a constraint keyword.
@@ -80,8 +83,10 @@ const TABLE_DECL_RE =
 
 // Indented relationship: 1-* target, 1--* target, or 1-label-* target / 1--label--* target
 // Target name accepts multi-word + quoted form per Universal Name Handling.
-const INDENT_REL_RE =
-  /^([1*?])-{1,2}(?:(.+?)-{1,2})?([1*?])\s+(?:"([^"]+)"|([\p{L}_][^":]*?))(?<!\s)\s*$/u;
+const INDENT_REL_RE = new RegExp(
+  String.raw`^([1*?])-{1,2}(?:(.+?)-{1,2})?([1*?])\s+(?:"([^"]+)"|(${BARE_NAME_START}[^":]*?))(?<!\s)\s*$`,
+  'u'
+);
 
 // Constraint keywords
 const CONSTRAINT_MAP: Record<string, ERConstraint> = {
@@ -116,12 +121,16 @@ function parseCardSide(token: string): ERCardinality | null {
  */
 // Top-level relationship (symbolic): SourceName 1--* TargetName [label]
 // Both names accept quoted or multi-word bare form.
-const REL_SYMBOLIC_RE =
-  /^(?:"([^"]+)"|([\p{L}_][^":]*?))(?<!\s)\s+([1*?])\s*-{1,2}\s*([1*?])\s+(?:"([^"]+)"|([\p{L}_][^":]*?))(?:(?<!\s)\s+(.+))?$/u;
+const REL_SYMBOLIC_RE = new RegExp(
+  String.raw`^(?:"([^"]+)"|(${BARE_NAME_START}[^":]*?))(?<!\s)\s+([1*?])\s*-{1,2}\s*([1*?])\s+(?:"([^"]+)"|(${BARE_NAME_START}[^":]*?))(?:(?<!\s)\s+(.+))?$`,
+  'u'
+);
 
 /** Detects keyword cardinality forms to emit helpful error */
-const REL_KEYWORD_RE =
-  /^(?:"([^"]+)"|([\p{L}_][^":]*?))(?<!\s)\s+(one|many|zero)[- ]to[- ](one|many|zero)\s+(?:"([^"]+)"|([\p{L}_][^":]*?))(?:(?<!\s)\s+(.+))?$/iu;
+const REL_KEYWORD_RE = new RegExp(
+  String.raw`^(?:"([^"]+)"|(${BARE_NAME_START}[^":]*?))(?<!\s)\s+(one|many|zero)[- ]to[- ](one|many|zero)\s+(?:"([^"]+)"|(${BARE_NAME_START}[^":]*?))(?:(?<!\s)\s+(.+))?$`,
+  'iu'
+);
 
 const KEYWORD_TO_SYMBOL: Record<string, string> = {
   one: '1',
@@ -587,6 +596,20 @@ function parseERDiagramRaw(
         makeDgmoError(
           lineNumber,
           `Relationship "${rel.source} → ${rel.target}" must be indented under the source table "${rel.source}"`,
+          'warning'
+        )
+      );
+      continue;
+    }
+
+    // A relationship written in column 1 (`1--* orders`) is not a table: a
+    // bare name may start with a digit or `*` (§2.2, decision #87), so the
+    // table regex below would take it.
+    if (INDENT_REL_RE.test(trimmed)) {
+      result.diagnostics.push(
+        makeDgmoError(
+          lineNumber,
+          `Relationship "${trimmed}" must be indented under its source table`,
           'warning'
         )
       );

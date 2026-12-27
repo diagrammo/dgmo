@@ -31,6 +31,7 @@ import {
   peelQuotedName,
   peelAsAlias,
   peelIsASuffix,
+  BARE_NAME_START,
   removedDirectionWarning,
   removedSpellingWarning,
   removedCollapsedWarning,
@@ -101,8 +102,9 @@ const GROUP_RE =
 const TAG_VALUE_RE = /^(\w[\w\s]+?)(?<!\s)\s*$/;
 
 // Component line. Accepts either a quoted name ("name with | : reserved chars")
-// or a bare name (multi-word allowed; must start with letter/underscore so digit-
-// only or sigil-led lines fall through to other branches). Metadata follows
+// or a bare name (multi-word allowed; any non-reserved character, §2.2 and
+// decision #87, so `3rd Party`, `Dr. Smith` and `C#/.NET` are nodes; an arrow-led
+// line never starts one — BARE_NAME_START). Metadata follows
 // after a `|` separator (legacy) or as same-line `key: value` (§1.4).
 //
 // Named captures: qname (quoted content), uname (bare name), alias (`as <x>`
@@ -125,8 +127,10 @@ const TAG_VALUE_RE = /^(\w[\w\s]+?)(?<!\s)\s*$/;
 // spelled that way, and a key the regex could not see left the lazy name group
 // swallowing half of it (`Api Gateway latency-`) on the bare path and killed
 // the whole match on the quoted one.
-const COMPONENT_RE =
-  /^(?:"(?<qname>[^"]+)"|(?<uname>(?:[\p{L}_]|\p{Extended_Pictographic})(?:[\p{L}\p{N}\p{M}_ -]|\p{Extended_Pictographic}|\u200d)*?))(?<isa>(?<!\s)\s+is\s+an?\s+[A-Za-z][\w-]*)?(?:(?<!\s)\s+as\s+(?<alias>[a-z][A-Za-z0-9_]{0,11}))?(?<!\s)\s*(?<meta>(?:\|.*)|(?:[a-zA-Z_][\w-]*\s*:.*))?$/u;
+const COMPONENT_RE = new RegExp(
+  String.raw`^(?:"(?<qname>[^"]+)"|(?<uname>${BARE_NAME_START}[^"|:\[\](){}<>]*?))(?<isa>(?<!\s)\s+is\s+an?\s+[A-Za-z][\w-]*)?(?:(?<!\s)\s+as\s+(?<alias>[a-z][A-Za-z0-9_]{0,11}))?(?<!\s)\s*(?<meta>(?:\|.*)|(?:[a-zA-Z_][\w-]*\s*:.*))?$`,
+  'u'
+);
 
 // Legacy pipe metadata: | key: value  or  | k1: v1, k2: v2  (comma-separated).
 // Kept for transitional back-compat extraction; new same-line metadata

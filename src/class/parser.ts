@@ -18,6 +18,8 @@ import {
   parseFirstLine,
   OPTION_NOCOLON_RE,
   tryParseSharedOption,
+  recognizeGlobalBoolean,
+  BARE_NAME_START,
 } from '../utils/parsing';
 import { normalizeName, displayName } from '../utils/name-normalize';
 import { tryCollectNote, resolveNotes, type DiagramNote } from '../utils/notes';
@@ -66,7 +68,8 @@ const NO_TAG_GROUPS_MESSAGE =
 // Color is the universal §1.5 trailing-token form (a bare lowercase palette
 // color word after structural slots). Multi-word names allowed
 // (`Customer Service`); quote with `"name"` if name contains reserved chars.
-// ClassName must start with uppercase. Captures (positional):
+// A bare name starts with any non-reserved character (BARE_NAME_START, §2.2,
+// decision #87): lowercase, a digit or `_` included. Captures (positional):
 //   1: modifier (abstract|interface|enum) | undefined
 //   2: quotedClassName | undefined
 //   3: bareClassName | undefined
@@ -78,21 +81,27 @@ const NO_TAG_GROUPS_MESSAGE =
 //   9: alias literal (TD-18) | undefined
 // The kind leads the name (`interface Ship`, §10.2, decision #86); a trailing
 // `[interface]` is name text and draws W_UNKNOWN_DIRECTIVE.
-const CLASS_DECL_RE =
-  /^(?:(abstract|interface|enum)\s+)?(?:"([^"]+)"|([\p{Lu}\p{Lo}\p{Lt}][^":]*?))(?:(?<!\s)\s+extends\s+(?:"([^"]+)"|([\p{Lu}\p{Lo}\p{Lt}][^":]*?)))?(?:(?<!\s)\s+implements\s+(?:"([^"]+)"|([\p{Lu}\p{Lo}\p{Lt}][^":]*?)))?(?:(?<!\s)\s+(red|orange|yellow|green|blue|purple|teal|cyan|gray|black|white))?(?:(?<!\s)\s+as\s+([a-z][A-Za-z0-9_]{0,11}))?(?<!\s)\s*$/u;
+const CLASS_DECL_RE = new RegExp(
+  String.raw`^(?:(abstract|interface|enum)\s+)?(?:"([^"]+)"|(${BARE_NAME_START}[^":]*?))(?:(?<!\s)\s+extends\s+(?:"([^"]+)"|(${BARE_NAME_START}[^":]*?)))?(?:(?<!\s)\s+implements\s+(?:"([^"]+)"|(${BARE_NAME_START}[^":]*?)))?(?:(?<!\s)\s+(red|orange|yellow|green|blue|purple|teal|cyan|gray|black|white))?(?:(?<!\s)\s+as\s+([a-z][A-Za-z0-9_]{0,11}))?(?<!\s)\s*$`,
+  'u'
+);
 
 // Relationship — arrow syntax (indented under source class).
 // Arrows: --|>  ..|>  *--  o--  ..>  ->
 // Captures: [1]=arrow [2]=quotedTarget [3]=bareTarget [4]=label
 // Bare target accepts both `[A-Z]…` (canonical class name) and
 // `[a-z]…` (TD-18 alias literal) so alias references resolve here.
-const INDENT_REL_ARROW_RE =
-  /^(--\|>|\.\.\|>|\*--|o--|\.\.>|->)\s*(?:"([^"]+)"|([\p{L}][^":]*?))(?:(?<!\s)\s+:?\s*(.+))?$/u;
+const INDENT_REL_ARROW_RE = new RegExp(
+  String.raw`^(--\|>|\.\.\|>|\*--|o--|\.\.>|->)\s*(?:"([^"]+)"|(${BARE_NAME_START}[^":]*?))(?:(?<!\s)\s+:?\s*(.+))?$`,
+  'u'
+);
 
 // Legacy top-level relationship regex (used only for detection/rejection)
 // Captures: [1]=qSrc [2]=bareSrc [3]=arrow [4]=qTarget [5]=bareTarget [6]=label
-const REL_ARROW_RE =
-  /^(?:"([^"]+)"|([\p{Lu}\p{Lo}\p{Lt}][^":]*?))(?<!\s)\s*(--\|>|\.\.\|>|\*--|o--|\.\.>|->)\s*(?:"([^"]+)"|([\p{Lu}\p{Lo}\p{Lt}][^":]*?))(?:(?<!\s)\s+:?\s*(.+))?$/u;
+const REL_ARROW_RE = new RegExp(
+  String.raw`^(?:"([^"]+)"|(${BARE_NAME_START}[^":]*?))(?<!\s)\s*(--\|>|\.\.\|>|\*--|o--|\.\.>|->)\s*(?:"([^"]+)"|(${BARE_NAME_START}[^":]*?))(?:(?<!\s)\s+:?\s*(.+))?$`,
+  'u'
+);
 
 // Member line patterns
 // cspell:ignore interfce -- the typo the warning below exists to catch
@@ -400,8 +409,8 @@ function parseClassDiagramRaw(
       continue;
     }
 
-    // Space-separated options before content (new syntax): `no-auto-color`
-    // Only match lines starting with a lowercase token (options), not uppercase (class names)
+    // Options before content. Only a known option word is an option: a class
+    // name may start lowercase (§2.2, decision #87), so `user account` is a class.
     if (!contentStarted && indent === 0 && /^[a-z]/.test(trimmed)) {
       if (trimmed.toLowerCase() === 'no-auto-color') {
         result.diagnostics.push(
@@ -420,17 +429,11 @@ function parseClassDiagramRaw(
       if (optMatch) {
         // OPTION_NOCOLON_RE: [1]=key, [2]=value.
         const key = optMatch[1]!.toLowerCase();
-        const value = optMatch[2]!.trim();
         const inertMsg = ownValue(INERT_OPTIONS, key);
         if (inertMsg) {
           result.diagnostics.push(
             makeDgmoError(lineNumber, inertMsg, 'warning')
           );
-          continue;
-        }
-        // Don't swallow lines that look like class modifier keywords
-        if (key !== 'abstract' && key !== 'interface' && key !== 'enum') {
-          options[key] = value;
           continue;
         }
       }
@@ -618,7 +621,7 @@ function parseClassDiagramRaw(
     // Catch-all: nothing matched this line
     {
       const diag = unrecognizedLine(lineNumber, trimmed, {
-        expected: `Classes start uppercase at indent 0 ('Ship'); members are indented and colon-typed ('+ name: string', '+ sail(): void'); relationships are indented arrows ('--|> Vessel'). (§10)`,
+        expected: `Classes are names at indent 0 ('Ship'); members are indented and colon-typed ('+ name: string', '+ sail(): void'); relationships are indented arrows ('--|> Vessel'). (§10)`,
       });
       result.diagnostics.push(diag);
       result.error ??= formatDgmoError(diag);
@@ -784,8 +787,9 @@ export function extractSymbols(docText: string): DiagramSymbols {
     if (inMetadata && line.toLowerCase() === 'no-auto-color') continue;
     if (inMetadata && /^[a-z]/.test(line) && OPTION_NOCOLON_RE.test(line)) {
       const key = line.match(OPTION_NOCOLON_RE)![1]!.toLowerCase();
-      if (key !== 'abstract' && key !== 'interface' && key !== 'enum') continue;
+      if (ownValue(INERT_OPTIONS, key) !== undefined) continue;
     }
+    if (inMetadata && recognizeGlobalBoolean(line)) continue;
     inMetadata = false;
     if (line.length === 0 || /^\s/.test(rawLine)) continue;
     const m = CLASS_DECL_RE.exec(line);

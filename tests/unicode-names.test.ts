@@ -21,10 +21,8 @@ describe('non-Latin names parse without diagnostics', () => {
     expect(r.relationships.some((x) => x.type === 'extends')).toBe(true);
   });
 
-  it('class: lowercase Latin still warns, Greek capital accepted', () => {
-    expect(
-      parseClassDiagram('class\nvessel').diagnostics.length
-    ).toBeGreaterThan(0);
+  it('class: a lowercase or Greek name is a class (§2.2, decision #87)', () => {
+    expect(parseClassDiagram('class\nvessel').diagnostics).toEqual([]);
     expect(parseClassDiagram('class\nΣχήμα').diagnostics).toEqual([]);
   });
 

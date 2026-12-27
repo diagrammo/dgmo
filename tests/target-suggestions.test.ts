@@ -70,7 +70,7 @@ describe('contextual unexpected-line hints', () => {
   });
 
   it('infra: hints at top level', () => {
-    const r = parseInfra('infra\n???invalid???');
+    const r = parseInfra('infra\n<<invalid>>');
     const diag = r.diagnostics.find((d) => d.code === 'E_UNRECOGNIZED_LINE');
     expect(diag).toBeDefined();
     expect(diag!.message).toContain("Expected a node ('Api Gateway')");

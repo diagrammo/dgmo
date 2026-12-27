@@ -888,6 +888,24 @@ describe('language rule — registry', () => {
     ).toEqual(['warning:W_UNKNOWN_DIRECTIVE']);
   });
 
+  it.each([
+    ['class', '\n3rd Party\n  + id: int\n'],
+    ['er', '\n3rd Party\n  id int\n'],
+    ['infra', '\nDr. Smith\n'],
+  ])(
+    '%s: a bare name holds any non-reserved character (§2.2, decision #87)',
+    (id, line) => {
+      const base = fixture(id);
+      for (const name of ['3rd Party', 'R&D v2.0', 'C#/.NET', '_internal']) {
+        const probed = `${base.trimEnd()}\n${line.replace(/3rd Party|Dr\. Smith/, name)}`;
+        expect(
+          added(base, probed).filter((k) => k.startsWith('error')),
+          name
+        ).toEqual([]);
+      }
+    }
+  );
+
   it.each(Object.keys(COLLAPSED_SITES))(
     '%s: the bare collapsed flag at the fold site adds nothing (§1.8)',
     (id) => {

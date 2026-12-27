@@ -496,6 +496,14 @@ export function peelQuotedName(name: string): string {
   return inner;
 }
 
+/**
+ * The first character of a bare name, as regex source (§2.2, decision #87).
+ * Anything but whitespace, a double quote, a §2.2 reserved character, or the
+ * `-` / `~` an arrow line opens with. A digit, `_`, `.`, `&`, `#`, `/`, an
+ * emoji and a lowercase letter all start a name, on every chart type.
+ */
+export const BARE_NAME_START = String.raw`[^\s"|:\[\](){}<>\-~]`;
+
 /** A trailing `is a <type>` / `is an <type>` on a name (§3.1). */
 const IS_A_SUFFIX_RE = /^(.*?)(?<!\s)(\s+is\s+an?\s+[A-Za-z][\w-]*)\s*$/i;
 

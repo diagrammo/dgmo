@@ -785,7 +785,10 @@ spacing fold into the first and emit `I_NAME_MERGED` (warning).
 
 ### 2.2 Reserved Characters
 
-Bare names accept letters, digits, spaces, and hyphens. The following
+A bare name holds any character except the reserved ones, on every chart
+type: `3rd Party`, `R&D v2.0`, `Dr. Smith`, `C#/.NET`, `_internal`,
+`café 日本` and a name that starts lowercase need no quotes. A bare name
+does not start with `-` or `~`, which open an arrow line. The following
 characters are reserved and require `"..."` quoting if you want them in
 a name: `|` (reserved character), `:` (type/metadata separator), edge sigils
 `-> <- ~> <~ -- ..`, shape brackets `[] () {} <>`, leading/trailing
@@ -1249,8 +1252,9 @@ NodeName as alias
 
 Nodes are plain names. Capabilities come from properties (see §4.3), not type declarations. A trailing `is a <type>` (sequence and c4 syntax) is dropped from the name with the warning `W_IS_A_UNSUPPORTED`.
 
-- **Aliases** (§2A): `NodeName as alias` binds a short alias used by edges and group references. Alias must start with a letter/underscore and be ≤12 chars.
-- **Quoted names**: wrap the label in double quotes when it contains spaces followed by reserved chars (`|`, `:`, `(`).
+- **Aliases** (§2A): `NodeName as alias` binds a short alias used by edges and group references. Alias must start with a lowercase letter and be ≤12 chars.
+- **Bare names** take any non-reserved character (§2.2): `3rd Party`, `Dr. Smith`, `R&D v2.0` and `C#/.NET` are nodes.
+- **Quoted names**: wrap the label in double quotes when it contains reserved chars (`|`, `:`, `(`).
 
 ### 4.3 Node Properties (Indented, Colon-Separated)
 
@@ -1824,6 +1828,7 @@ users domain: Core
 
 - Same-line metadata on declaration line only
 - Indented lines are columns or relationships
+- A table name takes any non-reserved character (§2.2): `3rd Party`, `_internal`
 
 ### 9.3 Columns (Indented, Space-Separated, NO Colon)
 
@@ -1891,6 +1896,8 @@ enum ShipType
 `extends` names one parent. `implements` takes one interface or a comma-separated list, one edge each.
 
 A class's kind (`abstract`, `interface`, `enum`) is the word before its name — the one form. `Ship [interface]` sets no kind: the suffix is dropped with a warning.
+
+A class name may start lowercase or with a digit (`user account`, `3rd Party`): before the first class, only a known option word (`no-title`, a `fill-*` word) is read as an option.
 
 ### 10.3 Members (Indented, Colon for Types)
 
