@@ -339,7 +339,7 @@ ports
 ```dgmo
 class Ship Class Hierarchy
 
-Vessel [abstract] blue
+abstract Vessel blue
   # name: string
   + sail(): void
 
@@ -367,7 +367,7 @@ Sloop extends Ship green
   - speed: number
   + flee(): void
 
-ShipType [enum]
+enum ShipType
   Sloop
   Galleon
   ManOWar

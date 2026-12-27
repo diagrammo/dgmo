@@ -285,7 +285,7 @@ describe('parseClassDiagram', () => {
     });
     it('implements a comma-separated list — one edge each, no phantom class (#2497)', () => {
       const result = parseClassDiagram(
-        'I1 [interface]\nI2 [interface]\nI3 [interface]\n\nD implements I1, I2, I3'
+        'interface I1\ninterface I2\ninterface I3\n\nD implements I1, I2, I3'
       );
       expect(result.classes.map((c) => c.name).sort()).toEqual([
         'D',
@@ -305,7 +305,7 @@ describe('parseClassDiagram', () => {
 
     it('extends one parent and implements a list (#2497)', () => {
       const result = parseClassDiagram(
-        'B\nI1 [interface]\nI2 [interface]\n\nD extends B implements I1, I2\n  + x: number'
+        'B\ninterface I1\ninterface I2\n\nD extends B implements I1, I2\n  + x: number'
       );
       expect(result.classes.map((c) => c.name).sort()).toEqual([
         'B',
@@ -513,6 +513,37 @@ describe('parseClassDiagram', () => {
       expect(members[1].isMethod).toBe(true);
       expect(members[2].isMethod).toBe(false);
     });
+  });
+});
+
+describe('parseClassDiagram — the kind leads the name (§10.2, #3438)', () => {
+  it.each(['abstract', 'interface', 'enum'] as const)(
+    '`%s Ship` sets the kind',
+    (kind) => {
+      const r = parseClassDiagram(`class\n${kind} Ship`);
+      expect(r.classes[0]!.name).toBe('Ship');
+      expect(r.classes[0]!.modifier).toBe(kind);
+      expect(r.diagnostics).toEqual([]);
+    }
+  );
+
+  it('a `[interface]` suffix sets no kind and names the leading form', () => {
+    const r = parseClassDiagram('class\nShip [interface]');
+    expect(r.classes[0]!.modifier).toBeUndefined();
+    expect(r.diagnostics.map((d) => d.code)).toEqual(['W_UNKNOWN_DIRECTIVE']);
+    expect(r.diagnostics[0]!.message).toContain("'interface Ship'");
+  });
+
+  it('a `[abstract]` suffix after `implements` names the class, not the target', () => {
+    const r = parseClassDiagram(
+      'class\ninterface Drawable\nShape implements Drawable [abstract] purple'
+    );
+    const shape = r.classes.find((c) => c.name === 'Shape')!;
+    expect(shape.modifier).toBeUndefined();
+    expect(r.diagnostics.map((d) => d.code)).toContain('W_UNKNOWN_DIRECTIVE');
+    expect(
+      r.diagnostics.find((d) => d.code === 'W_UNKNOWN_DIRECTIVE')!.message
+    ).toContain("'abstract Shape'");
   });
 });
 

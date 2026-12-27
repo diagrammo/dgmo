@@ -74,11 +74,12 @@ const NO_TAG_GROUPS_MESSAGE =
 //   5: bareExtends | undefined
 //   6: quotedImplements | undefined
 //   7: bareImplements | undefined
-//   8: legacy bracket modifier | undefined
-//   9: color (trailing token; recognized palette word) | undefined
-//  10: alias literal (TD-18) | undefined
+//   8: color (trailing token; recognized palette word) | undefined
+//   9: alias literal (TD-18) | undefined
+// The kind leads the name (`interface Ship`, §10.2, decision #86); a trailing
+// `[interface]` is name text and draws W_UNKNOWN_DIRECTIVE.
 const CLASS_DECL_RE =
-  /^(?:(abstract|interface|enum)\s+)?(?:"([^"]+)"|([\p{Lu}\p{Lo}\p{Lt}][^":]*?))(?:(?<!\s)\s+extends\s+(?:"([^"]+)"|([\p{Lu}\p{Lo}\p{Lt}][^":]*?)))?(?:(?<!\s)\s+implements\s+(?:"([^"]+)"|([\p{Lu}\p{Lo}\p{Lt}][^":]*?)))?(?:(?<!\s)\s+\[(abstract|interface|enum)\])?(?:(?<!\s)\s+(red|orange|yellow|green|blue|purple|teal|cyan|gray|black|white))?(?:(?<!\s)\s+as\s+([a-z][A-Za-z0-9_]{0,11}))?(?<!\s)\s*$/u;
+  /^(?:(abstract|interface|enum)\s+)?(?:"([^"]+)"|([\p{Lu}\p{Lo}\p{Lt}][^":]*?))(?:(?<!\s)\s+extends\s+(?:"([^"]+)"|([\p{Lu}\p{Lo}\p{Lt}][^":]*?)))?(?:(?<!\s)\s+implements\s+(?:"([^"]+)"|([\p{Lu}\p{Lo}\p{Lt}][^":]*?)))?(?:(?<!\s)\s+(red|orange|yellow|green|blue|purple|teal|cyan|gray|black|white))?(?:(?<!\s)\s+as\s+([a-z][A-Za-z0-9_]{0,11}))?(?<!\s)\s*$/u;
 
 // Relationship — arrow syntax (indented under source class).
 // Arrows: --|>  ..|>  *--  o--  ..>  ->
@@ -98,20 +99,21 @@ const REL_ARROW_RE =
 const CLASS_MODIFIERS = ['abstract', 'interface', 'enum'] as const;
 const CLASS_RELATION_WORDS = ['extends', 'implements'] as const;
 
+/** The class kind a `[word]` suffix names, exact or misspelled (`[interfce]`). */
+function classKind(word: string): string | null {
+  return (CLASS_MODIFIERS as readonly string[]).includes(word)
+    ? word
+    : closestCandidate(word, CLASS_MODIFIERS);
+}
+
 /**
- * The misspelled keyword inside a bare class name, if any (#2503): a trailing
- * `[interfce]`, or a lowercase word such as `extend` between two names.
- * Capitalised words are left alone — `Order Item` is a real name.
+ * The misspelled relation keyword inside a bare class name, if any (#2503):
+ * a lowercase word such as `extend` between two names. Capitalised words are
+ * left alone — `Order Item` is a real name.
  */
 function classKeywordTypo(
   name: string
 ): { word: string; suggestion: string } | null {
-  const bracket = name.match(/\s\[([a-z]+)\]$/);
-  if (bracket) {
-    const word = bracket[1]!;
-    const suggestion = closestCandidate(word, CLASS_MODIFIERS);
-    if (suggestion) return { word, suggestion };
-  }
   const words = name.split(/\s+/);
   for (let i = 1; i < words.length - 1; i++) {
     const word = words[i]!;
@@ -499,14 +501,32 @@ function parseClassDiagramRaw(
 
     // Try class declaration
     // Captures: [1]=modifier [2]=qName [3]=bareName [4]=qExt [5]=bareExt
-    //   [6]=qImpl [7]=bareImpl [8]=bracketMod [9]=color
+    //   [6]=qImpl [7]=bareImpl [8]=color [9]=alias
     const classDecl = trimmed.match(CLASS_DECL_RE);
     if (classDecl) {
       const prefixModifier = classDecl[1] as ClassModifier | undefined;
-      const name = (classDecl[2] ?? classDecl[3] ?? '').trim();
-      // A misspelled `[interface]` or `extends` matches the bare-name branch
-      // and becomes part of the class name — say so (#2503).
-      if (classDecl[3] !== undefined) {
+      // The kind leads the name (§10.2, decision #86). A `[kind]` suffix —
+      // after the name, or after the last `extends`/`implements` target —
+      // sets no kind: it is dropped with a warning naming the leading form.
+      const bare = [...classDecl] as (string | undefined)[];
+      const tailAt = bare[7] !== undefined ? 7 : bare[6] ? 0 : 5;
+      for (const at of [3, tailAt]) {
+        const m = at ? bare[at]?.match(/^(.*?)\s+\[([a-z]+)\]$/u) : null;
+        const kind = m ? classKind(m[2]!) : null;
+        if (!m || !kind) continue;
+        bare[at] = m[1]!;
+        const className = (bare[2] ?? bare[3] ?? '').trim();
+        result.diagnostics.push(
+          emit(UNKNOWN_DIRECTIVE_DX, lineNumber, {
+            word: `[${m[2]!}]`,
+            detail: `A class's kind goes before its name: '${kind} ${className}'. The suffix is dropped.`,
+          })
+        );
+      }
+      const name = (bare[2] ?? bare[3] ?? '').trim();
+      // A misspelled `extends` matches the bare-name branch and becomes part
+      // of the class name — say so (#2503).
+      if (bare[3] !== undefined) {
         const typo = classKeywordTypo(name);
         if (typo) {
           result.diagnostics.push(
@@ -517,22 +537,21 @@ function parseClassDiagramRaw(
           );
         }
       }
-      const extendsRaw = classDecl[4] ?? classDecl[5];
+      const extendsRaw = bare[4] ?? bare[5];
       const extendsParent = extendsRaw ? extendsRaw.trim() : undefined;
       // A bare `implements` target may be a comma-separated list — one
       // realization edge per interface (#2497). A quoted name is one name.
       const implementsList: string[] =
-        classDecl[6] !== undefined
-          ? [classDecl[6].trim()]
-          : classDecl[7] !== undefined
-            ? classDecl[7]
+        bare[6] !== undefined
+          ? [bare[6].trim()]
+          : bare[7] !== undefined
+            ? bare[7]
                 .split(',')
                 .map((s) => s.trim())
                 .filter((s) => s.length > 0)
             : [];
-      const bracketModifier = classDecl[8] as ClassModifier | undefined;
-      const modifier = prefixModifier ?? bracketModifier;
-      const colorName = classDecl[9]?.trim();
+      const modifier = prefixModifier;
+      const colorName = classDecl[8]?.trim();
       const color = colorName
         ? resolveColorWithDiagnostic(
             colorName,
@@ -542,7 +561,7 @@ function parseClassDiagramRaw(
           )
         : undefined;
 
-      const aliasLiteral = classDecl[10];
+      const aliasLiteral = classDecl[9];
 
       // `extends` names a single parent; a list is an error, not a class
       // named "A, B" (#2497).
@@ -622,7 +641,7 @@ function parseClassDiagramRaw(
   if (result.classes.length === 0 && !result.error) {
     const diag = makeDgmoError(
       1,
-      'No classes found. Add class declarations like "ClassName" or "ClassName [interface]".'
+      'No classes found. Add class declarations like "ClassName" or "interface ClassName".'
     );
     result.diagnostics.push(diag);
     result.error = formatDgmoError(diag);
@@ -694,15 +713,6 @@ export function looksLikeClassDiagram(content: string): boolean {
       // Check for bare modifier keyword: `abstract ClassName`, `interface ClassName`, `enum ClassName`
       if (
         /^(abstract|interface|enum)\s+[\p{Lu}\p{Lo}\p{Lt}][\p{L}\p{N}\p{M}_]*/iu.test(
-          trimmed
-        )
-      ) {
-        hasModifier = true;
-        hasClassDecl = true;
-      }
-      // Check for old modifier pattern: ClassName [abstract|interface|enum]
-      if (
-        /^[\p{Lu}\p{Lo}\p{Lt}][\p{L}\p{N}\p{M}_]*\s+\[(abstract|interface|enum)\]/iu.test(
           trimmed
         )
       ) {

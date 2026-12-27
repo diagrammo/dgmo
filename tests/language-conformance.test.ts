@@ -867,6 +867,27 @@ describe('language rule — registry', () => {
     }
   );
 
+  // #3438 (decision #86, §10.2): class gives a kind one way, the leading
+  // keyword. The leading form adds nothing; a trailing `[interface]` is name
+  // text and draws W_UNKNOWN_DIRECTIVE naming the leading form.
+  it('class: the kind leads the name; a `[kind]` suffix is W_UNKNOWN_DIRECTIVE (§10.2)', () => {
+    const base = fixture('class');
+    const site = '\nGalleon extends Vessel\n';
+    expect(
+      base.indexOf(site),
+      'the site text is not in the fixture'
+    ).toBeGreaterThan(-1);
+    expect(
+      added(base, base.replace(site, '\ninterface Galleon extends Vessel\n'))
+    ).toEqual([]);
+    expect(
+      added(base, base.replace(site, '\nGalleon [interface] extends Vessel\n'))
+    ).toEqual(['warning:W_UNKNOWN_DIRECTIVE']);
+    expect(
+      added(base, base.replace(site, '\nGalleon extends Vessel [abstract]\n'))
+    ).toEqual(['warning:W_UNKNOWN_DIRECTIVE']);
+  });
+
   it.each(Object.keys(COLLAPSED_SITES))(
     '%s: the bare collapsed flag at the fold site adds nothing (§1.8)',
     (id) => {

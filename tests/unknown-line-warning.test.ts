@@ -100,14 +100,14 @@ describe('class', () => {
       [2, 'W_UNKNOWN_DIRECTIVE'],
       [3, 'W_UNKNOWN_DIRECTIVE'],
     ]);
-    expect(w[0]!.message).toContain("'interface'");
+    expect(w[0]!.message).toContain("'interface Animal'");
     expect(w[1]!.message).toContain("'extends'");
   });
 
   it('is silent on a valid class file', () => {
     expect(
       typoWarnings(
-        'class\nPet [interface]\nAnimal [abstract]\nDog extends Animal implements Pet\nOrder Item\n'
+        'class\ninterface Pet\nabstract Animal\nDog extends Animal implements Pet\nOrder Item\n'
       )
     ).toEqual([]);
   });

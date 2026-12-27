@@ -1890,6 +1890,8 @@ enum ShipType
 
 `extends` names one parent. `implements` takes one interface or a comma-separated list, one edge each.
 
+A class's kind (`abstract`, `interface`, `enum`) is the word before its name — the one form. `Ship [interface]` sets no kind: the suffix is dropped with a warning.
+
 ### 10.3 Members (Indented, Colon for Types)
 
 **Fields:**

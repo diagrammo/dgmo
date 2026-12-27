@@ -300,7 +300,7 @@ describe('looksLikeERDiagram', () => {
   });
 
   it('does not false-positive on class diagrams', () => {
-    expect(looksLikeERDiagram('Animal [abstract]\n  name: string')).toBe(false);
+    expect(looksLikeERDiagram('abstract Animal\n  name: string')).toBe(false);
   });
 
   it('does not false-positive on flowcharts', () => {

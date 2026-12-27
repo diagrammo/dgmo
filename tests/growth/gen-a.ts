@@ -60,7 +60,7 @@ export const GENERATORS_A: Record<string, Generator> = {
       for (const i of range(n)) {
         lines.push(
           i < bases
-            ? `Class${i} [abstract]`
+            ? `abstract Class${i}`
             : `Class${i} extends Class${i % bases}`
         );
         lines.push(`  - id: number`, `  + name: string`, `  + run${i}(): void`);

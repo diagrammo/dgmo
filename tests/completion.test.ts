@@ -316,8 +316,8 @@ describe('Class extractSymbols', () => {
   });
 
   it('does not include keywords in entities', () => {
-    const doc = 'class\nUser [abstract]\nOrder\n';
-    // CLASS_DECL_RE matches 'User [abstract]' → entity 'User'
+    const doc = 'class\nabstract User\nOrder\n';
+    // CLASS_DECL_RE matches 'abstract User' → entity 'User'
     const entities = extractClassSymbols(doc).entities;
     expect(entities).toContain('User');
     expect(entities).not.toContain('abstract');

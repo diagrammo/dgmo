@@ -153,7 +153,7 @@ describe('renderClassDiagram', () => {
 
     it('renders dashed edges for implements', () => {
       const container = renderToContainer(
-        'Drawable [interface]\n  draw(): void\n\nCircle\n  ..|> Drawable'
+        'interface Drawable\n  draw(): void\n\nCircle\n  ..|> Drawable'
       );
       const edgePath = container.querySelector('.cd-edge');
       expect(edgePath?.getAttribute('stroke-dasharray')).toBe('6 3');
@@ -184,9 +184,7 @@ describe('renderClassDiagram', () => {
 
   describe('modifier badges', () => {
     it('renders interface badge text', () => {
-      const container = renderToContainer(
-        'Drawable [interface]\n  draw(): void'
-      );
+      const container = renderToContainer('interface Drawable\n  draw(): void');
       const svg = container.querySelector('svg');
       const texts = svg?.querySelectorAll('text');
       const badgeTexts = Array.from(texts ?? []).map((t) => t.textContent);
@@ -195,7 +193,7 @@ describe('renderClassDiagram', () => {
     });
 
     it('renders abstract badge text', () => {
-      const container = renderToContainer('Shape [abstract]\n  area(): number');
+      const container = renderToContainer('abstract Shape\n  area(): number');
       const svg = container.querySelector('svg');
       const texts = svg?.querySelectorAll('text');
       const badgeTexts = Array.from(texts ?? []).map((t) => t.textContent);
@@ -204,9 +202,7 @@ describe('renderClassDiagram', () => {
     });
 
     it('renders enum badge text', () => {
-      const container = renderToContainer(
-        'Color [enum]\n  Red\n  Green\n  Blue'
-      );
+      const container = renderToContainer('enum Color\n  Red\n  Green\n  Blue');
       const svg = container.querySelector('svg');
       const texts = svg?.querySelectorAll('text');
       const badgeTexts = Array.from(texts ?? []).map((t) => t.textContent);
@@ -250,7 +246,7 @@ describe('renderClassDiagram', () => {
   describe('legend', () => {
     it('renders legend with pill and entries when multiple class types are present', () => {
       const container = renderToContainer(
-        'Drawable [interface]\n  draw(): void\n\nShape [abstract]\n  area(): number\n\nCircle extends Shape'
+        'interface Drawable\n  draw(): void\n\nabstract Shape\n  area(): number\n\nCircle extends Shape'
       );
       const legend = container.querySelector('.cd-legend');
       expect(legend).toBeTruthy();
@@ -290,7 +286,7 @@ describe('renderClassDiagram', () => {
 
     it('does not render legend when all classes have explicit colors', () => {
       const container = renderToContainer(
-        'Animal red\n  name: string\n\nDrawable [interface] green\n  draw(): void'
+        'Animal red\n  name: string\n\ninterface Drawable green\n  draw(): void'
       );
       const legend = container.querySelector('.cd-legend');
       expect(legend).toBeNull();
@@ -299,7 +295,7 @@ describe('renderClassDiagram', () => {
 
     it('shows only types present in diagram', () => {
       const container = renderToContainer(
-        'Color [enum]\n  Red\n  Green\n\nShape\n  area(): number'
+        'enum Color\n  Red\n  Green\n\nShape\n  area(): number'
       );
       const legend = container.querySelector('.cd-legend');
       expect(legend).toBeTruthy();
@@ -317,7 +313,7 @@ describe('renderClassDiagram', () => {
 
     it('includes all four types when all are present', () => {
       const container = renderToContainer(
-        'Drawable [interface]\n  draw(): void\n\nShape [abstract]\n  area(): number\n\nColor [enum]\n  Red\n\nCircle extends Shape'
+        'interface Drawable\n  draw(): void\n\nabstract Shape\n  area(): number\n\nenum Color\n  Red\n\nCircle extends Shape'
       );
       const legend = container.querySelector('.cd-legend');
       expect(legend).toBeTruthy();
@@ -332,7 +328,7 @@ describe('renderClassDiagram', () => {
 
     it('adds data-cd-type attribute on class nodes', () => {
       const container = renderToContainer(
-        'Drawable [interface]\n  draw(): void\n\nAnimal\n  name: string'
+        'interface Drawable\n  draw(): void\n\nAnimal\n  name: string'
       );
       const nodes = container.querySelectorAll('.cd-class');
       const types = Array.from(nodes).map((n) =>
