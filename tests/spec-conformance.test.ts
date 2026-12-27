@@ -430,7 +430,7 @@ describe('1. Valid syntax', () => {
       // Axis labels keep their comma (low/high pair) — only DATA-point commas
       // are removed at 1.0. Data points use the space-separated form.
       const r = parseVisualization(
-        'quadrant Assessment\nx-axis Low Skill, High Skill\ny-axis Low Loyalty, High Loyalty\n\ntop-right Promote\nbottom-left Avoid\n\nAlice 0.9 0.95\nBob 0.3 0.2',
+        'quadrant Assessment\nx-labels Low Skill, High Skill\ny-labels Low Loyalty, High Loyalty\n\ntop-right Promote\nbottom-left Avoid\n\nAlice 0.9 0.95\nBob 0.3 0.2',
         palette
       );
       expect(hasNoErrors(r)).toBe(true);

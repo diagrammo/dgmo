@@ -49,14 +49,14 @@ describe('gantt: an unparseable start-date (#3522)', () => {
 describe('quadrant: a 25-digit plain number (#3522)', () => {
   it('renders instead of hanging', async () => {
     const out = await render(
-      'quadrant T\nx-axis L, H\ny-axis L, H\nA 0.5 1000000000000000000000000\n'
+      'quadrant T\nx-labels L, H\ny-labels L, H\nA 0.5 1000000000000000000000000\n'
     );
     expect(out.svg).toContain('<svg');
   }, 20_000);
 
   it('a value too large to be finite renders too', async () => {
     const out = await render(
-      `quadrant T\nx-axis L, H\ny-axis L, H\nA 0.5 ${'9'.repeat(400)}\n`
+      `quadrant T\nx-labels L, H\ny-labels L, H\nA 0.5 ${'9'.repeat(400)}\n`
     );
     expect(out.svg).toContain('<svg');
   }, 20_000);

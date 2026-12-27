@@ -5,6 +5,7 @@ import { describe, it, expect } from 'vitest';
 import { parseChart } from '../src/chart';
 import { parseExtendedChart } from '../src/data-chart-parser';
 import { parseVisualization } from '../src/visualizations/parse';
+import { parseSwot } from '../src/swot/parser';
 import { renderDataChartD3 as renderDataChartD3Raw } from '../src/charts-d3';
 import { flattenTabular } from './helpers/tabular-text';
 import { buildValueAxis, logTicks } from '../src/charts-d3/value-axis';
@@ -648,14 +649,34 @@ describe('the axis line — one line per axis (decision #60)', () => {
     expect(codes(r)).toContain('W_AXIS_DATA_OUTSIDE_RANGE');
   });
 
-  it('reads quadrant and SWOT end labels from x-axis / y-axis', () => {
+  it('reads quadrant end labels from x-labels / y-labels (#3460)', () => {
     const q = parseVisualization(
-      'quadrant Q\nx-axis Low Effort, High Effort\ny-axis Low Impact, High Impact\nA 0.2 0.8'
+      'quadrant Q\nx-labels Low Effort, High Effort\ny-labels Low Impact, High Impact\nA 0.2 0.8'
     ) as { quadrantXAxis?: [string, string]; quadrantYAxis?: [string, string] };
     expect(q.quadrantXAxis).toEqual(['Low Effort', 'High Effort']);
     expect(q.quadrantYAxis).toEqual(['Low Impact', 'High Impact']);
-    const old = parseVisualization('quadrant Q\nx-label Low, High\nA 0.2 0.8');
-    expect(codes(old)).toContain('E_AXIS_OLD_DIRECTIVE');
+  });
+
+  // An axis line on a chart whose axes carry end labels warns and names
+  // `x-labels` / `y-labels`; the line is dropped, the labels stay default.
+  it.each([
+    ['quadrant', 'x-axis Low, High', 'x-labels Low, High'],
+    ['quadrant', 'y-axis Low, High', 'y-labels Low, High'],
+    ['quadrant', 'x-label Low, High', 'x-labels Low, High'],
+    ['swot', 'x-axis Helpful, Harmful', 'x-labels Helpful, Harmful'],
+    ['swot', 'y-axis Inside, Outside', 'y-labels Inside, Outside'],
+    ['swot', 'y-label Inside, Outside', 'y-labels Inside, Outside'],
+  ])('%s: `%s` warns and points at `%s`', (type, line, fix) => {
+    const body =
+      type === 'quadrant' ? 'A 0.2 0.8' : 'strengths\n  A\nthreats\n  B';
+    const diagnostics =
+      type === 'quadrant'
+        ? parseVisualization(`quadrant Q\n${line}\n${body}`).diagnostics
+        : parseSwot(`swot\n${line}\n${body}`).diagnostics;
+    const hits = diagnostics.filter((d) => d.code === 'W_UNKNOWN_DIRECTIVE');
+    expect(hits).toHaveLength(1);
+    expect(hits[0]).toMatchObject({ severity: 'warning', line: 2 });
+    expect(hits[0]!.message).toContain(fix);
   });
 });
 

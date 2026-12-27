@@ -12,9 +12,8 @@
 // number. A caller's width or height beats the file's, one dimension at a
 // time, so a CLI `--width` overrides only the width.
 //
-// The one clash: wordcloud's own `size <min> <max>` (the word-size range).
-// On a wordcloud a `size` line is the canvas only when it is `<W>x<H>`;
-// any other `size` line is left for the wordcloud parser.
+// `size` means the canvas on every chart type: wordcloud's word-size range
+// is `word-size <min> <max>` (#3460), so no chart type shares the word.
 
 import { makeDgmoError, type DgmoError } from './diagnostics';
 import { EXPORT_WIDTH } from './utils/d3-helpers';
@@ -37,12 +36,13 @@ const bad = (line: number, message: string): DgmoError =>
   makeDgmoError(line, message, 'error', 'E_CANVAS_SIZE_INVALID');
 
 /**
- * Lift the file's `size` and `aspect` lines. `chartType` is the detected
- * chart type, or null; it decides only the wordcloud exception.
+ * Lift the file's `size` and `aspect` lines. `_chartType` is ignored: since
+ * #3460 no chart type gives `size` another meaning. It stays optional so a
+ * caller that still passes the detected type needs no change.
  */
 export function extractCanvasSizeDirective(
   content: string,
-  chartType: string | null
+  _chartType?: string | null
 ): CanvasSizeDirective {
   if (!/^(?:size|aspect)\b/m.test(content)) return { content, diagnostics: [] };
 
@@ -61,14 +61,15 @@ export function extractCanvasSizeDirective(
 
     if (keyword === 'size') {
       const m = SIZE_RE.exec(value);
-      // wordcloud keeps `size <min> <max>`; only `WxH` is the canvas there.
-      if (!m && chartType === 'wordcloud') continue;
       lines[i] = '//';
       if (!m) {
         diagnostics.push(
           bad(
             lineNumber,
-            `"size" takes a width and a height in px, like "size 1200x675".`
+            `"size" takes a width and a height in px, like "size 1200x675".` +
+              (/^\d+\s+\d+$/.test(value)
+                ? ` A wordcloud's word sizes are "word-size ${value}".`
+                : '')
           )
         );
         continue;

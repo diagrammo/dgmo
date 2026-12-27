@@ -930,9 +930,7 @@ export const DIRECTIVES_REGISTRY: readonly RegistryEntry[] = [
       'function',
       'histogram',
       'line',
-      'quadrant',
       'scatter',
-      'swot',
     ],
   },
   {
@@ -944,13 +942,22 @@ export const DIRECTIVES_REGISTRY: readonly RegistryEntry[] = [
       'function',
       'histogram',
       'line',
-      'quadrant',
       'scatter',
       'slope',
-      'swot',
     ],
   },
   { token: 'y-right-axis', category: 'directive', chartTypes: ['line'] },
+  // Quadrant + SWOT axes carry two end labels, not numbers (#3460).
+  {
+    token: 'x-labels',
+    category: 'directive',
+    chartTypes: ['quadrant', 'swot'],
+  },
+  {
+    token: 'y-labels',
+    category: 'directive',
+    chartTypes: ['quadrant', 'swot'],
+  },
   { token: 'size-label', category: 'directive', chartTypes: ['scatter'] },
   // Number format (#1831). `locale` is also a map directive, declared above.
   {
@@ -1175,9 +1182,10 @@ export const DIRECTIVES_REGISTRY: readonly RegistryEntry[] = [
     category: 'directive',
     chartTypes: ['calendar', 'wordcloud'],
   },
+  // `word-size <min> <max>` — the wordcloud's smallest and largest word (#3460).
+  { token: 'word-size', category: 'directive', chartTypes: ['wordcloud'] },
   // `size WxH` / `aspect W:H` — the file's own canvas, every chart type
-  // (#1966). On a wordcloud `size <min> <max>` is still the word-size range,
-  // and on a whiteboard element `size:` is the element's box.
+  // (#1966). On a whiteboard element `size:` is the element's box.
   { token: 'size', category: 'directive', chartTypes: 'all' },
   { token: 'aspect', category: 'directive', chartTypes: 'all' },
   // ── Arc ──────────────────────────────────────────────────

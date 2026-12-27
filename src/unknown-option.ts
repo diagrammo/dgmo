@@ -73,6 +73,10 @@ const PARSER_OWNED: Readonly<Record<string, readonly string[]>> = {
   'event-line': ['direction-tb', 'direction-lr'],
   'tech-radar': ['show-blip-legend'],
   goal: ['no-note'],
+  // `x-axis` and the older `x-label` on charts whose axes are end labels
+  // (#3460): the parser's warning names `x-labels`.
+  quadrant: ['x-axis', 'y-axis', 'x-label', 'y-label'],
+  swot: ['x-axis', 'y-axis', 'x-label', 'y-label'],
 };
 
 function chartOptions(chartType: string): string[] {

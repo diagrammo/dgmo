@@ -40,6 +40,7 @@ export const METADATA_KEYS = new Set([
   'rotate',
   'max',
   'size',
+  'word-size',
   'order',
   'sort',
   'scale',
@@ -47,6 +48,9 @@ export const METADATA_KEYS = new Set([
   'notation',
   'x-axis',
   'y-axis',
+  // Quadrant + SWOT end labels (#3460)
+  'x-labels',
+  'y-labels',
   'top-right',
   'top-left',
   'bottom-right',

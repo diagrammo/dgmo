@@ -17,7 +17,7 @@ const HEADER_ONLY: Record<string, string> = {
   line: 'line T\nseries A, B\nsubtitle S',
   pie: 'pie T\nhole 50\nno-percent',
   radar: 'radar T\nunit pts',
-  quadrant: 'quadrant T\nx-axis Low, High\ny-axis Low, High',
+  quadrant: 'quadrant T\nx-labels Low, High\ny-labels Low, High',
   timeline: 'timeline T\nsubtitle S\nnow-marker',
   infra: 'infra T\ndirection-lr\ndefault-rps 100',
   swimlane: 'swimlane T\ndirection-lr',

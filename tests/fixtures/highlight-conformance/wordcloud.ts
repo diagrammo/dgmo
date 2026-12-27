@@ -6,7 +6,7 @@ export const fixture: HighlightFixture = {
   source: `wordcloud Pirate Skills
 rotate none
 max 50
-size 14 80
+word-size 14 80
 
 swordsmanship 95
 navigation 88
@@ -18,6 +18,6 @@ Review the roles list
     { text: 'wordcloud', role: 'chartType' },
     { text: 'rotate', role: 'keyword' },
     { text: 'max', role: 'keyword' },
-    { text: 'size', role: 'keyword' },
+    { text: 'word-size', role: 'keyword' },
   ],
 };

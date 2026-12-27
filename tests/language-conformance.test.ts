@@ -1365,3 +1365,44 @@ describe('direction and orientation — one meaning each (§1.9)', () => {
     expect(ds.map((d) => d.code)).toEqual(['W_DOT_BAD_CONNECTOR']);
   });
 });
+
+describe('reused header words — one grammar per keyword (#3460, decision #101)', () => {
+  const owners = (token: string): string[] =>
+    [...COMPLETION_REGISTRY.entries()]
+      .filter(([, spec]) => token in spec.directives)
+      .map(([id]) => id)
+      .sort();
+  it('x-labels / y-labels belong to quadrant and swot; x-axis / y-axis do not', () => {
+    for (const t of ['x-labels', 'y-labels'])
+      expect(owners(t)).toEqual(['quadrant', 'swot']);
+    for (const t of ['x-axis', 'y-axis']) {
+      expect(owners(t)).not.toContain('quadrant');
+      expect(owners(t)).not.toContain('swot');
+    }
+  });
+  it('size is the canvas only: no chart type registers its own `size`', () => {
+    expect(owners('size')).toEqual([]);
+    expect(owners('word-size')).toEqual(['wordcloud']);
+  });
+  it.each([
+    [
+      'quadrant T\nx-axis Low, High\n\nA 0.2 0.8',
+      'W_UNKNOWN_DIRECTIVE',
+      'x-labels Low, High',
+    ],
+    [
+      'swot\ny-axis In, Out\nstrengths\n  A\nweaknesses\n  B\nopportunities\n  C\nthreats\n  D',
+      'W_UNKNOWN_DIRECTIVE',
+      'y-labels In, Out',
+    ],
+    [
+      'wordcloud T\nsize 14 80\n\nalpha 5\nbeta 3',
+      'E_CANVAS_SIZE_INVALID',
+      'word-size 14 80',
+    ],
+  ])('the old form in %j is %s naming %s', (src, code, fix) => {
+    const ds = parseDgmo(src).diagnostics;
+    expect(ds.map((d) => d.code)).toEqual([code]);
+    expect(ds[0]!.message).toContain(fix);
+  });
+});

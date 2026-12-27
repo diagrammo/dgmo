@@ -105,6 +105,7 @@ import { parseEmphasisDirective } from '../utils/emphasis';
 import {
   parseAxisLine,
   readAxisLine,
+  rejectAxisOnEndLabels,
   rejectOldAxisLine,
   settleAxisSpec,
 } from '../utils/axis-spec';
@@ -278,7 +279,7 @@ function parseVisualizationFull(
       result.diagnostics.push(
         makeDgmoError(
           line,
-          `size takes two whole numbers above 0, smallest first, separated by a space — like 'size 14 80'. Got '${v}'; the default word sizes are used.`
+          `word-size takes two whole numbers above 0, smallest first, separated by a space — like 'word-size 14 80'. Got '${v}'; the default word sizes are used.`
         )
       );
     }
@@ -1333,9 +1334,10 @@ function parseVisualizationFull(
 
     // Quadrant-specific parsing
     if (result.type === 'quadrant') {
+      if (rejectAxisOnEndLabels(line, lineNumber, result.diagnostics)) continue;
       if (rejectOldAxisLine(line, lineNumber, result.diagnostics)) continue;
-      // x-axis Low, High  — or indented multi-line
-      const xAxisMatch = line.match(/^x-axis(?:\s+(.*))?$/i);
+      // x-labels Low, High  — or indented multi-line (#3460)
+      const xAxisMatch = line.match(/^x-labels(?:\s+(.*))?$/i);
       if (xAxisMatch) {
         // Capture group 1 guaranteed by the regex match.
         const val = (xAxisMatch[1] ?? '').trim();
@@ -1355,8 +1357,8 @@ function parseVisualizationFull(
         continue;
       }
 
-      // y-axis Low, High  — or indented multi-line
-      const yAxisMatch = line.match(/^y-axis(?:\s+(.*))?$/i);
+      // y-labels Low, High  — or indented multi-line
+      const yAxisMatch = line.match(/^y-labels(?:\s+(.*))?$/i);
       if (yAxisMatch) {
         // Capture group 1 guaranteed by the regex match.
         const val = (yAxisMatch[1] ?? '').trim();
@@ -1521,7 +1523,7 @@ function parseVisualizationFull(
         continue;
       }
 
-      if (firstToken === 'size') {
+      if (firstToken === 'word-size') {
         readCloudSize(restValue, lineNumber);
         continue;
       }
@@ -1785,7 +1787,7 @@ function parseVisualizationFull(
         continue;
       }
 
-      if (key === 'size') {
+      if (key === 'word-size') {
         readCloudSize(line.substring(colonIndex + 1), lineNumber);
         continue;
       }

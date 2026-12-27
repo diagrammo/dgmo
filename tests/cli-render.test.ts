@@ -103,8 +103,8 @@ Oranges
 Apples + Oranges Cider`,
 
   quadrant: `quadrant
-x-axis Effort
-y-axis Impact
+x-labels Effort
+y-labels Impact
 High Impact, Low Effort 20, 80
 Low Impact, High Effort 80, 20`,
 

@@ -355,7 +355,7 @@ wordcloud	legend-box	{"description":"Draw a thin box round the exported legend"}
 wordcloud	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
 wordcloud	rotate	{"description":"Word rotation","values":["none","mixed","angled"]}
 wordcloud	max	{"description":"Maximum word count"}
-wordcloud	size	{"description":"Font size range (min, max)"}
+wordcloud	word-size	{"description":"Smallest and largest word, in px (word-size 14 80)"}
 wordcloud	color-by	{"description":"Word colours: word (default, next palette colour) | none (one hue)","values":["word","none"]}
 wordcloud	heat	{"description":"Colour words along a ramp by weight (`heat <Label> [low] [high]`)"}
 arc	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
@@ -473,8 +473,8 @@ quadrant	legend-align	{"description":"Put the legend left, center or right","val
 quadrant	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
 quadrant	legend-box	{"description":"Draw a thin box round the exported legend"}
 quadrant	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
-quadrant	x-axis	{"description":"X-axis end labels (x-axis Low, High)"}
-quadrant	y-axis	{"description":"Y-axis end labels (y-axis Low, High)"}
+quadrant	x-labels	{"description":"X-axis end labels (x-labels Low, High)"}
+quadrant	y-labels	{"description":"Y-axis end labels (y-labels Low, High)"}
 quadrant	fill-solid	{"description":"Render shapes with full intent color instead of the default 25% tint"}
 quadrant	fill-outline	{"description":"No fill — theme-background shapes with the color carried by the outline"}
 quadrant	fill-tint	{"description":"The default 25% tint fill, spelled explicitly (overrides an earlier fill-solid/fill-outline)"}
@@ -645,9 +645,9 @@ swot	legend-box	{"description":"Draw a thin box round the exported legend"}
 swot	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
 swot	no-legend	{"description":"Hide the legend"}
 swot	active-tag	{"description":"Active tag group name"}
-swot	x-axis	{"description":"Column labels (default: Helpful, Harmful)"}
-swot	y-axis	{"description":"Row labels (default: Internal, External)"}
-swot	no-axes	{"description":"Hide the axis labels; wins over x-axis and y-axis"}
+swot	x-labels	{"description":"Column labels (default: Helpful, Harmful)"}
+swot	y-labels	{"description":"Row labels (default: Internal, External)"}
+swot	no-axes	{"description":"Hide the axis labels; wins over x-labels and y-labels"}
 swot	no-tint-items	{"description":"Don't tint a tagged item's row in its tag colour"}
 swot	fill-solid	{"description":"Render shapes with full intent color instead of the default 25% tint"}
 swot	fill-outline	{"description":"No fill — theme-background shapes with the color carried by the outline"}

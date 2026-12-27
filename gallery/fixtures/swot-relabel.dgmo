@@ -1,7 +1,7 @@
 swot Coopérative du Rhum
 no-axes
-x-axis Atouts, Risques
-y-axis Interne, Externe
+x-labels Atouts, Risques
+y-labels Interne, Externe
 
 // Source: T O W S
 threats Menaces

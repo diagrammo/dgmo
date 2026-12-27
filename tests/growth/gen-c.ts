@@ -65,8 +65,8 @@ export const GENERATORS_C: Record<string, Generator> = {
       const lines = [
         'quadrant Growth roadmap',
         '',
-        'x-axis Low Effort, High Effort',
-        'y-axis Low Impact, High Impact',
+        'x-labels Low Effort, High Effort',
+        'y-labels Low Impact, High Impact',
         '',
         'top-left Quick Wins',
         'top-right Major Projects',

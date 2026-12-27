@@ -43,8 +43,8 @@ describe('parseDgmo() returns the file canvas', () => {
     ).toHaveLength(1);
   });
 
-  it('wordcloud\'s own "size <min> <max>" is not a canvas', () => {
-    const cloud = 'wordcloud Words\nsize 14, 80\nalpha 5\nbeta 3';
+  it('wordcloud\'s "word-size <min> <max>" is not a canvas', () => {
+    const cloud = 'wordcloud Words\nword-size 14 80\nalpha 5\nbeta 3';
     expect(parseDgmo(cloud).canvas).toBeNull();
   });
 
@@ -58,20 +58,14 @@ describe('parseDgmo() returns the file canvas', () => {
 
 describe('the public root exports the lift', () => {
   it('extractCanvasSizeDirective strips the line and keeps line numbers', () => {
-    const lifted = dgmo.extractCanvasSizeDirective(
-      withLine('size 1200x675'),
-      'pie'
-    );
+    const lifted = dgmo.extractCanvasSizeDirective(withLine('size 1200x675'));
     expect(lifted.content).toBe(withLine('//'));
     expect(lifted.size).toEqual({ width: 1200, height: 675 });
     expect(lifted.diagnostics).toEqual([]);
   });
 
   it('resolveCanvasSize lets the host width win and keeps the file height', () => {
-    const lifted = dgmo.extractCanvasSizeDirective(
-      withLine('size 1200x675'),
-      'pie'
-    );
+    const lifted = dgmo.extractCanvasSizeDirective(withLine('size 1200x675'));
     expect(dgmo.resolveCanvasSize(lifted, { width: 700 })).toEqual({
       width: 700,
       height: 675,

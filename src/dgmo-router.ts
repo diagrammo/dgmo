@@ -147,10 +147,7 @@ export function parseDgmo(content: string): {
   const math = rewriteMathText(normalizeLineSeparators(content));
   const directive = extractPaletteDirective(math.content);
   // So are `size` and `aspect`, the file's own canvas (#1966).
-  const sized = extractCanvasSizeDirective(
-    directive.content,
-    parseDgmoChartType(directive.content)
-  );
+  const sized = extractCanvasSizeDirective(directive.content);
   const result = parseDgmoUndeduped(sized.content);
   result.diagnostics = [
     ...math.diagnostics,

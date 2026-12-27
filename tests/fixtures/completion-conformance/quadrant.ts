@@ -10,8 +10,8 @@ export const fixture: ConformanceFixture = {
   firstLineKeyword: 'quadrant',
   directives: [
     ...FRAME_DIRECTIVES,
-    'x-axis',
-    'y-axis',
+    'x-labels',
+    'y-labels',
     'fill-tint',
     'fill-solid',
     'fill-outline',

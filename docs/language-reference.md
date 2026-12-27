@@ -792,7 +792,7 @@ Gunners 25
 - `aspect W:H` — a ratio (`aspect 16:9`); height is `round(width * H / W)`, width is the caller's or 1200 (`EXPORT_WIDTH`). `aspect 16:9` alone draws 1200x675.
 - One line only: `size` and `aspect` together, a second line, or a malformed value is `E_CANVAS_SIZE_INVALID`. No presets (`slide`, `social`, `column` are not values).
 - A caller's `--width` / `--height` beats the file's, one dimension at a time: with `size 1000x600`, `--width 800` gives 800x600.
-- On `wordcloud`, `size <min> <max>` stays the word-size range; only the `WxH` form is a canvas.
+- `size` is the canvas on every chart type. A wordcloud's word-size range is `word-size <min> <max>` (§17.2).
 - The exact-size chart types above still apply; others size from content.
 
 ### 1.16 Math in Text — `$…$`
@@ -4202,7 +4202,7 @@ Roberts 12 52
 
 <!-- TIPS start -->
 
-**Styling tips:** Make the largest and smallest terms differ enough in size to read at a glance — set an explicit `size <min> <max>` when raw weights are bunched together. Keep to the signal terms: cap the list (~30–40) and drop filler words.
+**Styling tips:** Make the largest and smallest terms differ enough in size to read at a glance — set an explicit `word-size <min> <max>` when raw weights are bunched together. Keep to the signal terms: cap the list (~30–40) and drop filler words.
 
 <!-- TIPS end -->
 
@@ -4210,14 +4210,14 @@ Roberts 12 52
 wordcloud Pirate Skills
 rotate none
 max 50
-size 14 80
+word-size 14 80
 
 swordsmanship 95
 navigation 88
 ```
 
 - Data: space-separated (`word value`); a colour name before the value colours that word (`rum purple 65`)
-- Options: `rotate none|mixed|angled`, `max N`, `size min max`
+- Options: `rotate none|mixed|angled`, `max N`, `word-size <min> <max>` (smallest and largest word, in px; `size` is the canvas, §1.15)
 - Colour: each word takes the next colour in the default order (red, orange, yellow, green, blue, purple, teal, cyan), by line order, as mindmap branches and clock places do. `color-by none` draws every word in the palette's primary; `color-by word` is the default spelled out. `heat <Label> [low] [high]` colours words along a ramp by weight instead: the shared ramp line (§14.8), its low end at the lightest word; one colour ramps from a pale tint of it, none ramps to the primary. A word's own colour wins over both. No legend is drawn.
 
 ### 17.3 Arc Diagrams
@@ -4478,8 +4478,8 @@ py + js + go All three size: 25
 
 ```
 quadrant Crew Assessment
-x-axis Low Skill, High Skill
-y-axis Low Loyalty, High Loyalty
+x-labels Low Skill, High Skill
+y-labels Low Loyalty, High Loyalty
 
 top-right Promote green
 top-left Train yellow
@@ -4490,7 +4490,7 @@ Quartermaster 0.9 0.95
 Navigator 0.85 0.8
 ```
 
-- Axis labels: `x-axis Low, High` — comma-separated (low/high pair, not a data row; comma is the delimiter here by design)
+- Axis labels: `x-labels Low, High` / `y-labels Low, High` — comma-separated (low/high pair, not a data row; comma is the delimiter here by design). The axes hold no numbers, so an `x-axis` / `y-axis` line here warns (`W_UNKNOWN_DIRECTIVE`), names the `x-labels` line, and is ignored
 - Position labels: `top-right Label` — space-separated
 - Data points: `Label x y` — follows §15 Rule A (space-separated canonical; a comma between x and y is tolerated, and axis labels above keep their comma)
 
@@ -6556,8 +6556,8 @@ tag Priority as p
   High red
   Low gray
 active-tag Priority
-x-axis Helpful, Harmful
-y-axis Internal, External
+x-labels Helpful, Harmful
+y-labels Internal, External
 
 strengths
   Oldest still on the island p: Low
@@ -6582,9 +6582,9 @@ threats
 | Option                                      | Effect                                                                                                                                                                                                    |
 | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `tag`, `active-tag`                         | A tag recolours an item's dot, tints its row faintly in the tag colour, and adds the legend. An untagged item keeps its section's colour and no tint, and the header bands always keep the section colour |
-| `x-axis A, B`                               | Column headers: a filled band over each column, in small caps. Default `Helpful, Harmful`                                                                                                                 |
-| `y-axis A, B`                               | Row headers: a filled rail beside each row, rotated, in small caps. Default `Internal, External`                                                                                                          |
-| `no-axes`                                   | Hide the axis labels. Wins over `x-axis` and `y-axis`                                                                                                                                                     |
+| `x-labels A, B`                             | Column headers: a filled band over each column, in small caps. Default `Helpful, Harmful`                                                                                                                 |
+| `y-labels A, B`                             | Row headers: a filled rail beside each row, rotated, in small caps. Default `Internal, External`                                                                                                          |
+| `no-axes`                                   | Hide the axis labels. Wins over `x-labels` and `y-labels`                                                                                                                                                 |
 | `no-tint-items`                             | Don't tint tagged rows; the dot alone carries the tag                                                                                                                                                     |
 | `fill-tint` · `fill-solid` · `fill-outline` | The section header bands: a tint of the section colour (default), the solid colour, or no fill and a frame in the colour. Under `fill-outline` a tagged row's tint becomes a frame too                    |
 | `no-legend`                                 | Hide the tag legend                                                                                                                                                                                       |
@@ -7219,7 +7219,7 @@ A colon binds a value, and it appears in exactly **four syntactic positions** �
 
 **Colons never appear in:**
 
-- Directives and options — space-separated (`start-date 2026-03-15`, `x-axis Low, High`, `region`)
+- Directives and options — space-separated (`start-date 2026-03-15`, `x-labels Low, High`, `region`)
 - Tag declarations and chart type declarations
 - Series declarations and data rows for simple/data charts (incl. sankey/arc links `Source -> Target value` and quadrant data; space-delimited canonical, commas tolerated)
 - Structural syntax (groups, sections, arrows, comments)

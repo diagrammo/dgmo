@@ -4,7 +4,8 @@
 // Decided 2026-11-13: ship `size WxH` and `aspect` and no named presets. A
 // file's `size 1200x675` is the same as `--width 1200 --height 675`; a
 // caller's width or height beats the file's; a bad value is an error naming
-// its line. Wordcloud keeps its own `size <min> <max>` word-size range.
+// its line. `size` is the canvas on every chart type, wordcloud too: its
+// word-size range is `word-size <min> <max>` (#3460).
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -152,11 +153,11 @@ describe('a bad value is an error naming its line', () => {
   });
 });
 
-describe('wordcloud keeps "size <min> <max>"', () => {
-  const cloud = 'wordcloud Words\nsize 14, 80\nalpha 5\nbeta 3\ngamma 1';
+describe('wordcloud: "size" is the canvas, "word-size" the word range (#3460)', () => {
+  const cloud = 'wordcloud Words\nword-size 14 80\nalpha 5\nbeta 3\ngamma 1';
 
-  it('its word-size range is left for the wordcloud parser', () => {
-    const lifted = extractCanvasSizeDirective(cloud, 'wordcloud');
+  it('"word-size <min> <max>" is left for the wordcloud parser', () => {
+    const lifted = extractCanvasSizeDirective(cloud);
     expect(lifted.content).toBe(cloud);
     expect(lifted.diagnostics).toEqual([]);
     const parsed = parseVisualization(lifted.content);
@@ -164,17 +165,20 @@ describe('wordcloud keeps "size <min> <max>"', () => {
     expect(sizeErrors(parseDgmo(cloud).diagnostics)).toEqual([]);
   });
 
-  it('"size WxH" is still the canvas there', async () => {
+  it('"size WxH" is the canvas there', async () => {
     const { svg } = await render(
       'wordcloud Words\nsize 1000x600\nalpha 5\nbeta 3\ngamma 1'
     );
     expect(rootAttr(svg, 'viewBox')).toBe('0 0 1000 600');
   });
 
-  it('on any other chart type the same line is an error', () => {
-    const errors = sizeErrors(
-      parseDgmo('pie Share\nsize 14, 80\nApples 30').diagnostics
-    );
-    expect(errors).toHaveLength(1);
+  it('"size <min> <max>" is a canvas error naming word-size, on every chart type', () => {
+    for (const header of ['wordcloud Words', 'pie Share']) {
+      const errors = sizeErrors(
+        parseDgmo(`${header}\nsize 14 80\nApples 30`).diagnostics
+      );
+      expect(errors).toHaveLength(1);
+      expect(errors[0]!.message).toContain('word-size 14 80');
+    }
   });
 });

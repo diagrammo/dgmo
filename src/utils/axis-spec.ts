@@ -7,7 +7,12 @@
 // `buildValueAxis` in charts-d3/value-axis.ts.
 // ============================================================
 
-import { emit, type DgmoError, type DiagnosticSpec } from '../diagnostics';
+import {
+  emit,
+  UNKNOWN_DIRECTIVE_DX,
+  type DgmoError,
+  type DiagnosticSpec,
+} from '../diagnostics';
 
 export type AxisName = 'x' | 'y' | 'y-right';
 export type AxisScaleKind = 'linear' | 'log';
@@ -194,6 +199,32 @@ export function rejectOldAxisLine(
   const old = oldAxisReplacement(trimmed);
   if (!old) return false;
   diagnostics.push(emit(AXIS_OLD_DIRECTIVE_DX, lineNumber, old));
+  return true;
+}
+
+const END_LABELS_WRONG_RE = /^(x|y)-(?:axis|label)(?=\s|$)/;
+
+/**
+ * On a chart whose axes carry end labels (quadrant, SWOT; #3460), warn
+ * `W_UNKNOWN_DIRECTIVE` naming the `x-labels` line when `trimmed` is an
+ * `x-axis` / `y-axis` / `x-label` / `y-label` line; true when it was. The
+ * unknown-option lift leaves these lines to the parser (`PARSER_OWNED`) so
+ * the warning can name the fix.
+ */
+export function rejectAxisOnEndLabels(
+  trimmed: string,
+  lineNumber: number,
+  diagnostics: DgmoError[]
+): boolean {
+  const m = trimmed.match(END_LABELS_WRONG_RE);
+  if (!m) return false;
+  const value = trimmed.slice(m[0].length).trim();
+  diagnostics.push(
+    emit(UNKNOWN_DIRECTIVE_DX, lineNumber, {
+      word: m[0],
+      detail: `This chart's axes hold two end labels and no numbers: write '${m[1]}-labels ${value || 'Low, High'}'. The line is ignored.`,
+    })
+  );
   return true;
 }
 

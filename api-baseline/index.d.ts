@@ -25,10 +25,11 @@ interface CanvasSizeDirective {
     diagnostics: DgmoError[];
 }
 /**
- * Lift the file's `size` and `aspect` lines. `chartType` is the detected
- * chart type, or null; it decides only the wordcloud exception.
+ * Lift the file's `size` and `aspect` lines. `_chartType` is ignored: since
+ * #3460 no chart type gives `size` another meaning. It stays optional so a
+ * caller that still passes the detected type needs no change.
  */
-declare function extractCanvasSizeDirective(content: string, chartType: string | null): CanvasSizeDirective;
+declare function extractCanvasSizeDirective(content: string, _chartType?: string | null): CanvasSizeDirective;
 /**
  * The canvas to draw onto: the caller's width and height first, one
  * dimension at a time, then the file's `size` or `aspect`. An `aspect`

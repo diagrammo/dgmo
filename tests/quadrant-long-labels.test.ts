@@ -189,8 +189,8 @@ describe('quadrant long labels (#2459)', () => {
   it('short labels draw on one line, uncut', () => {
     const src = [
       'quadrant T',
-      'x-axis Low, High',
-      'y-axis Low, High',
+      'x-labels Low, High',
+      'y-labels Low, High',
       'top-left Quick Wins',
       'A 0.2 0.8',
     ].join('\n');

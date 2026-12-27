@@ -43,27 +43,31 @@ describe('funnel with a rising stage', () => {
   });
 });
 
-describe('wordcloud size', () => {
+describe('wordcloud word-size', () => {
   const palette = getPalette('nord').light;
   const parse = (src: string) =>
     parseVisualization(src, palette) as ParsedWordcloud;
 
   it('reads the space-separated form the spec documents', () => {
-    const r = parse('wordcloud T\nsize 20 60\n\nrum 10\nsails 5');
+    const r = parse('wordcloud T\nword-size 20 60\n\nrum 10\nsails 5');
     expect(r.cloudOptions).toMatchObject({ minSize: 20, maxSize: 60 });
     expect(r.diagnostics.filter((x) => x.severity === 'error')).toEqual([]);
   });
 
-  it.each([['size 20, 60'], ['size 60 20'], ['size 20'], ['size big small']])(
-    'errors on %s and keeps the default range',
-    (line) => {
-      const r = parse(`wordcloud T\n${line}\n\nrum 10\nsails 5`);
-      const hit = r.diagnostics.find((x) => x.message.startsWith('size takes'));
-      expect(hit).toMatchObject({ severity: 'error', line: 2 });
-      expect(r.cloudOptions.minSize).toBe(DEFAULT_CLOUD_OPTIONS.minSize);
-      expect(r.cloudOptions.maxSize).toBe(DEFAULT_CLOUD_OPTIONS.maxSize);
-    }
-  );
+  it.each([
+    ['word-size 20, 60'],
+    ['word-size 60 20'],
+    ['word-size 20'],
+    ['word-size big small'],
+  ])('errors on %s and keeps the default range', (line) => {
+    const r = parse(`wordcloud T\n${line}\n\nrum 10\nsails 5`);
+    const hit = r.diagnostics.find((x) =>
+      x.message.startsWith('word-size takes')
+    );
+    expect(hit).toMatchObject({ severity: 'error', line: 2 });
+    expect(r.cloudOptions.minSize).toBe(DEFAULT_CLOUD_OPTIONS.minSize);
+    expect(r.cloudOptions.maxSize).toBe(DEFAULT_CLOUD_OPTIONS.maxSize);
+  });
 });
 
 describe('boxes-and-lines layout word', () => {

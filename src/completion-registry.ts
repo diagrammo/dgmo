@@ -616,7 +616,9 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
         values: ['none', 'mixed', 'angled'],
       },
       max: { description: 'Maximum word count' },
-      size: { description: 'Font size range (min, max)' },
+      'word-size': {
+        description: 'Smallest and largest word, in px (word-size 14 80)',
+      },
       'color-by': {
         description:
           'Word colours: word (default, next palette colour) | none (one hue)',
@@ -704,8 +706,8 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
   [
     'quadrant',
     withGlobals({
-      'x-axis': { description: 'X-axis end labels (x-axis Low, High)' },
-      'y-axis': { description: 'Y-axis end labels (y-axis Low, High)' },
+      'x-labels': { description: 'X-axis end labels (x-labels Low, High)' },
+      'y-labels': { description: 'Y-axis end labels (y-labels Low, High)' },
     }),
   ],
 
@@ -826,14 +828,14 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
     withGlobals({
       'no-legend': SHARED_DIRECTIVES.noLegend,
       'active-tag': SHARED_DIRECTIVES.activeTag,
-      'x-axis': {
+      'x-labels': {
         description: 'Column labels (default: Helpful, Harmful)',
       },
-      'y-axis': {
+      'y-labels': {
         description: 'Row labels (default: Internal, External)',
       },
       'no-axes': {
-        description: 'Hide the axis labels; wins over x-axis and y-axis',
+        description: 'Hide the axis labels; wins over x-labels and y-labels',
       },
       'no-tint-items': {
         description: "Don't tint a tagged item's row in its tag colour",

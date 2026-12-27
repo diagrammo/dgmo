@@ -325,10 +325,7 @@ async function renderUnchecked(
   };
   // The file's `size` / `aspect` line (#1966), lifted the same way. The
   // caller's width and height beat it, one dimension at a time.
-  const sized = extractCanvasSizeDirective(
-    lifted.content,
-    parseDgmoChartType(lifted.content)
-  );
+  const sized = extractCanvasSizeDirective(lifted.content);
   const canvas = resolveCanvasSize(sized, {
     width: options?.width,
     height: options?.height,
