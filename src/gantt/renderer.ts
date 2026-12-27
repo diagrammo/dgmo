@@ -110,6 +110,7 @@ import type {
   Weekday,
 } from './types';
 import type { TagGroup, TagEntry } from '../utils/tag-groups';
+import { ownValue } from '../utils/own-key';
 
 // ── Constants ───────────────────────────────────────────────
 
@@ -2376,7 +2377,7 @@ function renderTagLegend(
       const key = tagAttrKey(group.name);
       const used = new Set<string>();
       for (const rt of resolvedTasks) {
-        const val = rt.effectiveMetadata[key];
+        const val = ownValue(rt.effectiveMetadata, key);
         if (val) used.add(val.toLowerCase());
       }
       usedValues.set(key, used);

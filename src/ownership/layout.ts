@@ -30,6 +30,7 @@ import {
 } from '../utils/text-measure';
 import { tagAttrKey } from '../utils/tag-groups';
 import type { EntityType, OwnershipEntity, ParsedOwnership } from './types';
+import { ownValue } from '../utils/own-key';
 
 // ── Text ──────────────────────────────────────────────────────
 export const NAME_FONT_SIZE = 12.5;
@@ -176,7 +177,7 @@ function firstGroupValue(
 ): string {
   const group = parsed.tagGroups[0];
   if (!group) return '';
-  const raw = entity.metadata[tagAttrKey(group.name)];
+  const raw = ownValue(entity.metadata, tagAttrKey(group.name));
   if (!raw) return '';
   return (
     group.entries.find((e) => e.value.toLowerCase() === raw.toLowerCase())

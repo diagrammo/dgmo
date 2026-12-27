@@ -46,6 +46,7 @@ import {
   blockLineH,
   blockHeaderFs,
 } from './layout';
+import { ownValue } from '../utils/own-key';
 
 const PADDING = 12;
 const TITLE_BAND = 36;
@@ -652,7 +653,7 @@ function buildBlockLegend(parsed: ParsedBlock): BlockLegend | null {
     for (const row of grid.rows)
       for (const c of row)
         if (isBlockNode(c)) {
-          const v = c.metadata[key];
+          const v = ownValue(c.metadata, key);
           if (v) used.add(v.toLowerCase());
           if (c.grid) walk(c.grid);
         }

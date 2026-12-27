@@ -12,6 +12,7 @@ import type {
   ComparisonScale,
   ComparisonScaleValue,
 } from './types';
+import { ownValue } from '../utils/own-key';
 
 /** Each set's mark words, worst to best. */
 export const COMPARISON_MARK_SETS: Readonly<
@@ -182,16 +183,15 @@ export function presetScale(
   id: string,
   autoColor = true
 ): ComparisonScale | undefined {
-  const p = COMPARISON_PRESETS[id];
+  const p = ownValue(COMPARISON_PRESETS, id);
   if (!p) return undefined;
   const colored = autoColor && !!p.verdict;
   const { values } = spreadScale(
     p.set,
-    p.values.map((value) => ({
-      value,
-      ...(p.colors?.[value] !== undefined && { color: p.colors[value] }),
-      lineNumber: 0,
-    })),
+    p.values.map((value) => {
+      const color = ownValue(p.colors, value);
+      return { value, ...(color !== undefined && { color }), lineNumber: 0 };
+    }),
     colored
   );
   return {

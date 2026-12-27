@@ -60,6 +60,7 @@ import {
 import { ScaleContext } from '../utils/scaling';
 import { renderCollapseBar } from '../utils/card';
 import { FULL_TEXT_ATTR, fullNodeText, isCutShort } from '../utils/full-text';
+import { ownValue } from '../utils/own-key';
 
 // ============================================================
 // Constants
@@ -741,7 +742,7 @@ export function renderMindmap(
     // Expose active tag group value for legend-entry hover dimming
     if (activeTagGroup) {
       const tagKey = tagAttrKey(activeTagGroup);
-      const metaValue = node.metadata[tagKey];
+      const metaValue = ownValue(node.metadata, tagKey);
       if (metaValue) {
         nodeG.attr(`data-tag-${tagAttrKey(tagKey)}`, metaValue.toLowerCase());
       }

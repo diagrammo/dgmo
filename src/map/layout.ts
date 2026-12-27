@@ -97,6 +97,7 @@ import {
   type MapNoteTarget,
 } from './notes';
 import { coastOuterRings, coastSources, traceCoastRings } from './coast-rings';
+import { ownValue } from '../utils/own-key';
 
 // Minimal GeoJSON shapes (avoid a hard @types/geojson dep; cast at d3 calls).
 export interface GeoFeature {
@@ -1976,7 +1977,7 @@ export function layoutMap(
       (g) => g.name.toLowerCase() === groupName.toLowerCase()
     );
     if (!group) return null;
-    const val = tags[tagAttrKey(group.name)] ?? group.defaultValue;
+    const val = ownValue(tags, tagAttrKey(group.name)) ?? group.defaultValue;
     if (!val) return null;
     const entry = group.entries.find(
       (e) => e.value.toLowerCase() === val.toLowerCase()
@@ -3009,11 +3010,11 @@ export function layoutMap(
             ?.color // already hex (parser-resolved)
         : undefined;
     for (const group of resolved.tagGroups) {
-      const hex = entryColor(group, p.tags[tagAttrKey(group.name)]);
+      const hex = entryColor(group, ownValue(p.tags, tagAttrKey(group.name)));
       if (hex) return paint(hex);
     }
     for (const group of poiDefaultGroups) {
-      if (p.tags[tagAttrKey(group.name)]) continue;
+      if (ownValue(p.tags, tagAttrKey(group.name))) continue;
       const hex = entryColor(group, group.defaultValue);
       if (hex) return paint(hex);
     }

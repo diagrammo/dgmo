@@ -103,6 +103,7 @@ import {
   FRAME_BODY_TOP,
   LEGEND_BODY_GAP,
 } from '../utils/title-constants';
+import { ownValue } from '../utils/own-key';
 // Title band, plus the 8 every header adds under it, lands the first column
 // on the shared band (#1838).
 const TITLE_HEIGHT = FRAME_BODY_TOP - DIAGRAM_PADDING - 8;
@@ -145,7 +146,7 @@ function resolveCardTagMeta(
   const meta: { label: string; value: string; color?: string }[] = [];
   for (const group of tagGroups) {
     if (hiddenMetaGroups?.includes(group.name.toLowerCase())) continue;
-    const tagValue = card.tags[tagAttrKey(group.name)];
+    const tagValue = ownValue(card.tags, tagAttrKey(group.name));
     const value = tagValue ?? group.defaultValue;
     if (!value) continue;
     const entry = group.entries.find(
@@ -170,7 +171,7 @@ function resolveCardTagColor(
     (g) => g.name.toLowerCase() === activeTagGroup.toLowerCase()
   );
   if (!group) return card.color;
-  const tagValue = card.tags[tagAttrKey(group.name)];
+  const tagValue = ownValue(card.tags, tagAttrKey(group.name));
   const value = tagValue ?? group.defaultValue;
   if (!value) return undefined;
   const entry = group.entries.find(
@@ -201,7 +202,7 @@ function resolveColumnTagColor(
     (g) => g.name.toLowerCase() === activeTagGroup.toLowerCase()
   );
   if (!group) return undefined;
-  const value = column.metadata?.[tagAttrKey(group.name)];
+  const value = ownValue(column.metadata, tagAttrKey(group.name));
   if (!value) return undefined;
   return group.entries.find(
     (e) => e.value.toLowerCase() === value.toLowerCase()
@@ -1120,7 +1121,7 @@ function drawKanban(
 
       if (activeTagGroup) {
         const tagKey = tagAttrKey(activeTagGroup);
-        const tagValue = card.tags[tagKey];
+        const tagValue = ownValue(card.tags, tagKey);
         const group = parsed.tagGroups.find(
           (tg) => tagAttrKey(tg.name) === tagKey
         );

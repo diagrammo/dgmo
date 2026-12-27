@@ -35,6 +35,7 @@ import {
   parseFixedOffset,
   formatOffsetLabel,
 } from '../clock/resolve';
+import { ownValue } from '../utils/own-key';
 
 /** Discriminated result of a gazetteer name lookup (#5): `defer` is "ambiguous,
  *  retry in pass B with inferred scope" — distinct from `miss` (errored, drop) so
@@ -379,7 +380,7 @@ export function resolveMap(parsed: ParsedMap, data: MapData): ResolvedMap {
     // the long-form→NE-abbrev alias table (#6).
     const inCountry =
       countryIndex.get(f) ??
-      (REGION_ALIASES[f] ? countryIndex.get(REGION_ALIASES[f]) : undefined);
+      countryIndex.get(ownValue(REGION_ALIASES, f) ?? '');
     const inState = usStateIndex.get(f);
     let chosen: {
       id: string;
@@ -507,9 +508,9 @@ export function resolveMap(parsed: ParsedMap, data: MapData): ResolvedMap {
     allowAmbiguous: boolean
   ): LookupResult => {
     const f = fold(name);
-    let idxs = cityNameIndex(data.gazetteer)[f];
+    let idxs = ownValue(cityNameIndex(data.gazetteer), f);
     if (!idxs?.length) {
-      const aliasIdx = data.gazetteer.alt[f];
+      const aliasIdx = ownValue(data.gazetteer.alt, f);
       if (aliasIdx !== undefined) idxs = [aliasIdx];
     }
     if (!idxs?.length) {
@@ -518,7 +519,8 @@ export function resolveMap(parsed: ParsedMap, data: MapData): ResolvedMap {
       // shared token. Exact folded-code match — never defers. Returns just
       // {lat,lon,iso} like a city; the POI renders the user's typed token ("JFK")
       // as its label, so there is no airport-specific label work.
-      const airIdx = data.airports && airportCodeIndex(data.airports)[f];
+      const airIdx =
+        data.airports && ownValue(airportCodeIndex(data.airports), f);
       if (airIdx !== undefined) {
         const a = data.airports!.airports[airIdx];
         if (a) return { kind: 'ok', lat: a[0], lon: a[1], iso: a[2] };
@@ -1291,8 +1293,7 @@ function regionNamedBy(
 ): { kind: string; city?: string | undefined } | null {
   const asState = usStateIndex.get(f);
   const asCountry =
-    countryIndex.get(f) ??
-    (REGION_ALIASES[f] ? countryIndex.get(REGION_ALIASES[f]) : undefined);
+    countryIndex.get(f) ?? countryIndex.get(ownValue(REGION_ALIASES, f) ?? '');
   if (asState && asCountry) return { kind: 'a country and a US state' };
   if (asState)
     return {

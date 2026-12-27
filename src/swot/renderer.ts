@@ -23,6 +23,7 @@ import {
 } from '../utils/title-constants';
 import type { ParsedSwot, SwotItem, SwotSection } from './types';
 import { naturalCanvasWidth } from '../utils/fit-canvas';
+import { ownValue } from '../utils/own-key';
 
 export interface SwotRenderOptions {
   activeTagGroup?: string | null;
@@ -137,7 +138,7 @@ function itemColor(
 ): string {
   if (!activeTagGroup) return section.color;
   const key = tagAttrKey(activeTagGroup);
-  const value = item.tags[key];
+  const value = ownValue(item.tags, key);
   if (!value) return section.color;
   const group = parsed.tagGroups.find((g) => tagAttrKey(g.name) === key);
   const entry = group?.entries.find(
@@ -418,13 +419,13 @@ export function renderSwot(
         .attr('data-line-number', item.lineNumber);
       if (activeTagGroup) {
         const key = tagAttrKey(activeTagGroup);
-        const value = item.tags[key];
+        const value = ownValue(item.tags, key);
         if (value) itemG.attr(`data-tag-${key}`, value.toLowerCase());
       }
 
       const fill = itemColor(item, section, parsed, activeTagGroup);
       const tagged =
-        !!activeTagGroup && !!item.tags[tagAttrKey(activeTagGroup)];
+        !!activeTagGroup && !!ownValue(item.tags, tagAttrKey(activeTagGroup));
       if (tagged && tintItems) {
         itemG
           .append('rect')

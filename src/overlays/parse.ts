@@ -10,6 +10,7 @@ import { emit, suggest } from '../diagnostics';
 import { isRecognizedColorName } from '../colors';
 import { normalizeNumericToken } from '../utils/parsing';
 import type { ChartOverlay, OverlayKind } from './types';
+import { hasOwnKey } from '../utils/own-key';
 
 /** The chart types each overlay draws on. */
 export const OVERLAY_CHARTS: Readonly<Record<OverlayKind, readonly string[]>> =
@@ -135,7 +136,7 @@ export function parseOverlayLine(
 ): ChartOverlay | true | null {
   const tokens = trimmed.split(/\s+/);
   const head = tokens[0]!;
-  if (!(head in OVERLAY_CHARTS) || head === 'extremes') return null;
+  if (!hasOwnKey(OVERLAY_CHARTS, head) || head === 'extremes') return null;
   const kind = head as OverlayKind;
   if (kind === 'target') {
     const value = num(tokens[1]);

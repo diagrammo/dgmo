@@ -70,6 +70,7 @@ import {
   FRAME_BODY_TOP,
   LEGEND_BODY_GAP,
 } from '../utils/title-constants';
+import { ownValue } from '../utils/own-key';
 
 // ============================================================
 // Constants
@@ -736,7 +737,7 @@ export function renderC4Context(
 
     if (activeTagGroup) {
       const tagKey = tagAttrKey(activeTagGroup);
-      const tagValue = node.metadata[tagKey];
+      const tagValue = ownValue(node.metadata, tagKey);
       if (tagValue) {
         nodeG.attr(`data-tag-${tagAttrKey(tagKey)}`, tagValue.toLowerCase());
       } else {
@@ -1616,7 +1617,7 @@ export function renderC4Containers(
 
     if (activeTagGroup) {
       const tagKey = tagAttrKey(activeTagGroup);
-      const tagValue = node.metadata[tagKey];
+      const tagValue = ownValue(node.metadata, tagKey);
       if (tagValue) {
         nodeG.attr(`data-tag-${tagAttrKey(tagKey)}`, tagValue.toLowerCase());
       } else {

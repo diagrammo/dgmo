@@ -22,6 +22,7 @@ import type { PaletteColors } from '../palettes';
 import type { ParsedTreemap, TreemapColorMode, TreemapNode } from './types';
 import { resolveEmphasis, storyPaint } from '../utils/emphasis';
 import type { StoryPaint } from '../utils/emphasis';
+import { ownValue } from '../utils/own-key';
 
 /**
  * Fill for cells with no resolvable colour (missing heat / tag / node).
@@ -360,7 +361,7 @@ export function buildLegend(
     const used = new Set<string>();
     const collect = (nodes: readonly TreemapNode[]): void => {
       for (const n of nodes) {
-        const v = n.metadata[tagAttrKey(tg.name)];
+        const v = ownValue(n.metadata, tagAttrKey(tg.name));
         if (v) used.add(v.toLowerCase());
         collect(n.children);
       }

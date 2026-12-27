@@ -85,6 +85,7 @@ import type {
   DayNumber,
   ParsedCalendar,
 } from './types';
+import { ownValue } from '../utils/own-key';
 
 export interface CalendarRenderOptions {
   exportMode?: boolean;
@@ -811,7 +812,9 @@ export function renderCalendar(
         .attr('aria-label', `${fullDate(day)}: ${shownValue}`);
       for (const g of parsed.tagGroups) {
         const k = tagAttrKey(g.name);
-        const v = entry?.tags[k] ?? evs.find((e) => e.tags[k])?.tags[k];
+        const v =
+          ownValue(entry?.tags, k) ??
+          ownValue(evs.find((e) => ownValue(e.tags, k))?.tags, k);
         if (v !== undefined) rect.attr(`data-tag-${k}`, v.toLowerCase());
       }
       const line = entry?.lineNumber ?? evs[0]?.lineNumber;
@@ -1040,7 +1043,7 @@ function dayCard(
         rows.push(`${escapeHtml(g.name)}: ${escapeHtml(amount(v, g.unit))}`);
     }
     for (const g of parsed.tagGroups) {
-      const v = entry.tags[tagAttrKey(g.name)];
+      const v = ownValue(entry.tags, tagAttrKey(g.name));
       if (v !== undefined) rows.push(`${escapeHtml(g.name)}: ${escapeHtml(v)}`);
     }
   }

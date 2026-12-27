@@ -9,6 +9,7 @@ import { effectiveOwnership } from './effective';
 import { TYPE_LABELS } from './layout';
 import { formatPct } from './parser';
 import type { OwnershipEntity, OwnershipLink, ParsedOwnership } from './types';
+import { ownValue } from '../utils/own-key';
 
 /** "UK · Corporation", from every tag value the entity has, then its type. */
 export function entityFacts(
@@ -17,7 +18,7 @@ export function entityFacts(
 ): string {
   const values: string[] = [];
   for (const group of parsed.tagGroups) {
-    const raw = entity.metadata[tagAttrKey(group.name)];
+    const raw = ownValue(entity.metadata, tagAttrKey(group.name));
     if (!raw) continue;
     values.push(
       group.entries.find((e) => e.value.toLowerCase() === raw.toLowerCase())

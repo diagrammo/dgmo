@@ -107,6 +107,7 @@ import type { DgmoError } from './diagnostics';
 import { closestCandidate } from './diagnostics';
 import { RECOGNIZED_COLOR_NAMES } from './color-names';
 import { invalidColor } from './language-rule-diagnostics';
+import { ownValue } from './utils/own-key';
 
 /**
  * Stable diagnostic code for every bad colour, emitted as a `warning`
@@ -223,7 +224,7 @@ export const INVALID_CSS_COLOR_HEX: Readonly<Record<string, string>> =
  */
 export function nearestNamedColor(input: string): string | null {
   // CSS color name → resolve to its hex first so hue-matching works on it too.
-  const cssHex = INVALID_CSS_COLOR_HEX[input.trim().toLowerCase()];
+  const cssHex = ownValue(INVALID_CSS_COLOR_HEX, input.trim().toLowerCase());
   if (cssHex) input = cssHex;
   const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(input.trim());
   if (!m) return null;
@@ -287,7 +288,8 @@ export function isInvalidColorToken(token: string): boolean {
   if (/^(#|rgba?\(|hsla?\()/i.test(token)) return true;
   const lower = token.toLowerCase();
   return (
-    INVALID_CSS_COLOR_HEX[lower] !== undefined && !isRecognizedColorName(lower)
+    ownValue(INVALID_CSS_COLOR_HEX, lower) !== undefined &&
+    !isRecognizedColorName(lower)
   );
 }
 

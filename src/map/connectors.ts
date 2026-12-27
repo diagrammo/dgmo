@@ -7,6 +7,7 @@ import type { OnFillStyle } from './edge-labels';
 // Type-only, so the cycle with layout.ts is erased at build time.
 import type { MapLayoutLeg } from './layout';
 import { fitMapLabel, mapLabelMaxWidth } from './label-fit';
+import { ownValue } from '../utils/own-key';
 
 /** The size a leg label is drawn at — the renderer's LABEL_FONT - 1. */
 const LEG_LABEL_FONT = 10;
@@ -198,11 +199,11 @@ export function buildConnectorLegs(args: {
    *  default — same contract as `poiFill`. */
   const lineColor = (tags: Readonly<Record<string, string>>): string | null => {
     for (const group of resolved.tagGroups) {
-      const hex = entryColor(group, tags[tagAttrKey(group.name)]);
+      const hex = entryColor(group, ownValue(tags, tagAttrKey(group.name)));
       if (hex) return hex;
     }
     for (const group of legDefaultGroups) {
-      if (tags[tagAttrKey(group.name)]) continue;
+      if (ownValue(tags, tagAttrKey(group.name))) continue;
       const hex = entryColor(group, group.defaultValue);
       if (hex) return hex;
     }

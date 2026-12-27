@@ -16,6 +16,7 @@ import type {
   BodyView,
   FigureKey,
 } from './types';
+import { hasOwnKey, ownValue } from '../utils/own-key';
 
 /** Reverse lookup: figure object → its key, so we can find its surface set. */
 const FIG_KEY = new Map<BodyFigure, FigureKey>(
@@ -111,11 +112,12 @@ export function resolvePartKey(
 ): string | null {
   const n = name.toLowerCase();
   const surface = surfaceFor(figure);
-  const has = (k: string): boolean => !!figure.parts[k] || !!surface[k];
+  const has = (k: string): boolean =>
+    hasOwnKey(figure.parts, k) || hasOwnKey(surface, k);
   if (has(n)) return n;
-  const anat = ANATOMICAL[n];
+  const anat = ownValue(ANATOMICAL, n);
   if (anat && has(anat)) return anat;
-  const al = ALIAS[n];
+  const al = ownValue(ALIAS, n);
   if (al) {
     for (const cand of typeof al === 'string' ? [al] : al) {
       if (has(cand)) return cand;
@@ -138,9 +140,9 @@ export function getPartGeom(
   figure: BodyFigure,
   key: string
 ): BodyPartGeometry | null {
-  const muscle = figure.parts[key];
+  const muscle = ownValue(figure.parts, key);
   if (muscle) return muscle;
-  const surf = surfaceFor(figure)[key];
+  const surf = ownValue(surfaceFor(figure), key);
   if (surf)
     return {
       paths: [],

@@ -70,6 +70,7 @@ import { ScaleContext } from '../utils/scaling';
 import { renderCollapseBar } from '../utils/card';
 import { measureText } from '../utils/text-measure';
 import { renderNodeNote, NOTE_FONT_SIZE } from '../utils/note-box';
+import { ownValue } from '../utils/own-key';
 
 // ============================================================
 // Constants
@@ -703,7 +704,7 @@ export function renderState(
     // exactly one `data-tag-*` per mark, the active group).
     if (activeTagGroup && node.shape !== 'pseudostate') {
       const tagKey = tagAttrKey(activeTagGroup);
-      const metaValue = node.metadata?.[tagKey];
+      const metaValue = ownValue(node.metadata, tagKey);
       if (metaValue) {
         nodeG.attr(`data-tag-${tagAttrKey(tagKey)}`, metaValue.toLowerCase());
       }

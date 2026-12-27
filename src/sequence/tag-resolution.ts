@@ -12,6 +12,7 @@ import type {
   SequenceMessage,
   SequenceGroup,
 } from './parser';
+import { ownValue } from '../utils/own-key';
 
 /**
  * Resolved tag values for all sequence elements.
@@ -72,13 +73,12 @@ export function computeReceiverInheritance(
   for (const p of participants) {
     const meta = participantMeta.get(p.id);
     // Skip if already has a value for this group key
-    if (meta?.[groupKey]) continue;
+    if (ownValue(meta, groupKey)) continue;
 
     const incomingValues = new Set<string>();
     for (const msg of messages) {
-      if (msg.to === p.id && msg.metadata?.[groupKey]) {
-        incomingValues.add(msg.metadata[groupKey]);
-      }
+      const v = msg.to === p.id ? ownValue(msg.metadata, groupKey) : undefined;
+      if (v) incomingValues.add(v);
     }
 
     if (incomingValues.size === 1) {
@@ -158,12 +158,13 @@ export function resolveSequenceTags(
   for (const p of parsed.participants) {
     const meta = participantMeta.get(p.id)!;
     // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- an empty tag value means no tag
-    result.participants.set(p.id, meta[groupKey] || undefined);
+    result.participants.set(p.id, ownValue(meta, groupKey) || undefined);
   }
 
   for (const msg of parsed.messages) {
+    const value = ownValue(msg.metadata, groupKey);
     // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- an empty tag value means no tag
-    result.messages.set(msg.lineNumber, msg.metadata?.[groupKey] || undefined);
+    result.messages.set(msg.lineNumber, value || undefined);
   }
 
   return result;

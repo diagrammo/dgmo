@@ -72,6 +72,7 @@ import type { EntityShape, LayoutEntity } from './layout';
 import { ENTITY_TYPES } from './types';
 import type { EntityType, ParsedOwnership } from './types';
 import { naturalCanvasWidth } from '../utils/fit-canvas';
+import { ownValue } from '../utils/own-key';
 
 export interface OwnershipRenderOptions {
   activeTagGroup?: string | null;
@@ -441,7 +442,7 @@ export function renderOwnership(
     if (entity.outside) g.attr('data-outside', 'true');
     if (activeTagGroup) {
       const key = tagAttrKey(activeTagGroup);
-      const value = entity.metadata[key];
+      const value = ownValue(entity.metadata, key);
       if (value) g.attr(`data-tag-${key}`, value.toLowerCase());
     }
     entityGroups.set(entity.id, g);

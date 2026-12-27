@@ -41,6 +41,7 @@ import {
 } from '../utils/legend-constants';
 import { measureText, wrapTextToWidth } from '../utils/text-measure';
 import { fitC4Name, c4NameExtraHeight } from './label-fit';
+import { ownValue } from '../utils/own-key';
 
 /** dagre node label shape after layout(). */
 interface DagreNodeLabel {
@@ -698,10 +699,10 @@ function resolveNodeColor(
   if (!group) return undefined;
   const key = tagAttrKey(group.name);
   // Walk inheritance chain: element → ancestors (container → system)
-  let metaValue: string | undefined = el.metadata[key];
+  let metaValue: string | undefined = ownValue(el.metadata, key);
   if (!metaValue && ancestors) {
     for (const ancestor of ancestors) {
-      metaValue = ancestor.metadata[key];
+      metaValue = ownValue(ancestor.metadata, key);
       if (metaValue) break;
     }
   }

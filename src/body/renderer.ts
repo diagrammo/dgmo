@@ -54,6 +54,7 @@ import {
 import { TITLE_SIDE_PAD } from '../utils/title-constants';
 import { getFigure, getPartGeom, resolvePartKey } from './catalog';
 import type { BodyFigure, BodyPart, BodyView, ParsedBody } from './types';
+import { ownValue } from '../utils/own-key';
 
 // Escapes both text and double-quoted attribute values: a tag value lands in
 // `data-emph-key="…"`, so a bare `"` in it would close the attribute and let
@@ -474,7 +475,7 @@ export function renderBody(
     accent;
   // Tag value that colours this part, for legend↔chart hover pairing.
   const emphKey = (part: BodyPart): string =>
-    activeGroup ? (part.metadata[tagAttrKey(activeGroup)] ?? '') : '';
+    activeGroup ? (ownValue(part.metadata, tagAttrKey(activeGroup)) ?? '') : '';
   const tagAttr = activeGroup ? `data-tag-${tagAttrKey(activeGroup)}` : null;
 
   const defs: SkinGradient[] = [];

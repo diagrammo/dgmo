@@ -33,6 +33,7 @@ import {
 } from '../utils/legend-constants';
 import { measureText } from '../utils/text-measure';
 import { LEGEND_BODY_GAP } from '../utils/title-constants';
+import { ownValue } from '../utils/own-key';
 
 // ============================================================
 // Types
@@ -1760,9 +1761,8 @@ function layoutOrgPass(
     const key = tagAttrKey(group.name);
     const used = new Set<string>();
     const walk = (node: OrgNode) => {
-      if (!node.isContainer && node.metadata[key]) {
-        used.add(node.metadata[key].toLowerCase());
-      }
+      const v = node.isContainer ? undefined : ownValue(node.metadata, key);
+      if (v) used.add(v.toLowerCase());
       for (const child of node.children) walk(child);
     };
     for (const root of parsed.roots) walk(root);

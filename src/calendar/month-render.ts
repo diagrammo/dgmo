@@ -33,6 +33,7 @@ import type {
   DayNumber,
   ParsedCalendar,
 } from './types';
+import { ownValue } from '../utils/own-key';
 
 type Tooltip = ReturnType<typeof createTooltip>;
 
@@ -191,7 +192,9 @@ export function drawMonthDays(ctx: MonthDrawContext): Map<string, string> {
       .attr('aria-label', dayLabel(parsed, day, entry, evs));
     for (const g of parsed.tagGroups) {
       const k = tagAttrKey(g.name);
-      const v = entry?.tags[k] ?? evs.find((e) => e.tags[k])?.tags[k];
+      const v =
+        ownValue(entry?.tags, k) ??
+        ownValue(evs.find((e) => ownValue(e.tags, k))?.tags, k);
       if (v !== undefined) rect.attr(`data-tag-${k}`, v.toLowerCase());
     }
     const line = entry?.lineNumber ?? evs[0]?.lineNumber;
@@ -433,7 +436,7 @@ export function dayLabel(
     if (v !== undefined) said.push(`${g.name}: ${amount(v, g.unit)}`);
   }
   for (const g of parsed.tagGroups) {
-    const v = entry?.tags[tagAttrKey(g.name)];
+    const v = ownValue(entry?.tags, tagAttrKey(g.name));
     if (v !== undefined) said.push(`${g.name}: ${v}`);
   }
   return `${fullDate(day)}: ${said.length ? said.join('; ') : 'no events'}`;
@@ -491,7 +494,7 @@ function dayCard(
         rows.push(`${escapeHtml(g.name)}: ${escapeHtml(amount(v, g.unit))}`);
     }
     for (const g of parsed.tagGroups) {
-      const v = entry.tags[tagAttrKey(g.name)];
+      const v = ownValue(entry.tags, tagAttrKey(g.name));
       if (v !== undefined) rows.push(`${escapeHtml(g.name)}: ${escapeHtml(v)}`);
     }
   }
@@ -534,7 +537,7 @@ function eventCard(
     `${escapeHtml(eventDates(e))} · ${days} ${days === 1 ? 'day' : 'days'}`,
   ];
   for (const g of ctx.parsed.tagGroups) {
-    const v = e.tags[tagAttrKey(g.name)];
+    const v = ownValue(e.tags, tagAttrKey(g.name));
     if (v !== undefined) rows.push(`${escapeHtml(g.name)}: ${escapeHtml(v)}`);
   }
   if (ctx.showNotes)

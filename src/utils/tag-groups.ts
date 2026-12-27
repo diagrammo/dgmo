@@ -17,6 +17,7 @@ import { makeDgmoError, suggest } from '../diagnostics';
 import type { DgmoError } from '../diagnostics';
 import type { PaletteColors } from '../palettes/types';
 import type { Writable } from './brand';
+import { ownValue } from './own-key';
 
 /** A single entry inside a tag group: `Value color` */
 export interface TagEntry {
@@ -599,7 +600,7 @@ export function resolveTagValue(
   if (!group) return undefined;
 
   const metaValue =
-    metadata[tagAttrKey(group.name)] ??
+    ownValue(metadata, tagAttrKey(group.name)) ??
     (isContainer ? undefined : group.defaultValue);
   if (!metaValue) return undefined;
 
@@ -1003,11 +1004,11 @@ export function keepUsedTagValues<
     const def = tagGroups.find((t) => tagAttrKey(t.name) === key)?.defaultValue;
     const used = new Set<string>();
     for (const m of records) {
-      const v = m?.[key] ?? def;
+      const v = ownValue(m, key) ?? def;
       if (v) used.add(v.toLowerCase());
     }
     for (const m of frames) {
-      const v = m?.[key];
+      const v = ownValue(m, key);
       if (v) used.add(v.toLowerCase());
     }
     const entries = g.entries.filter((e) => used.has(e.value.toLowerCase()));

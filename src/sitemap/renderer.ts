@@ -99,6 +99,7 @@ import {
 } from '../utils/visual-conventions';
 import { drawCardChips } from '../utils/chips';
 import { EDGE_LABEL_FONT_SIZE, sitemapChipBlockHeight } from './layout';
+import { ownValue } from '../utils/own-key';
 
 const LEGEND_FIXED_GAP = 8; // gap between fixed legend and scaled diagram — local, not shared
 
@@ -623,7 +624,7 @@ export function renderSitemap(
     // Tag metadata for legend hover dimming
     if (activeTagGroup) {
       const tagKey = tagAttrKey(activeTagGroup);
-      const tagVal = node.tagMetadata[tagKey];
+      const tagVal = ownValue(node.tagMetadata, tagKey);
       if (tagVal)
         nodeG.attr(`data-tag-${tagAttrKey(tagKey)}`, tagVal.toLowerCase());
     }

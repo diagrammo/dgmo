@@ -90,6 +90,7 @@ import {
   truncateText,
   wrapTextToWidth,
 } from '../utils/text-measure';
+import { ownValue } from '../utils/own-key';
 
 // ── Constants (aligned with infra pattern) ─────────────────
 const DIAGRAM_PADDING = 20;
@@ -997,7 +998,7 @@ export function renderBoxesAndLines(
     if (hidden.size > 0) {
       let isHidden = false;
       for (const [groupKey, hiddenVals] of hidden) {
-        const val = le.metadata[groupKey];
+        const val = ownValue(le.metadata, groupKey);
         if (val && hiddenVals.has(val.toLowerCase())) {
           isHidden = true;
           break;
@@ -1476,7 +1477,7 @@ export function renderBoxesAndLines(
     if (hidden.size > 0) {
       let isHidden = false;
       for (const [groupKey, hiddenVals] of hidden) {
-        const val = le.metadata[groupKey];
+        const val = ownValue(le.metadata, groupKey);
         if (val && hiddenVals.has(val.toLowerCase())) {
           isHidden = true;
           break;

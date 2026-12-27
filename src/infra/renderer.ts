@@ -104,6 +104,7 @@ import {
   EDGE_DASH,
 } from '../utils/visual-conventions'; // shared (Story 111.1)
 import { appendMetaKey, renderCollapseBar } from '../utils/card';
+import { ownValue } from '../utils/own-key';
 const OVERLOAD_STROKE_WIDTH = 3;
 const ROLE_DOT_RADIUS = 3;
 const NODE_HEADER_HEIGHT = 28;
@@ -1304,7 +1305,7 @@ function resolveGroupTagFill(
     (t) => t.name.toLowerCase() === activeGroup.toLowerCase()
   );
   if (!tg) return null;
-  const tagVal = metadata[tagAttrKey(tg.name)];
+  const tagVal = ownValue(metadata, tagAttrKey(tg.name));
   if (!tagVal) return null;
   const tv = tg.values.find(
     (v) => v.name.toLowerCase() === tagVal.toLowerCase()
@@ -1716,7 +1717,7 @@ function resolveActiveTagStroke(
   );
   if (!tg) return null;
   const tagKey = tagAttrKey(tg.name);
-  const tagVal = node.tags[tagKey];
+  const tagVal = ownValue(node.tags, tagKey);
   if (!tagVal) return null;
   const tv = tg.values.find(
     (v) => v.name.toLowerCase() === tagVal.toLowerCase()
@@ -1736,7 +1737,7 @@ function activeTagTreatments(
   const tg = tagGroups.find(
     (t) => t.name.toLowerCase() === activeGroup.toLowerCase()
   );
-  const tagVal = tg ? node.tags[tagAttrKey(tg.name)] : undefined;
+  const tagVal = tg ? ownValue(node.tags, tagAttrKey(tg.name)) : undefined;
   if (!tg || !tagVal) return NO_TREATMENTS;
   const tv = tg.values.find(
     (v) => v.name.toLowerCase() === tagVal.toLowerCase()

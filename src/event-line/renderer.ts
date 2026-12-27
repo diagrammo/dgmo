@@ -80,6 +80,7 @@ import {
   layoutEventLine,
   type Placed,
 } from './layout';
+import { ownValue } from '../utils/own-key';
 
 // ── Geometry constants ───────────────────────────────────────
 // The card and lane geometry the layout also reads lives in `./layout`.
@@ -326,7 +327,7 @@ export function renderEventLine(
     const counts = new Map<string, number>();
     const groupKey = (activeGroup ?? '').toLowerCase();
     for (const ev of parsed.events) {
-      const v = ev.metadata[groupKey];
+      const v = ownValue(ev.metadata, groupKey);
       if (v)
         counts.set(v.toLowerCase(), (counts.get(v.toLowerCase()) ?? 0) + 1);
     }

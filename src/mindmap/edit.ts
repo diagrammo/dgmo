@@ -30,6 +30,7 @@ import { MAX_MINDMAP_DEPTH, MAX_MINDMAP_NODES } from './limits';
 import { parseMindmap } from './parser';
 import { isTitleRoot } from './title-root';
 import type { MindmapNode, ParsedMindmap } from './types';
+import { ownValue } from '../utils/own-key';
 
 /** What an edit returns: the new text and the line of the node to select. */
 export type MindmapEditResult =
@@ -1020,7 +1021,7 @@ export function readMindmapOutline(
         (n) =>
           n.side !== undefined ||
           parsed.tagGroups.some((g) => {
-            const v = n.metadata[tagAttrKey(g.name)]?.toLowerCase();
+            const v = ownValue(n.metadata, tagAttrKey(g.name))?.toLowerCase();
             return g.entries.some((e) => e.value.toLowerCase() === v);
           })
       );

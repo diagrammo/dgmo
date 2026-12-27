@@ -49,6 +49,7 @@ import {
   truncateText as truncateToWidth,
 } from '../utils/text-measure';
 import { CANVAS_BG_ATTR } from '../utils/legend-pin';
+import { ownValue } from '../utils/own-key';
 
 // ============================================================
 // Interactive Options
@@ -1217,7 +1218,7 @@ function resolveStepColor(
   );
   if (!group) return undefined;
 
-  const tagValue = step.tags[tagAttrKey(group.name)];
+  const tagValue = ownValue(step.tags, tagAttrKey(group.name));
   if (!tagValue) return undefined;
 
   const entry = group.entries.find(
