@@ -1497,21 +1497,6 @@ function parseVisualizationFull(
         continue;
       }
 
-      // `layout arc|chord` (#26): the same links as arcs on a line (default)
-      // or as ribbons on a ring (#1856).
-      if (firstToken === 'layout') {
-        const v = restValue.toLowerCase();
-        if (v === 'arc' || v === 'chord') result.layout = v;
-        else if (result.type === 'arc') {
-          const hint = suggest(v, ['arc', 'chord']);
-          warn(
-            lineNumber,
-            `Unknown layout '${restValue}' — use 'arc' or 'chord'.${hint ? ` ${hint}` : ''}`
-          );
-        }
-        continue;
-      }
-
       if (firstToken === 'rotate') {
         readCloudRotate(restValue, lineNumber);
         continue;
@@ -1580,6 +1565,12 @@ function parseVisualizationFull(
       }
       if (bareToken === 'no-legend') {
         result.noLegend = true;
+        continue;
+      }
+      // `chord` (#3456): the same links as ribbons on a ring (#1856). A bare
+      // flag naming the one non-default drawing, like treemap `sunburst`.
+      if (bareToken === 'chord' && result.type === 'arc') {
+        result.layout = 'chord';
         continue;
       }
       // Arc orientation (standard boolean form; default horizontal).

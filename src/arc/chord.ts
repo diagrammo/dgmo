@@ -1,5 +1,5 @@
 // ============================================================
-// arc `layout chord` — ribbons on a ring (#1856, decided 2026-11-12).
+// arc `chord` — ribbons on a ring (#1856, decided 2026-11-12).
 //
 // Each node is an outer segment sized by its total flow (given + received),
 // with a small pad between segments. Each link is ONE ribbon whose width at

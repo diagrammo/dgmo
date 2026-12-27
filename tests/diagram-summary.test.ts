@@ -305,7 +305,7 @@ describe('root <desc> summary (#954)', () => {
     ],
     [
       'arc',
-      'arc Teams\nlayout chord\nA -> B 3\nB -> C 2\n',
+      'arc Teams\nchord\nA -> B 3\nB -> C 2\n',
       'Chord diagram of 2 links between 3 nodes.',
     ],
     [

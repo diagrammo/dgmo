@@ -77,8 +77,7 @@ const OPTION_WORDS = [
   'no-details',
   'no-title',
   'no-legend',
-  'maps-google',
-  'maps-apple',
+  'maps',
   'contact-mecard',
 ];
 
@@ -240,6 +239,13 @@ function parseQrRaw(content: string): ParsedQr {
     }
 
     if (!rest && readOption(word, options)) continue;
+    // `maps google|apple` (#3456): a chart-specific choice is `key value`.
+    if (word === 'maps' && rest) {
+      const app = rest.toLowerCase();
+      if (app === 'google' || app === 'apple') options.maps = app;
+      else report.note(lineNumber, QR_DX.BAD_MAPS, { value: rest });
+      continue;
+    }
 
     diagnostics.push(
       unknownLineWarning(trimmed, lineNumber, TOP_LEVEL_WORDS, {
@@ -356,12 +362,6 @@ function readOption(word: string, options: Writable<QrOptions>): boolean {
       return true;
     case 'no-legend':
       // §1.9 universal; a QR code draws no legend, so this is a no-op.
-      return true;
-    case 'maps-google':
-      options.maps = 'google';
-      return true;
-    case 'maps-apple':
-      options.maps = 'apple';
       return true;
     case 'contact-mecard':
       options.mecard = true;

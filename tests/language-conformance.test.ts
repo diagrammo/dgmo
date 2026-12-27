@@ -1640,10 +1640,6 @@ describe('direction and orientation — one meaning each (§1.9)', () => {
       (e) => e.token !== 'direction' && e.token !== 'orientation'
     ).map((e) => ['*', e.token] as const),
   ];
-  // Waterfall's `direction down` becomes `lower-better` with #3456 (decision
-  // #99), built on branch lang-3456 but not landed. Each pair here must still
-  // fail, so landing #3456 forces its removal.
-  const AWAITING = ['waterfall\tdirection', 'waterfall\tdirection down'];
   it('the only direction- options are direction-lr and direction-tb', () => {
     const bad = tokens
       .filter(
@@ -1651,9 +1647,7 @@ describe('direction and orientation — one meaning each (§1.9)', () => {
           /^direction\b/.test(t) && t !== 'direction-lr' && t !== 'direction-tb'
       )
       .map(([id, t]) => `${id}\t${t}`);
-    expect(bad.filter((p) => !AWAITING.includes(p))).toEqual([]);
-    for (const p of AWAITING)
-      expect(bad, `${p} now conforms: remove it`).toContain(p);
+    expect(bad).toEqual([]);
   });
   it('the only orientation- options are orientation-horizontal and orientation-vertical', () => {
     const bad = tokens.filter(
@@ -2190,5 +2184,94 @@ describe('shape words — one name per symbol (§1.19, #3511)', () => {
         parseDgmo(`c4 C\nX is a container is a ${word}`).diagnostics
       ).toEqual([]);
     }
+  });
+});
+
+// §1.9 "Picking one of several modes" (decision #99, #3456): each kind of
+// choice has one form. These guard the completion registry, which lists every
+// header option, against a new option written the wrong way.
+describe('enumerated header options — one form per kind of choice (§1.9)', () => {
+  // A `key value` with one listed value is allowed only where the key is
+  // shared with another chart type, or its value comes from a larger set.
+  const ONE_VALUE_KEY_VALUE: Record<string, string> = {
+    'heatmap scale': 'shared with map (`scale diverging|binned`)',
+    'line stack': 'shared with bar (`stack 100%|diverging`)',
+    'er notation': 'a notation system; more than one exists',
+  };
+  // A `key-choice` family is for a set several chart types share.
+  const SHARED_FAMILIES = new Set([
+    'direction',
+    'fill',
+    'legend',
+    'orientation',
+  ]);
+  // Keys that share a first word but each take a value: not a family.
+  const VALUED_KEYS = new Set(['bin', 'default', 'sprint']);
+
+  const rows = [...COMPLETION_REGISTRY].flatMap(([type, spec]) =>
+    Object.entries(spec.directives).map(([key, v]) => ({ type, key, v }))
+  );
+
+  it('no option is `key on|off`: a two-state option is a bare word', () => {
+    const bad = rows.filter(
+      (r) => r.v.values?.includes('on') || r.v.values?.includes('off')
+    );
+    expect(bad.map((r) => `${r.type} ${r.key}`)).toEqual([]);
+  });
+
+  it('a one-value `key value` is a shared key or a larger set, else a bare word', () => {
+    const bad = rows.filter(
+      (r) =>
+        r.v.values?.length === 1 &&
+        !(`${r.type} ${r.key}` in ONE_VALUE_KEY_VALUE)
+    );
+    expect(bad.map((r) => `${r.type} ${r.key}`)).toEqual([]);
+  });
+
+  it('a `key-choice` family with two or more members is a shared family', () => {
+    const byPrefix = new Map<string, Set<string>>();
+    for (const r of rows) {
+      const m = /^([a-z]+)-([a-z]+)$/.exec(r.key);
+      if (!m || r.key.startsWith('no-') || r.v.values) continue;
+      let set = byPrefix.get(`${r.type} ${m[1]}`);
+      if (!set) byPrefix.set(`${r.type} ${m[1]}`, (set = new Set()));
+      set.add(r.key);
+    }
+    const bad = [...byPrefix]
+      .filter(
+        ([k, keys]) =>
+          keys.size > 1 &&
+          !SHARED_FAMILIES.has(k.split(' ')[1]!) &&
+          !VALUED_KEYS.has(k.split(' ')[1]!)
+      )
+      .map(([k, keys]) => `${k}: ${[...keys].join(' ')}`);
+    expect(bad).toEqual([]);
+  });
+
+  it.each([
+    ['arc', 'chord', 'layout chord', 'arc A\n@\n\nA -> B 5'],
+    [
+      'waterfall',
+      'lower-better',
+      'direction down',
+      'waterfall W\n@\n\nA 10 total\nB +5',
+    ],
+    [
+      'qr',
+      'maps google',
+      'maps-google',
+      'qr Q\nplace\n  address: 9 Quay Road\n@',
+    ],
+    [
+      'sequence',
+      'no-activations',
+      'activations off',
+      'sequence S\n@\n\nA -hi-> B',
+    ],
+  ])('%s: `%s` is read, the old `%s` is not', (_t, now, old, src) => {
+    expect(parseDgmo(src.replace('@', now)).diagnostics).toEqual([]);
+    expect(parseDgmo(src.replace('@', old)).diagnostics.length).toBeGreaterThan(
+      0
+    );
   });
 });

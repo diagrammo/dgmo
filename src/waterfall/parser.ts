@@ -14,7 +14,7 @@
 // subtracts), `Label N total` (a total bar from zero at N, which SETS the
 // running total) or `Label total` (a total bar at the running total so far).
 // A trailing colour word on the label overrides the bar's hue (§1.5).
-// Header options: `direction down`, `no-connectors`, `no-value`,
+// Header options: `lower-better`, `no-connectors`, `no-value`,
 // `orientation-horizontal`, `format` / `unit` / `locale`,
 // and the chart frame lines.
 
@@ -45,6 +45,7 @@ import { WATERFALL_DX } from './diagnostics';
 import type { ParsedWaterfall, WaterfallRow } from './types';
 
 const BOOLEAN_OPTIONS = new Set([
+  'lower-better',
   'no-connectors',
   'no-value',
   'no-title',
@@ -57,7 +58,6 @@ const OPTION_WORDS = [
   'fill-tint',
   'fill-solid',
   'fill-outline',
-  'direction',
   'format',
   'unit',
   'locale',
@@ -153,7 +153,8 @@ function parseWaterfallRaw(content: string): ParsedWaterfall {
     // ── Header options (lowercase, as every option is) ─────────
     if (BOOLEAN_OPTIONS.has(word) && !rest) {
       options[word] = 'on';
-      if (word === 'no-connectors') result.connectors = false;
+      if (word === 'lower-better') result.directionDown = true;
+      else if (word === 'no-connectors') result.connectors = false;
       else if (word === 'no-value') result.values = false;
       else if (word === 'orientation-horizontal') result.horizontal = true;
       continue;
@@ -171,15 +172,6 @@ function parseWaterfallRaw(content: string): ParsedWaterfall {
     // §1.9 fill family (#3452): last one wins.
     if (!rest && FILL_FAMILY_TOKENS.has(word)) {
       tryParseSharedOption(word, options);
-      continue;
-    }
-    if (word === 'direction') {
-      if (rest.toLowerCase() === 'down') {
-        result.directionDown = true;
-        options['direction'] = 'down';
-      } else {
-        report(WATERFALL_DX.BAD_DIRECTION, lineNumber, { value: rest });
-      }
       continue;
     }
 

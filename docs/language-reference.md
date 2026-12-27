@@ -175,7 +175,7 @@ Valid markup is the floor, not the goal. A good diagram reads at a glance. Apply
 | `boxplot`         | spread and outliers of raw numbers per group (cycle times, scores) — free numbers under `[Group]` headers                                                                                                                                                                                                                                                                   |
 | `funnel`          | conversion pipeline                                                                                                                                                                                                                                                                                                                                                         |
 | `sankey`          | flow / allocation                                                                                                                                                                                                                                                                                                                                                           |
-| `arc`             | network relationships (linear, or circular via `layout chord`)                                                                                                                                                                                                                                                                                                              |
+| `arc`             | network relationships (linear, or circular via `chord`)                                                                                                                                                                                                                                                                                                                     |
 | `slope`           | change between two periods                                                                                                                                                                                                                                                                                                                                                  |
 | `waterfall`       | how a start became an end through signed steps, with running totals (revenue bridges, budget to actual) — one `Label N` per step, `Label total` for a total                                                                                                                                                                                                                 |
 | `dot`             | values as dots on one scale, a row per category — one value a dot plot, two a dumbbell (before and after), three or more a strip; `series` names the columns                                                                                                                                                                                                                |
@@ -416,7 +416,17 @@ The three `fill-*` words are one family: the last one wins. **Exempt types** war
 
 Examples: `no-legend` (universal), `no-title` (all chart types with a banner title), `no-value` (boxes-and-lines, treemap, and the data-chart label family).
 
-**`direction-*` and `orientation-*` mean one thing each** (spec §1.9). `direction-lr` / `direction-tb` say which way a laid-out chart flows (flowchart, org, state, swimlane, clock panels and the rest); there is no other `direction-` word. `orientation-horizontal` / `orientation-vertical` flip the axes of a cartesian chart (bar, boxplot, waterfall, calendar `layout months`), and are the only spelling of that flip. A rotation sense or a good-or-bad reading takes its own word: cycle `counterclockwise`, dot `connector change`.
+**`direction-*` and `orientation-*` mean one thing each** (spec §1.9). `direction-lr` / `direction-tb` say which way a laid-out chart flows (flowchart, org, state, swimlane, clock panels and the rest); there is no other `direction-` word. `orientation-horizontal` / `orientation-vertical` flip the axes of a cartesian chart (bar, boxplot, waterfall, calendar `layout months`), and are the only spelling of that flip. A rotation sense or a good-or-bad reading takes its own word: cycle `counterclockwise`, waterfall `lower-better`, dot `connector change`.
+
+**Picking one of several modes.** Each kind of choice has one form (spec §1.9, decision #99):
+
+| Kind of choice | Form | Examples |
+| --- | --- | --- |
+| Two or three choices that several chart types share | a family of bare words, `key-choice`; the last one wins | `direction-lr` / `direction-tb`, the `fill-*` family, `legend-box` / `legend-pill`, `orientation-horizontal` / `orientation-vertical` |
+| A different drawing of the chart (another named chart form), or one setting that is not the default | one bare word that names it; several drawings are several words, and the last one wins | `radial`, `sunburst`, `icicle`, `gauge`, `chord`, `analog`, `waffle`, `lollipop`, `inverted`, `lower-better`, `time-24`, `no-activations` |
+| Anything else: one chart type's own set of choices, a key that several chart types share, or a value from a larger set | `key value`, with no colon | `rotate mixed`, `sort gap`, `layout months`, `align left`, `scale diverging`, `stack 100%`, `maps google`, `week-start monday`, `notation labels` |
+
+A two-state option is never `key on` / `key off`: write the bare word, or `no-` and the word for off.
 
 ### 1.9 In-Arrow Message Labels
 
@@ -799,7 +809,7 @@ A caller can ask for a canvas size: `--width` and `--height` on the CLI, `width`
 
   <!-- exact-size-types:start -->
 
-  `bar`, `arc layout chord`, `boxplot`, `cycle`, `dot`, `funnel`, `function`, `heatmap`, `histogram`, `line`, `pie`, `polar-area`, `pyramid`, `qr`, `quadrant`, `radar`, `ring`, `sankey`, `scatter`, `slope`, `tech-radar`, `treemap`, `venn`, `waterfall`, `wordcloud`
+  `bar`, `arc chord`, `boxplot`, `cycle`, `dot`, `funnel`, `function`, `heatmap`, `histogram`, `line`, `pie`, `polar-area`, `pyramid`, `qr`, `quadrant`, `radar`, `ring`, `sankey`, `scatter`, `slope`, `tech-radar`, `treemap`, `venn`, `waterfall`, `wordcloud`
 
   <!-- exact-size-types:end -->
 
@@ -1282,7 +1292,7 @@ parallel label
 ### 3.7 Sequence Options
 
 - `autonumber` — prefix every authored message with its stable source-order number. Bare messages show only the number; inferred returns stay unnumbered. Numbers can skip when folding hides a message, so references made in discussion do not change.
-- `activations` / `no-activations`
+- `no-activations` — hide the activation bars (they are on by default)
 - `collapse-notes` / `no-collapse-notes` — start every note collapsed, as a `...` chip
 - `no-notes` — hide every note, with its leader and the space it takes
 - `no-note-tint` — draw notes as neutral cards instead of yellow sticky notes
@@ -4317,7 +4327,7 @@ navigation 88
 
 <!-- TIPS start -->
 
-**Styling tips:** Set `order appearance` and list links so the busiest pairs sit next to each other — heavy connections then read as short arcs hugging the axis instead of long sweeps (otherwise placement is automatic and row order is ignored). Add `layout chord` for the circular ("chord") layout when relationships are genuinely reciprocal and many-to-many; leave it off (linear default) for hub-and-spoke or mostly one-directional flows.
+**Styling tips:** Set `order appearance` and list links so the busiest pairs sit next to each other — heavy connections then read as short arcs hugging the axis instead of long sweeps (otherwise placement is automatic and row order is ignored). Add `chord` for the circular ("chord") layout when relationships are genuinely reciprocal and many-to-many; leave it off (linear default) for hub-and-spoke or mostly one-directional flows.
 
 <!-- TIPS end -->
 
@@ -4333,7 +4343,7 @@ order group
 
 - Link: `Source -> Target [color] [weight]` — the color goes before the weight; `A -> C 8 red` is `E_UNRECOGNIZED_LINE`
 - Options: `order appearance|name|group|degree`
-- `layout arc|chord` — `arc` (default) draws nodes on a line with connecting arcs; `chord` draws the same links as ribbons on a ring. Each node is an outer segment sized by its total flow (given + received), labelled outside the ring with that total (`no-value` hides it; `format`, `unit` and `locale` set how it prints, §16.1.4). Each link is one ribbon whose width at both ends is its weight, so `A -> B` and `B -> A` stay two ribbons. A ribbon takes the colour of the larger of its two nodes (a tie goes to the source); a link colour wins. Direction is not drawn — hovering a ribbon names it. Each `[Group]` is set apart by a wider gap on the ring, its segments in the full group colour; a bracket in the group's colour spans its nodes outside every label, with the name beyond it as straight bold text (a long name wraps onto two lines). Hovering the name or bracket highlights the group's nodes and ribbons. The chord layout is reachable **only** through arc + `layout chord` (there is no standalone `chord` chart type).
+- `chord` — draws the same links as ribbons on a ring instead of arcs on a line (the default). Each node is an outer segment sized by its total flow (given + received), labelled outside the ring with that total (`no-value` hides it; `format`, `unit` and `locale` set how it prints, §16.1.4). Each link is one ribbon whose width at both ends is its weight, so `A -> B` and `B -> A` stay two ribbons. A ribbon takes the colour of the larger of its two nodes (a tie goes to the source); a link colour wins. Direction is not drawn — hovering a ribbon names it. Each `[Group]` is set apart by a wider gap on the ring, its segments in the full group colour; a bracket in the group's colour spans its nodes outside every label, with the name beyond it as straight bold text (a long name wraps onto two lines). Hovering the name or bracket highlights the group's nodes and ribbons. The chord layout is reachable **only** through arc + `chord` (there is no standalone `chord` chart type).
 
 ### 17.4 Event Line Diagrams
 
@@ -6326,7 +6336,7 @@ The line after the title names the kind. The fields go indented under it, each `
 | `wifi`    | fields                                       | `network:` (required), `password:`, `security: wpa \| none` (default `wpa`), `hidden: yes`           |
 | `contact` | fields                                       | `name:` (default: the title), `role:`, `org:`, `mobile:`, `phone:`, `email:`, `website:`, `address:` |
 | `event`   | fields                                       | `when:` (required), `where:`, `description:`, `every:`, `until:`, `count:`, `tz:`                    |
-| `place`   | fields                                       | `at: <lat>, <lng>`, or `address:` with `maps-google` or `maps-apple`                                 |
+| `place`   | fields                                       | `at: <lat>, <lng>`, or `address:` with `maps google` or `maps apple`                                 |
 | `payload` | `payload <text>`, or the text indented below | none — encoded exactly as written                                                                    |
 
 - The title names the event, and the contact when there is no `name:`.
@@ -6351,7 +6361,7 @@ event
 | `fill-tint` / `fill-solid` / `fill-outline` | The title band: a tint of the primary colour (default), the solid colour, or no fill and a frame.  |
 | `no-details`                                | Leave off the printed details. Wi-Fi prints its password in plain text; this hides it on the card. |
 | `no-title`                                  | Leave off the title band. The title still goes into an event or a contact.                         |
-| `maps-google` / `maps-apple`                | The map app a place opens. Without one, `at:` opens the phone's own.                               |
+| `maps google` / `maps apple`                | The map app a place opens. Without one, `at:` opens the phone's own.                               |
 | `contact-mecard`                            | A contact as MeCard: a smaller code, without the role or organisation.                             |
 
 - **Printed details** follow the kind: a link prints its address, Wi-Fi its network and password, a contact its numbers, email and website, an event its `where:`. A place and a payload print nothing. Each detail is a small uppercase caption with its value under it. The title, the code, the details and the footnote share one left edge, and a Wi-Fi password is set monospaced.
@@ -6931,7 +6941,7 @@ The title row has the title on the left and, on the right, the legend and under 
 
 <!-- TIPS start -->
 
-**Styling tips:** Open with a total that has a number, write each change as it happened, and close with a bare `total` so the chart adds it up. Use `direction down` on a cost bridge, where a rise is bad news.
+**Styling tips:** Open with a total that has a number, write each change as it happened, and close with a bare `total` so the chart adds it up. Use `lower-better` on a cost bridge, where a rise is bad news.
 
 <!-- TIPS end -->
 
@@ -6976,7 +6986,7 @@ FY25 total
 
 | Option                                      | Effect                                                                              |
 | ------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `direction down`                            | A cost bridge: a rise is red and a fall green                                       |
+| `lower-better`                              | A cost bridge: a rise is red and a fall green                                       |
 | `no-connectors`                             | Drop the dashed connectors                                                          |
 | `no-value`                                  | Hide the value labels                                                               |
 | `fill-tint` · `fill-solid` · `fill-outline` | The bars: a 25% tint (default), the solid colour, or no fill and a coloured outline |
@@ -6994,7 +7004,6 @@ Not in this version: stacked steps (one step split into parts) and a percent axi
 | `E_UNRECOGNIZED_LINE`       | a row with no number that is not a `total`                        |
 | `E_WATERFALL_NO_ROWS`       | a chart with no rows                                              |
 | `W_WATERFALL_SIGNED_TOTAL`  | a `total` row whose number carries a sign                         |
-| `W_WATERFALL_BAD_DIRECTION` | `direction` with any value other than `down`; the line is ignored |
 | `W_WATERFALL_RECONCILE`     | a `Label N total` that differs from the running total             |
 
 ## 25F. Dot
@@ -7303,7 +7312,7 @@ PESTLE takes no tag group.
 | ---------------------- | ---------------- | ------------------------------------------ |
 | Chart type declaration | all              | `bar Title`                                |
 | Tag declarations       | all              | `tag Name as x`                            |
-| Boolean options        | all              | `activations`, `no-activations`            |
+| Boolean options        | all              | `no-activations`, `no-legend`              |
 | Key-value options      | all              | `start-date 2026-03-15`, `active-tag Team` |
 | Series declarations    | data charts      | `series A B C`                             |
 | Data rows              | bar/line/pie/etc | `Label 100`                                |

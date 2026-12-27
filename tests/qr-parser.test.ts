@@ -61,7 +61,7 @@ describe('qr — the parsed form', () => {
 
   it('takes the last fill and map word', () => {
     const { options } = parseQr(
-      'qr P\nplace\n  at: 1, 2\nfill-solid\nfill-tint\nmaps-google\nmaps-apple\nno-title\nno-details'
+      'qr P\nplace\n  at: 1, 2\nfill-solid\nfill-tint\nmaps google\nmaps apple\nno-title\nno-details'
     );
     expect(options).toEqual({
       direction: 'tb',
@@ -70,6 +70,17 @@ describe('qr — the parsed form', () => {
       maps: 'apple',
       mecard: false,
     });
+  });
+
+  it('reads the map app as `maps google|apple`; the old flags are gone (#3456)', () => {
+    const at = 'qr P\nplace\n  at: 1, 2\n';
+    expect(parseQr(`${at}maps apple`).options.maps).toBe('apple');
+    const bad = parseQr(`${at}maps bing`);
+    expect(bad.options.maps).toBeUndefined();
+    expect(bad.diagnostics.map((d) => d.code)).toEqual(['W_QR_BAD_MAPS']);
+    const old = parseQr(`${at}maps-google`);
+    expect(old.options.maps).toBeUndefined();
+    expect(old.diagnostics.map((d) => d.code)).toContain('E_UNRECOGNIZED_LINE');
   });
 
   it('reads CRLF source', () => {
@@ -146,13 +157,13 @@ contact
 
   it('opens a place in the chosen map app', () => {
     const at = 'qr P\nplace\n  at: +50.7952,-1.1068\n';
-    expect(payload(`${at}maps-google`)).toBe(
+    expect(payload(`${at}maps google`)).toBe(
       'https://www.google.com/maps/search/?api=1&query=50.7952,-1.1068'
     );
-    expect(payload(`${at}maps-apple`)).toBe(
+    expect(payload(`${at}maps apple`)).toBe(
       'https://maps.apple.com/place?coordinate=50.7952,-1.1068'
     );
-    expect(payload('qr P\nplace\n  address: A & B\nmaps-apple')).toBe(
+    expect(payload('qr P\nplace\n  address: A & B\nmaps apple')).toBe(
       'https://maps.apple.com/place?address=A+%26+B'
     );
   });
@@ -329,7 +340,7 @@ describe('qr — errors', () => {
     ],
     [
       'at: and address:',
-      'qr A\nplace\n  address: x\n  at: 1, 2\nmaps-google',
+      'qr A\nplace\n  address: x\n  at: 1, 2\nmaps google',
       'E_QR_AT_AND_ADDRESS',
       4,
     ],

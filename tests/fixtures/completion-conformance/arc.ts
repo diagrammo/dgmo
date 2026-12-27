@@ -1,7 +1,7 @@
 import type { ConformanceFixture } from './_types';
 import { FRAME_DIRECTIVES, NUMBER_FORMAT_DIRECTIVES } from './_frame';
 
-// Spec §17 / §16.3. Two options: order (enum) and layout arc|chord (enum).
+// Spec §17 / §16.3. Two options: order (enum) and the bare `chord` flag (#3456).
 export const fixture: ConformanceFixture = {
   chartType: 'arc',
   specSection: '17',
@@ -11,7 +11,7 @@ export const fixture: ConformanceFixture = {
     // #3495 number format.
     ...NUMBER_FORMAT_DIRECTIVES,
     'order',
-    'layout',
+    'chord',
     'fill-tint',
     'fill-solid',
     'fill-outline',
@@ -22,6 +22,5 @@ export const fixture: ConformanceFixture = {
       directive: 'order',
       values: ['appearance', 'name', 'group', 'degree'],
     },
-    { directive: 'layout', values: ['arc', 'chord'] },
   ],
 };

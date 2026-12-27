@@ -76,8 +76,8 @@ describe('waterfall renderer (#1850)', () => {
     );
   });
 
-  it('swaps rise and fall colours under `direction down`', () => {
-    const c = draw(BRIDGE.replace('\n\nFY24', '\ndirection down\n\nFY24'));
+  it('swaps rise and fall colours under `lower-better`', () => {
+    const c = draw(BRIDGE.replace('\n\nFY24', '\nlower-better\n\nFY24'));
     const strokes = bars(c).map((b) => b.getAttribute('stroke'));
     expect(strokes[1]).toBe(palette.colors.red);
     expect(strokes[3]).toBe(palette.colors.green);

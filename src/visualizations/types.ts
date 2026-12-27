@@ -192,8 +192,8 @@ export interface ParsedArc extends ParsedVizBase {
   noPercent?: boolean;
   /** `format`, `unit`, `locale` for the chord totals and hover (§16.1.4, #3495). */
   numberFormat?: NumberFormatSpec;
-  /** `layout arc|chord` override (#26). `chord` re-renders the same edges as a
-   *  circular chord; absent ⇒ the `arc` linear preset. */
+  /** The bare `chord` flag (#3456; was `layout chord`, #26) re-renders the same
+   *  edges as a circular chord; absent ⇒ the `arc` linear preset. */
   layout?: 'arc' | 'chord';
 }
 

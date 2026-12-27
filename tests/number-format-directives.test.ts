@@ -420,9 +420,7 @@ describe('number format — treemap, goal, map, calendar, arc', () => {
 
   it('arc: chord values take the format', async () => {
     const t = texts(
-      await svgOf(
-        'arc Flows\nlayout chord\nformat currency USD\nA -> B 5\nB -> C 3'
-      )
+      await svgOf('arc Flows\nchord\nformat currency USD\nA -> B 5\nB -> C 3')
     ).join('|');
     expect(t).toContain('$5');
     expect(t).toContain('$8');

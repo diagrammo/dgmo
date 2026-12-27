@@ -346,8 +346,8 @@ interface ParsedArc extends ParsedVizBase {
     noPercent?: boolean;
     /** `format`, `unit`, `locale` for the chord totals and hover (§16.1.4, #3495). */
     numberFormat?: NumberFormatSpec;
-    /** `layout arc|chord` override (#26). `chord` re-renders the same edges as a
-     *  circular chord; absent ⇒ the `arc` linear preset. */
+    /** The bare `chord` flag (#3456; was `layout chord`, #26) re-renders the same
+     *  edges as a circular chord; absent ⇒ the `arc` linear preset. */
     layout?: 'arc' | 'chord';
 }
 interface ParsedTimeline extends ParsedVizBase {
@@ -7513,7 +7513,7 @@ interface ParsedWaterfall {
     readonly titleLineNumber?: number;
     /** The rows in source order, already walked. */
     readonly rows: readonly WaterfallRow[];
-    /** `direction down`: a rise is bad (a cost bridge), so it takes red. */
+    /** `lower-better`: a rise is bad (a cost bridge), so it takes red. */
     readonly directionDown: boolean;
     /** `no-connectors` turns the dashed running-total connectors off. */
     readonly connectors: boolean;

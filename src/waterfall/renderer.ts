@@ -3,7 +3,7 @@
 // ============================================================
 //
 // Each step floats from the running total before it to the one after it; a
-// total runs from 0. Rises take green and falls red (`direction down` swaps
+// total runs from 0. Rises take green and falls red (`lower-better` swaps
 // them, for a cost bridge), totals grey; a colour word on a row wins. Dashed
 // connectors carry the running total from each bar's end to the next bar's
 // start (`no-connectors` drops them). Steps print their signed change in their

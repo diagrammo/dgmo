@@ -48,8 +48,8 @@ export const QR_DX = {
     chartType: 'qr',
     title: 'Address without a map app',
     message:
-      '`address:` needs `maps-google` or `maps-apple`: the default `geo:` code takes coordinates only.',
-    hint: 'Add `maps-google` or `maps-apple` as its own line, or give the place as `at: <lat>, <lng>`.',
+      '`address:` needs `maps google` or `maps apple`: the default `geo:` code takes coordinates only.',
+    hint: 'Add `maps google` or `maps apple` as its own line, or give the place as `at: <lat>, <lng>`.',
     example: 'qr Find the shop\nplace\n  address: 9 Quay Road, Portsmouth',
   },
   AT_AND_ADDRESS: {
@@ -60,7 +60,7 @@ export const QR_DX = {
     message: 'A place takes `at:` or `address:`, not both.',
     hint: 'Keep `at:` for an exact pin, or `address:` to show the place by name.',
     example:
-      'qr Find the shop\nplace\n  at: 50.7952, -1.1068\n  address: 9 Quay Road\nmaps-google',
+      'qr Find the shop\nplace\n  at: 50.7952, -1.1068\n  address: 9 Quay Road\nmaps google',
   },
   BAD_COORDINATES: {
     code: 'E_QR_BAD_COORDINATES',
@@ -110,6 +110,16 @@ export const QR_DX = {
     message: (p) =>
       `\`${s(p.field, 'This line')}\` is not a field of \`${s(p.kind, 'this kind')}\`, so it is ignored.${p.hint ? ` ${p.hint as string}` : ''}`,
     example: 'qr Guest Wi-Fi\nwifi\n  network: Lighthouse Guest\n  colour: red',
+  },
+  BAD_MAPS: {
+    code: 'W_QR_BAD_MAPS',
+    severity: 'warning',
+    chartType: 'qr',
+    title: 'Map app not known',
+    message: (p) =>
+      `\`maps ${s(p.value, '')}\` is not a map app, so the line is ignored.`,
+    hint: 'Write `maps google` or `maps apple`.',
+    example: 'qr Find the shop\nplace\n  address: 9 Quay Road\nmaps bing',
   },
   UNKNOWN_ZONE: {
     code: 'W_QR_UNKNOWN_ZONE',

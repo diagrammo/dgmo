@@ -108,7 +108,7 @@ describe('waterfall walk (#1850)', () => {
 
   it('reads the header options', () => {
     const p = parseWaterfall(
-      'waterfall Costs\ndirection down\nno-connectors\nno-value\norientation-horizontal\n\nA 1 total'
+      'waterfall Costs\nlower-better\nno-connectors\nno-value\norientation-horizontal\n\nA 1 total'
     );
     expect(p).toMatchObject({
       directionDown: true,
@@ -172,12 +172,13 @@ describe('waterfall diagnostics (#1850)', () => {
     );
   });
 
-  it('warns on a direction other than down, and ignores it', () => {
-    const p = parseWaterfall('waterfall\ndirection up\n\nA 1');
-    expect(p.diagnostics.map((d) => d.code)).toContain(
-      'W_WATERFALL_BAD_DIRECTION'
+  it('reads `lower-better` as a bare flag; `direction down` is gone (#3456)', () => {
+    expect(parseWaterfall('waterfall\nlower-better\n\nA 1').directionDown).toBe(
+      true
     );
+    const p = parseWaterfall('waterfall\ndirection down\n\nA 1');
     expect(p.directionDown).toBe(false);
+    expect(p.diagnostics.map((d) => d.code)).toContain('E_UNRECOGNIZED_LINE');
   });
 
   it('errors on a chart with no rows', () => {

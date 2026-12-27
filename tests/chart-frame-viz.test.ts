@@ -62,9 +62,9 @@ describe('chart frame, visualisation family (#1827)', () => {
     ).toBe('B');
   });
 
-  // The arc renderer draws `layout chord` itself (#1856); the frame is its own.
-  it('arc `layout chord` keeps the frame', async () => {
-    const src = 'arc T\nlayout chord\nA -> B 3\nB -> C 2\nsubtitle Deck\n';
+  // The arc renderer draws `chord` itself (#1856); the frame is its own.
+  it('arc `chord` keeps the frame', async () => {
+    const src = 'arc T\nchord\nA -> B 3\nB -> C 2\nsubtitle Deck\n';
     const svg = await renderForExport(src, 'light');
     expect(svg).toContain('chart-subtitle');
   });

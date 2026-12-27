@@ -1,8 +1,8 @@
-// arc-chord-layout.test.ts — `arc` + `layout chord` (#26, #29; ribbons #1856).
+// arc-chord-layout.test.ts — `arc` + the bare `chord` flag (#26, #29, #3456; ribbons #1856).
 //
-// The circular layout is reachable ONLY through the arc engine via a
-// `layout chord` directive over the same pairwise edges; `chord` is not a
-// chart-type keyword (#29). Since #1856 (owner's decision 2026-11-12) it draws
+// The circular layout is reachable ONLY through the arc engine via the bare
+// `chord` flag over the same pairwise edges; `chord` is not a chart-type
+// keyword (#29). Since #1856 (owner's decision 2026-11-12) it draws
 // ribbons: each node is an outer segment sized by its total flow (given +
 // received), each link one ribbon flush on both segments, width = weight.
 
@@ -56,16 +56,16 @@ describe('arc circular layout (#26 / #29)', () => {
   });
 });
 
-describe('`layout chord` draws ribbons (#1856)', () => {
+describe('`chord` draws ribbons (#1856)', () => {
   it('one ribbon per link and one segment per node; no hairline dots', async () => {
-    const svg = await renderForExport(`arc D\nlayout chord\n${EDGES}`, 'light');
+    const svg = await renderForExport(`arc D\nchord\n${EDGES}`, 'light');
     expect(tags(svg, 'arc-chord-ribbon')).toHaveLength(3);
     expect(tags(svg, 'arc-chord-segment')).toHaveLength(3);
     expect(svg).not.toMatch(/<circle/);
   });
 
   it('renders through the public render() entry with no diagnostics', async () => {
-    const { svg, diagnostics } = await render(`arc D\nlayout chord\n${EDGES}`, {
+    const { svg, diagnostics } = await render(`arc D\nchord\n${EDGES}`, {
       palette: 'slate',
     });
     expect(diagnostics).toEqual([]);
@@ -75,7 +75,7 @@ describe('`layout chord` draws ribbons (#1856)', () => {
 
   it('ribbons carry the AUTHORED line numbers', async () => {
     const svg = await renderForExport(
-      `arc D\nlayout chord\n\nA -> B 5\nB -> C 4\n`,
+      `arc D\nchord\n\nA -> B 5\nB -> C 4\n`,
       'light'
     );
     const lines = tags(svg, 'arc-chord-ribbon')
@@ -86,7 +86,7 @@ describe('`layout chord` draws ribbons (#1856)', () => {
 
   it('reciprocal links stay two ribbons', async () => {
     const svg = await renderForExport(
-      'arc D\nlayout chord\nA -> B 5\nB -> A 2\n',
+      'arc D\nchord\nA -> B 5\nB -> A 2\n',
       'light'
     );
     const r = tags(svg, 'arc-chord-ribbon');
@@ -99,7 +99,7 @@ describe('`layout chord` draws ribbons (#1856)', () => {
 
   it('larger ribbons draw first', async () => {
     const svg = await renderForExport(
-      'arc D\nlayout chord\nA -> B 1\nB -> C 9\nC -> A 4\n',
+      'arc D\nchord\nA -> B 1\nB -> C 9\nC -> A 4\n',
       'light'
     );
     const values = tags(svg, 'arc-chord-ribbon').map((t) =>
@@ -110,13 +110,13 @@ describe('`layout chord` draws ribbons (#1856)', () => {
 
   it('labels sit outside the ring with their total; `no-value` drops it', async () => {
     const svg = await renderForExport(
-      'arc D\nlayout chord\nA -> B 5\nB -> C 4\n',
+      'arc D\nchord\nA -> B 5\nB -> C 4\n',
       'light'
     );
     // B gives 4 and receives 5.
     expect(svg).toMatch(/<tspan>B<\/tspan><tspan[^>]*> 9<\/tspan>/);
     const bare = await renderForExport(
-      'arc D\nlayout chord\nno-value\nA -> B 5\nB -> C 4\n',
+      'arc D\nchord\nno-value\nA -> B 5\nB -> C 4\n',
       'light'
     );
     expect(bare).toContain('<tspan>B</tspan>');
@@ -124,7 +124,7 @@ describe('`layout chord` draws ribbons (#1856)', () => {
   });
 
   it('the hover readout is empty at rest', async () => {
-    const svg = await renderForExport(`arc D\nlayout chord\n${EDGES}`, 'light');
+    const svg = await renderForExport(`arc D\nchord\n${EDGES}`, 'light');
     expect(svg).toMatch(
       /class="arc-chord-readout"[^>]*><\/text>|class="arc-chord-readout"[^>]*\/>/
     );
@@ -132,31 +132,32 @@ describe('`layout chord` draws ribbons (#1856)', () => {
 
   it('keeps the chart frame', async () => {
     const svg = await renderForExport(
-      'arc T\nlayout chord\nA -> B 3\nB -> C 2\nsubtitle Deck\n',
+      'arc T\nchord\nA -> B 3\nB -> C 2\nsubtitle Deck\n',
       'light'
     );
     expect(svg).toContain('chart-subtitle');
   });
 });
 
-describe('`layout` diagnostics (#1856)', () => {
-  it('an unknown layout warns on its line, with a suggestion', () => {
-    const p = parseArc('arc D\nlayout chrod\nA -> B 5\n');
-    expect(p.layout).toBeUndefined();
-    const d = p.diagnostics.find((x) => x.line === 2);
-    expect(d?.severity).toBe('warning');
-    expect(d?.message).toContain("Unknown layout 'chrod'");
-    expect(d?.message).toContain('chord');
+describe('the bare `chord` flag (#3456, §1.9 enumerated options)', () => {
+  it('`chord` is silent and selects the ring', () => {
+    const p = parseArc(`arc D\nchord\n${EDGES}`);
+    expect(p.diagnostics).toEqual([]);
+    expect(p.layout).toBe('chord');
   });
 
-  it('a known layout is silent', () => {
-    expect(parseArc(`arc D\nlayout chord\n${EDGES}`).diagnostics).toEqual([]);
+  it('the removed `layout chord` / `layout arc` lines are not options', () => {
+    for (const line of ['layout chord', 'layout arc']) {
+      const p = parseArc(`arc D\n${line}\nA -> B 5\n`);
+      expect(p.layout).toBeUndefined();
+      expect(p.diagnostics.map((d) => d.code)).toContain('E_UNRECOGNIZED_LINE');
+    }
   });
 });
 
 describe('chord geometry (#1856)', () => {
   const links = parseArc(
-    'arc D\nlayout chord\nA -> B 6\nB -> C 2\nC -> A 4\nA -> D 3\n'
+    'arc D\nchord\nA -> B 6\nB -> C 2\nC -> A 4\nA -> D 3\n'
   ).links;
   const nodes = ['A', 'B', 'C', 'D'];
   const lay = layoutChord(nodes, links);
@@ -231,7 +232,7 @@ describe('chord colour (#1856)', () => {
   it('a ribbon takes the colour of its larger node by total; a tie goes to the source', async () => {
     // Totals: A 5+1=6, B 5+2=7, C 2+1=3 → A→B is B's colour, B→C is B's.
     const svg = await renderForExport(
-      'arc D\nlayout chord\nA -> B 5\nB -> C 2\nC -> A 1\n',
+      'arc D\nchord\nA -> B 5\nB -> C 2\nC -> A 1\n',
       'light',
       palette
     );
@@ -239,7 +240,7 @@ describe('chord colour (#1856)', () => {
     expect(ribbonFill(svg, 'B → C 2')).toBe(segmentStroke(svg, 'B'));
     expect(ribbonFill(svg, 'C → A 1')).toBe(segmentStroke(svg, 'A'));
     const tie = await renderForExport(
-      'arc D\nlayout chord\nA -> B 5\n',
+      'arc D\nchord\nA -> B 5\n',
       'light',
       palette
     );
@@ -248,7 +249,7 @@ describe('chord colour (#1856)', () => {
 
   it('an explicit link colour wins', async () => {
     const svg = await renderForExport(
-      'arc D\nlayout chord\nA -> B red 5\nB -> C 2\n',
+      'arc D\nchord\nA -> B red 5\nB -> C 2\n',
       'light',
       palette
     );
@@ -257,7 +258,7 @@ describe('chord colour (#1856)', () => {
 
   it('a node takes its group colour', async () => {
     const svg = await renderForExport(
-      'arc D\nlayout chord\n[Crew] green\n  A -> B 5\nB -> C 2\n',
+      'arc D\nchord\n[Crew] green\n  A -> B 5\nB -> C 2\n',
       'light',
       palette
     );
@@ -265,7 +266,7 @@ describe('chord colour (#1856)', () => {
   });
 
   it('`order name` sets the ring order', async () => {
-    const src = 'arc D\nlayout chord\norder name\nC -> A 2\nB -> A 1\n';
+    const src = 'arc D\nchord\norder name\nC -> A 2\nB -> A 1\n';
     const p = parseArc(src);
     expect(orderArcNodes(p.links, p.arcOrder, p.arcNodeGroups)).toEqual([
       'A',
@@ -280,7 +281,7 @@ describe('chord colour (#1856)', () => {
   });
 });
 
-describe('fill family through `layout chord` (§1.9)', () => {
+describe('fill family through `chord` (§1.9)', () => {
   const palette = getPalette('slate').light;
   const bg = themeBaseBg(palette, false);
 
@@ -293,7 +294,7 @@ describe('fill family through `layout chord` (§1.9)', () => {
 
   it('default segments take the 25% tint', async () => {
     const svg = await renderForExport(
-      `arc D\nlayout chord\n${EDGES}`,
+      `arc D\nchord\n${EDGES}`,
       'light',
       palette
     );
@@ -302,7 +303,7 @@ describe('fill family through `layout chord` (§1.9)', () => {
 
   it('fill-solid segments take the raw colour', async () => {
     const svg = await renderForExport(
-      `arc D\nlayout chord\nfill-solid\n${EDGES}`,
+      `arc D\nchord\nfill-solid\n${EDGES}`,
       'light',
       palette
     );
@@ -311,7 +312,7 @@ describe('fill family through `layout chord` (§1.9)', () => {
 
   it('fill-outline hollows segments and ribbons', async () => {
     const svg = await renderForExport(
-      `arc D\nlayout chord\nfill-outline\n${EDGES}`,
+      `arc D\nchord\nfill-outline\n${EDGES}`,
       'light',
       palette
     );
@@ -331,7 +332,7 @@ describe('crowded chord labels (#2418)', () => {
   const H = 600;
 
   function place(edges: string, w = W, h = H) {
-    const parsed = parseArc(`arc D\nlayout chord\n${edges}`);
+    const parsed = parseArc(`arc D\nchord\n${edges}`);
     const layout = layoutChord(
       orderArcNodes(parsed.links, parsed.arcOrder, parsed.arcNodeGroups),
       parsed.links
@@ -377,10 +378,7 @@ describe('crowded chord labels (#2418)', () => {
     const { labels } = place(EXTREME);
     expect(labels.filter((l) => l.leader).length).toBeGreaterThan(1);
     expect(labels.slice(0, 2).every((l) => !l.leader)).toBe(true);
-    const svg = await renderForExport(
-      `arc D\nlayout chord\n${EXTREME}`,
-      'light'
-    );
+    const svg = await renderForExport(`arc D\nchord\n${EXTREME}`, 'light');
     expect(tags(svg, 'arc-chord-leader').length).toBe(
       labels.filter((l) => l.leader).length
     );
@@ -388,7 +386,7 @@ describe('crowded chord labels (#2418)', () => {
 
   it('even weights draw no leaders', async () => {
     expect(place(EDGES).labels.some((l) => l.leader)).toBe(false);
-    const svg = await renderForExport(`arc D\nlayout chord\n${EDGES}`, 'light');
+    const svg = await renderForExport(`arc D\nchord\n${EDGES}`, 'light');
     expect(tags(svg, 'arc-chord-leader')).toHaveLength(0);
   });
 });
@@ -396,9 +394,9 @@ describe('crowded chord labels (#2418)', () => {
 describe('chord groups: gaps, brackets and headings (#2543)', () => {
   const palette = getPalette('slate').light;
   const GROUPED =
-    'arc D\nlayout chord\n[Crew] green\n  A -> B 5\n[Rivals] red\n  C -> D 4\nB -> C 2\n';
+    'arc D\nchord\n[Crew] green\n  A -> B 5\n[Rivals] red\n  C -> D 4\nB -> C 2\n';
   const PIRATES = `arc Who Sailed With Whom
-layout chord
+chord
 order group
 [Pardoned] green
   Hornigold -> Jennings 6
@@ -454,7 +452,7 @@ Roberts    -> Bonnet   2
   });
 
   it('without groups every gap is the node pad, as before', () => {
-    const links = parseArc(`arc D\nlayout chord\n${EDGES}`).links;
+    const links = parseArc(`arc D\nchord\n${EDGES}`).links;
     const plain = layoutChord(['A', 'B', 'C'], links);
     const noOwners = layoutChord(['A', 'B', 'C'], links, new Map());
     expect(noOwners).toEqual(plain);
@@ -487,7 +485,7 @@ Roberts    -> Bonnet   2
 
   it('grouped segments take the full group colour; ungrouped keep the tint', async () => {
     const svg = await renderForExport(
-      'arc D\nlayout chord\n[Crew] green\n  A -> B 5\nC -> D 4\n',
+      'arc D\nchord\n[Crew] green\n  A -> B 5\nC -> D 4\n',
       'light',
       palette
     );
@@ -587,7 +585,7 @@ Roberts    -> Bonnet   2
       'Spared by the Court',
     ]);
     const svg = await renderForExport(
-      `arc D\nlayout chord\n[${long}] green\n  A -> B 1\nC -> D 50\n`,
+      `arc D\nchord\n[${long}] green\n  A -> B 1\nC -> D 50\n`,
       'light',
       palette
     );

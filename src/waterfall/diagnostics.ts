@@ -18,16 +18,6 @@ export const WATERFALL_DX = {
     hint: 'Drop the sign from a total row (`FY24 1200 total`), or drop `total` to make the row a step.',
     example: `waterfall Revenue bridge\n\nFY24 +1200 total`,
   },
-  BAD_DIRECTION: {
-    code: 'W_WATERFALL_BAD_DIRECTION',
-    severity: 'warning',
-    chartType: 'waterfall',
-    title: 'Direction not understood',
-    message: (p) =>
-      `\`direction ${(p.value as string) ?? ''}\` is not a waterfall direction, so the line is ignored.`,
-    hint: 'Write `direction down` for a cost bridge, where a rise is red and a fall green.',
-    example: `waterfall Cost bridge\ndirection down\n\nBudget 820 total\nHeadcount +140`,
-  },
   RECONCILE: {
     code: 'W_WATERFALL_RECONCILE',
     severity: 'warning',

@@ -507,7 +507,7 @@ describe('COMPLETION_REGISTRY', () => {
       'title',
       'x-axis',
       'orientation-horizontal',
-      'activations',
+      'no-activations',
       'start-date',
       'critical-path',
       'direction-tb',
@@ -527,13 +527,13 @@ describe('COMPLETION_REGISTRY', () => {
     const refPath = resolve(__dirname, '../docs/language-reference.md');
     const refContent = readFileSync(refPath, 'utf-8');
 
-    // Spot-check: bar should have orientation-horizontal, sequence should have activations, gantt should have start
+    // Spot-check: bar should have orientation-horizontal, sequence should have no-activations, gantt should have start
     const barSpec = COMPLETION_REGISTRY.get('bar')!;
     expect(barSpec.directives['orientation-horizontal']).toBeDefined();
     expect(barSpec.directives['x-axis']).toBeDefined();
 
     const seqSpec = COMPLETION_REGISTRY.get('sequence')!;
-    expect(seqSpec.directives.activations).toBeDefined();
+    expect(seqSpec.directives['no-activations']).toBeDefined();
 
     const ganttSpec = COMPLETION_REGISTRY.get('gantt')!;
     expect(ganttSpec.directives['start-date']).toBeDefined();

@@ -29,7 +29,7 @@ export interface ParsedWaterfall {
   readonly titleLineNumber?: number;
   /** The rows in source order, already walked. */
   readonly rows: readonly WaterfallRow[];
-  /** `direction down`: a rise is bad (a cost bridge), so it takes red. */
+  /** `lower-better`: a rise is bad (a cost bridge), so it takes red. */
   readonly directionDown: boolean;
   /** `no-connectors` turns the dashed running-total connectors off. */
   readonly connectors: boolean;

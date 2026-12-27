@@ -375,7 +375,7 @@ arc	format	{"description":"Number format: currency USD, percent 1, compact, or a
 arc	unit	{"description":"What the numbers count (unit ms)"}
 arc	locale	{"description":"Separators and currency style (locale de-DE)"}
 arc	order	{"description":"Node ordering","values":["appearance","name","group","degree"]}
-arc	layout	{"description":"Arcs on a line, or chord ribbons on a ring","values":["arc","chord"]}
+arc	chord	{"description":"Chord ribbons on a ring instead of arcs on a line"}
 arc	fill-solid	{"description":"Render shapes with full intent color instead of the default 25% tint"}
 arc	fill-outline	{"description":"No fill — theme-background shapes with the color carried by the outline"}
 arc	fill-tint	{"description":"The default 25% tint fill, spelled explicitly (overrides an earlier fill-solid/fill-outline)"}
@@ -496,7 +496,7 @@ sequence	footer-align	{"description":"Put the footnote left, center or right","v
 sequence	legend-box	{"description":"Draw a thin box round the exported legend"}
 sequence	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
 sequence	no-legend	{"description":"Hide the legend"}
-sequence	activations	{"description":"Show activation bars","values":["on","off"]}
+sequence	no-activations	{"description":"Hide the activation bars"}
 sequence	autonumber	{"description":"Number messages in source order"}
 sequence	active-tag	{"description":"Active tag group name"}
 sequence	no-notes	{"description":"Hide every note"}
@@ -736,7 +736,7 @@ waterfall	legend-align	{"description":"Put the legend left, center or right","va
 waterfall	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
 waterfall	legend-box	{"description":"Draw a thin box round the exported legend"}
 waterfall	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
-waterfall	direction	{"description":"A cost bridge: `direction down` makes a rise red and a fall green","values":["down"]}
+waterfall	lower-better	{"description":"A cost bridge: a rise is red and a fall green"}
 waterfall	no-connectors	{"description":"Drop the dashed running-total connectors"}
 waterfall	no-value	{"description":"Hide the value labels on the bars"}
 waterfall	orientation-horizontal	{"description":"Steps down the left, values across"}
@@ -1169,8 +1169,7 @@ qr	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
 qr	direction-tb	{"description":"Top-to-bottom layout (the default)"}
 qr	direction-lr	{"description":"Code on the left, details on the right"}
 qr	no-details	{"description":"Leave the printed details off the card"}
-qr	maps-google	{"description":"A place opens in Google Maps"}
-qr	maps-apple	{"description":"A place opens in Apple Maps"}
+qr	maps	{"description":"The map app a place opens: maps google or maps apple","values":["google","apple"]}
 qr	contact-mecard	{"description":"A contact uses MeCard, a smaller code than vCard"}
 qr	fill-solid	{"description":"Render shapes with full intent color instead of the default 25% tint"}
 qr	fill-outline	{"description":"No fill — theme-background shapes with the color carried by the outline"}

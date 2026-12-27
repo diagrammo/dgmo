@@ -1,7 +1,7 @@
 import type { ConformanceFixture } from './_types';
 import { FRAME_DIRECTIVES } from './_frame';
 
-// Spec §3 (Sequence) §2.7 Options: autonumber, activations, active-tag,
+// Spec §3 (Sequence) §2.7 Options: autonumber, no-activations, active-tag,
 // no-notes, no-note-tint, collapse-notes.
 // the fill family via FILL_FAMILY_CAPABLE.
 export const fixture: ConformanceFixture = {
@@ -13,7 +13,7 @@ export const fixture: ConformanceFixture = {
     ...FRAME_DIRECTIVES,
     'no-legend',
     'autonumber',
-    'activations',
+    'no-activations',
     'active-tag',
     'fill-tint',
     'fill-solid',
@@ -23,5 +23,4 @@ export const fixture: ConformanceFixture = {
     'collapse-notes',
   ],
   pipeKeys: {},
-  enumChecks: [{ directive: 'activations', values: ['on', 'off'] }],
 };

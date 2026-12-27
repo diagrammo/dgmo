@@ -321,7 +321,7 @@ export function renderArcDiagram(
     }
   }
 
-  // `layout chord` (#1856): the same links as ribbons on a ring.
+  // `chord` (#1856): the same links as ribbons on a ring.
   if (parsed.layout === 'chord') {
     g.attr('transform', `translate(${margin.left},${margin.top})`);
     renderArcChord({

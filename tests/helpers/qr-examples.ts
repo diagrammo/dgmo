@@ -130,7 +130,7 @@ footnote 2 minutes' walk to the café`,
 subtitle Lighthouse Quay Chandlery
 place
   address: 9 Quay Road, Portsmouth PO1 3AA
-maps-google
+maps google
 direction-lr
 fill-solid
 palette catppuccin`,

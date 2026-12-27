@@ -69,7 +69,7 @@ export const EMPHASIS_TOKENS = Object.freeze(['highlight', 'dim'] as const);
  * True iff `token` leads an emphasis directive. Parsers whose bare-label branch
  * runs BEFORE their option branch (sankey, chord) must consult this so
  * `dim Losses` isn't swallowed as a phantom node — the same escape hatch
- * `layout arc|chord` already needs.
+ * `layout` (calendar) already needs.
  */
 export function isEmphasisToken(token: string): boolean {
   return (EMPHASIS_TOKENS as readonly string[]).includes(token);

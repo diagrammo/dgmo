@@ -33,10 +33,10 @@ function documentedExactTypes(): Set<string> {
   return new Set([...block[1].matchAll(/`([^`]+)`/g)].map((m) => m[1]));
 }
 
-/** §1.15 names the circular arc `arc layout chord`; render() reports `arc`. */
+/** §1.15 names the circular arc `arc` + `chord`; render() reports `arc`. */
 const docName = (chartType: string | undefined, content: string): string =>
-  chartType === 'arc' && /^layout chord\s*$/m.test(content)
-    ? 'arc layout chord'
+  chartType === 'arc' && /^chord\s*$/m.test(content)
+    ? 'arc chord'
     : String(chartType);
 
 function rootSize(svg: string): { w?: string; h?: string; vb?: string } {
@@ -98,7 +98,7 @@ describe('width with height: exact for the §1.15 types, a warning for the rest'
       const first = readFileSync(join(FIXTURES, f), 'utf8').split('\n')[0]!;
       covered.add(first.split(/\s+/)[0]!);
     }
-    covered.add('arc layout chord');
+    covered.add('arc chord');
     const missing = [...exact].filter(
       (t) => !covered.has(t) && !UNCOVERED.has(t)
     );

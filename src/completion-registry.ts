@@ -643,9 +643,8 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
         description: 'Node ordering',
         values: ['appearance', 'name', 'group', 'degree'],
       },
-      layout: {
-        description: 'Arcs on a line, or chord ribbons on a ring',
-        values: ['arc', 'chord'],
+      chord: {
+        description: 'Chord ribbons on a ring instead of arcs on a line',
       },
     }),
   ],
@@ -725,10 +724,7 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
     'sequence',
     withGlobals({
       'no-legend': SHARED_DIRECTIVES.noLegend,
-      activations: {
-        description: 'Show activation bars',
-        values: ['on', 'off'],
-      },
+      'no-activations': { description: 'Hide the activation bars' },
       autonumber: { description: 'Number messages in source order' },
       'active-tag': SHARED_DIRECTIVES.activeTag,
       'no-notes': SHARED_DIRECTIVES.noNotes,
@@ -934,10 +930,8 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
   [
     'waterfall',
     withGlobals({
-      direction: {
-        description:
-          'A cost bridge: `direction down` makes a rise red and a fall green',
-        values: ['down'],
+      'lower-better': {
+        description: 'A cost bridge: a rise is red and a fall green',
       },
       'no-connectors': {
         description: 'Drop the dashed running-total connectors',
@@ -1305,8 +1299,10 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
         description: 'Code on the left, details on the right',
       },
       'no-details': { description: 'Leave the printed details off the card' },
-      'maps-google': { description: 'A place opens in Google Maps' },
-      'maps-apple': { description: 'A place opens in Apple Maps' },
+      maps: {
+        description: 'The map app a place opens: maps google or maps apple',
+        values: ['google', 'apple'],
+      },
       'contact-mecard': {
         description: 'A contact uses MeCard, a smaller code than vCard',
       },

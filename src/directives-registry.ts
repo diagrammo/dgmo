@@ -872,7 +872,6 @@ export const DIRECTIVES_REGISTRY: readonly RegistryEntry[] = [
   { token: 'show-sub-node-count', category: 'directive', chartTypes: ['org'] },
   { token: 'animate', category: 'directive', chartTypes: ['infra'] },
   // ── Sequence ─────────────────────────────────────────────
-  { token: 'activations', category: 'directive', chartTypes: ['sequence'] },
   { token: 'no-activations', category: 'directive', chartTypes: ['sequence'] },
   // Notes are yellow stickies by default; `no-note-tint` restores the neutral
   // card (#2978). `collapse-notes` starts every note as a chip (#2981).
@@ -1217,6 +1216,7 @@ export const DIRECTIVES_REGISTRY: readonly RegistryEntry[] = [
     category: 'directive',
     chartTypes: ['arc', 'boxes-and-lines'],
   },
+  { token: 'chord', category: 'directive', chartTypes: ['arc'] },
   // ── PERT ─────────────────────────────────────────────────
   { token: 'time-unit', category: 'directive', chartTypes: ['pert'] },
   { token: 'default-confidence', category: 'directive', chartTypes: ['pert'] },
@@ -1377,8 +1377,7 @@ export const DIRECTIVES_REGISTRY: readonly RegistryEntry[] = [
   { token: 'place', category: 'control', chartTypes: ['qr'] },
   { token: 'payload', category: 'control', chartTypes: ['qr'] },
   { token: 'no-details', category: 'directive', chartTypes: ['qr'] },
-  { token: 'maps-google', category: 'directive', chartTypes: ['qr'] },
-  { token: 'maps-apple', category: 'directive', chartTypes: ['qr'] },
+  { token: 'maps', category: 'directive', chartTypes: ['qr'] },
   { token: 'contact-mecard', category: 'directive', chartTypes: ['qr'] },
   // Field names. `role`, `phone`, `email`, `description` and `at` are shared
   // attribute keys already.
@@ -1401,7 +1400,11 @@ export const DIRECTIVES_REGISTRY: readonly RegistryEntry[] = [
   { token: 'criteria', category: 'control', chartTypes: ['comparison'] },
   { token: 'marks', category: 'directive', chartTypes: ['comparison'] },
   { token: 'colored', category: 'directive', chartTypes: ['comparison'] },
-  { token: 'lower-better', category: 'directive', chartTypes: ['comparison'] },
+  {
+    token: 'lower-better',
+    category: 'directive',
+    chartTypes: ['comparison', 'waterfall'],
+  },
   { token: 'higher-better', category: 'directive', chartTypes: ['comparison'] },
 
   // ── Kanban status keywords (STATUS) ──────────────────────
