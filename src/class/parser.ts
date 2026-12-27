@@ -78,7 +78,7 @@ const NO_TAG_GROUPS_MESSAGE =
 //   9: color (trailing token; recognized palette word) | undefined
 //  10: alias literal (TD-18) | undefined
 const CLASS_DECL_RE =
-  /^(?:(abstract|interface|enum)\s+)?(?:"([^"]+)"|([\p{Lu}\p{Lo}\p{Lt}][^":]*?))(?:(?<!\s)\s+extends\s+(?:"([^"]+)"|([\p{Lu}\p{Lo}\p{Lt}][^":]*?)))?(?:(?<!\s)\s+implements\s+(?:"([^"]+)"|([\p{Lu}\p{Lo}\p{Lt}][^":]*?)))?(?:(?<!\s)\s+\[(abstract|interface|enum)\])?(?:(?<!\s)\s+(red|orange|yellow|green|blue|purple|teal|cyan|gray|black|white))?(?:(?<!\s)\s+as\s+([A-Za-z][A-Za-z0-9_]{0,11}))?(?<!\s)\s*$/u;
+  /^(?:(abstract|interface|enum)\s+)?(?:"([^"]+)"|([\p{Lu}\p{Lo}\p{Lt}][^":]*?))(?:(?<!\s)\s+extends\s+(?:"([^"]+)"|([\p{Lu}\p{Lo}\p{Lt}][^":]*?)))?(?:(?<!\s)\s+implements\s+(?:"([^"]+)"|([\p{Lu}\p{Lo}\p{Lt}][^":]*?)))?(?:(?<!\s)\s+\[(abstract|interface|enum)\])?(?:(?<!\s)\s+(red|orange|yellow|green|blue|purple|teal|cyan|gray|black|white))?(?:(?<!\s)\s+as\s+([a-z][A-Za-z0-9_]{0,11}))?(?<!\s)\s*$/u;
 
 // Relationship — arrow syntax (indented under source class).
 // Arrows: --|>  ..|>  *--  o--  ..>  ->

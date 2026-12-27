@@ -1545,7 +1545,7 @@ export function parseSequenceDgmo(
       }
       nameAliasMap.noteCanonical(id, lineNumber);
       const asInRemainder = remainder.match(
-        /^(.*?)\s*\bas\s+([A-Za-z][A-Za-z0-9_]{0,11})\s*$/
+        /^(.*?)\s*\bas\s+([a-z][A-Za-z0-9_]{0,11})\s*$/
       );
       if (asInRemainder) {
         // Capture group 2 guaranteed present after successful match.

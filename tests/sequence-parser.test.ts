@@ -2182,11 +2182,11 @@ x -hi-> y`);
     expect(b.messages[0].to).toBe('y');
   });
 
-  it('uppercase aliases resolve (spec §2A.2: aliases are never UNH-normalized)', () => {
+  it('mixed-case aliases resolve (spec §2A.2: aliases are never UNH-normalized)', () => {
     const result = parseSequenceDgmo(`sequence
-Lookout is an actor as L
-Captain is an actor as C
-L -spotted-> C`);
+Lookout is an actor as lK
+Captain is an actor as cP
+lK -spotted-> cP`);
     expect(
       result.diagnostics.filter((d) => d.severity === 'error')
     ).toHaveLength(0);
@@ -2199,12 +2199,19 @@ L -spotted-> C`);
     expect(result.messages[0].to).toBe('Captain');
   });
 
-  it('case-sensitive: lowercase lookup misses uppercase-declared alias', () => {
+  it('a capitalised word after `as` stays in the participant name (#3434)', () => {
+    const r = parseSequenceDgmo(`sequence
+Infrastructure as Code is a service
+User -plan-> Infrastructure as Code`);
+    expect(r.participants.map((p) => p.id)).toContain('Infrastructure as Code');
+  });
+
+  it('case-sensitive: lowercase lookup misses a mixed-case alias', () => {
     const result = parseSequenceDgmo(`sequence
-Alice is an actor as A
-a -hi-> Bob`);
-    // `a` was never declared — should be a literal participant, not Alice
-    expect(result.messages[0].from).toBe('a');
+Alice is an actor as aL
+al -hi-> Bob`);
+    // `al` was never declared — should be a literal participant, not Alice
+    expect(result.messages[0].from).toBe('al');
     expect(result.messages[0].to).toBe('Bob');
   });
 });

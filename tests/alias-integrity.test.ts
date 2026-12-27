@@ -139,7 +139,7 @@ describe('alias namespace rules', () => {
   });
 
   it('reports an alias that shadows another entity’s name', () => {
-    expect(codes('boxes-and-lines\nAlice as Bob\nBob\n')).toEqual([
+    expect(codes('boxes-and-lines\nAlice as bob\nbob\n')).toEqual([
       'E_ALIAS_SHADOWS_NAME@2',
     ]);
   });

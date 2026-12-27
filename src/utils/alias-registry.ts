@@ -45,10 +45,12 @@ import {
 import { CHART_TYPE_IDS } from '../chart-types';
 
 /**
- * The alias token shape (spec §2A.2): letter start, then letters, digits or
- * underscore, 1–12 characters. Case-sensitive — `pm` and `PM` are distinct.
+ * The alias token shape (spec §2A.2): a lowercase letter, then letters, digits
+ * or underscore, 1–12 characters. Case-sensitive — `pm` and `pM` are distinct.
+ * A capitalised word after `as` is part of the name (`Infrastructure as Code`,
+ * #3434), so it is never an alias.
  */
-export const ALIAS_TOKEN_RE = /^[A-Za-z][A-Za-z0-9_]{0,11}$/;
+export const ALIAS_TOKEN_RE = /^[a-z][A-Za-z0-9_]{0,11}$/;
 
 /**
  * A trailing `as <something>` on a name region, where `<something>` is a
@@ -102,6 +104,9 @@ export function checkAliasSyntax(
   const attempt = ALIAS_ATTEMPT_RE.exec(nameRegion);
   if (!attempt) return [];
   const token = attempt[1]!;
+  // A capitalised word after `as` is part of the name, not a malformed alias:
+  // `Infrastructure as Code` (#3434).
+  if (/^\p{Lu}/u.test(token)) return [];
   // A token that passes the shape but was not peeled is not an alias attempt
   // gone wrong — the caller peels aliases off elsewhere, or not at all.
   if (ALIAS_TOKEN_RE.test(token)) return [];

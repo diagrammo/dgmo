@@ -1290,7 +1290,7 @@ function parseVisualizationFull(
         }
 
         const setDeclMatch = lineWithoutColor.match(
-          /^(.+?)(?:(?<!\s)\s+as\s+([A-Za-z][A-Za-z0-9_]{0,11}))?(?<!\s)\s*$/i
+          /^(.+?)(?:(?<!\s)\s+as\s+([a-z][A-Za-z0-9_]{0,11}))?(?<!\s)\s*$/
         );
         if (setDeclMatch) {
           // Capture group 1 guaranteed by the regex match.

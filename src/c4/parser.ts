@@ -890,7 +890,7 @@ function parseC4Raw(content: string, palette?: PaletteColors): ParsedC4 {
       // (modifier order: `Name is a TYPE [is a SHAPE] as <alias> [| meta]`).
       let declaredAlias: string | undefined;
       const asPostfix = remainder.match(
-        /^(.*?)(?<!\s)\s+as\s+([A-Za-z][A-Za-z0-9_]{0,11})\s*(\|.*)?$/
+        /^(.*?)(?<!\s)\s+as\s+([a-z][A-Za-z0-9_]{0,11})\s*(\|.*)?$/
       );
       if (asPostfix) {
         // Capture groups [1] and [2] guaranteed by regex match.

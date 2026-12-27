@@ -227,7 +227,7 @@ tag GroupName as <alias>
 ```
 
 - `tag` keyword, NO colon
-- Alias: optional postfix `as <alias>` per §2A (universal alias syntax — `[A-Za-z][A-Za-z0-9_]{0,11}`)
+- Alias: optional postfix `as <alias>` per §2A (universal alias syntax — `[a-z][A-Za-z0-9_]{0,11}`)
 - Inline values also supported: `tag Priority as p Low green, High red`
 - Color follows the value as a bare trailing token (see §1.5). Capitalize the color word (`Red`, `Yellow`) to keep it as a literal value with no color.
 - **Color is optional** — a bare value (`High`, not `High red`) auto-assigns a deterministic palette color, skipping any color used by an explicit entry in the same group. An explicit `Value color` always wins. So `tag Priority as p High, Med, Low` is valid and renders three distinct colors.
@@ -855,14 +855,17 @@ tag Concern as c
 
 ### 2A.2 Rules
 
-- **Token shape**: `[A-Za-z][A-Za-z0-9_]{0,11}` — letter start,
+- **Token shape**: `[a-z][A-Za-z0-9_]{0,11}` — lowercase letter start,
   letters/digits/underscore, length 1–12. **Case-sensitive**.
+- **A capitalised word after `as` is part of the name**: `Infrastructure as Code`
+  is one name, no alias, no diagnostic. To alias it, use a lowercase token:
+  `Infrastructure as Code as iac`.
 - **Modifier order on declarations**: `<name> [is a type] [as <alias>] [color] [key: value, …]`. Color is the line-trailing token; same-line metadata, when present, is line-final and supersedes that slot.
 - **Strict ordering**: aliases must be declared on or before first use.
 - **Flat global namespace**: one alias literal has exactly one binding per source.
 - **Aliases are NEVER UNH-normalized** — exact-match short-codes only.
 - **Reserved tokens**: `as`, `is`, `tag`, `alias`, `aka`, plus chart-type tokens.
-- **SaaS-naming is safe**: `Storage as a Service` parses as a canonical name (no false alias extraction).
+- **SaaS-naming is safe**: `Storage as a Service` and `Infrastructure as Code` parse as canonical names (no false alias extraction).
 
 ### 2A.3 When to use aliases
 

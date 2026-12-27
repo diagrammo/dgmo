@@ -821,6 +821,22 @@ describe('language rule — registry', () => {
     }
   );
 
+  // #3434 (decision #83): an alias starts lowercase, so the alias-collision
+  // probe with a capitalised word puts it in both names, and no alias rule
+  // fires. Renaming may break a reference to the old name; that is not this
+  // rule's concern, so only alias codes are read. After a closing bracket
+  // (`[Backlog] as Code`, `<Review> as Code`) the word cannot be name text.
+  const AS_AFTER_BRACKET = new Set(['kanban', 'swimlane']);
+  it.each(
+    Object.keys(ALIAS_COLLISION_SITES).filter((id) => !AS_AFTER_BRACKET.has(id))
+  )('%s: a capitalised word after `as` is part of the name (§2A.2)', (id) => {
+    const base = fixture(id);
+    const probed = aliasCollisionProbe(base, id);
+    expect(probed, 'the site text is not in the fixture').not.toBeNull();
+    const got = added(base, probed!.replaceAll(' as zz', ' as Code'));
+    expect(got.filter((k) => /:[EW]_ALIAS_/.test(k))).toEqual([]);
+  });
+
   it.each(Object.keys(COLLAPSED_SITES))(
     '%s: the bare collapsed flag at the fold site adds nothing (§1.8)',
     (id) => {

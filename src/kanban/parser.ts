@@ -1,5 +1,6 @@
 import type { PaletteColors } from '../palettes';
 import { AliasRegistry } from '../utils/alias-registry';
+import { ALIAS_INVALID_FORMAT_DX } from '../alias-diagnostics';
 import {
   DIRECTIVE_AFTER_CONTENT_DX,
   emit,
@@ -66,7 +67,7 @@ import { normalizeLineSeparators } from '../utils/line-separators';
 const COLUMN_RE = /^\[(.+?)\]\s*(.*)$/;
 const PALETTE_COLOR_WORD_RE =
   /^(red|orange|yellow|green|blue|purple|teal|cyan|gray|black|white)\b/;
-const AS_ALIAS_TOKEN_RE = /^as\s+([A-Za-z][A-Za-z0-9_]{0,11})\b/;
+const AS_ALIAS_TOKEN_RE = /^as\s+([a-z][A-Za-z0-9_]{0,11})\b/;
 
 /** Known kanban options (key-value). */
 // `lane-by <group>` sets the swimlane axis. NB: the keyword is `lane-by`, not
@@ -389,6 +390,16 @@ export function parseKanban(
       if (aliasMatch) {
         colAlias = aliasMatch[1];
         tail = tail.substring(aliasMatch[0].length).trim();
+      } else {
+        // After `]` an `as` word cannot be name text, so a capitalised one
+        // is a malformed alias, not a silent drop (#3434).
+        const bad = /^as\s+(\S+)/.exec(tail);
+        if (bad) {
+          result.diagnostics.push(
+            emit(ALIAS_INVALID_FORMAT_DX, lineNumber, { alias: bad[1]! })
+          );
+          tail = tail.substring(bad[0].length).trim();
+        }
       }
 
       // §1.4 unified metadata grammar — same-line cut on the tail (which

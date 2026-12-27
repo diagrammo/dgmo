@@ -1408,9 +1408,9 @@ describe('gantt parser', () => {
     it('as <alias> works on new-syntax task lines', () => {
       const input = [
         'gantt',
-        'Deploy Backend as DB duration: 5d',
+        'Deploy Backend as db duration: 5d',
         'Frontend duration: 3d',
-        '  -> DB',
+        '  -> db',
       ].join('\n');
       const result = parseGantt(input, palette);
       expect(result.nodes).toHaveLength(2);

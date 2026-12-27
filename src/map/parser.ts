@@ -57,6 +57,12 @@ import type {
 import type { TagGroup } from '../utils/tag-groups';
 import { normalizeLineSeparators } from '../utils/line-separators';
 
+/**
+ * A map `as` is a routing token, not a §2A alias (§24B.14): it keeps the
+ * any-case shape (`poi 54.56 55.87 as UFA`), unlike every other type (#3434).
+ */
+const MAP_PEEL = { aliasAnyCase: true } as const;
+
 const COORD_RE = /^[+-]?\d+(?:\.\d+)?\s+[+-]?\d+(?:\.\d+)?$/;
 const NUMERIC_LEAD_RE = /^[+-]?\d/; // a name region that starts like a number
 const SCOPE_RE = /^[A-Z]{2}(?:-[A-Z0-9]{1,3})?$/;
@@ -295,7 +301,15 @@ function parseMapRaw(content: string, palette?: PaletteColors): ParsedMap {
         const src = open.poi.poi.alias ?? poiName(open.poi.poi.pos);
         if (src) {
           const arr = classifyArrow(hub[1]!, lineNumber);
-          const hubSplit = splitNameAndMeta(hub[2]!, registry(), aliasMap);
+          const hubSplit = splitNameAndMeta(
+            hub[2]!,
+            registry(),
+            aliasMap,
+            undefined,
+            undefined,
+            undefined,
+            MAP_PEEL
+          );
           const { tags, meta } = partitionMeta(hubSplit.meta, tagGroupNames());
           edges.push({
             from: src,
@@ -310,7 +324,15 @@ function parseMapRaw(content: string, palette?: PaletteColors): ParsedMap {
         }
         continue;
       }
-      const split = splitNameAndMeta(trimmed, registry(), aliasMap);
+      const split = splitNameAndMeta(
+        trimmed,
+        registry(),
+        aliasMap,
+        undefined,
+        undefined,
+        undefined,
+        MAP_PEEL
+      );
       if (Object.keys(split.meta).length && !split.name) {
         Object.assign(open.poi.poi.meta as Record<string, string>, split.meta);
         continue;
@@ -641,7 +663,8 @@ function parseMapRaw(content: string, palette?: PaletteColors): ParsedMap {
       aliasMap,
       undefined,
       diagnostics,
-      line
+      line,
+      MAP_PEEL
     );
     const { tags, meta } = partitionMeta(split.meta, tagGroupNames());
     rejectForeignChannels(meta, 'heat', line);
@@ -716,7 +739,8 @@ function parseMapRaw(content: string, palette?: PaletteColors): ParsedMap {
       aliasMap,
       undefined,
       diagnostics,
-      line
+      line,
+      MAP_PEEL
     );
     const pos = parsePos(split.name, line);
     if (!pos) return; // error already pushed
@@ -744,7 +768,8 @@ function parseMapRaw(content: string, palette?: PaletteColors): ParsedMap {
           aliasMap,
           undefined,
           diagnostics,
-          line
+          line,
+          MAP_PEEL
         )
       : { name: '', meta: {} as Record<string, string>, alias: undefined };
     const pos = parsePos(split.name, line);
@@ -815,7 +840,8 @@ function parseMapRaw(content: string, palette?: PaletteColors): ParsedMap {
       aliasMap,
       undefined,
       diagnostics,
-      line
+      line,
+      MAP_PEEL
     );
     const pos = parsePos(split.name, line) ?? {
       kind: 'name',
@@ -878,7 +904,11 @@ function parseMapRaw(content: string, palette?: PaletteColors): ParsedMap {
     const lastSplit = splitNameAndMeta(
       endpoints[endpoints.length - 1]!,
       registry(),
-      aliasMap
+      aliasMap,
+      undefined,
+      undefined,
+      undefined,
+      MAP_PEEL
     );
     endpoints[endpoints.length - 1] = lastSplit.name;
     const { tags: lastTags, meta: lastMeta } = partitionMeta(

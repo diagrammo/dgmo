@@ -106,9 +106,9 @@ Bob + Sue m: 1701 note: eloped + reconciled`;
 
   it('`as` alias resolves to the same person', () => {
     const p = parseFamily(`family
-Alexander as Alex sex: m
-Alex + Bianca`);
-    // Alexander declared, then referenced by alias Alex.
+Alexander as alex sex: m
+alex + Bianca`);
+    // Alexander declared, then referenced by alias alex.
     expect(p.persons.has('alexander')).toBe(true);
     expect(p.unions[0]!.parents).toContain('alexander');
   });

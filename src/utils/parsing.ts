@@ -941,16 +941,22 @@ export interface SplitNameAndMetaResult {
 }
 
 const RESERVED_KEY_RE = /^[A-Za-z][A-Za-z0-9_-]*$/;
-const AS_ALIAS_RE = /(?<!\s)\s+as\s+([A-Za-z][A-Za-z0-9_]{0,11})$/;
+const AS_ALIAS_RE = /(?<!\s)\s+as\s+([a-z][A-Za-z0-9_]{0,11})$/;
+/** Map's routing token (§24B.14) keeps the any-case shape. */
+const AS_ANY_CASE_ALIAS_RE = /(?<!\s)\s+as\s+([A-Za-z][A-Za-z0-9_]{0,11})$/;
 
 /**
- * Peel a trailing `as <alias>` postfix (§2A.2) off `text`: one word, a letter
- * then at most 11 letters, digits or `_`, after whitespace. `head` is the text
+ * Peel a trailing `as <alias>` postfix (§2A.2) off `text`: one word, a
+ * lowercase letter then at most 11 letters, digits or `_`, after whitespace.
+ * A capitalised word stays in the name (`Infrastructure as Code`, #3434). `head` is the text
  * before it with trailing whitespace dropped; with no postfix, `head` is
  * `text` unchanged. The one peel every parser uses (#3432).
  */
-export function peelAsAlias(text: string): { head: string; alias?: string } {
-  const m = AS_ALIAS_RE.exec(text);
+export function peelAsAlias(
+  text: string,
+  anyCase = false
+): { head: string; alias?: string } {
+  const m = (anyCase ? AS_ANY_CASE_ALIAS_RE : AS_ALIAS_RE).exec(text);
   if (!m) return { head: text };
   // Group 1 is non-optional — always defined on a match.
   return { head: text.slice(0, m.index).trimEnd(), alias: m[1]! };
@@ -1253,6 +1259,12 @@ export interface SplitNameAndMetaOptions {
    */
   readonly peelAlias?: boolean;
   /**
+   * When `true`, the alias may start with a capital (map's routing token,
+   * §24B.14). Default: false — a capitalised word after `as` is part of the
+   * name (#3434).
+   */
+  readonly aliasAnyCase?: boolean;
+  /**
    * When `false`, a misspelt key (`descripton:`) does not cut the line.
    * Set this for prose types (swot items), whose text may hold any
    * `word:` (#3421). Default: true.
@@ -1328,7 +1340,7 @@ export function splitNameAndMeta(
 
   let alias: string | undefined;
   if (options.peelAlias !== false) {
-    const aliasPeel = peelAsAlias(postColorName);
+    const aliasPeel = peelAsAlias(postColorName, options.aliasAnyCase === true);
     if (aliasPeel.alias !== undefined) {
       alias = aliasPeel.alias;
       postColorName = aliasPeel.head;

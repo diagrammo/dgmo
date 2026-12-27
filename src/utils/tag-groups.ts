@@ -365,11 +365,11 @@ export const TAG_BLOCK_NOCOLON_RE = /^tag\s+/i;
 
 /**
  * Returns true if the token matches the universal alias character set:
- * `[A-Za-z][A-Za-z0-9_]{0,11}` — letter start, letters/digits/underscore,
+ * `[a-z][A-Za-z0-9_]{0,11}` — lowercase letter start, letters/digits/underscore,
  * length 1–12 (per TD-18). Widened from the previous 1-4 lowercase rule.
  */
 function isAliasToken(token: string): boolean {
-  return /^[A-Za-z][A-Za-z0-9_]{0,11}$/.test(token);
+  return /^[a-z][A-Za-z0-9_]{0,11}$/.test(token);
 }
 
 // ── Matchers ────────────────────────────────────────────────
