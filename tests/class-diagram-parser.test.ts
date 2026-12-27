@@ -370,9 +370,52 @@ describe('parseClassDiagram', () => {
       expect(result.relationships[0].type).toBe('associates');
     });
 
-    it('parses arrow with space-separated label', () => {
+    // §10.4, decision #91: the label follows a colon; the target runs to it.
+    it('reads words after the target as the target, not a label', () => {
       const result = parseClassDiagram('Dog\n  --|> Animal inherits');
-      expect(result.relationships[0].label).toBe('inherits');
+      expect(result.relationships[0].target).toBe('animal inherits');
+      expect(result.relationships[0].label).toBeUndefined();
+      expect(result.diagnostics).toEqual([]);
+    });
+
+    it('takes a multi-word target whole', () => {
+      const result = parseClassDiagram('Ship\n  --|> Big Ship');
+      expect(result.relationships[0].target).toBe('big ship');
+      expect(result.relationships[0].label).toBeUndefined();
+    });
+
+    it('takes a multi-word target before a colon label', () => {
+      const result = parseClassDiagram('Ship\n  -> Home Port : docks at');
+      expect(result.relationships[0].target).toBe('home port');
+      expect(result.relationships[0].label).toBe('docks at');
+    });
+
+    it('refuses an in-arrow label, naming the colon form', () => {
+      const result = parseClassDiagram('Ship\nPort\nShip\n  -uses-> Port');
+      expect(result.relationships).toHaveLength(0);
+      expect(result.diagnostics).toHaveLength(1);
+      expect(result.diagnostics[0]!.code).toBe('E_UNSUPPORTED_ARROW');
+      expect(result.diagnostics[0]!.message).toContain("'-> Port : uses'");
+    });
+
+    it('refuses a flat in-arrow label, naming the indented colon form', () => {
+      const result = parseClassDiagram('Ship\nPort\nShip -uses-> Port');
+      expect(result.relationships).toHaveLength(0);
+      expect(result.diagnostics[0]!.code).toBe('E_FLAT_ARROW');
+      expect(result.diagnostics[0]!.message).toContain('"-> Port : uses"');
+    });
+
+    it('refuses a bare label after a quoted target, naming the colon form', () => {
+      const result = parseClassDiagram('Ship\n  -> "Port" uses');
+      expect(result.relationships).toHaveLength(0);
+      expect(result.diagnostics[0]!.code).toBe('E_UNRECOGNIZED_LINE');
+      expect(result.diagnostics[0]!.message).toContain('\'-> "Port" : uses\'');
+    });
+
+    it('reads an empty colon label as no label', () => {
+      const result = parseClassDiagram('Ship\n  -> Port :');
+      expect(result.relationships[0].target).toBe('port');
+      expect(result.relationships[0].label).toBeUndefined();
     });
 
     it('parses arrow with colon-separated label', () => {

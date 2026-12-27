@@ -159,7 +159,7 @@ function runER(label: string): RunResult {
 
 function runClass(label: string): RunResult {
   // Class uses symbolic arrows: --|> Target label.
-  const src = `class\nFoo\n  --|> Bar ${label}`;
+  const src = `class\nFoo\n  --|> Bar : ${label}`;
   const parsed = parseClassDiagram(src);
   const errorCode = firstGauntletDiagnostic(parsed.diagnostics);
   if (errorCode) return { kind: 'error', errorCode };
@@ -321,8 +321,8 @@ const CASES: GauntletCase[] = [
   {
     label: 'uses ~> chain',
     expected: err(ARROW_DIAGNOSTIC_CODES.ARROW_SUBSTRING_IN_LABEL),
-    // `class` uses `--|> Target label` so the label is everything after
-    // the target name; `~>` inside it survives to `validateLabelCharacters`.
+    // `class` uses `--|> Target : label` so the label is everything after
+    // the colon; `~>` inside it survives to `validateLabelCharacters`.
     // `er` uses `1-label-* target` so the label is between `1-` and `-*`;
     // `~>` survives to the validator.
     // Other charts run the label through their arrow tokenizer first, which

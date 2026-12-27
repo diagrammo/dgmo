@@ -3,6 +3,7 @@ import {
   chainedArrows,
   flatArrow,
   unrecognizedLine,
+  unsupportedArrow,
 } from '../language-rule-diagnostics';
 import { withPaletteLifted } from '../palettes/directive';
 import type { PaletteColors } from '../palettes';
@@ -95,10 +96,25 @@ const CLASS_DECL_RE = new RegExp(
 // Captures: [1]=arrow [2]=quotedTarget [3]=bareTarget [4]=label
 // Bare target accepts both `[A-Z]…` (canonical class name) and
 // `[a-z]…` (TD-18 alias literal) so alias references resolve here.
+// The label follows a colon (§10.4, decision #91): the target runs to the
+// colon or the end of the line, so `--|> Big Ship` targets "Big Ship".
 const INDENT_REL_ARROW_RE = new RegExp(
-  String.raw`^(--\|>|\.\.\|>|\*--|o--|\.\.>|->)\s*(?:"([^"]+)"|(${BARE_NAME_START}[^":]*?))(?:(?<!\s)\s+:?\s*(.+))?$`,
+  String.raw`^(--\|>|\.\.\|>|\*--|o--|\.\.>|->)\s*(?:"([^"]+)"|(${BARE_NAME_START}[^":]*?))(?<!\s)\s*(?::\s*(.*))?$`,
   'u'
 );
+
+/** The arrows a class relationship is written with, as E_UNSUPPORTED_ARROW
+ *  names them. */
+const CLASS_ARROWS = ['->', '--|>', '..|>', '*--', 'o--', '..>'] as const;
+
+/** An in-arrow label (`-uses-> Port`), which class does not read: its label
+ *  follows a colon. Captures: [1]=label [2]=rest of the line. */
+const CLASS_IN_ARROW_LABEL_RE = /^-(?![-\s>|])([^>]*?[^\s-])->\s*(\S.*)?$/u;
+
+/** A quoted target with a bare label after it (`-> "Port" uses`): the label
+ *  needs its colon. Captures: [1]=arrow [2]=target [3]=label. */
+const QUOTED_TARGET_BARE_LABEL_RE =
+  /^(--\|>|\.\.\|>|\*--|o--|\.\.>|->)\s*"([^"]+)"\s+([^\s:].*)$/u;
 
 /** A relationship arrow standing alone in text: a chain's second leg. */
 const CLASS_ARROW_IN_TEXT_RE =
@@ -107,7 +123,14 @@ const CLASS_ARROW_IN_TEXT_RE =
 // Legacy top-level relationship regex (used only for detection/rejection)
 // Captures: [1]=qSrc [2]=bareSrc [3]=arrow [4]=qTarget [5]=bareTarget [6]=label
 const REL_ARROW_RE = new RegExp(
-  String.raw`^(?:"([^"]+)"|(${BARE_NAME_START}[^":]*?))(?<!\s)\s*(--\|>|\.\.\|>|\*--|o--|\.\.>|->)\s*(?:"([^"]+)"|(${BARE_NAME_START}[^":]*?))(?:(?<!\s)\s+:?\s*(.+))?$`,
+  String.raw`^(?:"([^"]+)"|(${BARE_NAME_START}[^":]*?))(?<!\s)\s*(--\|>|\.\.\|>|\*--|o--|\.\.>|->)\s*(?:"([^"]+)"|(${BARE_NAME_START}[^":]*?))(?<!\s)\s*(?::\s*(.*))?$`,
+  'u'
+);
+
+/** A flat relationship with an in-arrow label (`Ship -uses-> Port`).
+ *  Captures: [1]=qSrc [2]=bareSrc [3]=label [4]=target. Only ever refused. */
+const FLAT_IN_ARROW_LABEL_RE = new RegExp(
+  String.raw`^(?:"([^"]+)"|(${BARE_NAME_START}[^":]*?))(?<!\s)\s+-(?![-\s>|])([^>]*?[^\s-])->\s*(\S.*)$`,
   'u'
 );
 
@@ -461,8 +484,8 @@ function parseClassDiagramRaw(
         const label = indentRel[4]?.trim();
 
         // One relationship per line (§1.7): `--|> A --|> B` would read
-        // "--|> B" as the label.
-        if (label && CLASS_ARROW_IN_TEXT_RE.test(label)) {
+        // "A --|> B" as the target, or "--|> B" as the label.
+        if (CLASS_ARROW_IN_TEXT_RE.test(`${rawTarget} ${label ?? ''}`)) {
           result.diagnostics.push(chainedArrows(lineNumber, trimmed, 'class'));
           continue;
         }
@@ -485,6 +508,34 @@ function parseClassDiagramRaw(
         continue;
       }
 
+      // `-uses-> Port`: the label goes after a colon (§10.4, decision #91).
+      const inArrow = trimmed.match(CLASS_IN_ARROW_LABEL_RE);
+      if (inArrow) {
+        const target = inArrow[2]?.trim() ?? 'Target';
+        result.diagnostics.push(
+          unsupportedArrow(
+            lineNumber,
+            `-${inArrow[1]!}->`,
+            'class',
+            CLASS_ARROWS,
+            `A class relationship's label follows a colon: '-> ${target} : ${inArrow[1]!.trim()}'.`
+          )
+        );
+        continue;
+      }
+
+      const bareLabel = trimmed.match(QUOTED_TARGET_BARE_LABEL_RE);
+      if (bareLabel) {
+        result.diagnostics.push(
+          CLASS_ARROW_IN_TEXT_RE.test(` ${bareLabel[3]!}`)
+            ? chainedArrows(lineNumber, trimmed, 'class')
+            : unrecognizedLine(lineNumber, trimmed, {
+                expected: `A class relationship's label follows a colon: '${bareLabel[1]!} "${bareLabel[2]!}" : ${bareLabel[3]!.trim()}'.`,
+              })
+        );
+        continue;
+      }
+
       const member = parseMember(
         trimmed,
         lineNumber,
@@ -502,6 +553,17 @@ function parseClassDiagramRaw(
 
     // Reject top-level relationship arrows — must be indented under source class
     // Captures: [1]=qSrc [2]=bareSrc [3]=arrow [4]=qTarget [5]=bareTarget [6]=label
+    // `Ship -uses-> Port`: indent it, and move the label after a colon.
+    const flatInArrow = trimmed.match(FLAT_IN_ARROW_LABEL_RE);
+    if (flatInArrow) {
+      result.diagnostics.push(
+        flatArrow(lineNumber, trimmed, 'class', 'class', {
+          source: (flatInArrow[1] ?? flatInArrow[2] ?? '').trim(),
+          rest: `-> ${flatInArrow[4]!.trim()} : ${flatInArrow[3]!.trim()}`,
+        })!
+      );
+      continue;
+    }
     const relArrow = trimmed.match(REL_ARROW_RE);
     if (relArrow) {
       const sourceName = (relArrow[1] ?? relArrow[2] ?? '').trim();

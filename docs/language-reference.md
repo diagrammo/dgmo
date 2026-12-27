@@ -400,7 +400,16 @@ A -label-> B
  +- opening delimiter (matches arrow type)
 ```
 
-**Chart types that support in-arrow labels**: sequence, flowchart, state, infra, c4, er, class, boxes-and-lines.
+**Where an edge's label goes.** Each chart type that labels an edge has one form:
+
+| Label form | Chart types |
+| --- | --- |
+| In the arrow: `A -label-> B` (and `~label~>` where the type has `~>`) | sequence, flowchart, state, infra, c4, boxes-and-lines, sitemap, swimlane, cycle, map |
+| Between the cardinalities: `1-label-* B` | er |
+| After a colon: `--\|> Vessel : extends` | class |
+| None: the arrow's slot holds a typed dependency (`-SS+2d->`, lag `-3w->`), not text | gantt, pert, timeline |
+
+Class reads no in-arrow label: `-uses-> Port` is `E_UNSUPPORTED_ARROW`; write `-> Port : uses`.
 
 #### Cheat sheet
 
@@ -1963,7 +1972,7 @@ Ship
   *-- Cannon
 ```
 
-Optional label: `--|> Vessel : extends` (colon optional before label)
+A label follows a colon: `--|> Vessel : extends`. The target runs to the colon or the end of the line, so `--|> Big Ship` targets "Big Ship" and `-> Port uses` targets a class named "Port uses". `-uses-> Port` is `E_UNSUPPORTED_ARROW`, and `-> "Port" uses` is `E_UNRECOGNIZED_LINE`; both fixes write `-> Port : uses`.
 
 `extends` and `implements` on class declarations still work as part of the declaration syntax.
 
@@ -7139,16 +7148,11 @@ PESTLE takes no tag group.
 | C4 metadata (indented)  | c4              | `description: SPA built with React` |
 | Class field types       | class           | `+ name: string`                    |
 | Class method returns    | class           | `+ sail(): void`                    |
+| Class relationship label | class          | `--\|> Vessel : extends`            |
 | Function expressions    | function        | `f(x): x^2 + 1`                     |
 | Hide tag values         | boxes-and-lines | `hide phase:Planning`               |
 | Infra node properties   | infra           | `latency-ms: 50`                    |
 | PESTLE view             | pestle          | `view: grid`                        |
-
-### Colons OPTIONAL
-
-| Construct | Diagram Type | Example |
-| ------------------------ | ------------ | ------- | ------------------------ | ----------------- |
-| Class relationship label | class | `--     | > Vessel : extends`or`-- | > Vessel extends` |
 
 ### Colons NOT USED
 

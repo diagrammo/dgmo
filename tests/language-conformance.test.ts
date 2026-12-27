@@ -1006,6 +1006,25 @@ describe('language rule — registry', () => {
     ).toEqual(['warning:W_UNKNOWN_DIRECTIVE']);
   });
 
+  // #3443 (decision #91, §1.10, §10.4): an edge label has one form per
+  // type. Class's follows a colon; its in-arrow and bare forms are refused.
+  it('class: a relationship label follows a colon (§10.4, decision #91)', () => {
+    const base = fixture('class');
+    const site = '\nGalleon extends Vessel\n';
+    expect(
+      base.indexOf(site),
+      'the site text is not in the fixture'
+    ).toBeGreaterThan(-1);
+    const under = (rel: string) => base.replace(site, `${site}  ${rel}\n`);
+    expect(added(base, under('-> Vessel : sails'))).toEqual([]);
+    expect(added(base, under('-sails-> Vessel'))).toEqual([
+      'error:E_UNSUPPORTED_ARROW',
+    ]);
+    expect(added(base, under('-> "Vessel" sails'))).toEqual([
+      'error:E_UNRECOGNIZED_LINE',
+    ]);
+  });
+
   it.each([
     ['class', '\n3rd Party\n  + id: int\n'],
     ['er', '\n3rd Party\n  id int\n'],

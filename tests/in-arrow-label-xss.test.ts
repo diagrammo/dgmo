@@ -93,7 +93,7 @@ const CHART_BUILDERS: ChartBuilder[] = [
   },
   {
     name: 'class',
-    build: (label) => `class\nFoo\n  --|> Bar ${label}`,
+    build: (label) => `class\nFoo\n  --|> Bar : ${label}`,
   },
   {
     name: 'boxes-and-lines',
