@@ -906,6 +906,20 @@ describe('language rule — registry', () => {
     }
   );
 
+  // #3440 (decision #88, §5.1): a node's identity is its name, not its
+  // shape. A repeat in another shape is the same node and warns once.
+  it('flowchart: a name repeated in another shape is the same node (§5.1, decision #88)', () => {
+    const base = fixture('flowchart');
+    const probed = `${base.trimEnd()}\n[Reach Port] -> [Set Sail]\n`;
+    expect(added(base, probed)).toEqual(['warning:W_FLOWCHART_SHAPE_CONFLICT']);
+  });
+
+  it('state: a repeated name is the same state, one shape (§6, decision #88)', () => {
+    const base = fixture('state');
+    const probed = `${base.trimEnd()}\n\nSailing\n  -> Engaging\n`;
+    expect(added(base, probed)).toEqual([]);
+  });
+
   it.each(Object.keys(COLLAPSED_SITES))(
     '%s: the bare collapsed flag at the fold site adds nothing (§1.8)',
     (id) => {

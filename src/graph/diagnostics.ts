@@ -84,6 +84,22 @@ B
 (Start) -> (Denied) s: Denied
 `,
   },
+  FLOWCHART_SHAPE_CONFLICT: {
+    // src/graph/flowchart-parser.ts getOrCreateNode — a name seen before in
+    // another shape. Same name, same node; the first shape stands (#88).
+    code: 'W_FLOWCHART_SHAPE_CONFLICT',
+    severity: 'warning',
+    chartType: 'flowchart',
+    title: 'Same name written in two shapes',
+    message: (p) =>
+      `${String(p.incoming ?? '(Done)')} is the node ${String(
+        p.existing ?? '[Done]'
+      )} from line ${String(p.existingLine ?? 1)}, so it keeps that shape. Write it the same way, or give the second node another name.`,
+    hint: 'One name is one node. Write every mention in the shape of the first one, or rename the second node.',
+    example: `flowchart
+[Done] -> (Done)
+`,
+  },
   FLOWCHART_STRUCTURE: {
     // src/validate-diagram.ts — validateFlowchartStructure(), the agent-facing
     // gate both MCP servers run; the editor itself never emits it.

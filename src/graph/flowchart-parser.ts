@@ -50,6 +50,24 @@ function nodeId(shape: GraphShape, label: string): string {
   return `${shape}:${normalizeName(label)}`;
 }
 
+/** A name written in a shape's delimiters, for messages: `[Done]`, `(Done)`. */
+function shapeSpelling(shape: GraphShape, label: string): string {
+  switch (shape) {
+    case 'terminal':
+      return `(${label})`;
+    case 'decision':
+      return `<${label}>`;
+    case 'io':
+      return `/${label}/`;
+    case 'subroutine':
+      return `[[${label}]]`;
+    case 'document':
+      return `[${label}~]`;
+    default:
+      return `[${label}]`;
+  }
+}
+
 interface NodeRef {
   id: string;
   label: string;
@@ -204,7 +222,10 @@ function parseFlowchartRaw(
     return result;
   };
 
+  // Keyed by the normalised name ALONE: a node's identity is its name, not
+  // its shape (spec §5.1, decision #88). The id keeps the first shape seen.
   const nodeMap = new Map<string, GraphNode>();
+  const nodeById = new Map<string, GraphNode>();
   const indentStack: { nodeId: string; indent: number }[] = [];
   const notes: GraphNote[] = [];
   let contentStarted = false;
@@ -261,9 +282,20 @@ function parseFlowchartRaw(
 
   function getOrCreateNode(ref: NodeRef, lineNumber: number): GraphNode {
     nameAliases.noteCanonical(ref.label, lineNumber);
-    const key = ref.id;
+    const key = normalizeName(ref.label);
     const existing = nodeMap.get(key);
     if (existing) {
+      // Same name, another shape: still the same node. The first shape
+      // stands; the later one warns (decision #88).
+      if (ref.shape !== existing.shape) {
+        result.diagnostics.push(
+          emit(GRAPH_DX.FLOWCHART_SHAPE_CONFLICT, lineNumber, {
+            incoming: shapeSpelling(ref.shape, ref.label),
+            existing: shapeSpelling(existing.shape, existing.label),
+            existingLine: existing.lineNumber,
+          })
+        );
+      }
       const incomingDisplay = displayName(ref.label);
       const existingDisplay = displayName(existing.label);
       if (incomingDisplay !== existingDisplay) {
@@ -285,13 +317,14 @@ function parseFlowchartRaw(
     }
 
     const node: GraphNode = {
-      id: key,
+      id: ref.id,
       label: ref.label,
       shape: ref.shape,
       lineNumber,
       ...(ref.color && { color: ref.color }),
     };
     nodeMap.set(key, node);
+    nodeById.set(node.id, node);
     result.nodes.push(node);
 
     return node;
@@ -411,7 +444,7 @@ function parseFlowchartRaw(
         if (aliasResolved !== undefined) {
           // Synthesize a NodeRef shape that exactly matches the bound
           // canonical entry — fed to getOrCreateNode (which dedups by id).
-          const existing = nodeMap.get(aliasResolved);
+          const existing = nodeById.get(aliasResolved);
           if (existing) {
             ref = {
               id: aliasResolved,

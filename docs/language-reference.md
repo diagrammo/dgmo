@@ -1436,6 +1436,7 @@ flowchart [Title]
 | Document   | `[Label~]`  | `[Report~]`    |
 
 - Node colour comes from the shape. A flowchart has no colour suffix and no tags: a trailing colour word stays part of the label (`[Process blue]` is labelled "Process blue"), and `key: value` metadata after a node shape is ignored with a warning (`W_FLOWCHART_NODE_SUFFIX`). Terminals, decisions and the other shapes take their colours automatically.
+- A node is its name, not its shape: `[Done]` and `(Done)` are one node. The first shape seen stands; a later mention in another shape warns `W_FLOWCHART_SHAPE_CONFLICT`. Write every mention of a node in its first shape, and give two different nodes two different names.
 
 ### 5.3 Arrows
 
