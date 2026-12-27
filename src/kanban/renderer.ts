@@ -242,7 +242,7 @@ function collapsedChips(
     { value: string; count: number; color?: string }
   >();
   for (const card of cards) {
-    const raw = card.tags[tagKey] ?? group.defaultValue;
+    const raw = ownValue(card.tags, tagKey) ?? group.defaultValue;
     if (!raw) continue;
     const key = raw.toLowerCase();
     const seen = byValue.get(key);
@@ -1328,7 +1328,7 @@ function bucketCardsBySwimlane(
 
   for (const col of columns) {
     for (const card of col.cards) {
-      const raw = card.tags[tagKey] ?? swimlaneGroup.defaultValue;
+      const raw = ownValue(card.tags, tagKey) ?? swimlaneGroup.defaultValue;
       let bucketKey: string;
       if (raw && buckets.has(raw.toLowerCase())) {
         bucketKey = raw.toLowerCase();
@@ -2116,7 +2116,7 @@ function renderSwimlaneCard(
   if (activeTagGroup) {
     const tagKey = tagAttrKey(activeTagGroup);
     const group = tagGroups.find((tg) => tagAttrKey(tg.name) === tagKey);
-    const value = card.tags[tagKey] ?? group?.defaultValue;
+    const value = ownValue(card.tags, tagKey) ?? group?.defaultValue;
     if (value) {
       cg.attr(`data-tag-${tagAttrKey(tagKey)}`, value.toLowerCase());
     }

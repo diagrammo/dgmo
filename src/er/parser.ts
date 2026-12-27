@@ -705,7 +705,7 @@ function parseERDiagramRaw(
       if (!group.defaultValue) continue;
       const key = tagAttrKey(group.name);
       for (const table of result.tables) {
-        if (!table.metadata[key]) {
+        if (!ownValue(table.metadata, key)) {
           const mutableMeta = tableMetadataMap.get(table.id);
           if (mutableMeta) mutableMeta[key] = group.defaultValue;
         }
@@ -840,6 +840,7 @@ export function looksLikeERDiagram(content: string): boolean {
 // ============================================================
 
 import type { DiagramSymbols } from '../completion-types';
+import { ownValue } from '../utils/own-key';
 
 /**
  * Extract table names (entities) and ER keywords from document text.

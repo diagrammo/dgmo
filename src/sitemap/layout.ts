@@ -29,6 +29,7 @@ import {
 import { measureText } from '../utils/text-measure';
 
 import { chipGap, chipHeight, chipRows, chipWidth } from '../utils/chips';
+import { ownValue } from '../utils/own-key';
 
 // ============================================================
 // Types
@@ -1179,9 +1180,8 @@ export function layoutSitemap(
     const key = tagAttrKey(group.name);
     const used = new Set<string>();
     const walk = (node: SitemapNode) => {
-      if (!node.isContainer && node.metadata[key]) {
-        used.add(node.metadata[key].toLowerCase());
-      }
+      const v = node.isContainer ? undefined : ownValue(node.metadata, key);
+      if (v) used.add(v.toLowerCase());
       for (const child of node.children) walk(child);
     };
     for (const root of parsed.roots) walk(root);

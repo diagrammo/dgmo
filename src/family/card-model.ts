@@ -1,3 +1,4 @@
+import { ownValue } from '../utils/own-key';
 // ============================================================
 // Family Diagram — Card content model (shared layout ⇄ renderer)
 // ============================================================
@@ -54,7 +55,7 @@ export function familyCardRows(p: {
   else if (b) rows.push({ key: '', value: `b. ${b}`, year: true });
   else if (d) rows.push({ key: '', value: `d. ${d}`, year: true });
   for (const [key, label] of LABELED_KEYS) {
-    const v = p.metadata[key];
+    const v = ownValue(p.metadata, key);
     if (v) rows.push({ key: label, value: v, year: false });
   }
   return rows;

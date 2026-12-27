@@ -51,6 +51,7 @@ import {
 } from './treemap-shared';
 import { EMPHASIS_DIM_OPACITY, storyLegend } from '../utils/emphasis';
 import { CANVAS_BG_ATTR } from '../utils/legend-pin';
+import { ownValue } from '../utils/own-key';
 
 const PADDING = 12;
 
@@ -237,7 +238,7 @@ export function renderTreemapSunburst(
       if (cell.heat !== undefined) g.attr('data-heat', cell.heat);
       if (cell.node && activeGroup) {
         const key = tagAttrKey(activeGroup);
-        const tagVal = cell.node.metadata[key];
+        const tagVal = ownValue(cell.node.metadata, key);
         if (tagVal) g.attr(`data-tag-${tagAttrKey(key)}`, tagVal);
       }
       // §1.11 emphasis (#1829): a receded arc keeps its paint and fades whole.

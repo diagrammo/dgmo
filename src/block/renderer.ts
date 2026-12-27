@@ -367,7 +367,7 @@ function drawItems(
     if (it.lineNumber !== undefined)
       cell.attr('data-line-number', it.lineNumber);
     if (ctx.activeKey) {
-      const v = node.metadata[ctx.activeKey];
+      const v = ownValue(node.metadata, ctx.activeKey);
       if (v) cell.attr(`data-tag-${tagAttrKey(ctx.activeKey)}`, v);
     }
 

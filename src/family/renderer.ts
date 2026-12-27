@@ -73,6 +73,7 @@ import type {
   FamilyLayoutNode,
   FamilyChildEdge,
 } from './types';
+import { ownValue } from '../utils/own-key';
 
 const KEY_X = 10;
 const KEY_VALUE_GAP = 6;
@@ -506,7 +507,7 @@ export function renderFamilyForExport(
     // Expose the active tag value for legend-entry hover-dim (org precedent).
     if (activeTagGroup) {
       const key = tagAttrKey(activeTagGroup);
-      const v = node.tagMetadata[key];
+      const v = ownValue(node.tagMetadata, key);
       if (v) g.attr(`data-tag-${tagAttrKey(key)}`, v.toLowerCase());
     }
 

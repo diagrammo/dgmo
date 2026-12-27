@@ -954,7 +954,7 @@ function drawGantt(
     if (tagGroup) {
       const tagKey = tagAttrKey(tagGroup.name);
       for (const rt of resolved.tasks) {
-        let value = rt.effectiveMetadata[tagKey];
+        let value = ownValue(rt.effectiveMetadata, tagKey);
         if (!value && tagGroup.defaultValue) value = tagGroup.defaultValue;
         if (value) {
           const entry = tagGroup.entries.find(
@@ -3324,7 +3324,7 @@ export function buildTagLaneRowList(
   const unbucketed: ResolvedTask[] = [];
 
   for (const rt of resolved.tasks) {
-    let value = rt.effectiveMetadata[tagKey];
+    let value = ownValue(rt.effectiveMetadata, tagKey);
     if (!value && tagGroup.defaultValue) {
       value = tagGroup.defaultValue;
     }

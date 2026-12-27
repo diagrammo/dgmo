@@ -22,6 +22,7 @@ import type {
   InfraAvailabilityPercentiles,
   InfraProperty,
 } from './types';
+import { hasOwnKey } from '../utils/own-key';
 // ============================================================
 // Helpers
 // ============================================================
@@ -532,7 +533,7 @@ function collapseGroups(
     const tags: Record<string, string> = {};
     for (const child of children) {
       for (const [k, v] of Object.entries(child.tags)) {
-        if (!(k in tags)) tags[k] = v;
+        if (!hasOwnKey(tags, k)) tags[k] = v;
       }
     }
 

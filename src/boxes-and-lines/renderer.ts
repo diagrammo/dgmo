@@ -1095,7 +1095,7 @@ export function renderBoxesAndLines(
     if (hidden.size > 0) {
       let isHidden = false;
       for (const [groupKey, hiddenVals] of hidden) {
-        const val = node.metadata[groupKey];
+        const val = ownValue(node.metadata, groupKey);
         if (val && hiddenVals.has(val.toLowerCase())) {
           isHidden = true;
           break;

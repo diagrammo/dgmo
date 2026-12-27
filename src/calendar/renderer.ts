@@ -518,8 +518,8 @@ export function renderCalendar(
   const activeTagFills =
     active?.kind === 'tag' ? fillsByTag.get(active.key) : undefined;
   const eventColor = (tags: Readonly<Record<string, string>>): string | null =>
-    activeTagFills && active && tags[active.key] !== undefined
-      ? (activeTagFills.get(tags[active.key]!) ?? null)
+    activeTagFills && active && ownValue(tags, active.key) !== undefined
+      ? (activeTagFills.get(ownValue(tags, active.key)!) ?? null)
       : plainEvent;
 
   // ── Legend: one pill per group ─────────────────────────────
@@ -760,14 +760,16 @@ export function renderCalendar(
         shade = level(v);
         fill = shade === 0 && weekend ? weekendZero : shades[shade]!;
       } else if (active?.kind === 'tag') {
-        tag = entry?.tags[active.key];
+        tag = ownValue(entry?.tags, active.key);
         fill = tag !== undefined ? (activeTagFills?.get(tag) ?? notLogged) : '';
         if (!fill) {
-          fromEvent = evs.findIndex((e) => e.tags[active.key] !== undefined);
+          fromEvent = evs.findIndex(
+            (e) => ownValue(e.tags, active.key) !== undefined
+          );
           const ec = fromEvent >= 0 ? eventColor(evs[fromEvent]!.tags) : null;
           if (ec) {
             fill = ec;
-            tag = evs[fromEvent]!.tags[active.key];
+            tag = ownValue(evs[fromEvent]!.tags, active.key);
           } else {
             fromEvent = -1;
             fill = weekend ? weekendBlank : notLogged;
@@ -1082,7 +1084,7 @@ function legendGroupFor(
           [...parsed.days, ...parsed.events].map((d) => d.tags)
         )[0]?.entries ?? []),
         // A blank day only means something when some day carries the tag.
-        ...(parsed.days.some((d) => d.tags[ref.key] !== undefined)
+        ...(parsed.days.some((d) => ownValue(d.tags, ref.key) !== undefined)
           ? [{ value: parsed.emptyLabel, color: blank }]
           : []),
       ],

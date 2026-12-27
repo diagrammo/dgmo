@@ -67,6 +67,7 @@ import {
   NODE_STROKE_WIDTH,
 } from '../utils/visual-conventions'; // shared (Story 111.1)
 const MEMBER_LINE_HEIGHT = 18;
+import { ownValue } from '../utils/own-key';
 const COMPARTMENT_PADDING_Y = 8;
 const MEMBER_PADDING_X = 10;
 
@@ -585,7 +586,7 @@ export function renderERDiagram(
     // Set data-tag-* attributes for legend hover
     if (activeTagGroup) {
       const tagKey = tagAttrKey(activeTagGroup);
-      const tagValue = node.metadata[tagKey];
+      const tagValue = ownValue(node.metadata, tagKey);
       if (tagValue) {
         nodeG.attr(`data-tag-${tagAttrKey(tagKey)}`, tagValue.toLowerCase());
       }

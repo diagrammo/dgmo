@@ -71,6 +71,7 @@ import type {
   FamilySex,
 } from './types';
 import { normalizeLineSeparators } from '../utils/line-separators';
+import { ownValue } from '../utils/own-key';
 
 /** Mutable person accumulator (frozen into FamilyPerson at the end). */
 interface MutablePerson {
@@ -308,7 +309,7 @@ function parseFamilyRaw(
         continue;
       }
       if (isReservedKey(FAMILY_PERSON_REGISTRY, k)) {
-        const prev = p.metadata[k];
+        const prev = ownValue(p.metadata, k);
         if (prev !== undefined && prev !== v) {
           diagnostics.push(
             emit(FAMILY_DX.DUPLICATE_METADATA, lineNum, {

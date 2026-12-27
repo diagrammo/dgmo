@@ -120,6 +120,7 @@ import {
   stepIndexAtLine,
   type SequenceStep,
 } from './steps';
+import { ownValue } from '../utils/own-key';
 
 // ============================================================
 // Layout Constants
@@ -1837,7 +1838,7 @@ function drawnTagValues(
     const m = messages[i]!;
     const call = replyCalls.get(i);
     // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- an empty tag value means no tag
-    const own = m.metadata?.[groupKey] || undefined;
+    const own = ownValue(m.metadata, groupKey) || undefined;
     const v =
       own ??
       (call !== undefined && !hasOwnTag(m) && depth < messages.length
@@ -6033,7 +6034,9 @@ export function renderSequenceDiagram(
     if (direct) return direct;
     if (!collapsedGroupBoxes.has(id) || !tagKey) return undefined;
     const meta = collapsedGroupBoxes.get(id);
-    return meta?.metadata ? getTagColor(meta.metadata[tagKey]) : undefined;
+    return meta?.metadata
+      ? getTagColor(ownValue(meta.metadata, tagKey))
+      : undefined;
   };
 
   // Render group boxes (behind participant shapes), outermost first — see
@@ -6046,7 +6049,7 @@ export function renderSequenceDiagram(
     // CONTAINERS that wrap multiple participants, so they should recede behind
     // the tinted participant shapes inside them. Promoting to 25% would make
     // the wrapper compete with its contents.
-    const groupTagValue = tagKey && group.metadata?.[tagKey];
+    const groupTagValue = tagKey && ownValue(group.metadata, tagKey);
     const groupTagColor = getTagColor(groupTagValue);
     const fillColor = groupTagColor
       ? mix(groupTagColor, themeBaseBg(palette, isDark), isDark ? 15 : 20)

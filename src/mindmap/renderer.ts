@@ -550,7 +550,7 @@ export function renderMindmap(
     for (const node of renderLayout.nodes) {
       for (const tg of parsed.tagGroups) {
         const key = tagAttrKey(tg.name);
-        const val = node.metadata[key];
+        const val = ownValue(node.metadata, key);
         if (val) {
           if (!usedValues.has(key)) usedValues.set(key, new Set());
           usedValues.get(key)!.add(val.toLowerCase());

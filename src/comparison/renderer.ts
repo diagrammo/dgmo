@@ -51,6 +51,7 @@ import type {
   ComparisonScaleValue,
   ParsedComparison,
 } from './types';
+import { ownValue } from '../utils/own-key';
 
 export interface ComparisonRenderOptions {
   activeTagGroup?: string | null;
@@ -429,7 +430,7 @@ export function renderComparison(
     opts[o]!.cells.find((c) => c.criterion === k);
   /** The active cell-colour tag on a cell, when it has one. */
   const tagEntry = (c: ComparisonCell) => {
-    const v = activeKey ? c.tags[activeKey] : undefined;
+    const v = activeKey ? ownValue(c.tags, activeKey) : undefined;
     return v ? activeGroup!.entries.find((e) => e.value === v) : undefined;
   };
   /** A mark with no colour of its own takes the tag's colour, and so does a

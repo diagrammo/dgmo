@@ -53,6 +53,7 @@ import type {
   SwimLayoutArtifact,
   SwimLayoutNode,
 } from './types';
+import { ownValue } from '../utils/own-key';
 
 const NODE_FONT_SIZE = 12;
 /**
@@ -647,7 +648,7 @@ export function renderSwimlaneForExport(
     // 1. active tag value.
     if (activeTag) {
       const key = tagAttrKey(activeTag);
-      if (n.tags[key]) {
+      if (ownValue(n.tags, key)) {
         const c = resolveTagColor(n.tags, [...parsed.tagGroups], activeTag);
         if (c && c !== UNTAGGED_TAG_COLOR)
           return {

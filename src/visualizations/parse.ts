@@ -138,6 +138,7 @@ import {
   type WordCloudWord,
   type ParsedVizFull,
 } from './types';
+import { ownValue } from '../utils/own-key';
 
 const allChartTypeIds: readonly string[] = chartTypes.map((c) => c.id);
 
@@ -1990,8 +1991,8 @@ function parseVisualizationFull(
         if (!group.defaultValue) continue;
         const key = tagAttrKey(group.name);
         for (const event of result.timelineEvents) {
-          // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- an empty value also takes the group default
-          if (!event.metadata[key]) {
+          // an empty value also takes the group default
+          if (!ownValue(event.metadata, key)) {
             event.metadata[key] = group.defaultValue;
           }
         }

@@ -341,7 +341,7 @@ export function renderEventLine(
       counts,
       hiddenMessages: parsed.events.filter((ev) =>
         [...hidden].some(([g, vs]) =>
-          vs.has((ev.metadata[g] ?? '').toLowerCase())
+          vs.has((ownValue(ev.metadata, g) ?? '').toLowerCase())
         )
       ).length,
       width: contentW,

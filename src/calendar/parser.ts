@@ -82,6 +82,7 @@ import type {
   DayNumber,
   ParsedCalendar,
 } from './types';
+import { ownValue } from '../utils/own-key';
 
 export { dayToIso } from './dates';
 
@@ -959,7 +960,7 @@ function parseCalendarRaw(content: string): ParsedCalendar {
       for (const [k, v] of Object.entries(m.numbers))
         numbers[k] = (numbers[k] ?? 0) + v;
       for (const [k, v] of Object.entries(m.tags)) {
-        if (tags[k] !== undefined)
+        if (ownValue(tags, k) !== undefined)
           report(CALENDAR_DX.DUPLICATE_TAG_DAY, m.lineNumber, {
             date: dayToIso(day),
           });

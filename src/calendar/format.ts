@@ -12,6 +12,7 @@ import type {
   DayNumber,
   ParsedCalendar,
 } from './types';
+import { ownValue } from '../utils/own-key';
 
 export const WEEKDAYS = [
   'Sunday',
@@ -91,7 +92,7 @@ export function numberGroupOf(
 function tagSummary(parsed: ParsedCalendar, key: string): string | null {
   const counts = new Map<string, number>();
   for (const d of parsed.days) {
-    const t = d.tags[key];
+    const t = ownValue(d.tags, key);
     if (t !== undefined) counts.set(t, (counts.get(t) ?? 0) + 1);
   }
   if (counts.size === 0) return null;

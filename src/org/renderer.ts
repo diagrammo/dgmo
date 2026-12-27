@@ -87,6 +87,7 @@ import {
   CONTAINER_META_LINE_HEIGHT,
   CONTAINER_HEADER_HEIGHT,
 } from '../utils/visual-conventions';
+import { ownValue } from '../utils/own-key';
 
 // Ancestor breadcrumb trail (focus mode)
 const ANCESTOR_DOT_R = 4;
@@ -378,7 +379,7 @@ export function renderOrg(
     // active tag group is hidden from the visible card body via the eye toggle.
     if (activeTagGroup) {
       const tagKey = tagAttrKey(activeTagGroup);
-      const metaValue = c.tagMetadata[tagKey];
+      const metaValue = ownValue(c.tagMetadata, tagKey);
       if (metaValue) {
         cG.attr(`data-tag-${tagAttrKey(tagKey)}`, metaValue.toLowerCase());
       }
@@ -552,7 +553,7 @@ export function renderOrg(
     // active tag group is hidden from the visible card body via the eye toggle.
     if (activeTagGroup) {
       const tagKey = tagAttrKey(activeTagGroup);
-      const metaValue = node.tagMetadata[tagKey];
+      const metaValue = ownValue(node.tagMetadata, tagKey);
       if (metaValue) {
         nodeG.attr(`data-tag-${tagAttrKey(tagKey)}`, metaValue.toLowerCase());
       }

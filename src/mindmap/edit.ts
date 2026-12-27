@@ -569,11 +569,11 @@ export function deleteMindmapNodeKeepChildren(
     const was = kids[i]!;
     for (const g of parsed.tagGroups) {
       const field = g.name.toLowerCase();
-      const want = was.metadata[field];
+      const want = ownValue(was.metadata, field);
       if (want === undefined) continue;
       const now = locate(parse(next), kidLines[i]!);
       if (!now) return fail('The children would not read back as written.');
-      if (now.node.metadata[field] === want) continue;
+      if (ownValue(now.node.metadata, field) === want) continue;
       const r = setMindmapNodeTag(next, kidLines[i]!, g.name, want);
       if (!r.ok) return r;
       next = r.text;
@@ -942,7 +942,9 @@ function sameTree(want: MindmapNode, got: MindmapNode): boolean {
     (got.metadata['color'] ?? null) === (want.metadata['color'] ?? null) &&
     (got.description ?? []).join('\n') ===
       (want.description ?? []).join('\n') &&
-    Object.entries(want.metadata).every(([k, v]) => got.metadata[k] === v) &&
+    Object.entries(want.metadata).every(
+      ([k, v]) => ownValue(got.metadata, k) === v
+    ) &&
     got.children.length === want.children.length &&
     want.children.every((c, i) => sameTree(c, got.children[i]!))
   );
@@ -1300,7 +1302,7 @@ export function setMindmapNodeDescription(
       (n.collapsed ?? false) === (node.collapsed ?? false) &&
       (n.side ?? null) === (node.side ?? null) &&
       Object.keys(node.metadata).every(
-        (k) => n.metadata[k] === node.metadata[k]
+        (k) => ownValue(n.metadata, k) === ownValue(node.metadata, k)
       ),
     'The description would not read back as written.'
   );
@@ -1428,7 +1430,7 @@ export function setMindmapNodeTag(
     // checks only that the node still reads back with its label.
     (n) =>
       n.label === at.node.label &&
-      (!entry || n.metadata[field] === entry.value),
+      (!entry || ownValue(n.metadata, field) === entry.value),
     'The tag would not read back as written.'
   );
 }
@@ -1567,7 +1569,7 @@ export function renameMindmapTagGroup(
   const was = new Map<number, string>();
   const visit = (n: MindmapNode): void => {
     if (!isTitleRoot(n)) {
-      const v = n.metadata[oldKey];
+      const v = ownValue(n.metadata, oldKey);
       if (v !== undefined) was.set(n.lineNumber, v);
       const i = n.lineNumber - 1;
       const parts = splitNodeLine(lines[i] ?? '', n.label);
@@ -1596,7 +1598,7 @@ export function renameMindmapTagGroup(
   let kept = true;
   const check = (n: MindmapNode): void => {
     const v = was.get(n.lineNumber);
-    if (v !== undefined && n.metadata[newKey] !== v) kept = false;
+    if (v !== undefined && ownValue(n.metadata, newKey) !== v) kept = false;
     n.children.forEach(check);
   };
   after2.roots.forEach(check);

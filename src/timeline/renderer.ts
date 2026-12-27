@@ -87,6 +87,7 @@ import type {
   LegendConfig,
   LegendCallbacks,
 } from '../utils/legend-types';
+import { ownValue } from '../utils/own-key';
 
 /** Top tick: tick (6) + gap (4) + 10px label + breathing room. */
 const MIN_TOP_SCALE_BAND = 26;
@@ -920,7 +921,7 @@ function setupTimeline(
       const buckets = new Map<string, TimelineEvent[]>();
       const otherEvents: TimelineEvent[] = [];
       for (const ev of timelineEvents) {
-        const val = ev.metadata[tagKey];
+        const val = ownValue(ev.metadata, tagKey);
         if (val) {
           const list = buckets.get(val) ?? [];
           list.push(ev);

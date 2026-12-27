@@ -1704,8 +1704,8 @@ export function layoutMap(
   for (const g of resolved.tagGroups) {
     const k = tagAttrKey(g.name);
     if (
-      resolved.regions.some((r) => r.tags[k]) ||
-      resolved.pois.some((p) => p.tags[k])
+      resolved.regions.some((r) => ownValue(r.tags, k)) ||
+      resolved.pois.some((p) => ownValue(p.tags, k))
     )
       fillGroupNames.add(g.name);
   }
@@ -1944,7 +1944,7 @@ export function layoutMap(
    *  its harbours to read as untagged declares an `NA` first entry. */
   const poiDefaultGroups = resolved.tagGroups.filter((g) => g.defaultValue);
   const regionDefaultGroups = defaultGroupsFor((k) =>
-    resolved.regions.some((r) => r.tags[k])
+    resolved.regions.some((r) => ownValue(r.tags, k))
   );
 
   /** The tag values an element effectively carries: what the author wrote, plus
@@ -1961,7 +1961,7 @@ export function layoutMap(
     let out: Record<string, string> | null = null;
     for (const group of groups) {
       const key = tagAttrKey(group.name);
-      if (tags[key]) continue;
+      if (ownValue(tags, key)) continue;
       (out ??= { ...tags })[key] = group.defaultValue!;
     }
     return out ?? tags;

@@ -93,7 +93,7 @@ export function drawMonthDays(ctx: MonthDrawContext): Map<string, string> {
    *  colour when no tag group is open; muted when it has no value. */
   const intentOf = (e: CalendarEvent): string => {
     if (active?.kind === 'tag') {
-      const v = e.tags[active.key];
+      const v = ownValue(e.tags, active.key);
       return (
         (v !== undefined ? activeTagFills?.get(v) : undefined) ??
         palette.textMuted
@@ -154,7 +154,7 @@ export function drawMonthDays(ctx: MonthDrawContext): Map<string, string> {
       shade = ctx.level(v);
       if (shade > 0) fill = ctx.stepFills[shade]!;
     } else if (active?.kind === 'tag') {
-      tag = entry?.tags[active.key];
+      tag = ownValue(entry?.tags, active.key);
       const color = tag !== undefined ? activeTagFills?.get(tag) : undefined;
       if (color) fill = mix(color, palette.bg, MARK_TINT);
     }
@@ -165,7 +165,7 @@ export function drawMonthDays(ctx: MonthDrawContext): Map<string, string> {
       fill = barFill(intent);
       stroke = intent;
       if (tag === undefined && active?.kind === 'tag')
-        tag = first.tags[active.key];
+        tag = ownValue(first.tags, active.key);
     }
 
     const rect = daysG
@@ -334,7 +334,7 @@ function drawPiece(
   const y = a.y + style.laneTop + p.lane * style.laneStep;
   const w = right - x;
   const fill = o.barFill(intent);
-  const tag = active?.kind === 'tag' ? e.tags[active.key] : undefined;
+  const tag = active?.kind === 'tag' ? ownValue(e.tags, active.key) : undefined;
   const piece = g
     .append('g')
     .attr('class', 'calendar-event')
@@ -471,7 +471,7 @@ function eventTags(ctx: MonthDrawContext, e: CalendarEvent): string[] {
   if (active?.kind === 'tag')
     keys.sort((a, b) => Number(b === active.key) - Number(a === active.key));
   return keys.flatMap((k) => {
-    const v = e.tags[k];
+    const v = ownValue(e.tags, k);
     return v !== undefined ? [v] : [];
   });
 }

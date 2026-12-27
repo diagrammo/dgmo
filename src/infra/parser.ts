@@ -1322,7 +1322,7 @@ function parseInfraRaw(content: string): ParsedInfra {
     const key = tagAttrKey(tg.name);
     for (const node of result.nodes) {
       if (node.isEdge) continue;
-      if (!(key in node.tags)) {
+      if (!hasOwnKey(node.tags, key)) {
         const tags = nodeMutableTags.get(node.id);
         if (tags) tags[key] = tg.defaultValue;
       }
@@ -1484,6 +1484,7 @@ function checkReachability(result: Writable<ParsedInfra>): void {
 // ============================================================
 
 import type { DiagramSymbols } from '../completion-types';
+import { hasOwnKey } from '../utils/own-key';
 
 /**
  * Extract component names (entities) from infra document text.

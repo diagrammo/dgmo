@@ -179,8 +179,8 @@ export function buildConnectorLegs(args: {
     if (!g.defaultValue) return false;
     const k = tagAttrKey(g.name);
     return (
-      resolved.edges.some((e) => e.tags[k]) ||
-      resolved.routes.some((rt) => rt.legs.some((l) => l.tags[k]))
+      resolved.edges.some((e) => ownValue(e.tags, k)) ||
+      resolved.routes.some((rt) => rt.legs.some((l) => ownValue(l.tags, k)))
     );
   });
 
@@ -219,7 +219,7 @@ export function buildConnectorLegs(args: {
     let out: Record<string, string> | null = null;
     for (const group of legDefaultGroups) {
       const key = tagAttrKey(group.name);
-      if (tags[key]) continue;
+      if (ownValue(tags, key)) continue;
       (out ??= { ...tags })[key] = group.defaultValue!;
     }
     return out ?? tags;

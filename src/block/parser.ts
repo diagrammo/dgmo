@@ -57,6 +57,7 @@ import {
   parseChartFrameLine,
   takeFootnoteBlock,
 } from '../utils/chart-frame-parse';
+import { hasOwnKey, ownValue } from '../utils/own-key';
 
 type ContentLine = { indent: number; trimmed: string; lineNumber: number };
 
@@ -435,8 +436,11 @@ function parseBlockRaw(content: string, palette?: PaletteColors): ParsedBlock {
         for (const c of row) {
           if (!isBlockNode(c)) continue;
           for (const k of tagKeys) {
-            if (!(k in c.metadata) && inherited[k] !== undefined) {
-              c.metadata[k] = inherited[k]!;
+            if (
+              !hasOwnKey(c.metadata, k) &&
+              ownValue(inherited, k) !== undefined
+            ) {
+              c.metadata[k] = ownValue(inherited, k)!;
             }
           }
           if (c.grid) cascade(c.grid, c.metadata);

@@ -64,6 +64,7 @@ import {
   takeFootnoteBlock,
 } from '../utils/chart-frame-parse';
 import { normalizeLineSeparators } from '../utils/line-separators';
+import { hasOwnKey } from '../utils/own-key';
 
 // Deep enough for account → VPC → subnet → service (#1840).
 const MAX_GROUP_DEPTH = 4;
@@ -941,7 +942,7 @@ export function parseBoxesAndLines(
     // Cascade group metadata into node (group provides defaults, node overrides)
     if (isGroupChild) {
       for (const [key, val] of Object.entries(gs.group.metadata)) {
-        if (!(key in node.metadata)) {
+        if (!hasOwnKey(node.metadata, key)) {
           node.metadata[key] = val;
         }
       }

@@ -17,7 +17,7 @@ import { makeDgmoError, suggest } from '../diagnostics';
 import type { DgmoError } from '../diagnostics';
 import type { PaletteColors } from '../palettes/types';
 import type { Writable } from './brand';
-import { ownValue } from './own-key';
+import { hasOwnKey, ownValue } from './own-key';
 
 /** A single entry inside a tag group: `Value color` */
 export interface TagEntry {
@@ -799,19 +799,23 @@ export function cascadeTagMetadata<
   if (keys.length === 0) return;
 
   const walk = (node: T, inherited: Record<string, string>): void => {
-    const childInherited = { ...inherited };
+    const childInherited: Record<string, string> = Object.assign(
+      Object.create(null) as Record<string, string>,
+      inherited
+    );
     for (const key of keys) {
-      const own = node.metadata[key];
+      const own = ownValue(node.metadata, key);
       if (own) {
         childInherited[key] = own; // own explicit value propagates downward
-      } else if (inherited[key]) {
-        node.metadata[key] = inherited[key]; // inherit from nearest ancestor
+      } else if (ownValue(inherited, key)) {
+        node.metadata[key] = ownValue(inherited, key)!; // inherit from nearest ancestor
       }
     }
     for (const child of node.children) walk(child, childInherited);
   };
 
-  for (const root of roots) walk(root, {});
+  for (const root of roots)
+    walk(root, Object.create(null) as Record<string, string>);
 }
 
 // ── Default Metadata Injection ────────────────────────────
@@ -843,7 +847,7 @@ export function injectDefaultTagMetadata(
   for (const entity of entities) {
     if (skip?.(entity)) continue;
     for (const { key, value } of defaults) {
-      if (!(key in entity.metadata)) {
+      if (!hasOwnKey(entity.metadata, key)) {
         entity.metadata[key] = value;
       }
     }
