@@ -849,6 +849,24 @@ describe('language rule — registry', () => {
     }
   );
 
+  // #3437 (decision #85, §3.1): only sequence and c4 declare a kind with
+  // `is a <type>`. On infra and org the suffix is dropped from the name with
+  // W_IS_A_UNSUPPORTED, never kept silently in the label.
+  const IS_A_SITES: Record<string, string> = {
+    infra: 'Flagship',
+    org: 'Blackbeard',
+  };
+  it.each(Object.entries(IS_A_SITES))(
+    '%s: a trailing `is a <type>` is W_IS_A_UNSUPPORTED (§3.1)',
+    (id, name) => {
+      const base = fixture(id);
+      const at = base.indexOf(`\n${name}\n`);
+      expect(at, 'the site text is not in the fixture').toBeGreaterThan(-1);
+      const probed = base.replace(`\n${name}\n`, `\n${name} is a ship\n`);
+      expect(added(base, probed)).toEqual(['warning:W_IS_A_UNSUPPORTED']);
+    }
+  );
+
   it.each(Object.keys(COLLAPSED_SITES))(
     '%s: the bare collapsed flag at the fold site adds nothing (§1.8)',
     (id) => {

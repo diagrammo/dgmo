@@ -1468,6 +1468,8 @@ EventBus
     });
   });
   describe('declaration-line names — hyphenated keys and wrong-language suffixes', () => {
+    const codes = (r: ReturnType<typeof parseInfra>) =>
+      r.diagnostics.map((d) => d.code);
     const msgs = (r: ReturnType<typeof parseInfra>) =>
       r.diagnostics.map((d) => d.message);
 
@@ -1533,7 +1535,8 @@ infra T
 Cache
 `);
       for (const r of [bare, quoted]) {
-        expect(msgs(r).join(' ')).toContain("Infra nodes don't use 'is a");
+        expect(codes(r)).toContain('W_IS_A_UNSUPPORTED');
+        expect(msgs(r).join(' ')).toContain("infra doesn't use 'is a");
         expect(msgs(r).join(' ')).not.toContain('Unexpected line');
       }
       expect(quoted.nodes.map((n) => n.label)).toContain('Order | Items');

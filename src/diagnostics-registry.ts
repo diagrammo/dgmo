@@ -30,6 +30,7 @@ import {
   EMPTY_DIAGRAM_DX,
   TITLE_DIRECTIVE_DX,
   NEGATIVE_VALUE_DX,
+  IS_A_UNSUPPORTED_DX,
   HEATMAP_SCALE_DX,
   DUPLICATE_CATEGORY_DX,
   DUPLICATE_BAR_CATEGORY_DX,
@@ -309,6 +310,9 @@ export const UNIVERSAL_DIAGNOSTICS: DiagnosticSpec[] = [
   // ── Negative value on a magnitude channel (pie/polar-area/radar/funnel/
   //    sankey/arc/wordcloud/treemap size/map size:/width:) ──
   NEGATIVE_VALUE_DX,
+
+  // ── `is a <type>` on a chart type that declares no kind (§3.1) ──
+  IS_A_UNSUPPORTED_DX,
 
   // ── Statistics overlays on bar, line and scatter (#1954) ──
   ...OVERLAY_DIAGNOSTICS,

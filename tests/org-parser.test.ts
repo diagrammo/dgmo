@@ -883,4 +883,45 @@ Alice  d: Marketing`;
       expect(warnings[0].message).toContain('Department');
     });
   });
+
+  // §3.1, decision #85 (diagrammo/diagrammo#3437): org declares no kind.
+  describe('is a <type>', () => {
+    const isA = (r: ReturnType<typeof parseOrg>) =>
+      r.diagnostics.filter((d) => d.code === 'W_IS_A_UNSUPPORTED');
+
+    it('drops a trailing is a <type> from the name and warns', () => {
+      const r = parseOrg('org\nBoss is a person\n  Ann');
+      expect(r.roots[0].label).toBe('Boss');
+      expect(r.roots[0].children[0].label).toBe('Ann');
+      expect(isA(r)).toHaveLength(1);
+      expect(isA(r)[0].severity).toBe('warning');
+      expect(isA(r)[0].line).toBe(2);
+      expect(isA(r)[0].message).toContain("org doesn't use 'is a <type>'");
+    });
+
+    it('drops is an <type> before an alias and metadata', () => {
+      const r = parseOrg('org\nBoss is an Executive as b role: CEO\n  Ann');
+      expect(r.roots[0].label).toBe('Boss');
+      expect(r.roots[0].metadata['role']).toBe('CEO');
+      expect(isA(r)).toHaveLength(1);
+    });
+
+    it('drops it after a quoted name', () => {
+      const r = parseOrg('org\n"Dr. Who" is a doctor');
+      expect(r.roots[0].label).toBe('Dr. Who');
+      expect(isA(r)).toHaveLength(1);
+    });
+
+    it('keeps the words in a fully quoted name', () => {
+      const r = parseOrg('org\n"Boss is a person"');
+      expect(r.roots[0].label).toBe('Boss is a person');
+      expect(isA(r)).toHaveLength(0);
+    });
+
+    it('leaves is a in the middle of a name alone', () => {
+      const r = parseOrg('org\nThis is a long title here');
+      expect(r.roots[0].label).toBe('This is a long title here');
+      expect(isA(r)).toHaveLength(0);
+    });
+  });
 });

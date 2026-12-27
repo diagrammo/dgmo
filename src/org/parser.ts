@@ -40,6 +40,7 @@ import {
   splitNameAndMeta,
   parseFirstLine,
   peelQuotedName,
+  peelIsASuffix,
   OPTION_NOCOLON_RE,
   warnUnknownMetaKeys,
   unknownLineWarning,
@@ -766,7 +767,16 @@ function parseNodeLabel(
   );
   // §2.2 quotes are delimiters, not label text — peel before the label is
   // formed so a quoted declaration and a bare reference key identically.
-  const peeled = peelQuotedName(split.name);
+  // Org declares no kind (§3.1): a trailing `is a <type>` is dropped from
+  // the name with a warning, never folded into the label.
+  const isA = peelIsASuffix(
+    split.name,
+    'org',
+    lineNumber,
+    'Put the role in metadata instead (role: …).'
+  );
+  if (isA.warning) diagnostics?.push(isA.warning);
+  const peeled = peelQuotedName(isA.head);
   // Org labels do not use §1.5 trailing-token color (org uses an indented
   // `color:` key). Restore the peeled color word back into the label so
   // `Alice Park blue role: Senior` parses as label `Alice Park blue` with

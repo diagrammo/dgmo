@@ -30,6 +30,7 @@ import {
   warnUnknownMetaKeys,
   peelQuotedName,
   peelAsAlias,
+  peelIsASuffix,
   removedDirectionWarning,
   removedSpellingWarning,
   removedCollapsedWarning,
@@ -392,26 +393,21 @@ function parseInfraRaw(content: string): ParsedInfra {
 
   // Infra nodes have no "is a <type>" declaration — capability comes from
   // properties (cache-hit, buffer, drain-rate, …). Strip the suffix if a
-  // user wrote it (likely copying from sequence/c4 syntax) and warn.
-  const IS_A_SUFFIX = /^(.*?)(?<!\s)\s+is\s+an?\s+[A-Za-z][\w-]*\s*$/i;
+  // user wrote it (likely copying from sequence/c4 syntax) and warn (§3.1).
   function peelInfraDecorations(
     rawName: string,
     lineNumber: number
   ): { label: string; alias?: string } {
     const peeled = peelAsAlias(rawName.trim());
-    const m = peeled.head.match(IS_A_SUFFIX);
-    if (!m)
-      return {
-        label: peeled.head,
-        ...(peeled.alias !== undefined && { alias: peeled.alias }),
-      };
-    warn(
+    const isA = peelIsASuffix(
+      peeled.head,
+      'infra',
       lineNumber,
-      `Infra nodes don't use 'is a <type>' — types are inferred from properties (cache-hit, buffer, drain-rate, …). Drop the 'is a' suffix.`
+      'An infra node takes its kind from its properties (cache-hit, buffer, drain-rate, …).'
     );
-    // Capture group 1 in-bounds after successful match.
+    if (isA.warning) result.diagnostics.push(isA.warning);
     return {
-      label: m[1]!.trim(),
+      label: isA.head,
       ...(peeled.alias !== undefined && { alias: peeled.alias }),
     };
   }

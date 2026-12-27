@@ -455,6 +455,23 @@ export function metadataKeyInValueMessage(
  * parsers (`parseChart`, `parseExtendedChart`, `parseVisualization`);
  * gantt's `title` option is a different directive and is unaffected.
  */
+/**
+ * A trailing `is a <type>` on a chart type that declares no kind (§3.1,
+ * decision #85). Only sequence and c4 read `is a`; infra and org once kept it
+ * in the name (org) or dropped it with an uncoded warning (infra). Both now
+ * drop it from the name and send this code.
+ */
+export const IS_A_UNSUPPORTED_DX: DiagnosticSpec = {
+  code: 'W_IS_A_UNSUPPORTED',
+  severity: 'warning',
+  chartType: null,
+  title: '`is a <type>` not read here',
+  message: (p: DiagnosticMessageParams) =>
+    `${String(p.chartType ?? 'org')} doesn't use 'is a <type>' — only sequence and c4 declare a kind. '${String(p.suffix ?? 'is a person')}' is dropped from "${String(p.name ?? 'Boss')}".${p.detail ? ` ${String(p.detail)}` : ''}`,
+  hint: 'Delete the `is a` suffix. To keep the words in the name, quote the whole name.',
+  example: 'org\nBoss is a person\n  Ann',
+};
+
 export const NEGATIVE_VALUE_DX: DiagnosticSpec = {
   code: 'E_VALUE_NEGATIVE',
   severity: 'error',

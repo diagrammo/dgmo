@@ -21,6 +21,7 @@ import {
   closestCandidate,
   emit,
   UNKNOWN_DIRECTIVE_DX,
+  IS_A_UNSUPPORTED_DX,
   type DgmoError,
 } from '../diagnostics';
 import type { PaletteColors } from '../palettes';
@@ -493,6 +494,36 @@ export function peelQuotedName(name: string): string {
   const inner = trimmed.slice(1, -1);
   if (inner.length === 0 || inner.includes(first)) return name;
   return inner;
+}
+
+/** A trailing `is a <type>` / `is an <type>` on a name (§3.1). */
+const IS_A_SUFFIX_RE = /^(.*?)(?<!\s)(\s+is\s+an?\s+[A-Za-z][\w-]*)\s*$/i;
+
+/**
+ * Peel a wrong-language `is a <type>` suffix off a name on a chart type that
+ * declares no kind (§3.1, decision #85): only sequence and c4 read it. Returns
+ * the name without the suffix and, when one was peeled, the
+ * `W_IS_A_UNSUPPORTED` warning. A fully quoted name keeps its words: the
+ * closing quote is not a type word, so `"Boss is a person"` never matches.
+ */
+export function peelIsASuffix(
+  name: string,
+  chartType: string,
+  lineNumber: number,
+  detail?: string
+): { head: string; warning?: DgmoError } {
+  const m = name.match(IS_A_SUFFIX_RE);
+  if (!m) return { head: name };
+  const head = m[1]!.trim();
+  return {
+    head,
+    warning: emit(IS_A_UNSUPPORTED_DX, lineNumber, {
+      chartType,
+      suffix: m[2]!.trim(),
+      name: peelQuotedName(head),
+      ...(detail !== undefined && { detail }),
+    }),
+  };
 }
 
 /**

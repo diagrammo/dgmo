@@ -1247,7 +1247,7 @@ NodeName as alias
 "Node name with spaces or | reserved chars"
 ```
 
-Nodes are plain names. Capabilities come from properties (see §4.3), not type declarations.
+Nodes are plain names. Capabilities come from properties (see §4.3), not type declarations. A trailing `is a <type>` (sequence and c4 syntax) is dropped from the name with the warning `W_IS_A_UNSUPPORTED`.
 
 - **Aliases** (§2A): `NodeName as alias` binds a short alias used by edges and group references. Alias must start with a letter/underscore and be ≤12 chars.
 - **Quoted names**: wrap the label in double quotes when it contains spaces followed by reserved chars (`|`, `:`, `(`).
@@ -1605,6 +1605,7 @@ CEO
 - Node coloring: per-node indented metadata `\n  color: blue` (deferred to a follow-up spec; tag groups inside org also work)
 - Compact layout: when a chart would render wider than a slide and more than twice as wide as it is tall, reports stop spreading across a row and hang off a line running down from their manager, starting at the leaves and working up only as far as the chart needs to fit. Leaf reports hang in one column, or two once there are more than six; managers hang in two columns either side of the line, each with their own reports beneath. Under `direction-lr` the columns become rows. Charts already within 2:1 keep the spread rows. Nothing hangs inside a `[Team]` box (see §7.4).
 - Same-line metadata: `Alice role: CEO, t: Exec`
+- No `is a <type>`: only sequence and c4 declare a kind. `Boss is a person` names the node `Boss` and warns `W_IS_A_UNSUPPORTED`; put the role in metadata (`Boss role: CEO`), or quote the whole name to keep the words.
 
 **Color by team / department** — declare a `tag <Name> as <alias>` group (§1.3) with palette colors, then assign each person the tag as metadata (`<alias>: <Value>`, indented under the node or same-line). There is **no `#team` or roster syntax** — a `#` line is not a grouping operator and renders as a stray node:
 
