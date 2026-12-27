@@ -44,6 +44,7 @@ import {
   unrecognizedLine,
 } from '../language-rule-diagnostics';
 import { SWIMLANE_DX } from './diagnostics';
+import { AliasRegistry } from '../utils/alias-registry';
 import {
   measureIndent,
   extractColor,
@@ -662,7 +663,11 @@ function parseSwimlaneRaw(
     const nk = normKey(name);
     (draftsByLabel.get(nk) ?? draftsByLabel.set(nk, []).get(nk)!).push(draft);
   };
+  // Polices the `as` namespace (§2A.6); the name index above binds it.
+  const nodeAliases = new AliasRegistry();
   const registerDraft = (draft: Draft, alias?: string): void => {
+    if (alias) nodeAliases.declare(alias, draft.label, draft.lineNumber);
+    nodeAliases.noteCanonical(draft.label, draft.lineNumber);
     indexName(draft, draft.label);
     if (alias && normKey(alias) !== normKey(draft.label))
       indexName(draft, alias);
@@ -726,6 +731,7 @@ function parseSwimlaneRaw(
       lineNum
     );
     const cleanLabel = peelQuotedName(colorless);
+    nodeAliases.resolve(cleanLabel, lineNum); // dates a use of an alias
     const key = laneKey(laneId, cleanLabel);
     const existing = draftByKey.get(key);
     if (existing) {
@@ -791,6 +797,7 @@ function parseSwimlaneRaw(
     const cleanLabel = peelQuotedName(
       extractColor(tokenName(parsed), palette).label
     );
+    nodeAliases.resolve(cleanLabel, lineNum); // dates a use of an alias
     const nk = normKey(cleanLabel);
     // Only a delimited endpoint (terminal/gateway/subprocess) may auto-create.
     const delimited = parsed.shape !== 'task';
@@ -1264,6 +1271,7 @@ function parseSwimlaneRaw(
   }
 
   finalizeAutoTagColors(tagGroups, palette);
+  diagnostics.push(...nodeAliases.finish());
 
   // Per-element diagnostics (duplicate/unknown/unsupported/ambiguous) are
   // non-fatal — the rest of the diagram still renders best-effort. `error`

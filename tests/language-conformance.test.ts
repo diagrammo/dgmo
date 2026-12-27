@@ -255,6 +255,102 @@ function duplicateNameProbe(s: string, id: string): string | null {
 }
 
 /**
+ * Where each alias-binding type's fixture declares two names (#3433, §2A.7):
+ * each pair is fixture text and the same text giving that name `as zz`. Both
+ * edits together bind one alias to two names: E_ALIAS_COLLISION.
+ */
+const ALIAS_COLLISION_SITES: Record<string, [string, string][]> = {
+  'boxes-and-lines': [['Flagship\n', 'Flagship as zz\nWatchtower as zz\n']],
+  sequence: [
+    [
+      'User -Claim',
+      'User is a person as zz\nMapDB is a database as zz\nUser -Claim',
+    ],
+  ],
+  infra: [
+    ['SignalFlags\n  description', 'SignalFlags as zz\n  description'],
+    ['Flagship\n  max-rps', 'Flagship as zz\n  max-rps'],
+  ],
+  org: [
+    ['Anne Bonny\n', 'Anne Bonny as zz\n'],
+    ['Calico Rackham', 'Calico Rackham as zz'],
+  ],
+  sitemap: [
+    ['  Shop\n', '  Shop as zz\n'],
+    ['\n  Checkout', '\n  Checkout as zz'],
+  ],
+  c4: [
+    ['Captain is a person\n', 'Captain as zz is a person\n'],
+    ['TreasureMap is a system', 'TreasureMap as zz is a system'],
+  ],
+  class: [
+    ['abstract Vessel\n', 'abstract Vessel as zz\n'],
+    ['Galleon extends Vessel', 'Galleon extends Vessel as zz'],
+  ],
+  er: [
+    ['\nships\n', '\nships as zz\n'],
+    ['\ncrew_members\n', '\ncrew_members as zz\n'],
+  ],
+  kanban: [
+    ['[Backlog]', '[Backlog] as zz'],
+    ['[In Progress]', '[In Progress] as zz'],
+  ],
+  gantt: [
+    ['Hull Repairs 12bd', 'Hull Repairs as zz 12bd'],
+    ['Deck Sealing 5bd', 'Deck Sealing as zz 5bd'],
+  ],
+  flowchart: [
+    [
+      '(Weigh Anchor) -> [Set Sail]',
+      '(Weigh Anchor) as zz -> [Set Sail] as zz',
+    ],
+  ],
+  state: [
+    ['[*] -> Sailing', '[*] -> Sailing as zz'],
+    ['-enemy spotted-> Engaging', '-enemy spotted-> Engaging as zz'],
+  ],
+  cycle: [
+    ['\nScout\n', '\nScout as zz\n'],
+    ['\nPursue\n', '\nPursue as zz\n'],
+  ],
+  timeline: [
+    ['1718-11 Last stand at Ocracoke', '1718-11 Last stand at Ocracoke as zz'],
+    ['Blockade of Charles Town', 'Blockade of Charles Town as zz'],
+  ],
+  pert: [
+    ['sail to atoll 4 5 7', 'sail to atoll 4 5 7 as zz'],
+    ['recruit crew 1 2 4', 'recruit crew 1 2 4 as zz'],
+  ],
+  family: [
+    ['Redbeard b: 1638', 'Redbeard as zz b: 1638'],
+    ['Blackheart Bess b:', 'Blackheart Bess as zz b:'],
+  ],
+  swimlane: [
+    ['  <Review>', '  <Review> as zz'],
+    ['\n  Schedule', '\n  Schedule\n    -> <Hold?> as zz'],
+  ],
+  venn: [
+    ['Navigation as nav blue', 'Navigation as nav blue\nCartography as sw'],
+  ],
+  sankey: [
+    ['  Tortuga Distillery 3000', '  Tortuga Distillery as zz 3000'],
+    ['  Nassau Distillery 2500', '  Nassau Distillery as zz 2500'],
+  ],
+};
+
+function aliasCollisionProbe(s: string, id: string): string | null {
+  let out = s;
+  const sites = ALIAS_COLLISION_SITES[id];
+  if (!sites) return null;
+
+  for (const [from, to] of sites) {
+    if (!out.includes(from)) return null;
+    out = out.replace(from, to);
+  }
+  return out;
+}
+
+/**
  * Types whose parser rejects `no-title` in the header, with the universal
  * option it does read there (#3425). Neither is read everywhere yet: the
  * header gap is its own defect, not the late-option rule's.
@@ -320,6 +416,8 @@ const PROBES: Record<
   'duplicate-name': duplicateNameProbe,
   // The removed colon form of the fold marker (COLLAPSED_SITES).
   'collapsed-colon': (s, id) => collapsedProbe(s, id, 'collapsed: true'),
+  // One alias on two declared names (ALIAS_COLLISION_SITES).
+  'alias-collision': aliasCollisionProbe,
 };
 
 const BARE_LINE_IS_ELEMENT =
@@ -505,6 +603,13 @@ const NOT_APPLICABLE: Record<RuleConstruct, Record<string, string>> = {
         ])
       )
   ),
+  // §2A.7 (#3433): a type that takes no `as` keeps the words in the name.
+  'alias-collision': Object.fromEntries(
+    IDS.filter((id) => !(id in ALIAS_COLLISION_SITES)).map((id) => [
+      id,
+      'the type takes no `as`: it stays in the name (§2A.7)',
+    ])
+  ),
   // §1.8 (#3431): only the types that fold carry the marker.
   'collapsed-colon': Object.fromEntries(
     IDS.filter((id) => !(id in COLLAPSED_SITES)).map((id) => [
@@ -594,13 +699,16 @@ const KNOWN_NONCONFORMING: Record<RuleConstruct, readonly string[]> = {
   'duplicate-name': [],
   // #3431: every folding type warns on the removed colon form.
   'collapsed-colon': [],
+  // #3433: venn keeps its own set resolution, with no AliasRegistry.
+  'alias-collision': ['venn'],
 };
 
 /**
  * Lower this when you shrink KNOWN_NONCONFORMING. Never raise it, except in
- * the change that adds a construct (#3427 raised it by its own list).
+ * the change that adds a construct (#3427 and #3433 raised it by their own
+ * lists).
  */
-const KNOWN_NONCONFORMING_CEILING = 55;
+const KNOWN_NONCONFORMING_CEILING = 56;
 
 const CONSTRUCTS = Object.keys(LANGUAGE_RULE) as RuleConstruct[];
 

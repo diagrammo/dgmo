@@ -44,6 +44,7 @@ import {
 import { peelTagTreatments } from '../utils/tag-groups';
 import { treatmentRules } from '../utils/tag-treatments';
 import { normalizeName, displayName } from '../utils/name-normalize';
+import { AliasRegistry } from '../utils/alias-registry';
 
 /** Tag treatments state draws on a state box (#2965): all four. Transition
  *  arrows keep their own styles; a treatment never touches a line. */
@@ -231,14 +232,43 @@ function parseStateRaw(content: string, palette?: PaletteColors): ParsedGraph {
     };
   }
 
-  // Per-parse alias literal → canonical node id (TD-18). Per C8.
+  // Per-parse alias namespace (TD-18, §2A). Per C8. The registry polices it
+  // by label; `nameAliasMap` maps each alias to the node id it first bound.
+  const nameAliases = new AliasRegistry();
   const nameAliasMap = new Map<string, string>();
+  function declareAlias(
+    alias: string,
+    node: Writable<GraphNode>,
+    line: number
+  ): void {
+    nameAliases.declare(alias, node.label, line);
+    if (!nameAliasMap.has(alias)) nameAliasMap.set(alias, node.id);
+  }
+  function resolveAlias(token: string, line: number): string | undefined {
+    return nameAliases.resolve(token, line) === undefined
+      ? undefined
+      : nameAliasMap.get(token.trim());
+  }
+  /**
+   * A bare word is a state name, so a declared alias is read FIRST: without
+   * that, `i -> Run` after `Idle as i` made a new state called `i`.
+   */
+  function aliasRef(head: string, line: number): NodeRef | null {
+    const id = resolveAlias(head, line);
+    const existing = id === undefined ? undefined : nodeMap.get(id);
+    if (!existing) return null;
+    // Alias resolution only points at nodes this parser created, so the
+    // shape is 'state' or 'pseudostate'.
+    const shape = existing.shape as 'state' | 'pseudostate';
+    return { id: existing.id, label: existing.label, shape };
+  }
 
   function getOrCreateNode(
     ref: NodeRef,
     lineNumber: number,
     meta?: Record<string, string>
   ): Writable<GraphNode> {
+    nameAliases.noteCanonical(ref.label, lineNumber);
     const key = ref.id;
     const existing = nodeMap.get(key);
     if (existing) {
@@ -590,21 +620,16 @@ function parseStateRaw(content: string, palette?: PaletteColors): ParsedGraph {
       // In-bounds by length check above.
       const withMeta = peelStateMeta(segments[0]!, lineNumber);
       const peeled = peelAsAlias(withMeta.text.trim());
-      const ref = parseStateNodeRef(peeled.head);
+      const ref =
+        aliasRef(peeled.head, lineNumber) ?? parseStateNodeRef(peeled.head);
       if (ref) {
         const node = getOrCreateNode(ref, lineNumber, withMeta.meta);
-        if (peeled.alias) nameAliasMap.set(peeled.alias, node.id);
+        if (peeled.alias) declareAlias(peeled.alias, node, lineNumber);
         // Standalone heading is the "definition" — update lineNumber so
         // clicking the node in the preview navigates here, not to the
         // first edge mention.
         node.lineNumber = lineNumber;
         indentStack.push({ nodeId: node.id, indent });
-      } else {
-        // Bare alias-only line: `os` resolves to a previously declared node.
-        const aliasResolved = nameAliasMap.get(peeled.head.trim());
-        if (aliasResolved !== undefined) {
-          indentStack.push({ nodeId: aliasResolved, indent });
-        }
       }
       continue;
     }
@@ -631,31 +656,15 @@ function parseStateRaw(content: string, palette?: PaletteColors): ParsedGraph {
       // or reference (flowchart rule, #2498): peel it before the alias.
       const withMeta = peelStateMeta(seg, lineNumber);
       const peeled = peelAsAlias(withMeta.text.trim());
-      let ref = parseStateNodeRef(peeled.head);
-      if (!ref) {
-        const aliasResolved = nameAliasMap.get(peeled.head.trim());
-        if (aliasResolved !== undefined) {
-          const existing = nodeMap.get(aliasResolved);
-          if (existing) {
-            // Narrow to state shapes — alias-resolution can only point
-            // at nodes the parser itself created, so the shape is
-            // guaranteed to be 'state' or 'pseudostate'.
-            const shape = existing.shape as 'state' | 'pseudostate';
-            ref = {
-              id: aliasResolved,
-              label: existing.label,
-              shape,
-            };
-          }
-        }
-      }
+      let ref =
+        aliasRef(peeled.head, lineNumber) ?? parseStateNodeRef(peeled.head);
       if (!ref) continue;
       if (ref.id === PSEUDOSTATE_ID && pendingArrow !== null) {
         ref = { ...ref, id: FINAL_PSEUDOSTATE_ID };
       }
 
       const node = getOrCreateNode(ref, lineNumber, withMeta.meta);
-      if (peeled.alias) nameAliasMap.set(peeled.alias, node.id);
+      if (peeled.alias) declareAlias(peeled.alias, node, lineNumber);
 
       if (pendingArrow !== null) {
         // Use explicit source if available, else implicit from indent
@@ -793,6 +802,7 @@ function parseStateRaw(content: string, palette?: PaletteColors): ParsedGraph {
     }
   }
 
+  result.diagnostics.push(...nameAliases.finish());
   return result;
 }
 

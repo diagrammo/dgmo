@@ -49,6 +49,7 @@ import {
   isReservedKey,
 } from '../utils/reserved-key-registry';
 import { normalizeName, displayName } from '../utils/name-normalize';
+import { AliasRegistry } from '../utils/alias-registry';
 import { resolveColor, nord } from '../colors';
 import {
   matchTagBlockHeading,
@@ -266,10 +267,12 @@ function parseFamilyRaw(
   const tagAttrKeys = new Set(tagGroups.map((g) => tagAttrKey(g.name)));
 
   // ── Person get-or-create + metadata merge ───────────────────
-  const aliasMap = new Map<string, string>(); // normalized alias → canonical id
+  // Person aliases (§2A): case-sensitive alias → the person's label, policed.
+  const personAliases = new AliasRegistry();
   const getPerson = (rawName: string, lineNum: number): MutablePerson => {
-    const aliasHit = aliasMap.get(normalizeName(rawName));
-    const id = aliasHit ?? normalizeName(rawName);
+    const aliasHit = personAliases.resolve(rawName, lineNum);
+    if (aliasHit === undefined) personAliases.noteCanonical(rawName, lineNum);
+    const id = normalizeName(aliasHit ?? rawName);
     let p = persons.get(id);
     if (!p) {
       p = {
@@ -421,7 +424,8 @@ function parseFamilyRaw(
       return { person: ph, adopted };
     }
     const person = getPerson(cleanName, lineNum);
-    if (alias !== undefined) aliasMap.set(normalizeName(alias), person.id);
+    if (alias !== undefined)
+      personAliases.declare(alias, person.label, lineNum);
     applyMeta(person, meta, color, lineNum);
     return { person, adopted };
   };
@@ -674,8 +678,13 @@ function parseFamilyRaw(
   // so layout dims nothing; a match is rewritten to the canonical id for layout.
   if (options['highlight']) {
     const norm = normalizeName(options['highlight']);
+    const aliased = personAliases.lookup(options['highlight']);
     const hit =
-      aliasMap.get(norm) ?? (frozenPersons.has(norm) ? norm : undefined);
+      aliased !== undefined
+        ? normalizeName(aliased)
+        : frozenPersons.has(norm)
+          ? norm
+          : undefined;
     if (hit) {
       options['highlight'] = hit;
     } else {
@@ -741,6 +750,7 @@ function parseFamilyRaw(
     error = diag.message;
   }
 
+  diagnostics.push(...personAliases.finish());
   return {
     ...(title !== undefined && { title }),
     ...(titleLineNumber !== undefined && { titleLineNumber }),

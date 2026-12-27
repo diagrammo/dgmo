@@ -353,7 +353,8 @@ export type RuleConstruct =
   | 'tag-after-content'
   | 'undeclared-target'
   | 'duplicate-name'
-  | 'collapsed-colon';
+  | 'collapsed-colon'
+  | 'alias-collision';
 
 /** The rule: one outcome per construct, on every chart type (spec §26.9). */
 export const LANGUAGE_RULE: Readonly<
@@ -389,4 +390,7 @@ export const LANGUAGE_RULE: Readonly<
   // that folds; the removed `collapsed: true` is the #3430 removed-spelling
   // warning and folds nothing.
   'collapsed-colon': { code: 'W_UNKNOWN_DIRECTIVE', severity: 'warning' },
+  // §2A.6–§2A.7 (#3433): one alias on two names, on every type that binds
+  // aliases. A type that takes no `as` keeps the words in the name.
+  'alias-collision': { code: 'E_ALIAS_COLLISION', severity: 'error' },
 };

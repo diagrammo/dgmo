@@ -986,8 +986,6 @@ function escapeLabel(
     label,
     // A trailing colour word or `collapsed` is a name when capitalized.
     label.replace(/\S+$/, capital),
-    // `Known as Ned` would read `as Ned` as an alias.
-    label.replace(/\bas(?=\s+\S+$)/, 'As'),
   ];
   return tries.find(reads) ?? null;
 }

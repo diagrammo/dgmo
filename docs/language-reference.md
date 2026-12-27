@@ -885,16 +885,29 @@ rarely benefit. Aliases should aid comprehension, not obscure it.
 
 ### 2A.6 Error Codes
 
-The coded alias diagnostics (`E_ALIAS_*`, `W_ALIAS_*`, the tag/venn
-shorthand errors) were deleted in 0.43.0 and the TD-18 alias integrity
-rules are currently **unenforced** — a collision, an out-of-order
-reference, an alias-of-alias, and an over-length alias all parse without
-complaint, and a malformed alias silently fails the `as` peel (the whole
-`Name as xyz…` string becomes the entity name). The §2A.2–2A.4 rules
-remain the language definition: don't emit source that violates them.
-One related warning DOES fire: a `tag` line with a spaced name, no
-alias, and an alias-shaped trailing word (`tag Status s`) warns and
+A malformed alias (`E_ALIAS_INVALID_FORMAT`) or a reserved one
+(`E_ALIAS_RESERVED_KEYWORD`) is an error on every chart type. On every
+chart type that binds aliases (below), one alias on two names
+(`E_ALIAS_COLLISION`), one name with two aliases (`E_ALIAS_REBINDING`),
+an alias equal to another name (`E_ALIAS_SHADOWS_NAME`), an alias of an
+alias (`E_ALIAS_OF_ALIAS`), a use above the declaration
+(`E_ALIAS_BEFORE_DECL`) and a declaration below a use of the name
+(`E_ALIAS_AFTER_CANONICAL`) are errors. A `tag` line with a spaced name,
+no alias, and an alias-shaped trailing word (`tag Status s`) warns and
 suggests `tag Status as s`.
+
+### 2A.7 Which chart types take `as`
+
+- **Bind an alias**: boxes-and-lines, sequence, infra, org, sitemap, c4,
+  class, er, gantt, kanban (`[Column]` headings), sankey, flowchart and
+  state (any node, also inside a chain), cycle (each step), timeline
+  (each event), pert, family, swimlane (a labelled gateway,
+  `<o Checks?> as checks`), venn (sets).
+- **No `as`**: mindmap, pyramid, ring, treemap, journey-map, event-line
+  and the other data charts keep `as …` as words in the name. Don't emit
+  an alias there.
+- In cycle and infra, an arrow target takes no `as`: declare the alias on
+  the entity's own line.
 
 ---
 

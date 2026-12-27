@@ -57,6 +57,7 @@ import {
   removedSpellingWarning,
   removedSortSuggestion,
 } from '../utils/parsing';
+import { AliasRegistry } from '../utils/alias-registry';
 import type {
   TimelineEra,
   TimelineEvent,
@@ -514,6 +515,9 @@ function parseVisualizationFull(
   // Event after event with gantt's dependency arrow (#3278): set when the
   // source has an arrow line, and read only once the chart is a timeline.
   const tlArrow = sourceUsesArrows(lines) ? new ArrowChart(lines) : null;
+  // Dated events' `as` aliases (§2A.7). Gantt polices the ones it is handed
+  // (chain roots, undated tasks); this registry covers every dated event.
+  const tlEventAliases = new AliasRegistry();
   const tlArrowParents = tlArrow ? arrowParents(lines) : new Set<number>();
 
   for (let i = 0; i < lines.length; i++) {
@@ -1093,6 +1097,14 @@ function parseVisualizationFull(
         result.diagnostics.push(...eventResult.diagnostics);
         if (eventResult.event) {
           result.timelineEvents.push(eventResult.event);
+          if (eventResult.alias !== undefined) {
+            tlEventAliases.declare(
+              eventResult.alias,
+              eventResult.event.label,
+              lineNumber
+            );
+          }
+          tlEventAliases.noteCanonical(eventResult.event.label, lineNumber);
           if (eventResult.unit) {
             tlRelative.unit ??= eventResult.unit;
             tlRelative.events.add(eventResult.event);
@@ -1104,7 +1116,12 @@ function parseVisualizationFull(
           }
           // A dated event with arrows under it starts a chain.
           if (tlArrow && tlArrowParents.has(i)) {
-            tlArrow.datedRoot(i, rawLine, eventResult.event);
+            tlArrow.datedRoot(
+              i,
+              rawLine,
+              eventResult.event,
+              eventResult.aliasedLabel
+            );
           }
         }
         continue;
@@ -1937,6 +1954,11 @@ function parseVisualizationFull(
       lowerTimelineArrows(result, tlArrow, tlEraRefs, tlMarkerRefs, tlRelative);
     } else if (tlRelative.unit) {
       result.timelineRelativeUnit = tlRelative.unit;
+    }
+    // A chain root's alias reached gantt too: report each finding once.
+    const seen = new Set(result.diagnostics.map((d) => `${d.line}:${d.code}`));
+    for (const d of tlEventAliases.finish()) {
+      if (!seen.has(`${d.line}:${d.code}`)) result.diagnostics.push(d);
     }
     resolveTimelineAnchors(result, tlEraRefs, tlMarkerRefs);
     if (result.timelineEvents.length === 0) {

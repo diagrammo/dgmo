@@ -41,6 +41,7 @@ import {
 } from '../utils/parsing';
 import { PERT_REGISTRY, withTagAliases } from '../utils/reserved-key-registry';
 import { normalizeName } from '../utils/name-normalize';
+import { AliasRegistry } from '../utils/alias-registry';
 import {
   injectDefaultTagMetadata,
   matchTagBlockHeading,
@@ -653,6 +654,8 @@ export function parsePert(
   const declarationsByName = new Map<string, DeclarationSite>();
   /** Same map keyed by alias literal → declaration. */
   const declarationsByAlias = new Map<string, DeclarationSite>();
+  /** Polices the alias namespace (§2A.6); `declarationsByAlias` binds it. */
+  const activityAliases = new AliasRegistry();
   /** All declaration sites in source order (used for conflict detection). */
   const allDeclarations: DeclarationSite[] = [];
   /** Cross-site duplicate buckets keyed by normalized name. */
@@ -1101,7 +1104,11 @@ export function parsePert(
         tok.durationTokens.length === 0 &&
         tok.alias === undefined &&
         tok.pipeMetadata === undefined;
-      if (isBareSource && declarationsByAlias.has(tok.name)) {
+      if (
+        isBareSource &&
+        activityAliases.resolve(tok.name, lineNumber) !== undefined &&
+        declarationsByAlias.has(tok.name)
+      ) {
         const existing = declarationsByAlias.get(tok.name)!;
         currentSourceName = existing.name;
         currentSourceIndent = indent;
@@ -1137,9 +1144,12 @@ export function parsePert(
     if (!declarationsByName.has(key)) {
       declarationsByName.set(key, site);
     }
-    if (site.alias && !declarationsByAlias.has(site.alias)) {
-      declarationsByAlias.set(site.alias, site);
+    if (site.alias) {
+      activityAliases.declare(site.alias, site.name, site.lineNumber);
+      if (!declarationsByAlias.has(site.alias))
+        declarationsByAlias.set(site.alias, site);
     }
+    activityAliases.noteCanonical(site.name, site.lineNumber);
   }
 
   // ── Anchor + time-unit cross-checks ─────────────────────
@@ -1195,7 +1205,7 @@ export function parsePert(
   function resolveTargetId(token: string, lineNumber: number): string | null {
     const trimmed = token.trim();
     // Try alias first (case-sensitive — aliases are short tokens).
-    if (declarationsByAlias.has(trimmed)) {
+    if (activityAliases.resolve(trimmed, lineNumber) !== undefined) {
       return canonicalIdFromDeclaration(declarationsByAlias.get(trimmed)!);
     }
     const norm = normalizeName(trimmed);
@@ -1403,6 +1413,7 @@ export function parsePert(
     warn(activeTagOptionLine || 1, activeTagWarning, 'W_ACTIVE_TAG_NO_MATCH');
   }
 
+  diagnostics.push(...activityAliases.finish());
   const firstFatal = diagnostics.find((d) => d.severity === 'error');
   return {
     title,

@@ -23,6 +23,7 @@
 import { describe, it, expect } from 'vitest';
 import { parseDgmo } from '../src/dgmo-router';
 import { AliasRegistry, checkAliasSyntax } from '../src/utils/alias-registry';
+import { parseState } from '../src/graph/state-parser';
 
 const codes = (src: string): string[] =>
   parseDgmo(src)
@@ -57,13 +58,71 @@ describe('alias syntax rules — every chart type', () => {
     expect(codes('org\nAlice as an\n')).toEqual([]);
   });
 
-  it('fires on a chart type with no alias namespace of its own', () => {
-    // mindmap peels aliases through the shared cut and keeps no registry, so
-    // this is the case the syntax half exists to cover.
-    expect(codes('mindmap\nRoot\n  Child as pm-cluster\n')).toEqual([
-      'E_ALIAS_INVALID_FORMAT@3',
+  it('fires on a timeline event, which peels without a registry', () => {
+    expect(codes('timeline\n2026-01 Launch as pm-cluster\n')).toEqual([
+      'E_ALIAS_INVALID_FORMAT@2',
     ]);
   });
+});
+
+// §2A.7: where nothing can reference a name, `as` is words in the name.
+describe('chart types that take no `as` (#3433)', () => {
+  for (const [type, src] of [
+    ['mindmap', 'mindmap\nRoot\n  Child as pm-cluster\n'],
+    ['pyramid', 'pyramid\nTop as t\nBottom\n'],
+    ['ring', 'ring\nCore as c\nOuter\n'],
+    ['treemap', 'treemap\nA as a\n  B 10\n'],
+  ] as const) {
+    it(`${type} keeps \`as\` in the name and raises nothing`, () => {
+      expect(codes(src)).toEqual([]);
+    });
+  }
+});
+
+// §2A.7: every chart type that binds aliases polices them (#3433).
+describe('alias binding and policing per chart type (#3433)', () => {
+  const errors = (src: string): string[] =>
+    parseDgmo(src)
+      .diagnostics.filter((d) => d.severity === 'error')
+      .map((d) => `${d.code ?? d.message}@${d.line}`);
+
+  it('cycle resolves an arrow to a step alias', () => {
+    expect(errors('cycle\nPlan as p\nDo\nBuild\n  -> p\n')).toEqual([]);
+  });
+
+  it('timeline resolves an arrow to a chain root alias', () => {
+    expect(
+      errors(
+        'timeline\n2026-01 Launch as l\n  -> Build 2w\nPolish 1w\n  -> l\n'
+      )
+    ).toEqual([]);
+  });
+
+  it('state resolves a chain alias instead of making a state', () => {
+    const r = parseState('state\n[*] -> Idle as i\ni -> Run\n');
+    expect(r.nodes.map((n) => n.id)).not.toContain('state:i');
+    expect(r.edges.map((e) => `${e.source}>${e.target}`)).toContain(
+      'state:idle>state:run'
+    );
+  });
+
+  for (const [type, src, line] of [
+    ['flowchart', 'flowchart\n[A] as x\n[B] as x\nx -> [C]\n', 3],
+    ['state', 'state\n[*] -> Idle as i\ni -> Run\nRun -> Done as i\n', 4],
+    ['cycle', 'cycle\nPlan as p\nDo as p\n  -> p\n', 3],
+    ['timeline', 'timeline\n2026-01 Launch as l\n2026-03 Ship as l\n', 3],
+    ['pert', 'pert\nsail 4 5 7 as s\nrecruit 1 2 4 as s\n  -> s\n', 3],
+    ['family', 'family\nRedbeard as rb\nBess as rb\nrb + Bess\n  Kid\n', 3],
+    [
+      'swimlane',
+      'swimlane\nlane Crew\n  Draft -> <o Ok?> as ok\n  Edit -> <o Fine?> as ok\n',
+      4,
+    ],
+  ] as const) {
+    it(`${type} reports one alias bound to two names`, () => {
+      expect(codes(src)).toContain(`E_ALIAS_COLLISION@${line}`);
+    });
+  }
 });
 
 describe('alias namespace rules', () => {

@@ -40,6 +40,7 @@ import {
 import { parseEmphasisDirective } from '../utils/emphasis';
 import { resolveGraphHighlight, graphHighlightWarnings } from './highlight';
 import { normalizeLineSeparators } from '../utils/line-separators';
+import { AliasRegistry } from '../utils/alias-registry';
 
 // ============================================================
 // Helpers
@@ -214,9 +215,20 @@ function parseFlowchartRaw(
   // the leading-arrow line is dropped, orphaning the prior node.
   let prevLineLastNodeId: string | null = null;
 
-  // Per-parse alias literal → canonical node id (TD-18). Per C8:
-  // never persisted, fresh each parse.
+  // Per-parse alias namespace (TD-18, §2A). Per C8: never persisted, fresh
+  // each parse. The registry polices it by label; `nameAliasMap` maps each
+  // alias to the node id it first bound.
+  const nameAliases = new AliasRegistry();
   const nameAliasMap = new Map<string, string>();
+  function declareAlias(alias: string, node: GraphNode, line: number): void {
+    nameAliases.declare(alias, node.label, line);
+    if (!nameAliasMap.has(alias)) nameAliasMap.set(alias, node.id);
+  }
+  function resolveAlias(token: string, line: number): string | undefined {
+    return nameAliases.resolve(token, line) === undefined
+      ? undefined
+      : nameAliasMap.get(token.trim());
+  }
   /**
    * Peel any trailing `as <alias>` off a segment. Returns the cleaned
    * segment plus the alias literal if one was found. The caller is
@@ -248,6 +260,7 @@ function parseFlowchartRaw(
   }
 
   function getOrCreateNode(ref: NodeRef, lineNumber: number): GraphNode {
+    nameAliases.noteCanonical(ref.label, lineNumber);
     const key = ref.id;
     const existing = nodeMap.get(key);
     if (existing) {
@@ -346,7 +359,7 @@ function parseFlowchartRaw(
       const ref = parseNodeRef(peeled.head);
       if (ref) {
         const node = getOrCreateNode(ref, lineNumber);
-        if (peeled.alias) nameAliasMap.set(peeled.alias, node.id);
+        if (peeled.alias) declareAlias(peeled.alias, node, lineNumber);
         indentStack.push({ nodeId: node.id, indent });
         return node.id;
       }
@@ -361,7 +374,7 @@ function parseFlowchartRaw(
       }
       // Bare-token alias reference: `os` (no brackets) on its own line
       // resolves to the canonical id and pushes onto the indent stack.
-      const aliasResolved = nameAliasMap.get(peeled.head.trim());
+      const aliasResolved = resolveAlias(peeled.head, lineNumber);
       if (aliasResolved !== undefined) {
         indentStack.push({ nodeId: aliasResolved, indent });
         return aliasResolved;
@@ -394,7 +407,7 @@ function parseFlowchartRaw(
       let ref = parseNodeRef(peeled.head);
       if (!ref) {
         // Bare alias reference inside a chain: `os -> ps`.
-        const aliasResolved = nameAliasMap.get(peeled.head.trim());
+        const aliasResolved = resolveAlias(peeled.head, lineNumber);
         if (aliasResolved !== undefined) {
           // Synthesize a NodeRef shape that exactly matches the bound
           // canonical entry — fed to getOrCreateNode (which dedups by id).
@@ -424,7 +437,7 @@ function parseFlowchartRaw(
       }
 
       const node = getOrCreateNode(ref, lineNumber);
-      if (peeled.alias) nameAliasMap.set(peeled.alias, node.id);
+      if (peeled.alias) declareAlias(peeled.alias, node, lineNumber);
 
       if (pendingArrow !== null) {
         const sourceId = lastNodeId ?? effectiveSource;
@@ -652,6 +665,7 @@ function parseFlowchartRaw(
     }
   }
 
+  result.diagnostics.push(...nameAliases.finish());
   return result;
 }
 

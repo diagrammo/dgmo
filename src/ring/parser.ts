@@ -128,7 +128,9 @@ export function parseRing(content: string): ParsedRing {
         new Map(),
         undefined,
         result.diagnostics,
-        lineNum
+        lineNum,
+        // No name reference exists here, so `as` is part of the name (§2A.7).
+        { peelAlias: false }
       );
       warnUnknownMetaKeys(
         split.meta,

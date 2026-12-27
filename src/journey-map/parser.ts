@@ -613,7 +613,9 @@ function parseStepLine(
     aliasMap,
     undefined,
     diagnostics,
-    lineNumber
+    lineNumber,
+    // No name reference exists here, so `as` is part of the name (§2A.7).
+    { peelAlias: false }
   );
   warnUnknownMetaKeys(
     split.meta,

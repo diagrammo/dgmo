@@ -1,6 +1,7 @@
 import type { DgmoError } from '../diagnostics';
 import { makeDgmoError } from '../diagnostics';
 import { splitNameAndMeta, warnUnknownMetaKeys } from '../utils/parsing';
+import { checkAliasSyntax } from '../utils/alias-registry';
 import {
   TIMELINE_REGISTRY,
   withTagAliases,
@@ -352,6 +353,10 @@ export interface ParseEventResult {
   diagnostics: DgmoError[];
   /** The event is placed at `Week N` / `Month N` / `Quarter N` (#3275). */
   unit?: RelativeUnit | null;
+  /** The event's `as <alias>` (§2A.7), for arrows that name it. */
+  alias?: string;
+  /** The label with the alias written back where gantt reads it. */
+  aliasedLabel?: string;
 }
 
 export function parseTimelineEventLine(
@@ -464,6 +469,7 @@ export function parseTimelineEventLine(
     );
 
   const split = splitNameAndMeta(prefix.remainder, tlRegistry, aliasMap);
+  diagnostics.push(...checkAliasSyntax(split.name, split.alias, lineNumber));
   warnUnknownMetaKeys(split.meta, tlRegistry, (msg, code) =>
     diagnostics.push(makeDgmoError(lineNumber, msg, 'warning', code))
   );
@@ -548,5 +554,15 @@ export function parseTimelineEventLine(
     ...(uncertain ? { uncertain: true } : {}),
   };
 
-  return { event, diagnostics, unit: prefix.startUnit ?? null };
+  return {
+    event,
+    diagnostics,
+    unit: prefix.startUnit ?? null,
+    ...(split.alias !== undefined && {
+      alias: split.alias,
+      aliasedLabel:
+        `${name} as ${split.alias}` +
+        (split.color !== undefined ? ` ${split.color}` : ''),
+    }),
+  };
 }

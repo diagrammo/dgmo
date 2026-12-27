@@ -134,14 +134,20 @@ export class ArrowChart {
    * A dated event that starts a chain. The event stays as parsed; gantt gets a
    * task pinned at its date so the arrows below it have a place to start.
    */
-  datedRoot(index: number, rawLine: string, event: TimelineEvent): void {
+  datedRoot(
+    index: number,
+    rawLine: string,
+    event: TimelineEvent,
+    // `Name as <alias>`: gantt binds the alias so an arrow can name it.
+    label: string = event.label
+  ): void {
     const duration = DATED_ROOT_DURATION_RE.exec(rawLine);
     const length = duration
       ? `${duration[1]}${duration[2]!.toLowerCase()}`
       : '0d';
     const indent = ' '.repeat(measureIndent(rawLine));
     this.ganttLines[index] =
-      `${indent}${event.label} start: ${toDay(event.date)}, duration: ${length}`;
+      `${indent}${label} start: ${toDay(event.date)}, duration: ${length}`;
     this.datedRoots.set(index + 1, event.date);
   }
 

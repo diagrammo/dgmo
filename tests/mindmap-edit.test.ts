@@ -1110,7 +1110,7 @@ describe('copy and paste (#2634)', () => {
   it('makes every line a name', () => {
     expect(
       read(BASE, '- Sky blue\n- The bridge collapsed\n- Known as Ned\n- red')
-    ).toEqual(['Sky Blue', 'The bridge Collapsed', 'Known As Ned', 'red']);
+    ).toEqual(['Sky Blue', 'The bridge Collapsed', 'Known as Ned', 'red']);
     const bad = readMindmapOutline(PIRATE, '- ok\n- description: x');
     expect(bad).toMatchObject({
       ok: false,

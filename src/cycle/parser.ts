@@ -26,6 +26,7 @@ import {
 import { suggest } from '../diagnostics';
 import { duplicateName, undeclaredTarget } from '../language-rule-diagnostics';
 import { normalizeName } from '../utils/name-normalize';
+import { AliasRegistry } from '../utils/alias-registry';
 import {
   extractColor,
   measureIndent,
@@ -110,6 +111,8 @@ export function parseCycle(
   let currentTagGroup: Writable<TagGroup> | null = null;
   let activeTagLine = 0;
   const aliasMap = new Map<string, string>();
+  // Step aliases (§2A): `Plan as p` lets an arrow write `-> p`.
+  const stepAliases = new AliasRegistry();
 
   // State machine
   type State = 'top' | 'node' | 'edge';
@@ -339,6 +342,9 @@ export function parseCycle(
         warn(lineNum, 'Empty node label.');
         continue;
       }
+      if (split.alias !== undefined)
+        stepAliases.declare(split.alias, label, lineNum);
+      stepAliases.noteCanonical(label, lineNum);
 
       // Extract known keys from metadata
       const color = metadata['color'];
@@ -410,7 +416,9 @@ export function parseCycle(
           new Map(),
           undefined,
           result.diagnostics,
-          lineNum
+          lineNum,
+          // An arrow names its target; `as` declares nothing here.
+          { peelAlias: false }
         );
         warnUnknownMetaKeys(
           edgeSplit.meta,
@@ -584,8 +592,11 @@ export function parseCycle(
     const named = typed._explicitTarget;
     delete typed._explicitTarget;
     if (named) {
-      // Matched by label, ignoring case; the first step with that label wins.
-      const wanted = named.trim().toLowerCase();
+      // An alias first (§2A), then the label, ignoring case; the first step
+      // with that label wins.
+      const wanted = (stepAliases.resolve(named, edge.lineNumber) ?? named)
+        .trim()
+        .toLowerCase();
       const found = result.nodes.findIndex(
         (n) => n.label.trim().toLowerCase() === wanted
       );
@@ -645,6 +656,7 @@ export function parseCycle(
   }
   allEdges.push(...backEdges);
   result.edges = allEdges;
+  result.diagnostics.push(...stepAliases.finish());
 
   return result;
 }
