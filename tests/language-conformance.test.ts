@@ -1094,6 +1094,29 @@ describe('language rule — registry', () => {
     ]);
   });
 
+  // #3445 (decision #93, §16.5, §17.3): a link's colour goes before its
+  // value on sankey and arc. The colour after the value is the error.
+  it.each([
+    [
+      'sankey',
+      'Probe Source -> Probe Sink red 30',
+      'Probe Source -> Probe Sink 30 red',
+    ],
+    [
+      'arc',
+      'Probe Source -> Probe Sink red 3',
+      'Probe Source -> Probe Sink 3 red',
+    ],
+  ])(
+    '%s: link-color-order — the colour goes before the value',
+    (id, good, late) => {
+      const base = fixture(id);
+      const probe = (line: string) => `${base.trimEnd()}\n${line}\n`;
+      expect(added(base, probe(good))).toEqual([]);
+      expect(added(base, probe(late))).toEqual(['error:E_UNRECOGNIZED_LINE']);
+    }
+  );
+
   it.each([
     ['class', '\n3rd Party\n  + id: int\n'],
     ['er', '\n3rd Party\n  id int\n'],

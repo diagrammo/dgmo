@@ -463,11 +463,13 @@ An edge reads only the keys below. Any other `key:` after an edge's target is wa
 | state                                   | none                                           | yes (tags the target state) |
 | flowchart, sitemap, er, ownership, pert | none                                           | no                          |
 
-Not edge metadata: swimlane target metadata belongs to the target node; a class relationship's text after the colon is its label; a gantt arrow declares a task; on pert an activity's own key after an arrow keeps its forward-declaration error. Sankey and arc links take a trailing color word:
+Not edge metadata: swimlane target metadata belongs to the target node; a class relationship's text after the colon is its label; a gantt arrow declares a task; on pert an activity's own key after an arrow keeps its forward-declaration error. Sankey and arc links take a color word after the target and before the value:
 
 ```
-Sugar Plantations -> Tortuga Distillery 3000 red    // link is colored red
+Sugar Plantations -> Tortuga Distillery red 3000    // link is colored red
 ```
+
+A color after the value (`A -> B 3000 red`) is `E_UNRECOGNIZED_LINE`, whose fix names `A -> B red 3000`.
 
 #### Migrating from pre-gauntlet syntax
 
@@ -3999,9 +4001,10 @@ Sugar Plantations green
 ```
 Source -> Target 3500
 Source -- Target 2000
+Source -> Target red 3500    // optional link color, before the value
 ```
 
-`->` = directed, `--` = undirected. Values follow §15 Rule A.
+`->` = directed, `--` = undirected. Values follow §15 Rule A. A color word before the value colors the link; a word after the value (`Source -> Target 3500 red`) is `E_UNRECOGNIZED_LINE`. To color a node, put the color after its name on a bare line (`Target red`) or after the source (`Source red -> Target 3500`).
 
 Each node's label carries its throughput in bold after the name — the larger of what flows in and what flows out (`Landing Page 1,120`), in the chart's number format (`format`, `unit`, `locale`). A long name is truncated; the value never is. `no-value` takes the values off. Link values are not drawn.
 
@@ -4226,7 +4229,7 @@ arc Pirate Alliances
 order group
 ```
 
-- Link: `Source -> Target weight` — space before optional weight
+- Link: `Source -> Target [color] [weight]` — the color goes before the weight; `A -> C 8 red` is `E_UNRECOGNIZED_LINE`
 - Options: `order appearance|name|group|degree`
 - `layout arc|chord` — `arc` (default) draws nodes on a line with connecting arcs; `chord` draws the same links as ribbons on a ring. Each node is an outer segment sized by its total flow (given + received), labelled outside the ring with that total (`no-value` hides it). Each link is one ribbon whose width at both ends is its weight, so `A -> B` and `B -> A` stay two ribbons. A ribbon takes the colour of the larger of its two nodes (a tie goes to the source); a link colour wins. Direction is not drawn — hovering a ribbon names it. Each `[Group]` is set apart by a wider gap on the ring, its segments in the full group colour; a bracket in the group's colour spans its nodes outside every label, with the name beyond it as straight bold text (a long name wraps onto two lines). Hovering the name or bracket highlights the group's nodes and ribbons. The chord layout is reachable **only** through arc + `layout chord` (there is no standalone `chord` chart type).
 

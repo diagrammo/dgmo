@@ -5,15 +5,15 @@ import { renderDataChartD3 } from '../src/charts-d3';
 // loop's two nodes landed ~N columns out and crushed the real columns left.
 const BOUNCE = `sankey Day Fri 9 Oct — every status move
 
-Ready for agent (6) -> In progress (5) 5 gray
-In progress (5) -> Ready for agent again (1) 1 purple
-Ready for agent again (1) -> In progress again (1) 1 purple
-In progress again (1) -> Ready for agent again (1) 1 purple
-Triage (1) -> Ready for agent (6) 1 teal
-In progress (5) -> Awaiting release (2) 2 teal
-Ready for agent (6) -> Your turn (2) 1 blue
-In progress (5) -> Your turn (2) 1 blue
-In progress (5) -> Done (1) 1 green
+Ready for agent (6) -> In progress (5) gray 5
+In progress (5) -> Ready for agent again (1) purple 1
+Ready for agent again (1) -> In progress again (1) purple 1
+In progress again (1) -> Ready for agent again (1) purple 1
+Triage (1) -> Ready for agent (6) teal 1
+In progress (5) -> Awaiting release (2) teal 2
+Ready for agent (6) -> Your turn (2) blue 1
+In progress (5) -> Your turn (2) blue 1
+In progress (5) -> Done (1) green 1
 `;
 
 /** x of each node rect, keyed by node name. */

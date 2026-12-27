@@ -28,7 +28,10 @@ import {
   warnNoAnchor,
 } from './annotations/anchored';
 
-/** Necessary tail of a sankey link line: `<value>` and an optional color word. */
+/**
+ * Necessary tail of a sankey link line: `<value>`, or the retired
+ * `<value> <word>` order (#3445), which is reported, not read.
+ */
 const SANKEY_LINK_TAIL_RE =
   /\s-?[\d,_]+(?:\.\d+)?(?:\s+[A-Za-z][A-Za-z0-9_-]*)?\s*$/;
 /**
@@ -901,24 +904,40 @@ function parseExtendedChartFull(
     )
       continue;
 
-    // Sankey link syntax (§1.5 universal trailing-token):
+    // Sankey link syntax (§16.5): the link colour goes BEFORE the value, as on
+    // arc and on every data row (#3445):
     //   `Source -> Target value`           (directed, no link color)
-    //   `Source -> Target value linkColor` (directed, trailing-token link color)
+    //   `Source -> Target linkColor value` (directed, link color)
     //   `Source -- Target value`           (undirected)
-    // The link-color slot accepts ANY bare word, not just the 11 palette names:
-    // `resolveColorWithDiagnostic` below turns an unrecognized one into a
-    // "Did you mean…?" warning on this line. Restricting the pattern to valid
-    // names instead made the whole line match no link form at all, so it was
-    // silently re-read as a bare node and the flow vanished with the only
-    // diagnostic being a misleading "No links found" on line 1.
-    // Source/target labels still accept trailing-token color via extractColor.
+    // The colour is the trailing token of the target slot (extractColor), so
+    // a colour-like non-colour (`pink`, `#f00`) warns on this line. A source
+    // label's trailing colour still colours the source node.
     // The tail test keeps a line that cannot end in a value from backtracking
     // through every arrow it holds.
-    const arrowMatch = SANKEY_LINK_TAIL_RE.test(trimmed)
+    const linkTail = SANKEY_LINK_TAIL_RE.test(trimmed);
+    const arrowMatch = linkTail
       ? trimmed.match(
-          /^(.+?)(?<!\s)\s*(->|--)\s*(.+?)(?<!\s)\s+(-?[\d,_]+(?:\.[\d]+)?)(?:\s+([A-Za-z][A-Za-z0-9_-]*))?\s*$/
+          /^(.+?)(?<!\s)\s*(->|--)\s*(.+?)(?<!\s)\s+(-?[\d,_]+(?:\.[\d]+)?)\s*$/
         )
       : null;
+    // The retired order `A -> B 3500 red` (#3445): a word after the value.
+    // Any word, not only the 11 names, so a misspelt colour is not re-read
+    // as a bare node and the flow does not vanish in silence.
+    if (result.type === 'sankey' && linkTail && !arrowMatch) {
+      const late = trimmed.match(
+        /^(.+?)(?<!\s)\s*(->|--)\s*(.+?)(?<!\s)\s+(-?[\d,_]+(?:\.[\d]+)?)\s+([A-Za-z][A-Za-z0-9_-]*)\s*$/
+      );
+      if (late) {
+        const [, src, arrow, tgt, value, word] = late;
+        result.diagnostics.push(
+          unrecognizedLine(lineNumber, trimmed, {
+            expected: "A link's colour goes before its value.",
+            suggestion: `${src} ${arrow} ${tgt} ${word} ${value}`,
+          })
+        );
+        continue;
+      }
+    }
     // A link with a wrong arrow (`B => C 10`) used to fall through and vanish
     // with no word (#2503). Only an arrow-shaped token between two names and
     // before a value counts, so a label holding punctuation is left alone.
@@ -935,7 +954,7 @@ function parseExtendedChartFull(
       }
     }
     if (arrowMatch) {
-      const [, rawSource, arrow, rawTarget, rawVal, rawLinkColor] = arrowMatch;
+      const [, rawSource, arrow, rawTarget, rawVal] = arrowMatch;
       // Captures 1-4 are non-optional in the regex pattern.
       const val = normalizeNumericToken(rawVal!) ?? rawVal!;
       // TD-18: peel/resolve aliases on source and target before color extraction.
@@ -947,25 +966,16 @@ function parseExtendedChartFull(
         result.diagnostics,
         lineNumber
       );
-      const { label: target, color: targetColor } = extractColor(
+      const { label: target, color: linkColor } = extractColor(
         targetResolved,
         palette,
         result.diagnostics,
         lineNumber
       );
-      if (sourceColor || targetColor) {
+      if (sourceColor) {
         result.nodeColors ??= Object.create(null) as Record<string, string>;
-        if (sourceColor) result.nodeColors[source] = sourceColor;
-        if (targetColor) result.nodeColors[target] = targetColor;
+        result.nodeColors[source] = sourceColor;
       }
-      const linkColor = rawLinkColor
-        ? resolveColorWithDiagnostic(
-            rawLinkColor.trim(),
-            lineNumber,
-            result.diagnostics,
-            palette
-          )
-        : undefined;
       const linkValue = parseFloat(val);
       // A flow's ribbon width encodes magnitude — negative has no visual.
       if (linkValue < 0) {
@@ -988,7 +998,7 @@ function parseExtendedChartFull(
         lineNumber,
       });
       // In alluvial mode a plain `A -> B n` (no colour) is a two-column path.
-      if (arrow === '->' && !rawLinkColor && !sourceColor && !targetColor)
+      if (arrow === '->' && !linkColor && !sourceColor)
         alluvial.arrowLines.add(lineNumber);
       continue;
     }

@@ -77,9 +77,9 @@ function expectNoCollisions(svg: string): Box[] {
 const RUN_TO_MODEL = `sankey 948 — run to agent to model (thousand tokens)
 
 2026-10-03 night A·7 (15.1M) -> general-purpose subagent (5.3M) 5334
-general-purpose subagent (5.3M) -> Sonnet 5.5 (5.3M) 5334 blue
+general-purpose subagent (5.3M) -> Sonnet 5.5 (5.3M) blue 5334
 2026-10-03 night A·7 (15.1M) -> main agent (9.8M) 9775
-main agent (9.8M) -> Opus 5.5 (9.8M) 9775 purple
+main agent (9.8M) -> Opus 5.5 (9.8M) purple 9775
 
 Sonnet 5.5 (5.3M) blue
 Opus 5.5 (9.8M) purple

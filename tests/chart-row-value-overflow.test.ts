@@ -192,13 +192,14 @@ describe('sankey — invalid link color', () => {
     });
   });
 
-  it('keeps the link on an arrow row', () => {
-    expect(links(ARROW)).toHaveLength(1);
-    expect(links(ARROW)[0]).toMatchObject({
-      source: 'Gold Haul',
-      target: 'Crew Shares',
-      value: 300,
-    });
+  // #3445: on an arrow row the link colour goes before the value, so a word
+  // after it is the error, with the fix, on its own line.
+  it('reports a word after the value on an arrow row, with the fix', () => {
+    const diags = linkDiags(ARROW).filter((d) => d.line === 3);
+    expect(diags).toHaveLength(1);
+    expect(diags[0]?.message).toContain(
+      "Did you mean 'Gold Haul -> Crew Shares zzznotacolor 300'?"
+    );
   });
 
   it('names the offending token on the offending line', () => {

@@ -124,7 +124,7 @@ describe('sankey', () => {
   });
 
   it('is silent on a valid sankey', () => {
-    expect(typoWarnings('sankey\nA -> B 10\nB -- C 5\nC -> D 3 red\n')).toEqual(
+    expect(typoWarnings('sankey\nA -> B 10\nB -- C 5\nC -> D red 3\n')).toEqual(
       []
     );
   });

@@ -880,6 +880,19 @@ function parseVisualizationFull(
     // Arc link line (§1.5 trailing-token):
     //   `source -> target [color] [weight]` — color before weight
     if (result.type === 'arc') {
+      // The colour after the weight (`A -> C 8 red`) used to make a target
+      // named `C 8 red` in silence (#3445). It is the error, as on sankey.
+      const late = line.match(
+        /^(.+?)(?<!\s)\s*->\s*(.+?)(?<!\s)\s+(-?[\d,_]+(?:\.[\d]+)?)\s+(red|orange|yellow|green|blue|purple|teal|cyan|gray|black|white)$/
+      );
+      if (late) {
+        const [, src, tgt, weight, color] = late;
+        unreadable(lineNumber, line, {
+          expected: "A link's colour goes before its weight.",
+          suggestion: `${src} -> ${tgt} ${color} ${weight}`,
+        });
+        continue;
+      }
       const linkMatch = line.match(
         /^(.+?)(?<!\s)\s*->\s*(.+?)(?:(?<!\s)\s+(red|orange|yellow|green|blue|purple|teal|cyan|gray|black|white))?(?:(?<!\s)\s+(-?[\d,_]+(?:\.[\d]+)?))?$/
       );
