@@ -44,7 +44,16 @@ import {
   unrecognizedLine,
 } from '../language-rule-diagnostics';
 import { SWIMLANE_DX } from './diagnostics';
-import { AliasRegistry } from '../utils/alias-registry';
+import {
+  AliasRegistry,
+  ALIAS_TOKEN_RE,
+  RESERVED_ALIAS_TOKENS,
+} from '../utils/alias-registry';
+import {
+  ALIAS_INVALID_FORMAT_DX,
+  ALIAS_RESERVED_KEYWORD_DX,
+} from '../alias-diagnostics';
+import { RECOGNIZED_COLOR_NAMES } from '../color-names';
 import {
   measureIndent,
   extractColor,
@@ -96,6 +105,10 @@ interface NodeTokenResult {
   label: string;
   /** `as name` on a gateway (§2A): the name other lines point at. */
   alias?: string;
+  /** A trailing color after the gateway's `as` token (`<+> as join red`). */
+  aliasColor?: string;
+  /** The text after a gateway's `as` when it is not a §2A.2 alias token. */
+  badAlias?: string;
   /** Set when the token is a construct left out for now (UNSUPPORTED). */
   unsupported?: string;
 }
@@ -109,7 +122,11 @@ const UNSUPPORTED_EVENT_WORDS = new Set([
   'link',
 ]);
 
-/** Gateway with an `as name` alias: `<+> as join`, `<o Checks?> as checks`. */
+/**
+ * Gateway with an `as name` alias: `<+> as join`, `<o Checks?> as checks`.
+ * After `>` the words cannot be name text, so they must be one §2A.2 alias
+ * token, optionally followed by a color (#3435).
+ */
 const GATEWAY_ALIAS_RE = /^(<.*>)\s+as\s+([^<>()]+)$/i;
 
 /**
@@ -122,14 +139,30 @@ function parseNodeToken(raw: string): NodeTokenResult {
   // Gateways: <…>, <+ …>, <o …>, <* …> — each with an optional `as name`.
   let alias: string | undefined;
   const am = t.startsWith('<') ? t.match(GATEWAY_ALIAS_RE) : null;
+  let aliasColor: string | undefined;
+  let badAlias: string | undefined;
   if (am) {
     t = am[1]!.trim();
-    alias = am[2]!.trim();
+    const words = am[2]!.trim().split(/\s+/);
+    const color = words.length === 2 ? words[1]!.toLowerCase() : undefined;
+    if (
+      ALIAS_TOKEN_RE.test(words[0]!) &&
+      (words.length === 1 ||
+        (color !== undefined &&
+          (RECOGNIZED_COLOR_NAMES as readonly string[]).includes(color)))
+    ) {
+      alias = words[0]!;
+      aliasColor = color;
+    } else badAlias = words.join(' ');
   }
   if (t.startsWith('<') && t.endsWith('>') && t.length >= 2) {
     const inner = t.slice(1, -1).trim();
-    const withAlias = (r: NodeTokenResult): NodeTokenResult =>
-      alias !== undefined ? { ...r, alias } : r;
+    const withAlias = (r: NodeTokenResult): NodeTokenResult => ({
+      ...r,
+      ...(alias !== undefined && { alias }),
+      ...(aliasColor !== undefined && { aliasColor }),
+      ...(badAlias !== undefined && { badAlias }),
+    });
     if (inner.startsWith('+')) {
       return withAlias({
         shape: 'parallel',
@@ -202,8 +235,12 @@ function parseNodeToken(raw: string): NodeTokenResult {
   return { shape: 'task', event: 'none', label: t };
 }
 
-/** The name a token is looked up by: its label, else its `as` alias. */
-const tokenName = (p: NodeTokenResult): string => p.label || (p.alias ?? '');
+/**
+ * The name a token is looked up by: its label, else its `as` alias. A color
+ * after the alias rides along so `extractColor` peels it as usual.
+ */
+const tokenName = (p: NodeTokenResult): string =>
+  (p.label || (p.alias ?? '')) + (p.aliasColor ? ` ${p.aliasColor}` : '');
 
 const isGatewayShape = (s: SwimShape): boolean =>
   s === 'exclusive' ||
@@ -673,6 +710,25 @@ function parseSwimlaneRaw(
       indexName(draft, alias);
     drafts.push(draft);
   };
+  /** A gateway's `as` that is not a §2A.2 alias token (#3435). */
+  const aliasSyntaxError = (
+    parsed: NodeTokenResult,
+    lineNum: number
+  ): boolean => {
+    if (parsed.badAlias !== undefined) {
+      diagnostics.push(
+        emit(ALIAS_INVALID_FORMAT_DX, lineNum, { alias: parsed.badAlias })
+      );
+      return true;
+    }
+    if (parsed.alias !== undefined && RESERVED_ALIAS_TOKENS.has(parsed.alias)) {
+      diagnostics.push(
+        emit(ALIAS_RESERVED_KEYWORD_DX, lineNum, { alias: parsed.alias })
+      );
+      return true;
+    }
+    return false;
+  };
   /** An unnamed gateway (`<+>` with no `as`) cannot be pointed at. */
   const unnamedGateway = (
     parsed: NodeTokenResult,
@@ -722,6 +778,7 @@ function parseSwimlaneRaw(
       );
       return null;
     }
+    if (aliasSyntaxError(parsed, lineNum)) return null;
     if (unnamedGateway(parsed, rest, lineNum)) return null;
     if (!tokenName(parsed)) return null;
     const { label: colorless, color } = extractColor(
@@ -793,6 +850,7 @@ function parseSwimlaneRaw(
       );
       return null;
     }
+    if (aliasSyntaxError(parsed, lineNum)) return null;
     if (unnamedGateway(parsed, rest, lineNum)) return null;
     const cleanLabel = peelQuotedName(
       extractColor(tokenName(parsed), palette).label

@@ -904,8 +904,10 @@ suggests `tag Status as s`.
 - **Bind an alias**: boxes-and-lines, sequence, infra, org, sitemap, c4,
   class, er, gantt, kanban (`[Column]` headings), sankey, flowchart and
   state (any node, also inside a chain), cycle (each step), timeline
-  (each event), pert, family, swimlane (a labelled gateway,
-  `<o Checks?> as checks`), venn (sets).
+  (each event), pert, family, swimlane (a gateway: `<o Checks?> as checks`;
+  on `<+> as join` the token is the gateway's only name, so it still takes
+  the alias shape — a lowercase start, up to 12 characters, one word, an
+  optional trailing color), venn (sets).
 - **No `as`**: mindmap, pyramid, ring, treemap, journey-map, event-line
   and the other data charts keep `as …` as words in the name. Don't emit
   an alias there.
@@ -2527,19 +2529,19 @@ lane Social green
 
 ### Node tokens
 
-| Token                  | Meaning                                                                       |
-| ---------------------- | ----------------------------------------------------------------------------- |
-| `Submit Claim`         | task                                                                          |
-| `<Validate>`           | exclusive (XOR) gateway — an X in the diamond, the label above it             |
-| `<+ Fork>`             | parallel (AND) gateway                                                        |
-| `<o Which checks?>`    | inclusive (OR) gateway                                                        |
-| `<* Wait for reply>`   | event-based gateway (the first event wins)                                    |
-| `<+> as join`          | unlabelled gateway named `join` for other lines to point at (any of the four) |
-| `(Start)`              | event                                                                         |
-| `(!Rejected)`          | error event (`!` prefix → red, a lightning mark)                              |
-| `(Paid) success`       | success event (trailing word → green); also `terminate`                       |
-| `(Reply) message`      | message event; also `timer` and `signal`                                      |
-| `[[Inspect Property]]` | subprocess (collapsible)                                                      |
+| Token                  | Meaning                                                                                                         |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `Submit Claim`         | task                                                                                                            |
+| `<Validate>`           | exclusive (XOR) gateway — an X in the diamond, the label above it                                               |
+| `<+ Fork>`             | parallel (AND) gateway                                                                                          |
+| `<o Which checks?>`    | inclusive (OR) gateway                                                                                          |
+| `<* Wait for reply>`   | event-based gateway (the first event wins)                                                                      |
+| `<+> as join`          | unlabelled gateway named `join` for other lines to point at (any of the four); `join` is an alias token (§2A.2) |
+| `(Start)`              | event                                                                                                           |
+| `(!Rejected)`          | error event (`!` prefix → red, a lightning mark)                                                                |
+| `(Paid) success`       | success event (trailing word → green); also `terminate`                                                         |
+| `(Reply) message`      | message event; also `timer` and `signal`                                                                        |
+| `[[Inspect Property]]` | subprocess (collapsible)                                                                                        |
 
 **An event's circle comes from where it sits:** no inbound `->` is a start (thin circle), no outbound `->` is an end (thick circle), anything between is mid-flow (double ring). `~>` does not count.
 

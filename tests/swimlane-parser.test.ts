@@ -425,3 +425,36 @@ describe('unrecognized line and active-tag (#3420)', () => {
     );
   });
 });
+
+// #3435: after a gateway's `>` the `as` words are an alias token (§2A.2),
+// optionally followed by a color. Anything else is E_ALIAS_INVALID_FORMAT.
+describe('swimlane gateway `as` is an alias token (#3435)', () => {
+  const gate = (tail: string) =>
+    parseSwimlane(`swimlane T\nlane L\n  A -> ${tail}\n  B\n`);
+  it('names an unlabelled gateway with a token', () => {
+    const p = gate('<+> as join');
+    expect(codes(p.diagnostics)).toEqual([]);
+    expect(p.nodes.find((n) => n.id === 'join')!.shape).toBe('parallel');
+  });
+  it('takes a trailing color after the token', () => {
+    const p = parseSwimlane(
+      'swimlane T\nlane L\n  A -> join\n  <+> as join red\n    -> B\n  B\n'
+    );
+    expect(codes(p.diagnostics)).toEqual([]);
+    expect(p.nodes.find((n) => n.id === 'join')!.color).toBeDefined();
+  });
+  it.each([
+    ['<+> as Join', 'a capitalised word'],
+    ['<+> as join point', 'two words'],
+    ['<+> as joinjoinjoinjoin', 'more than 12 characters'],
+    ['<o Ok?> as Ok', 'a labelled gateway, capitalised'],
+    ['<> as merge-point', 'a hyphen'],
+  ])('%s (%s) is E_ALIAS_INVALID_FORMAT', (tail) => {
+    expect(codes(gate(tail).diagnostics)).toContain('E_ALIAS_INVALID_FORMAT');
+  });
+  it('rejects a reserved keyword', () => {
+    expect(codes(gate('<+> as tag').diagnostics)).toContain(
+      'E_ALIAS_RESERVED_KEYWORD'
+    );
+  });
+});

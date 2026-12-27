@@ -836,6 +836,18 @@ describe('language rule — registry', () => {
     const got = added(base, probed!.replaceAll(' as zz', ' as Code'));
     expect(got.filter((k) => /:[EW]_ALIAS_/.test(k))).toEqual([]);
   });
+  // #3435: after `]` or a gateway's `>`, a capitalised word is a malformed
+  // alias, so `as` means one thing there too: a §2A.2 token.
+  it.each([...AS_AFTER_BRACKET])(
+    '%s: a capitalised word after a closing bracket is E_ALIAS_INVALID_FORMAT (§2A.2)',
+    (id) => {
+      const base = fixture(id);
+      const probed = aliasCollisionProbe(base, id);
+      expect(probed, 'the site text is not in the fixture').not.toBeNull();
+      const got = added(base, probed!.replaceAll(' as zz', ' as Code'));
+      expect(got).toContain('error:E_ALIAS_INVALID_FORMAT');
+    }
+  );
 
   it.each(Object.keys(COLLAPSED_SITES))(
     '%s: the bare collapsed flag at the fold site adds nothing (§1.8)',
