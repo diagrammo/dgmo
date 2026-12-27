@@ -586,10 +586,12 @@ function parseClassDiagramRaw(
       // The kind leads the name (§10.2, decision #86). A `[kind]` suffix —
       // after the name, or after the last `extends`/`implements` target —
       // sets no kind: it is dropped with a warning naming the leading form.
+      // `(?<!\s)` keeps the lazy name from re-entering a long space run at
+      // every position, which made the match O(n²) (#2281's growth sweep).
       const bare = [...classDecl] as (string | undefined)[];
       const tailAt = bare[7] !== undefined ? 7 : bare[6] ? 0 : 5;
       for (const at of [3, tailAt]) {
-        const m = at ? bare[at]?.match(/^(.*?)\s+\[([a-z]+)\]$/u) : null;
+        const m = at ? bare[at]?.match(/^(.*?)(?<!\s)\s+\[([a-z]+)\]$/u) : null;
         const kind = m ? classKind(m[2]!) : null;
         if (!m || !kind) continue;
         bare[at] = m[1]!;
