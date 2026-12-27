@@ -37,10 +37,8 @@ import { stripXmlIllegalChars } from './utils/xml-chars';
 /**
  * The diagram's own title, read from its parsed model, for the root
  * `aria-label` — or null when it sets none. Most parsers keep it on `title`;
- * gantt keeps it on `options.title`, where a `title` option line also lands.
- * Only gantt: flowchart, class, state and sitemap also file a body `title`
- * line under `options`, but draw nothing from it, and the label must not
- * name a title nobody sees.
+ * gantt keeps it on `options.title`. A `title` line is lifted out before any
+ * parser reads it (#3450), so only line 1 ever names the title.
  */
 function diagramTitle(
   content: string,

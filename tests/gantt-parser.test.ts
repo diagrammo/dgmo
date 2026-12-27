@@ -35,11 +35,8 @@ describe('gantt parser', () => {
       expect(result.options.start).toBe('2024-01-15');
     });
 
-    it('parses title', () => {
-      const result = parseGantt(
-        'gantt\ntitle My Plan\nTask duration: 10d',
-        palette
-      );
+    it('parses the title from line 1', () => {
+      const result = parseGantt('gantt My Plan\nTask duration: 10d', palette);
       expect(result.options.title).toBe('My Plan');
     });
 

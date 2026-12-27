@@ -43,9 +43,9 @@ describe('highlightDgmo — token roles', () => {
   });
 
   it('assigns keyword to directive keywords', () => {
-    const tokens = highlightDgmo('title: My Diagram');
+    const tokens = highlightDgmo('critical-path');
     const keywordTokens = tokens.filter((t) => t.role === 'keyword');
-    expect(keywordTokens.some((t) => t.text === 'title')).toBe(true);
+    expect(keywordTokens.some((t) => t.text === 'critical-path')).toBe(true);
   });
 
   it('assigns operator to arrows', () => {

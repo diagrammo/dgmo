@@ -612,9 +612,9 @@ export const TITLE_DIRECTIVE_DX: DiagnosticSpec = {
   code: 'E_TITLE_DIRECTIVE',
   severity: 'error',
   chartType: null,
-  title: 'title directive on a data chart',
+  title: 'title directive',
   message:
     'The `title` directive is not supported — the chart title is line 1 — remove the title directive.',
-  hint: 'Put the title on the declaration line (`bar My Chart`) and delete the `title` line.',
+  hint: 'Put the title on the chart-type line (`bar My Chart`, `org My Team`) and delete the `title` line.',
   example: 'bar Revenue\ntitle Revenue\nQ1 100',
 };

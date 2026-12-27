@@ -31,6 +31,7 @@ import {
   closestCandidate,
   DIRECTIVE_AFTER_CONTENT_DX,
   emit,
+  TITLE_DIRECTIVE_DX,
   UNKNOWN_DIRECTIVE_DX,
 } from './diagnostics';
 import type { DgmoError } from './diagnostics';
@@ -43,6 +44,8 @@ import { DIRECTIVES_REGISTRY } from './directives-registry';
 
 const HYPHENATED_RE = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)+$/;
 const WORD_RE = /^[a-z][a-z0-9-]*$/;
+/** `title`, `title Foo` or `title: Foo` — the removed title directive. */
+const TITLE_LINE_RE = /^title(?::|\s|$)/;
 
 /** The value-display flags of the data charts (spec §16.1). */
 const VALUE_FLAGS: ReadonlySet<string> = new Set([
@@ -167,7 +170,8 @@ function classify(
 
 /**
  * Comment out every unknown option in the header of `content` and warn once
- * for each (`W_UNKNOWN_DIRECTIVE`). With no chart type, or when the first
+ * for each (`W_UNKNOWN_DIRECTIVE`), and every `title` line, which errors
+ * (`E_TITLE_DIRECTIVE`). With no chart type, or when the first
  * line does not declare it (an inferred chart has no header), the content
  * comes back as is.
  */
@@ -194,6 +198,15 @@ export function liftUnknownOptions(
     // An indented line belongs to the header line above it (a tag group's
     // entries, a footnote body).
     if (/^\s/.test(line)) continue;
+    // A `title` line is an error on every chart type (#3450, decision #96):
+    // the chart title is line 1. It used to set the title on gantt and
+    // flowchart, draw a node on org, vanish on kanban and warn on sequence.
+    if (TITLE_LINE_RE.test(t)) {
+      lines[i] = '//';
+      changed = true;
+      diagnostics.push(emit(TITLE_DIRECTIVE_DX, i + 1));
+      continue;
+    }
     const c = classify(t, chartType, i + 1);
     if (c === 'content') break;
     if (c === 'option') continue;

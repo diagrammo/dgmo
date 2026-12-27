@@ -649,15 +649,6 @@ export const DIRECTIVES_REGISTRY: readonly RegistryEntry[] = [
       'wireframe',
     ],
   },
-  // `title`: gantt option. (The data-chart `title` directive was removed in
-  // decision #48 — it now raises E_TITLE_DIRECTIVE; the token stays here for
-  // gantt.)
-  {
-    token: 'title',
-    category: 'directive',
-    gantt: ['option'],
-    chartTypes: ['gantt'],
-  },
   // `sort`: timeline `sort time|group`; on gantt it stays an option only so
   // the removed `sort tag:X` (#3430) reaches its did-you-mean (`lane-by`).
   {

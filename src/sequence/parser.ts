@@ -1452,12 +1452,6 @@ export function parseSequenceDgmo(
           continue;
         }
 
-        if (key === 'title') {
-          result.title = value;
-          result.titleLineNumber = lineNumber;
-          continue;
-        }
-
         // Store other options
         result.options[key] = value;
         continue;

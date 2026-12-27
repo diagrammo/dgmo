@@ -377,7 +377,6 @@ const INVENTORY = {
     'thermometer',
     'time-24',
     'time-unit',
-    'title',
     'title-align',
     'top-left',
     'top-right',

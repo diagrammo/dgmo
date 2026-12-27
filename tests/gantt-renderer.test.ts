@@ -142,7 +142,7 @@ describe('gantt renderer', () => {
 
   it('renders title when present', () => {
     const container = renderFromInput(
-      'gantt\ntitle My Plan\nstart-date 2024-01-15\nTask 10d'
+      'gantt My Plan\nstart-date 2024-01-15\nTask 10d'
     );
     const texts = Array.from(container.querySelectorAll('text'));
     expect(texts.some((t) => t.textContent === 'My Plan')).toBe(true);

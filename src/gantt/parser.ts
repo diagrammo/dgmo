@@ -1300,10 +1300,6 @@ function parseGanttRaw(content: string, palette?: PaletteColors): ParsedGantt {
           }
           break;
         }
-        case 'title':
-          result.options.title = value;
-          result.options.titleLineNumber = lineNumber;
-          break;
         case 'now-marker':
           result.options.nowMarker =
             parseNowMarker(value, lineNumber, diagnostics, {

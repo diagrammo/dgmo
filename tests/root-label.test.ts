@@ -62,18 +62,12 @@ describe('root aria-label names the diagram (#948)', () => {
     }
   );
 
-  it('a title option line names a gantt as well as line 1 does', async () => {
-    const { svg } = await render(
-      'gantt\ntitle Harbour Refit\nstart-date 2026-01-05\n\nHull 5d\nMasts 3d'
-    );
-    expect(rootLabel(svg)).toBe('Harbour Refit — Gantt diagram');
-  });
-
   it.each([
+    ['gantt', 'gantt\ntitle Unseen\nstart-date 2026-01-05\n\nHull 5d'],
     ['flowchart', 'flowchart\ntitle Unseen\n\n[Start] -> [End]'],
     ['state', 'state\ntitle Unseen\n\n[Idle] -> [Busy]'],
   ])(
-    'a %s body title line, which draws nothing, stays out of the label',
+    'a %s title line, an error since #3450, stays out of the label',
     async (type, content) => {
       const { svg } = await render(content);
       expect(rootLabel(svg)).toBe(

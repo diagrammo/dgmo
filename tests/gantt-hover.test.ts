@@ -53,8 +53,7 @@ const TASKS = `Alpha 2w
 Beta 2w
 Gamma 2w`;
 
-const LANES = `gantt
-title Lanes
+const LANES = `gantt Lanes
 start-date 2024-01-15
 
 tag Team as t

@@ -574,6 +574,12 @@ const PROBES: Record<
   'edge-metadata': (s, id) => edgeProbe(s, EDGE_METADATA_SITES[id]),
   // Text in a dependency arrow's slot (DEPENDENCY_LABEL_SITES).
   'dependency-label': (s, id) => edgeProbe(s, DEPENDENCY_LABEL_SITES[id]),
+  // A `title` line under the chart-type line (#3450, §1.1).
+  'title-directive': (s) => {
+    const l = s.split('\n');
+    l.splice(1, 0, 'title Fleet Report');
+    return l.join('\n');
+  },
 };
 
 const BARE_LINE_IS_ELEMENT =
@@ -805,6 +811,7 @@ const NOT_APPLICABLE: Record<RuleConstruct, Record<string, string>> = {
       "the arrow's slot holds no dependency on this type (§1.10)",
     ])
   ),
+  'title-directive': {},
   // §1.8 (#3431): only the types that fold carry the marker.
   'collapsed-colon': Object.fromEntries(
     IDS.filter((id) => !(id in COLLAPSED_SITES)).map((id) => [
@@ -903,6 +910,8 @@ const KNOWN_NONCONFORMING: Record<RuleConstruct, readonly string[]> = {
   'edge-metadata': [],
   // #3447: gantt, timeline and PERT emit invalidDependency.
   'dependency-label': [],
+  // #3450: every type errors, through liftUnknownOptions (src/unknown-option.ts).
+  'title-directive': [],
 };
 
 /**

@@ -100,7 +100,7 @@ Valid markup is the floor, not the goal. A good diagram reads at a glance. Apply
 
 <!-- TITLE start -->
 
-- **Always title it.** Every diagram gets a short title on the type-declaration line (`flowchart Checkout Flow`, `sequence Checkout`, `boxes-and-lines Service Map`) so it is self-describing — never leave the bare type keyword alone. Infer a fitting title from the request when the user gives none.
+- **Always title it.** Every diagram gets a short title on the type-declaration line (`flowchart Checkout Flow`, `sequence Checkout`, `boxes-and-lines Service Map`) so it is self-describing — never leave the bare type keyword alone. Infer a fitting title from the request when the user gives none. There is no `title` directive on any chart type: a `title Foo` line under the declaration is an error (`E_TITLE_DIRECTIVE`).
 - **On a chart of numbers, the title states the finding.** Write what the reader should take away, not what is plotted — `bar Nassau landed twice the gold of any other port`, not `bar Gold by Port`. Put what is measured (the quantity, units, period) in `subtitle` and where the numbers came from in a `footnote` line such as `footnote **Source:** …` (§1.12). Fall back to a label title only when the user names one or the data shows no single finding (§27.8).
   <!-- TITLE end -->
   <!-- CATEGORIZE start -->
@@ -208,6 +208,7 @@ These patterns are shared across all or most diagram types.
 - Space-separated, NO colon
 - Title is optional
 - Examples: `bar Treasure Hauls`, `sequence Auth Flow`, `gantt Product Launch`
+- The title is line 1 and nowhere else. A `title` line in the header (`title Q3`, `title: Q3`) is the error `E_TITLE_DIRECTIVE` on every chart type, and the line is ignored
 
 ### 1.2 Comments
 
@@ -3408,7 +3409,7 @@ no-context               // facet line: no grey lines for the other series
   reject negatives with the `E_VALUE_NEGATIVE` error; map `heat:` and
   treemap `heat:` ramps stay signed.
 - `title` directive removed — the chart title is line 1 (`bar My Chart`). Using
-  `title` raises an error diagnostic.
+  `title` raises an error diagnostic, as on every chart type (§1.1).
 - Legend shows by default whenever the chart is multi-series; suppress it with
   the universal `no-legend` flag (§1.8). Single-series charts render no legend,
   and take the flag as a no-op.

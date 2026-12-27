@@ -688,7 +688,8 @@ export type RuleConstruct =
   | 'flat-arrow'
   | 'chained-arrows'
   | 'edge-metadata'
-  | 'dependency-label';
+  | 'dependency-label'
+  | 'title-directive';
 
 /** The rule: one outcome per construct, on every chart type (spec §26.9). */
 export const LANGUAGE_RULE: Readonly<
@@ -742,4 +743,7 @@ export const LANGUAGE_RULE: Readonly<
   // dependency, on gantt, timeline and PERT. The lag, lead and PERT typed
   // forms are checked to add nothing.
   'dependency-label': { code: 'E_INVALID_DEPENDENCY', severity: 'error' },
+  // §1.1 (#3450): the chart title is line 1. A `title` line in the header is
+  // lifted out with one error on every chart type (liftUnknownOptions).
+  'title-directive': { code: 'E_TITLE_DIRECTIVE', severity: 'error' },
 };
