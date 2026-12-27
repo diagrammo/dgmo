@@ -402,12 +402,12 @@ A -label-> B
 
 **Where an edge's label goes.** Each chart type that labels an edge has one form:
 
-| Label form | Chart types |
-| --- | --- |
-| In the arrow: `A -label-> B` (and `~label~>` where the type has `~>`) | sequence, flowchart, state, infra, c4, boxes-and-lines, sitemap, swimlane, cycle, map |
-| Between the cardinalities: `1-label-* B` | er |
-| After a colon: `--\|> Vessel : extends` | class |
-| None: the arrow's slot holds a typed dependency (`-SS+2d->`, lag `-3w->`), not text | gantt, pert, timeline |
+| Label form                                                                          | Chart types                                                                           |
+| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| In the arrow: `A -label-> B` (and `~label~>` where the type has `~>`)               | sequence, flowchart, state, infra, c4, boxes-and-lines, sitemap, swimlane, cycle, map |
+| Between the cardinalities: `1-label-* B`                                            | er                                                                                    |
+| After a colon: `--\|> Vessel : extends`                                             | class                                                                                 |
+| None: the arrow's slot holds a typed dependency (`-SS+2d->`, lag `-3w->`), not text | gantt, pert, timeline                                                                 |
 
 Class reads no in-arrow label: `-uses-> Port` is `E_UNSUPPORTED_ARROW`; write `-> Port : uses`.
 
@@ -7141,18 +7141,18 @@ PESTLE takes no tag group.
 
 ### Constructs Where Colons Are REQUIRED
 
-| Construct               | Diagram Type    | Example                             |
-| ----------------------- | --------------- | ----------------------------------- |
-| Same-line metadata      | all             | `key: value, key2: value2`          |
-| Org metadata (indented) | org             | `role: Manager`                     |
-| C4 metadata (indented)  | c4              | `description: SPA built with React` |
-| Class field types       | class           | `+ name: string`                    |
-| Class method returns    | class           | `+ sail(): void`                    |
-| Class relationship label | class          | `--\|> Vessel : extends`            |
-| Function expressions    | function        | `f(x): x^2 + 1`                     |
-| Hide tag values         | boxes-and-lines | `hide phase:Planning`               |
-| Infra node properties   | infra           | `latency-ms: 50`                    |
-| PESTLE view             | pestle          | `view: grid`                        |
+| Construct                | Diagram Type    | Example                             |
+| ------------------------ | --------------- | ----------------------------------- |
+| Same-line metadata       | all             | `key: value, key2: value2`          |
+| Org metadata (indented)  | org             | `role: Manager`                     |
+| C4 metadata (indented)   | c4              | `description: SPA built with React` |
+| Class field types        | class           | `+ name: string`                    |
+| Class method returns     | class           | `+ sail(): void`                    |
+| Class relationship label | class           | `--\|> Vessel : extends`            |
+| Function expressions     | function        | `f(x): x^2 + 1`                     |
+| Hide tag values          | boxes-and-lines | `hide phase:Planning`               |
+| Infra node properties    | infra           | `latency-ms: 50`                    |
+| PESTLE view              | pestle          | `view: grid`                        |
 
 ### Colons NOT USED
 
