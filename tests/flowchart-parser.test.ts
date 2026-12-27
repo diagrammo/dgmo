@@ -518,14 +518,14 @@ o -> [Ship]`);
       expect(result.nodes.find((n) => n.label === 'Denied')).toBeDefined();
     });
 
-    it('warns once per line about the ignored suffix', () => {
+    it('warns once per line that an edge takes no metadata (§1.10.2)', () => {
       const result = parseFlowchart(`flowchart
 (Start) -> (Denied) s: Denied`);
       const warns = result.diagnostics.filter(
-        (d) => d.code === 'W_FLOWCHART_NODE_SUFFIX'
+        (d) => d.code === 'W_EDGE_METADATA'
       );
       expect(warns).toHaveLength(1);
-      expect(warns[0].message).toMatch(/automatically by shape/);
+      expect(warns[0].message).toMatch(/On flowchart, an edge takes/);
     });
   });
 });

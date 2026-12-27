@@ -280,13 +280,13 @@ Spring color: green, icon: ❄          // long form REQUIRED when other keys ac
 -Label-> color: red, width: 6         // edges have no trailing-token slot; same-line metadata is the only path
 ```
 
-Two narrow exceptions accept same-line-metadata-only color: **cycle edges** (no trailing-token slot on edges) and **journey-map personas** (the persona-line parser does not peel a trailing color from the persona name).
+Two narrow exceptions accept same-line-metadata-only color: **edges** on cycle and boxes-and-lines (no trailing-token slot on edges; see _What an edge carries_) and **journey-map personas** (the persona-line parser does not peel a trailing color from the persona name).
 
 **Accepted tradeoffs**:
 
 - **No typo diagnostics**: `Done grren` is a 2-word label with no color, no warning.
 - **Case-sensitivity is the escape hatch**: `Red`, `Yellow`, `Green` stay as labels.
-- **No edge color** on flowchart, state, sitemap. Sankey links DO accept a trailing color word after the numeric value.
+- **Edge color** is read on cycle and boxes-and-lines edges only (see _What an edge carries_). Sankey links DO accept a trailing color word after the numeric value.
 - **11-name palette is a frozen public contract**: adding a 12th color is itself a breaking change.
 
 #### 1.5.1 Treatments on tag values — `bold`, `faded`, `struck`, `dashed`
@@ -448,11 +448,22 @@ A -Makes calls-> B tech: HTTP   // preferred: technology on target metadata
 - **Plain text only**: no markdown interpretation. `*foo*` renders as `*foo*`, not italicized. `[label](url)` renders as literal `[label](url)`, not a hyperlink. Clickable URLs belong in notes, not in in-arrow labels.
 - **HTML-safe**: all renderers emit label text as a DOM text node. `<script>alert(1)</script>` renders as literal text — the entire label is a sequence of codepoints, not a markup fragment.
 
-#### Edge color is not a feature
+#### What an edge carries
 
-Edges on flowchart, state, and sitemap diagrams have NO color slot. `A -(red)-> B` is a literal label with text `(red)`; `A -yes-> B` and `A -no-> B` no longer auto-color the arrow. Arrows render with the default theme color, period. To color a _node_, use tags (§1.3).
+An edge reads only the keys below. Any other `key:` after an edge's target is warning `W_EDGE_METADATA`: the edge is still drawn to its real target and the key is dropped. A trailing color word is never edge color: `A -(red)-> B` is a label with text `(red)`.
 
-Sankey link lines DO accept a trailing-token color, because the link itself carries data:
+| Chart type                              | Keys after the target                          | Tags after the target       |
+| --------------------------------------- | ---------------------------------------------- | --------------------------- |
+| cycle                                   | `color:`, `width:`, `description:`             | no                          |
+| boxes-and-lines                         | `color:`                                       | yes                         |
+| map                                     | `width:`                                       | yes                         |
+| infra                                   | `split:`, `fanout:`, `timeout-ms:`, `retries:` | no                          |
+| c4                                      | `tech:` (alias `technology:`)                  | no                          |
+| sequence                                | none                                           | yes (colours the arrow)     |
+| state                                   | none                                           | yes (tags the target state) |
+| flowchart, sitemap, er, ownership, pert | none                                           | no                          |
+
+Not edge metadata: swimlane target metadata belongs to the target node; a class relationship's text after the colon is its label; a gantt arrow declares a task; on pert an activity's own key after an arrow keeps its forward-declaration error. Sankey and arc links take a trailing color word:
 
 ```
 Sugar Plantations -> Tortuga Distillery 3000 red    // link is colored red
@@ -1192,7 +1203,7 @@ parallel label
 - **Pick one `if` branch** (view state, no source form): a reader points at a branch label of an `if` with more than one branch and clicks the target icon. The branch stays open under a filled target, and every other branch folds to a strip drawn faded; neighbouring strips merge into one that names them (`rate_limited, timeout, else (6 messages)`). A click on a strip opens its branches and keeps the pick on the others. A share link carries the pick as `pb` (the picked branch, keyed like `cb`) and `po` (branches opened from a strip). `loop` and `parallel` have no pick.
 - **Named views** (#2966): a `view Name` line at column 0, then indented lines, each one click a reader can make: `collapse A, B` and `expand A` (groups), `fold Place order, if score below 0.8` (sections and blocks), `pick if score below 0.8: else` (one `if` branch), and `tag c` (active tag group). Sequence never hides messages by tag value, so `hide` and `only` are not verbs. A view starts from the diagram as written and applies its lines in order. A name that matches nothing is a warning, and the rest still applies. A host that names a view (`view=` option, a link's `vw`) shows a chip above the diagram: `Overview · Show all`, then `Overview, changed · Reset` once the reader changes something.
 - **No `end`/terminator keyword** — a block closes by dedenting (like multi-line notes). `end` and `activate`/`deactivate` are not dgmo syntax (a bare `end` line is rejected); activation is controlled by the `activations` option (§3.7), not per-message keywords.
-- **Tag participants, not messages** — color a participant by category with `<Participant> <tagAlias>: <Value>` after declaring a `tag <Name> as <alias>` group (§1.3). Its activation bars take the same colour. A tag at the end of a message (`A -call-> B o: Web`) is accepted but rarely needed: it colours that arrow and the activation bar it starts, overriding the participant's colour. Tagging messages is how a diff is drawn (§3.8). There is no `tag:` or `color:` key on a message.
+- **Tag participants, not messages** — color a participant by category with `<Participant> <tagAlias>: <Value>` after declaring a `tag <Name> as <alias>` group (§1.3). Its activation bars take the same colour. A tag at the end of a message (`A -call-> B o: Web`) is accepted but rarely needed: it colours that arrow and the activation bar it starts, overriding the participant's colour. Tagging messages is how a diff is drawn (§3.8). There is no `tag:` or `color:` key on a message: any key after a message's target is `W_EDGE_METADATA`.
 
 ### 3.7 Sequence Options
 

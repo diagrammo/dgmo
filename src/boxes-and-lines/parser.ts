@@ -12,7 +12,10 @@ import {
 import { TAG_DECLARED_AFTER_CONTENT_MESSAGE } from '../diagnostics';
 import { BL_PIPE_IN_NAME_DX } from './diagnostics';
 import type { DgmoError } from '../diagnostics';
-import { unknownMetadataKey } from '../language-rule-diagnostics';
+import {
+  readEdgeMetadata,
+  unknownMetadataKey,
+} from '../language-rule-diagnostics';
 import { parseInArrowLabel } from '../utils/arrows';
 import { normalizeName } from '../utils/name-normalize';
 import { AliasRegistry } from '../utils/alias-registry';
@@ -1344,7 +1347,8 @@ function parseNodeLine(
 function splitTargetAndMeta(
   rest: string,
   metaAliasMap: Map<string, string>,
-  warn?: (message: string, code: string) => void
+  lineNum: number,
+  diagnostics: DgmoError[]
 ): { target: string; metadata: Record<string, string> } {
   // §1.4 same-line: cut at the first reserved-key colon. If the
   // target is wrapped in `[brackets]` (group endpoint), keep the
@@ -1354,15 +1358,25 @@ function splitTargetAndMeta(
     new Set(metaAliasMap.keys())
   );
   const split = splitNameAndMeta(rest, registry, metaAliasMap);
-  // The target's name region: a key-shaped token there stays in the name.
-  if (warn) warnUnknownMetaKeys({}, registry, warn, split.name);
-  let target = split.name;
+  // §1.10.2 (#3444): an edge reads `color:` and tag values only.
+  const tagKeys = new Set([...metaAliasMap.keys(), ...metaAliasMap.values()]);
+  const read = readEdgeMetadata(
+    lineNum,
+    'boxes-and-lines',
+    split.name,
+    split.meta,
+    (k) => k === 'color' || tagKeys.has(k),
+    ['color', ...metaAliasMap.keys()]
+  );
+  diagnostics.push(...read.diagnostics);
+  const { name, metadata } = read;
+  let target = name;
   if (split.color !== undefined) {
     // Colors as trailing tokens stay on the target literal for
     // identifier-style endpoints; reattach.
     target = `${target} ${split.color}`;
   }
-  return { target, metadata: split.meta };
+  return { target, metadata };
 }
 
 /**
@@ -1459,10 +1473,6 @@ function parseEdgeLine(
   diagnostics: DgmoError[],
   nameAliasMap?: AliasRegistry
 ): BLEdge | null {
-  const edgeRegistry = withTagAliases(
-    BOXES_AND_LINES_REGISTRY,
-    new Set(metaAliasMap.keys())
-  );
   // Check for bidirectional labeled: `Source <-label-> Target`
   const biLabeledMatch = trimmed.match(/^(.+?)(?<!\s)\s*<-(.+)->\s*(.+)$/);
   if (biLabeledMatch) {
@@ -1477,11 +1487,8 @@ function parseEdgeLine(
     const { target: biTarget, metadata } = splitTargetAndMeta(
       rest,
       metaAliasMap,
-      (msg, code) =>
-        diagnostics.push(makeDgmoError(lineNum, msg, 'warning', code))
-    );
-    warnUnknownMetaKeys(metadata, edgeRegistry, (msg, code) =>
-      diagnostics.push(makeDgmoError(lineNum, msg, 'warning', code))
+      lineNum,
+      diagnostics
     );
     rest = biTarget;
 
@@ -1522,11 +1529,8 @@ function parseEdgeLine(
     const { target: plainTarget, metadata } = splitTargetAndMeta(
       rest,
       metaAliasMap,
-      (msg, code) =>
-        diagnostics.push(makeDgmoError(lineNum, msg, 'warning', code))
-    );
-    warnUnknownMetaKeys(metadata, edgeRegistry, (msg, code) =>
-      diagnostics.push(makeDgmoError(lineNum, msg, 'warning', code))
+      lineNum,
+      diagnostics
     );
     rest = plainTarget;
 
@@ -1572,11 +1576,8 @@ function parseEdgeLine(
       const { target: labeledTarget, metadata } = splitTargetAndMeta(
         rest,
         metaAliasMap,
-        (msg, code) =>
-          diagnostics.push(makeDgmoError(lineNum, msg, 'warning', code))
-      );
-      warnUnknownMetaKeys(metadata, edgeRegistry, (msg, code) =>
-        diagnostics.push(makeDgmoError(lineNum, msg, 'warning', code))
+        lineNum,
+        diagnostics
       );
       rest = labeledTarget;
 
@@ -1626,11 +1627,8 @@ function parseEdgeLine(
   const { target: plainTarget, metadata } = splitTargetAndMeta(
     rest,
     metaAliasMap,
-    (msg, code) =>
-      diagnostics.push(makeDgmoError(lineNum, msg, 'warning', code))
-  );
-  warnUnknownMetaKeys(metadata, edgeRegistry, (msg, code) =>
-    diagnostics.push(makeDgmoError(lineNum, msg, 'warning', code))
+    lineNum,
+    diagnostics
   );
   rest = plainTarget;
 

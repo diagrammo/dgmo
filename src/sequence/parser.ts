@@ -20,6 +20,7 @@ import type { DgmoError } from '../diagnostics';
 import {
   chainedArrows,
   isChainedArrowLine,
+  readEdgeMetadata,
   unrecognizedLine,
   unsupportedArrow,
 } from '../language-rule-diagnostics';
@@ -1023,7 +1024,9 @@ export function parseSequenceDgmo(
       new Set(aliasMap.keys())
     );
     const split = splitNameAndMeta(text, registry, aliasMap);
-    if (ln != null) {
+    // A message line's keys are read by the edge rule below (§1.10.2).
+    const isMessage = ARROW_PATTERN.test(text) && !/^note(\s|$)/i.test(text);
+    if (ln != null && !isMessage) {
       warnUnknownMetaKeys(
         split.meta,
         registry,
@@ -1662,7 +1665,32 @@ export function parseSequenceDgmo(
     };
 
     // Split pipe metadata before arrow parsing (arrows use $ anchor)
-    const { core: arrowCore, meta: arrowMeta } = splitPipe(trimmed, lineNumber);
+    const isMessageLine =
+      ARROW_PATTERN.test(trimmed) && !/^note(\s|$)/i.test(trimmed);
+    const piped = splitPipe(trimmed, lineNumber);
+    let arrowCore = piped.core;
+    let arrowMeta = piped.meta;
+    if (isMessageLine) {
+      // §1.10.2 (#3444): a message reads tag values only. Any other key after
+      // its target is warned and cut, so the message reaches the participant.
+      const end = Math.max(
+        arrowCore.lastIndexOf('->'),
+        arrowCore.lastIndexOf('~>')
+      );
+      const head = end < 0 ? '' : arrowCore.slice(0, end + 2);
+      const read = readEdgeMetadata(
+        lineNumber,
+        'sequence',
+        arrowCore.slice(head.length),
+        arrowMeta ?? {},
+        (k) => aliasMap.has(k) || [...aliasMap.values()].includes(k),
+        [...aliasMap.keys()]
+      );
+      for (const d of read.diagnostics) result.diagnostics.push(d);
+      arrowCore = `${head} ${read.name}`.trim();
+      arrowMeta =
+        Object.keys(read.metadata).length > 0 ? read.metadata : undefined;
+    }
 
     // Parse message lines first — arrows take priority over keywords
     // Reject "async" keyword prefix — use ~> instead

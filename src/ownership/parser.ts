@@ -69,7 +69,11 @@ import {
 } from '../utils/tag-groups';
 import type { TagGroup } from '../utils/tag-groups';
 import { OWNERSHIP_DX } from './diagnostics';
-import { duplicateName, undeclaredTarget } from '../language-rule-diagnostics';
+import {
+  duplicateName,
+  readEdgeMetadata,
+  undeclaredTarget,
+} from '../language-rule-diagnostics';
 import { layoutOwnership } from './layout';
 import { ENTITY_TYPES } from './types';
 import type {
@@ -397,7 +401,16 @@ function parseOwnershipRaw(
         continue;
       }
       if (rest.startsWith('->')) {
-        const name = peelQuotedName(rest.slice(2).trim());
+        // §1.10.2 (#3444): an owner link reads no metadata; warn and cut.
+        const read = readEdgeMetadata(
+          lineNumber,
+          'ownership',
+          rest.slice(2).trim(),
+          {},
+          () => false
+        );
+        result.diagnostics.push(...read.diagnostics);
+        const name = peelQuotedName(read.name);
         if (!name) {
           report(OWNERSHIP_DX.MISSING_NAME, lineNumber, { line: trimmed });
           continue;

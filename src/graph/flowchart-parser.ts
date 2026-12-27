@@ -1,5 +1,9 @@
 import { withPaletteLifted } from '../palettes/directive';
-import { unrecognizedLine } from '../language-rule-diagnostics';
+import {
+  edgeMetadata,
+  splitEdgeMetadata,
+  unrecognizedLine,
+} from '../language-rule-diagnostics';
 import type { DgmoError } from '../diagnostics';
 import type { PaletteColors } from '../palettes';
 import {
@@ -460,7 +464,19 @@ function parseFlowchartRaw(
         // its edge survive instead of being silently dropped.
         const loose = parseNodeRefLoose(peeled.head);
         if (loose) {
-          warnUnsupportedSuffix(lineNumber, loose.trailing);
+          // §1.10.2 (#3444): `key: value` after an edge's target is edge
+          // metadata, and a flowchart edge reads none.
+          const meta = splitEdgeMetadata(`x ${loose.trailing}`);
+          if (pendingArrow !== null && meta?.name === 'x') {
+            if (!suffixWarnedLines.has(lineNumber)) {
+              suffixWarnedLines.add(lineNumber);
+              result.diagnostics.push(
+                edgeMetadata(lineNumber, 'flowchart', meta.meta)
+              );
+            }
+          } else {
+            warnUnsupportedSuffix(lineNumber, loose.trailing);
+          }
           ref = loose.ref;
         }
       }

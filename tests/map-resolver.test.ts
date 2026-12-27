@@ -424,12 +424,13 @@ describe('resolver — airport IATA codes (map-airport-iata-codes)', () => {
 });
 
 describe('resolver — surface removed (AC9)', () => {
-  it('`surface:` is unrecognized — it folds into the endpoint name and errors', () => {
-    // `surface: water` is no longer split off as metadata, so `Osaka surface:
-    // water` becomes the destination NAME, which fails to resolve (AC9 — surface
-    // errors as unknown rather than silently bowing the leg).
+  it('`surface:` is not an edge key — W_EDGE_METADATA, the leg still resolves', () => {
+    // An edge takes only `width:` (§1.10.2), so `surface: water` is dropped
+    // with a warning instead of folding into the destination name (AC9 — the
+    // leg is never silently bowed).
     const r = resolve('map\nTokyo -> Osaka surface: water');
-    expect(r.diagnostics.some((d) => d.severity === 'error')).toBe(true);
+    expect(r.diagnostics.some((d) => d.code === 'W_EDGE_METADATA')).toBe(true);
+    expect(r.diagnostics.some((d) => d.severity === 'error')).toBe(false);
   });
   it('a plain route (no surface) resolves with straight legs', () => {
     const r = resolve('map\nroute Tokyo\n  -> Osaka\n  -> Tokyo');

@@ -163,6 +163,182 @@ const CHAINED_ARROWS_ERROR_DX: DiagnosticSpec = {
   example: 'sequence\nA -> B -> C',
 };
 
+const EDGE_METADATA_WARNING_DX: DiagnosticSpec = {
+  code: 'W_EDGE_METADATA',
+  severity: 'warning',
+  chartType: null,
+  title: 'Edge metadata this chart type does not read',
+  message: (p) =>
+    `On ${text(p.chart, 'flowchart')}, an edge takes ${text(p.takes, 'no metadata')}, so "${text(p.meta, 'color: red')}" is not read.` +
+    didYouMean(p.suggestion),
+  hint: 'The edge is drawn without it. Section 1.10.2 of the language reference lists what an edge carries on each chart type. To colour a node, give the node a tag value on its own line (section 1.3).',
+  example: 'flowchart\n[Start] -> [Done] color: red',
+};
+
+/**
+ * What an edge reads besides its label, per chart type (#3444, spec §1.10.2,
+ * decision #92). A type not listed reads no edge metadata. `keys` are the
+ * reserved keys; `tags` is true when a tag value (`<alias>: <value>`) is
+ * read on the edge too. On state a tag value tags the target state (§6).
+ */
+export const EDGE_METADATA: Readonly<
+  Record<string, { readonly keys: readonly string[]; readonly tags: boolean }>
+> = {
+  cycle: { keys: ['color', 'width', 'description'], tags: false },
+  'boxes-and-lines': { keys: ['color'], tags: true },
+  map: { keys: ['width'], tags: true },
+  infra: { keys: ['split', 'fanout', 'timeout-ms', 'retries'], tags: false },
+  c4: { keys: ['tech'], tags: false },
+  sequence: { keys: [], tags: true },
+  state: { keys: [], tags: true },
+};
+
+/** The words for what an edge takes on `chart`, for the message. */
+function edgeTakes(chart: string): string {
+  const spec = EDGE_METADATA[chart];
+  if (!spec) return 'no metadata';
+  const parts = spec.keys.map((k) => `'${k}:'`);
+  if (spec.tags)
+    parts.push(
+      chart === 'state' ? 'a tag value for its target' : 'a tag value'
+    );
+  if (parts.length === 0) return 'no metadata';
+  const list =
+    parts.length === 1
+      ? parts[0]!
+      : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]!}`;
+  return `only ${list}`;
+}
+
+/**
+ * The first `key:` of an edge's metadata (a lowercase word, a colon, then
+ * whitespace or the end), outside quotes: `Checkout color: red` splits into
+ * `Checkout` and `color: red`. `-go-> color: red` on cycle has no target, so
+ * `name` is empty. Null when the text holds no key.
+ */
+export function splitEdgeMetadata(
+  target: string
+): { readonly name: string; readonly meta: string } | null {
+  const masked = target.replace(
+    /"[^"]*"/g,
+    (q) => `"${' '.repeat(q.length - 2)}"`
+  );
+  const m = /(?:^|\s)([a-z][\w-]*):(?=\s|$)/.exec(masked);
+  if (!m) return null;
+  const at = m.index + (m[0].length - m[1]!.length - 1);
+  return { name: target.slice(0, at).trim(), meta: target.slice(at).trim() };
+}
+
+/**
+ * Split an edge's metadata text into its `key: value` pairs. A pair ends at
+ * a comma followed by the next `key:`, so a value may hold a comma.
+ */
+export function edgeMetadataPairs(
+  meta: string
+): { readonly key: string; readonly value: string; readonly text: string }[] {
+  return meta
+    .split(/,\s*(?=[a-z][\w-]*:(?:\s|$))/)
+    .map((t) => t.trim())
+    .filter((t) => t.length > 0)
+    .map((t) => {
+      const i = t.indexOf(':');
+      return {
+        key: i < 0 ? t : t.slice(0, i).trim(),
+        value: i < 0 ? '' : t.slice(i + 1).trim(),
+        text: t,
+      };
+    });
+}
+
+/**
+ * The one diagnostic for edge metadata a chart type does not read (#3444,
+ * spec §1.10.2, decision #92). The edge is still drawn to its target; only
+ * the metadata is dropped. `meta` is the dropped `key: value` text.
+ * `candidates` are the keys and tag aliases the edge does read, for "Did you
+ * mean …?".
+ */
+export function edgeMetadata(
+  lineNumber: number,
+  chart: string,
+  meta: string,
+  candidates: readonly string[] = []
+): DgmoError {
+  const key = meta.split(':')[0]!.trim();
+  const suggestion = candidates.length
+    ? (closestCandidate(key, candidates) ?? '')
+    : '';
+  return emit(EDGE_METADATA_WARNING_DX, lineNumber, {
+    chart,
+    takes: edgeTakes(chart),
+    meta,
+    suggestion,
+  });
+}
+
+/**
+ * `edgeMetadata` for each key of `meta` that `isRead` rejects, so the caller
+ * can drop them (#3444). `candidates` feed "Did you mean …?".
+ */
+export function edgeMetadataWarnings(
+  lineNumber: number,
+  chart: string,
+  meta: Readonly<Record<string, string>>,
+  isRead: (key: string) => boolean,
+  candidates: readonly string[] = []
+): { readonly dropped: string[]; readonly diagnostics: DgmoError[] } {
+  const dropped: string[] = [];
+  const diagnostics: DgmoError[] = [];
+  for (const [key, value] of Object.entries(meta)) {
+    if (isRead(key)) continue;
+    dropped.push(key);
+    diagnostics.push(
+      edgeMetadata(lineNumber, chart, `${key}: ${value}`.trim(), candidates)
+    );
+  }
+  return { dropped, diagnostics };
+}
+
+/**
+ * An edge target's name and the metadata the edge reads (#3444, §1.10.2).
+ * `name` and `meta` are what the type's own §1.4 cut gave. A key-shaped
+ * token left in the name (`Checkout color: red`, where nothing cut the line)
+ * is edge metadata too, so it is cut off and the edge reaches `Checkout`.
+ * Every key `isRead` rejects is warned once and dropped.
+ */
+export function readEdgeMetadata(
+  lineNumber: number,
+  chart: string,
+  name: string,
+  meta: Readonly<Record<string, string>>,
+  isRead: (key: string) => boolean,
+  candidates: readonly string[] = [],
+  /** Cycle: `-go-> k: v` has no target, so the whole text may be metadata. */
+  targetOptional = false
+): {
+  readonly name: string;
+  readonly metadata: Record<string, string>;
+  readonly diagnostics: DgmoError[];
+} {
+  let target = name;
+  const metadata: Record<string, string> = {};
+  const tail = splitEdgeMetadata(name);
+  if (tail && (tail.name || targetOptional)) {
+    target = tail.name;
+    for (const pair of edgeMetadataPairs(tail.meta))
+      metadata[pair.key] = pair.value;
+  }
+  Object.assign(metadata, meta);
+  const { dropped, diagnostics } = edgeMetadataWarnings(
+    lineNumber,
+    chart,
+    metadata,
+    isRead,
+    candidates
+  );
+  for (const k of dropped) delete metadata[k];
+  return { name: target, metadata, diagnostics };
+}
+
 /**
  * `Source -label-> Target` split at its first arrow (`->`, `-label->`, `~>`,
  * `~label~>`), with whitespace before the arrow, or null. Quoted text is
@@ -451,6 +627,7 @@ export const LANGUAGE_RULE_DIAGNOSTICS: DiagnosticSpec[] = [
   DUPLICATE_NAME_ERROR_DX,
   FLAT_ARROW_ERROR_DX,
   CHAINED_ARROWS_ERROR_DX,
+  EDGE_METADATA_WARNING_DX,
 ];
 
 /** The constructs the rule covers. */
@@ -468,7 +645,8 @@ export type RuleConstruct =
   | 'collapsed-colon'
   | 'alias-collision'
   | 'flat-arrow'
-  | 'chained-arrows';
+  | 'chained-arrows'
+  | 'edge-metadata';
 
 /** The rule: one outcome per construct, on every chart type (spec §26.9). */
 export const LANGUAGE_RULE: Readonly<
@@ -514,4 +692,8 @@ export const LANGUAGE_RULE: Readonly<
   // §1.7 (#3441): `A -> B -> C` on a type that draws one arrow per line. The
   // types that draw each leg are checked to add nothing.
   'chained-arrows': { code: 'E_CHAINED_ARROWS', severity: 'error' },
+  // §1.10.2 (#3444): edge metadata the type does not read. The edge draws;
+  // the metadata is dropped. The keys an edge reads are checked to add
+  // nothing.
+  'edge-metadata': { code: 'W_EDGE_METADATA', severity: 'warning' },
 };

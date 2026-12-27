@@ -115,11 +115,9 @@ describe('unknown metadata key warnings', () => {
     const r = parseInfra(
       'infra\n[Web]\n  Server\n    -> Database | splut: 50%'
     );
-    const diag = r.diagnostics.find((d) =>
-      d.message.includes('Unknown metadata key')
-    );
+    const diag = r.diagnostics.find((d) => d.code === 'W_EDGE_METADATA');
     expect(diag).toBeDefined();
-    expect(diag!.message).toContain('"splut"');
+    expect(diag!.message).toContain('"splut: 50%"');
     expect(diag!.message).toContain("Did you mean 'split'");
   });
 

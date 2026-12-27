@@ -14,7 +14,10 @@ import {
   emit,
   NEGATIVE_VALUE_DX,
 } from '../diagnostics';
-import { unrecognizedLine } from '../language-rule-diagnostics';
+import {
+  readEdgeMetadata,
+  unrecognizedLine,
+} from '../language-rule-diagnostics';
 import {
   parseChartFrameLine,
   takeFootnoteBlock,
@@ -910,11 +913,23 @@ function parseMapRaw(content: string, palette?: PaletteColors): ParsedMap {
       undefined,
       MAP_PEEL
     );
-    endpoints[endpoints.length - 1] = lastSplit.name;
-    const { tags: lastTags, meta: lastMeta } = partitionMeta(
+    const { tags: lastTags, meta: splitMeta } = partitionMeta(
       lastSplit.meta,
       tagGroupNames()
     );
+    // §1.10.2 (#3444): an edge reads `width:` and tag values. `heat:` and
+    // `size:` pass on to the channel check below for its own message.
+    const edgeRead = readEdgeMetadata(
+      line,
+      'map',
+      lastSplit.name,
+      splitMeta,
+      (k) => k === 'width' || k === 'heat' || k === 'size',
+      ['width']
+    );
+    diagnostics.push(...edgeRead.diagnostics);
+    endpoints[endpoints.length - 1] = edgeRead.name;
+    const lastMeta = edgeRead.metadata;
     // Edge thickness rides on the `width:` channel (§24B.6).
     rejectForeignChannels(lastMeta, 'width', line);
     for (let k = 0; k < links.length; k++) {

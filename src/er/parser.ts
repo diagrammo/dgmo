@@ -2,6 +2,7 @@ import { resolveColorWithDiagnostic } from '../colors';
 import {
   chainedArrows,
   flatArrow,
+  readEdgeMetadata,
   unrecognizedLine,
 } from '../language-rule-diagnostics';
 import { withPaletteLifted } from '../palettes/directive';
@@ -500,7 +501,25 @@ function parseERDiagramRaw(
       // label. So `1-has-*` works but `1-has dashes-*` does not.
       // INDENT_REL_RE captures: [1]=fromCard [2]=label [3]=toCard
       // [4]=qTarget [5]=bareTarget
-      const indentRel = trimmed.match(INDENT_REL_RE);
+      let indentRel = trimmed.match(INDENT_REL_RE);
+      if (!indentRel && /^[1*?]-/.test(trimmed)) {
+        // §1.10.2 (#3444): a relationship reads no metadata. Warn and cut a
+        // `key: value` tail so the relationship still draws.
+        const read = readEdgeMetadata(
+          lineNumber,
+          'er',
+          trimmed,
+          {},
+          () => false
+        );
+        if (read.diagnostics.length > 0) {
+          const cut = read.name.match(INDENT_REL_RE);
+          if (cut) {
+            result.diagnostics.push(...read.diagnostics);
+            indentRel = cut;
+          }
+        }
+      }
       if (indentRel) {
         // Groups 1 and 3 are non-optional in INDENT_REL_RE — always defined on match.
         const fromCard = parseCardSide(indentRel[1]!);

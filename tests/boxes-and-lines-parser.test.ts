@@ -114,9 +114,9 @@ describe('boxes-and-lines parser', () => {
     });
 
     it('parses edge with same-line metadata', () => {
-      const result = parseBoxesAndLines('boxes-and-lines\nA -> B heat: 5');
+      const result = parseBoxesAndLines('boxes-and-lines\nA -> B color: red');
       expect(result.edges[0].target).toBe('B');
-      expect(result.edges[0].metadata.heat).toBe('5');
+      expect(result.edges[0].metadata.color).toBe('red');
     });
   });
 
@@ -168,8 +168,10 @@ describe('boxes-and-lines parser', () => {
     });
 
     it('applies trailing metadata to every leg', () => {
-      const result = parseBoxesAndLines('boxes-and-lines\nA -> B -> C heat: 5');
-      expect(result.edges.map((e) => e.metadata.heat)).toEqual(['5', '5']);
+      const result = parseBoxesAndLines(
+        'boxes-and-lines\nA -> B -> C color: red'
+      );
+      expect(result.edges.map((e) => e.metadata.color)).toEqual(['red', 'red']);
       expect(result.edges[1].target).toBe('C');
     });
 
@@ -208,10 +210,10 @@ describe('boxes-and-lines parser', () => {
 
     it('handles indented edge with same-line metadata', () => {
       const result = parseBoxesAndLines(
-        'boxes-and-lines\nAPI\n  -reads-> ProductionDB heat: 5'
+        'boxes-and-lines\nAPI\n  -reads-> ProductionDB color: red'
       );
       expect(result.edges[0].target).toBe('ProductionDB');
-      expect(result.edges[0].metadata.heat).toBe('5');
+      expect(result.edges[0].metadata.color).toBe('red');
     });
 
     it('warns when no preceding node', () => {

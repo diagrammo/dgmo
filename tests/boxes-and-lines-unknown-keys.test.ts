@@ -46,11 +46,12 @@ describe('boxes-and-lines — undeclared metadata keys warn (#1929)', () => {
     ]);
   });
 
-  it('warns when an unquoted word: stays in an edge target name', () => {
+  it('warns when an unknown key follows an edge target (§1.10.2)', () => {
     const src = 'boxes-and-lines\nA\nA -> B zzz: q\n';
     expect(warnings(src)).toEqual([
-      { line: 3, message: expect.stringContaining('"zzz"') },
+      { line: 3, message: expect.stringContaining('"zzz: q" is not read') },
     ]);
+    expect(parseBoxesAndLines(src).edges[0]!.target).toBe('B');
   });
 
   it('stays silent for a quoted name and a capitalised colon', () => {

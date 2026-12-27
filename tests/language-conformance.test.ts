@@ -208,6 +208,49 @@ const UNSUPPORTED_ARROW_SITES: Record<string, EdgeSite> = {
   sankey: [null, 'Rum ~> Port 5'],
 };
 
+/**
+ * Edge metadata (#3444, §1.10.2, decision #92). Each site puts `weight: 3`,
+ * a key no edge reads, on one edge; the ACCEPT sites put the keys the type
+ * does read and must add nothing. Tag values are tested in
+ * tests/edge-metadata.test.ts, since no fixture declares a tag group.
+ */
+const EDGE_METADATA_SITES: Record<string, EdgeSite> = {
+  flowchart: [
+    '(Weigh Anchor) -> [Set Sail] -> <Crew Discontent?>',
+    '(Weigh Anchor) -> [Set Sail] -> <Crew Discontent?> weight: 3',
+  ],
+  state: ['[*] -> Sailing', '[*] -> Sailing weight: 3'],
+  sitemap: ['-buy-> Checkout', '-buy-> Checkout weight: 3'],
+  'boxes-and-lines': ['-orders-> Watchtower', '-orders-> Watchtower weight: 3'],
+  infra: ['  -> Flagship', '  -> Flagship weight: 3'],
+  c4: [
+    '-Plots the next raid-> TreasureMap',
+    '-Plots the next raid-> TreasureMap weight: 3',
+  ],
+  sequence: [
+    'User -Claim the sunken chest-> ClaimAPI',
+    'User -Claim the sunken chest-> ClaimAPI weight: 3',
+  ],
+  map: [null, 'San Francisco -> London weight: 3'],
+  cycle: ['\nBoard\n', '\nBoard\n  -> Celebrate weight: 3\n'],
+  er: ['1-aboard-* crew_members', '1-aboard-* crew_members weight: 3'],
+  ownership: ['40% -> Labs Ltd', '40% -> Labs Ltd weight: 3'],
+  pert: ['  -> sail to atoll', '  -> sail to atoll weight: 3'],
+};
+const EDGE_METADATA_ACCEPT: Record<string, EdgeSite> = {
+  cycle: ['\nBoard\n', '\nBoard\n  -> Celebrate color: red, width: 3\n'],
+  'boxes-and-lines': [
+    '-orders-> Watchtower',
+    '-orders-> Watchtower color: red',
+  ],
+  map: [null, 'San Francisco -> London width: 3'],
+  infra: ['  -> Flagship', '  -> Flagship retries: 3'],
+  c4: [
+    '-Plots the next raid-> TreasureMap',
+    '-Plots the next raid-> TreasureMap tech: HTTPS',
+  ],
+};
+
 function edgeProbe(s: string, site: EdgeSite | undefined): string | null {
   if (!site) return null;
   const [from, to] = site;
@@ -498,6 +541,8 @@ const PROBES: Record<
   'flat-arrow': (s, id) => edgeProbe(s, FLAT_ARROW_SITES[id]),
   // `A -> B -> C` on a type that reads one arrow per line.
   'chained-arrows': (s, id) => edgeProbe(s, CHAINED_ARROWS_SITES[id]),
+  // `weight: 3`, a key no edge reads, on one edge (EDGE_METADATA_SITES).
+  'edge-metadata': (s, id) => edgeProbe(s, EDGE_METADATA_SITES[id]),
 };
 
 const BARE_LINE_IS_ELEMENT =
@@ -553,6 +598,10 @@ const NOT_APPLICABLE: Record<RuleConstruct, Record<string, string>> = {
     er: 'the probe line is a column; ER columns are space-separated, not key: value',
     swot: 'a swot item is prose, so a `word:` in it is item text',
     state: 'state reserves no key; only declared tag aliases cut a line',
+    // §1.10.2 (#3444): the probe line is an edge, so edge-metadata owns it.
+    sequence: 'the last line is a message: an edge key is W_EDGE_METADATA',
+    'boxes-and-lines':
+      'the last line is an edge: an edge key is W_EDGE_METADATA',
   },
   'invalid-color': {
     pert: 'an activity has no colour slot ("count gold" is a name)',
@@ -704,6 +753,19 @@ const NOT_APPLICABLE: Record<RuleConstruct, Record<string, string>> = {
         : EDGE_TYPES_OUT_OF_SCOPE,
     ])
   ),
+  // §1.10.2 (#3444): the types whose edges carry no `key: value` tail.
+  'edge-metadata': Object.fromEntries(
+    IDS.filter((id) => !(id in EDGE_METADATA_SITES)).map((id) => [
+      id,
+      id === 'swimlane'
+        ? "a `key: value` after a swimlane target is that node's metadata (§1.10.2)"
+        : id === 'class'
+          ? 'the text after a class relationship colon is its label (§10.4)'
+          : id === 'gantt'
+            ? "a gantt arrow declares its task inline; the metadata is the task's"
+            : 'no node edge to carry metadata, or #3445 (sankey, arc) owns it',
+    ])
+  ),
   // §1.8 (#3431): only the types that fold carry the marker.
   'collapsed-colon': Object.fromEntries(
     IDS.filter((id) => !(id in COLLAPSED_SITES)).map((id) => [
@@ -798,6 +860,8 @@ const KNOWN_NONCONFORMING: Record<RuleConstruct, readonly string[]> = {
   // #3441: every edge type that refuses a form emits flatArrow/chainedArrows.
   'flat-arrow': [],
   'chained-arrows': [],
+  // #3444: every edge type warns with W_EDGE_METADATA.
+  'edge-metadata': [],
 };
 
 /**
@@ -919,8 +983,13 @@ describe('language rule — registry', () => {
       id,
       site,
     ]),
+    ...Object.entries(EDGE_METADATA_ACCEPT).map(([id, site]) => [
+      'metadata-carrying',
+      id,
+      site,
+    ]),
   ] as [string, string, EdgeSite][])(
-    'a %s edge on %s is legal, with no diagnostic (§1.7, decision #89)',
+    'a %s edge on %s is legal, with no diagnostic (§1.7, §1.10.2)',
     (_form, id, site) => {
       const base = fixture(id);
       const probed = edgeProbe(base, site);

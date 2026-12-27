@@ -20,6 +20,7 @@ import {
 import { GRAPH_DX } from '../graph/diagnostics';
 import {
   chainedArrows,
+  edgeMetadataWarnings,
   flatArrow,
   isChainedArrowLine,
   unrecognizedLine,
@@ -395,6 +396,22 @@ function parseInfraRaw(content: string): ParsedInfra {
       }
     }
     return { split, fanout, timeoutMs, retries };
+  }
+
+  /**
+   * Edge metadata infra does not read (§1.10.2, #3444): warned once per key
+   * and dropped from `tags`, so the edge still draws to its target.
+   */
+  function warnEdgeMeta(tags: Record<string, string>, lineNumber: number) {
+    const { dropped, diagnostics } = edgeMetadataWarnings(
+      lineNumber,
+      'infra',
+      tags,
+      (k) => EDGE_PIPE_REGISTRY.keys.has(k),
+      [...EDGE_PIPE_REGISTRY.keys]
+    );
+    for (const k of dropped) delete tags[k];
+    result.diagnostics.push(...diagnostics);
   }
 
   // Per-parse alias literal → canonical node id (TD-18). Per C8.
@@ -956,9 +973,7 @@ function parseInfraRaw(content: string): ParsedInfra {
         const pipeMeta = extractPipeMetadata(targetRaw);
         const targetName = pipeMeta.clean || targetRaw;
         warnUnparsedPipeMeta(targetName, lineNumber, warn);
-        warnUnknownMetaKeys(pipeMeta.tags, EDGE_PIPE_REGISTRY, (msg, code) =>
-          warn(lineNumber, msg, code)
-        );
+        warnEdgeMeta(pipeMeta.tags, lineNumber);
         const { split, fanout, timeoutMs, retries } = parseEdgeMeta(
           pipeMeta.tags,
           lineNumber,
@@ -992,9 +1007,7 @@ function parseInfraRaw(content: string): ParsedInfra {
         const pipeMeta = extractPipeMetadata(targetRaw);
         const targetName = pipeMeta.clean || targetRaw;
         warnUnparsedPipeMeta(targetName, lineNumber, warn);
-        warnUnknownMetaKeys(pipeMeta.tags, EDGE_PIPE_REGISTRY, (msg, code) =>
-          warn(lineNumber, msg, code)
-        );
+        warnEdgeMeta(pipeMeta.tags, lineNumber);
         const { split, fanout, timeoutMs, retries } = parseEdgeMeta(
           pipeMeta.tags,
           lineNumber,
@@ -1034,9 +1047,7 @@ function parseInfraRaw(content: string): ParsedInfra {
         const pipeMeta = extractPipeMetadata(targetRaw);
         const targetName = pipeMeta.clean || targetRaw;
         warnUnparsedPipeMeta(targetName, lineNumber, warn);
-        warnUnknownMetaKeys(pipeMeta.tags, EDGE_PIPE_REGISTRY, (msg, code) =>
-          warn(lineNumber, msg, code)
-        );
+        warnEdgeMeta(pipeMeta.tags, lineNumber);
         const { split, fanout, timeoutMs, retries } = parseEdgeMeta(
           pipeMeta.tags,
           lineNumber,
@@ -1070,9 +1081,7 @@ function parseInfraRaw(content: string): ParsedInfra {
         const pipeMeta = extractPipeMetadata(targetRaw);
         const targetName = pipeMeta.clean || targetRaw;
         warnUnparsedPipeMeta(targetName, lineNumber, warn);
-        warnUnknownMetaKeys(pipeMeta.tags, EDGE_PIPE_REGISTRY, (msg, code) =>
-          warn(lineNumber, msg, code)
-        );
+        warnEdgeMeta(pipeMeta.tags, lineNumber);
         const { split, fanout, timeoutMs, retries } = parseEdgeMeta(
           pipeMeta.tags,
           lineNumber,

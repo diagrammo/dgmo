@@ -18,6 +18,7 @@ import {
   chainedArrows,
   flatArrow,
   isChainedArrowLine,
+  readEdgeMetadata,
   undeclaredTarget,
   unrecognizedLine,
   unsupportedArrow,
@@ -370,6 +371,27 @@ function parseC4Raw(content: string, palette?: PaletteColors): ParsedC4 {
     // §2.2: `"..."` around a reference delimits the name — peel so a
     // quoted declaration and a bare reference key the same element.
     return nameAliasMap.resolve(trimmed) ?? peelQuotedName(trimmed);
+  }
+
+  /**
+   * A relationship's target and the `tech:` it carries (§1.10.2, #3444).
+   * Any other key is warned and dropped, so the arrow still draws.
+   */
+  function relationshipTarget(
+    body: string,
+    lineNumber: number
+  ): { name: string; metadata: Record<string, string> } {
+    const parsed = parseC4NameAndMeta(body, metaAliasMap);
+    const read = readEdgeMetadata(
+      lineNumber,
+      'c4',
+      parsed.name,
+      parsed.metadata,
+      (k) => k === 'tech' || k === 'technology',
+      ['tech']
+    );
+    result.diagnostics.push(...read.diagnostics);
+    return read;
   }
 
   // Name uniqueness tracking
@@ -803,19 +825,12 @@ function parseC4Raw(content: string, palette?: PaletteColors): ParsedC4 {
         // `Database | tech: SQL` (legacy) and `Database tech: SQL`
         // (§1.4). tech/technology on metadata override `[tech]` in
         // the label.
-        const targetParsed = parseC4NameAndMeta(targetBody, metaAliasMap);
-        warnUnknownMetaKeys(
-          targetParsed.metadata,
-          withTagAliases(C4_REGISTRY, new Set(metaAliasMap.keys())),
-          (msg, code) => pushError(lineNumber, msg, 'warning', code),
-          targetParsed.name
-        );
+        const targetParsed = relationshipTarget(targetBody, lineNumber);
         const target = targetParsed.name;
-        if (targetParsed.metadata['tech']) {
-          technology = targetParsed.metadata['tech'];
-        }
-        if (targetParsed.metadata['technology']) {
-          technology = targetParsed.metadata['technology'];
+        const targetTech =
+          targetParsed.metadata['tech'] ?? targetParsed.metadata['technology'];
+        if (targetTech) {
+          technology = targetTech;
         }
 
         const rel: C4Relationship = {
@@ -859,10 +874,16 @@ function parseC4Raw(content: string, palette?: PaletteColors): ParsedC4 {
           continue;
         }
 
-        // Plain arrow: entire body is the target (no colon label, no technology)
-        const target = relMatch[2]!.trim();
+        // Plain arrow: the body is the target and its `tech:` (§1.10.2).
+        const targetParsed = relationshipTarget(
+          relMatch[2]!.trim(),
+          lineNumber
+        );
+        const tech =
+          targetParsed.metadata['tech'] ?? targetParsed.metadata['technology'];
         const rel: C4Relationship = {
-          target: resolveNameRef(target),
+          target: resolveNameRef(targetParsed.name),
+          ...(tech !== undefined && { technology: tech }),
           arrowType,
           lineNumber,
         };

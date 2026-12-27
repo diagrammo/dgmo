@@ -29,6 +29,7 @@ import {
   duplicateName,
   flatArrow,
   isChainedArrowLine,
+  readEdgeMetadata,
   undeclaredTarget,
 } from '../language-rule-diagnostics';
 import { normalizeName } from '../utils/name-normalize';
@@ -82,6 +83,8 @@ const TAG_KEYWORD_RE = /^tag\s/;
  *   -Rework-> OtherStep color: red   (back edge, #2342)
  * ```
  */
+const CYCLE_EDGE_KEYS = new Set(['color', 'width', 'description']);
+
 export function parseCycle(
   content: string,
   palette?: PaletteColors
@@ -438,14 +441,20 @@ export function parseCycle(
           // An arrow names its target; `as` declares nothing here.
           { peelAlias: false }
         );
-        warnUnknownMetaKeys(
+        // §1.10.2 (#3444): a cycle edge reads `color:`, `width:` and
+        // `description:`. Any other key is warned and dropped.
+        const edgeRead = readEdgeMetadata(
+          lineNum,
+          'cycle',
+          edgeSplit.name,
           edgeSplit.meta,
-          CYCLE_REGISTRY,
-          (msg, code) => warn(lineNum, msg, 'warning', code),
-          edgeSplit.name
+          (k) => CYCLE_EDGE_KEYS.has(k),
+          [...CYCLE_EDGE_KEYS],
+          true
         );
+        result.diagnostics.push(...edgeRead.diagnostics);
         // Peeled like the declaration, so `-> "Order | Items"` finds it.
-        const explicitTarget = peelQuotedName(edgeSplit.name) || undefined;
+        const explicitTarget = peelQuotedName(edgeRead.name) || undefined;
         if (explicitTarget?.endsWith(':')) {
           warn(
             lineNum,
@@ -454,7 +463,7 @@ export function parseCycle(
           );
           continue;
         }
-        const edgeMeta: Record<string, string> = { ...edgeSplit.meta };
+        const edgeMeta: Record<string, string> = { ...edgeRead.metadata };
         if (edgeSplit.color !== undefined) edgeMeta['color'] = edgeSplit.color;
 
         const edgeColor = edgeMeta['color'];

@@ -23,6 +23,7 @@ import {
   duplicateName,
   flatArrow,
   isChainedArrowLine,
+  readEdgeMetadata,
   undeclaredTarget,
 } from '../language-rule-diagnostics';
 import type { TagGroup } from '../utils/tag-groups';
@@ -81,11 +82,26 @@ const BARE_ARROW_RE = /^->\s*(.+)$/;
 // Helpers
 // ============================================================
 
+/**
+ * An arrow target with its metadata cut off: a sitemap edge reads none
+ * (§1.10.2, #3444), so each `key: value` is warned and dropped and the arrow
+ * reaches the page.
+ */
+function edgeTarget(
+  raw: string,
+  lineNumber: number,
+  diagnostics: DgmoError[]
+): string {
+  const read = readEdgeMetadata(lineNumber, 'sitemap', raw, {}, () => false);
+  diagnostics.push(...read.diagnostics);
+  return read.name;
+}
+
 function parseArrowLine(
   trimmed: string,
   _palette: PaletteColors | undefined,
-  _lineNumber: number,
-  _diagnostics: DgmoError[]
+  lineNumber: number,
+  diagnostics: DgmoError[]
 ): {
   label?: string;
   target: string;
@@ -95,7 +111,7 @@ function parseArrowLine(
   const bareMatch = trimmed.match(BARE_ARROW_RE);
   if (bareMatch) {
     // Capture group 1 present by regex shape.
-    const rawTarget = bareMatch[1]!.trim();
+    const rawTarget = edgeTarget(bareMatch[1]!.trim(), lineNumber, diagnostics);
     const groupMatch = rawTarget.match(/^\[(.+)\]$/);
     // §2.2: quotes around the target are delimiters — peel before the
     // caller normalizes, so a quoted reference keys like a bare one.
@@ -111,7 +127,11 @@ function parseArrowLine(
     // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- an empty label is stored as no label
     const label = arrowMatch[1]?.trim() || undefined;
     // Capture group 2 present by regex shape.
-    const rawTarget = arrowMatch[2]!.trim();
+    const rawTarget = edgeTarget(
+      arrowMatch[2]!.trim(),
+      lineNumber,
+      diagnostics
+    );
     const groupMatch = rawTarget.match(/^\[(.+)\]$/);
     return {
       ...(label !== undefined && { label }),

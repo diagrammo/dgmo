@@ -24,6 +24,7 @@ import {
   duplicateName,
   flatArrow,
   isChainedArrowLine,
+  readEdgeMetadata,
   undeclaredTarget,
 } from '../language-rule-diagnostics';
 import { parseDuration, removedSprintSuffix } from '../utils/duration';
@@ -45,7 +46,11 @@ import {
   removedSpellingWarning,
   removedCollapsedWarning,
 } from '../utils/parsing';
-import { PERT_REGISTRY, withTagAliases } from '../utils/reserved-key-registry';
+import {
+  isReservedKey,
+  PERT_REGISTRY,
+  withTagAliases,
+} from '../utils/reserved-key-registry';
 import { normalizeName } from '../utils/name-normalize';
 import { AliasRegistry } from '../utils/alias-registry';
 import {
@@ -937,8 +942,20 @@ export function parsePert(
         );
         continue;
       }
-      const tok = tokenizeActivityLine(
+      // §1.10.2 (#3444): an arrow reads no metadata. A key no activity
+      // reads either is warned and cut, so the arrow still draws; an
+      // activity's own key gets the forward-declaration error below.
+      const edgeRead = readEdgeMetadata(
+        lineNumber,
+        'pert',
         arrowTargetText,
+        {},
+        (k) => isReservedKey(PERT_REGISTRY, k) || metaAliasMap.has(k)
+      );
+      const keepsActivityKey = Object.keys(edgeRead.metadata).length > 0;
+      if (!keepsActivityKey) diagnostics.push(...edgeRead.diagnostics);
+      const tok = tokenizeActivityLine(
+        keepsActivityKey ? arrowTargetText : edgeRead.name,
         diagnostics,
         lineNumber,
         metaAliasMap

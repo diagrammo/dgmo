@@ -9,7 +9,10 @@ import {
   NAME_DIAGNOSTIC_CODES,
   nameMergedMessage,
 } from '../diagnostics';
-import { unrecognizedLine } from '../language-rule-diagnostics';
+import {
+  readEdgeMetadata,
+  unrecognizedLine,
+} from '../language-rule-diagnostics';
 import { parseInArrowLabel, splitArrows } from '../utils/arrows';
 import {
   measureIndent,
@@ -655,6 +658,19 @@ function parseStateRaw(content: string, palette?: PaletteColors): ParsedGraph {
       // Same-line tag metadata may ride on any state segment, declaration
       // or reference (flowchart rule, #2498): peel it before the alias.
       const withMeta = peelStateMeta(seg, lineNumber);
+      if (pendingArrow !== null) {
+        // §1.10.2 (#3444): a transition reads only the tag values above,
+        // which tag its target. Any other `key: value` is warned and cut.
+        const read = readEdgeMetadata(
+          lineNumber,
+          'state',
+          withMeta.text.trim(),
+          {},
+          () => false
+        );
+        result.diagnostics.push(...read.diagnostics);
+        withMeta.text = read.name;
+      }
       const peeled = peelAsAlias(withMeta.text.trim());
       let ref =
         aliasRef(peeled.head, lineNumber) ?? parseStateNodeRef(peeled.head);
