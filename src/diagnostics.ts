@@ -458,7 +458,7 @@ export function metadataKeyInValueMessage(
 /**
  * A trailing `is a <type>` on a chart type that declares no kind (§3.1,
  * decision #85). Only sequence and c4 read `is a`; infra and org once kept it
- * in the name (org) or dropped it with an uncoded warning (infra). Both now
+ * in the name (org) or dropped it with a warning that had no code (infra). Both now
  * drop it from the name and send this code.
  */
 export const IS_A_UNSUPPORTED_DX: DiagnosticSpec = {
