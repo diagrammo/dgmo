@@ -6,12 +6,16 @@ import * as d3Selection from 'd3-selection';
 import { FONT_FAMILY } from '../fonts';
 import { growChartFrame } from '../utils/chart-frame';
 import type { PaletteColors } from '../palettes';
-import { contrastText, mix } from '../palettes/color-utils';
+import {
+  bandFill as headerBand,
+  contrastText,
+  mix,
+} from '../palettes/color-utils';
 import { renderIntegratedLegend } from '../utils/legend-integration';
 import { getMaxLegendReservedHeight } from '../utils/legend-layout';
 import { LEGEND_HEIGHT, legendInkBottom } from '../utils/legend-constants';
 import type { LegendConfig } from '../utils/legend-types';
-import { legendSuppressed } from '../utils/parsing';
+import { fillModeFromOptions, legendSuppressed } from '../utils/parsing';
 import { keepUsedTagValues, tagAttrKey } from '../utils/tag-groups';
 import { measureText, wrapTextToWidth } from '../utils/text-measure';
 import {
@@ -157,6 +161,7 @@ export function renderSwot(
   const activeTagGroup = options?.activeTagGroup ?? null;
   const showAxes = parsed.options['no-axes'] !== 'on';
   const tintItems = parsed.options['no-tint-items'] !== 'on';
+  const fillMode = fillModeFromOptions(parsed.options);
   const showTitle = !!parsed.title && parsed.options['no-title'] !== 'on';
   const showLegend =
     parsed.tagGroups.length > 0 && !legendSuppressed(parsed.options);
@@ -367,17 +372,26 @@ export function renderSwot(
       .attr('fill', panelFill);
 
     // Rounded on top only, so the band meets the panel body in a straight edge.
-    const bandFill = mix(section.color, panelFill, HEADER_COLOR_PCT);
+    const band = headerBand(
+      section.color,
+      panelFill,
+      HEADER_COLOR_PCT,
+      fillMode
+    );
+    const bandFill = band.fill;
     const r = PANEL_RADIUS;
     const right = x + PANEL_WIDTH;
     const bottom = y + panel.headerHeight;
-    g.append('path')
+    const bandPath = g
+      .append('path')
       .attr('class', 'swot-header')
       .attr(
         'd',
         `M${x},${bottom}V${y + r}Q${x},${y} ${x + r},${y}H${right - r}Q${right},${y} ${right},${y + r}V${bottom}Z`
       )
       .attr('fill', bandFill);
+    if (band.stroke)
+      bandPath.attr('stroke', band.stroke).attr('stroke-width', 1.5);
     const labelColor = contrastText(
       bandFill,
       palette.textOnFillLight,
@@ -440,7 +454,13 @@ export function renderSwot(
               2 * TINT_PAD_Y
           )
           .attr('rx', TINT_RADIUS)
-          .attr('fill', mix(fill, panelFill, ROW_TINT_PCT));
+          .attr(
+            'fill',
+            fillMode === 'outline'
+              ? panelFill
+              : mix(fill, panelFill, ROW_TINT_PCT)
+          )
+          .attr('stroke', fillMode === 'outline' ? fill : null);
       }
 
       itemG

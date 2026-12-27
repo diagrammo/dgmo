@@ -375,13 +375,15 @@ A diagnostic code's prefix names its severity: `E_` is an error, `W_` and `I_` a
 
 **Cross-cutting boolean directives** (recognized in every chart type that has the corresponding rendering surface):
 
-| Directive      | Effect                                                                                                                  |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `fill-tint`    | The default, spelled explicitly — shapes get the canonical 25% tint fill with a solid intent-color outline              |
-| `fill-solid`   | Render nodes/bars at full intent saturation instead of the canonical 25% tint                                           |
-| `fill-outline` | No fill — shapes take the theme background fill; the intent color is carried entirely by the outline                    |
-| `no-title`     | Hide the diagram banner title in the rendered output (does not mutate the parsed model)                                 |
-| `no-legend`    | Hide the legend and collapse the vertical band reserved for it — accepted by **every** chart type that renders a legend |
+| Directive      | Effect                                                                                                     |
+| -------------- | ---------------------------------------------------------------------------------------------------------- |
+| `fill-tint`    | The default, spelled explicitly — shapes get the canonical 25% tint fill with a solid intent-color outline |
+| `fill-solid`   | Render nodes/bars at full intent saturation instead of the canonical 25% tint                              |
+| `fill-outline` | No fill — shapes take the theme background fill; the intent color is carried entirely by the outline       |
+
+The three `fill-*` words are one family: the last one wins. **Exempt types** warn `W_UNKNOWN_DIRECTIVE` on each and ignore it, because their fill is data or they have no tinted shape: `map`, `infra`, `tech-radar`, `comparison`, `dot`, `slope`, `version-control`, `wordcloud`, `whiteboard` (each shape's own `fill:` key) and `live-link`. `function` (the area fill) and `sankey` read `fill-tint` and `fill-solid` but warn on `fill-outline`, because a hollow area or ribbon erases the chart. Every other type reads all three.
+| `no-title` | Hide the diagram banner title in the rendered output (does not mutate the parsed model) |
+| `no-legend` | Hide the legend and collapse the vertical band reserved for it — accepted by **every** chart type that renders a legend |
 
 `no-legend` is universal: any chart that draws a legend suppresses it, including the data charts (multi-series `bar` / `line` / `radar`, `scatter`, `function`) whose legend was previously always shown, and the tag-legend charts (`sequence`, `kanban`, `timeline`, `org`, `c4`, `gantt`, `er`, `state`, …). Charts that render no legend at all accept the token as a harmless no-op, so authors never have to remember which types honour it.
 
@@ -1418,7 +1420,7 @@ tag Team as t
 - `animate` / `no-animate`
 - `active-tag GroupName` / `active-tag none` — pre-select a tag filter on render
 
-The universal options `no-title` and the `fill-*` family also apply — but severity/SLO status tints are data and are never restyled by the fill family.
+The universal option `no-title` also applies. The `fill-*` family does not: severity/SLO status tints are data, so each `fill-*` line warns `W_UNKNOWN_DIRECTIVE` and is ignored.
 
 ### 4.8 Edge Nodes
 
@@ -3983,7 +3985,7 @@ The colon between name and expression is **required** — both sides can contain
 **Options:**
 
 - `x-axis [title] [min..max]` sets the sampled x range (default `-10..10`); `y-axis [title] [min..max] [log]` sets the value axis (§16.1.2)
-- `fill` (boolean; off by default) — shades the area below each curve down to the y=0 baseline, the same directive as the `line` chart. Soft 25% tint by default; opaque under `fill-solid` (`fill-outline` is ignored — hollowing the band would erase it)
+- `fill` (boolean; off by default) — shades the area below each curve down to the y=0 baseline, the same directive as the `line` chart. Soft 25% tint by default; opaque under `fill-solid` (`fill-outline` warns `W_UNKNOWN_DIRECTIVE` and is ignored — hollowing the band would erase it)
 
 ### 16.5 Sankey Charts
 
@@ -4013,7 +4015,7 @@ Source -> Target red 3500    // optional link color, before the value
 
 `->` = directed, `--` = undirected. Values follow §15 Rule A. A color word before the value colors the link; a word after the value (`Source -> Target 3500 red`) is `E_UNRECOGNIZED_LINE`. To color a node, put the color after its name on a bare line (`Target red`) or after the source (`Source red -> Target 3500`).
 
-Each node's label carries its throughput in bold after the name — the larger of what flows in and what flows out (`Landing Page 1,120`), in the chart's number format (`format`, `unit`, `locale`). A long name is truncated; the value never is. `no-value` takes the values off. Link values are not drawn.
+Each node's label carries its throughput in bold after the name — the larger of what flows in and what flows out (`Landing Page 1,120`), in the chart's number format (`format`, `unit`, `locale`). A long name is truncated; the value never is. `no-value` takes the values off. Link values are not drawn. Node bars and ribbons take a desaturated tint of their colour; `fill-solid` draws them in the full colour, and `fill-outline` warns `W_UNKNOWN_DIRECTIVE` (a hollow ribbon erases the flow).
 
 **Alluvial mode** — the same categories in every column, to show who moved where. A `period` line (or indented block, as on `slope`) names the columns; each row is one full path with its count, one category per period:
 
@@ -6571,15 +6573,16 @@ threats
 
 ### 25B.3 Options
 
-| Option              | Effect                                                                                                                                                                                                    |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `tag`, `active-tag` | A tag recolours an item's dot, tints its row faintly in the tag colour, and adds the legend. An untagged item keeps its section's colour and no tint, and the header bands always keep the section colour |
-| `x-axis A, B`       | Column headers: a filled band over each column, in small caps. Default `Helpful, Harmful`                                                                                                                 |
-| `y-axis A, B`       | Row headers: a filled rail beside each row, rotated, in small caps. Default `Internal, External`                                                                                                          |
-| `no-axes`           | Hide the axis labels. Wins over `x-axis` and `y-axis`                                                                                                                                                     |
-| `no-tint-items`     | Don't tint tagged rows; the dot alone carries the tag                                                                                                                                                     |
-| `no-legend`         | Hide the tag legend                                                                                                                                                                                       |
-| `palette`           | Draw in a built-in palette                                                                                                                                                                                |
+| Option                                      | Effect                                                                                                                                                                                                    |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tag`, `active-tag`                         | A tag recolours an item's dot, tints its row faintly in the tag colour, and adds the legend. An untagged item keeps its section's colour and no tint, and the header bands always keep the section colour |
+| `x-axis A, B`                               | Column headers: a filled band over each column, in small caps. Default `Helpful, Harmful`                                                                                                                 |
+| `y-axis A, B`                               | Row headers: a filled rail beside each row, rotated, in small caps. Default `Internal, External`                                                                                                          |
+| `no-axes`                                   | Hide the axis labels. Wins over `x-axis` and `y-axis`                                                                                                                                                     |
+| `no-tint-items`                             | Don't tint tagged rows; the dot alone carries the tag                                                                                                                                                     |
+| `fill-tint` · `fill-solid` · `fill-outline` | The section header bands: a tint of the section colour (default), the solid colour, or no fill and a frame in the colour. Under `fill-outline` a tagged row's tint becomes a frame too                    |
+| `no-legend`                                 | Hide the tag legend                                                                                                                                                                                       |
+| `palette`                                   | Draw in a built-in palette                                                                                                                                                                                |
 
 The TOWS strategy cross-matrix, scores or weights are not part of this chart.
 
@@ -6855,15 +6858,16 @@ FY25 total
 
 ### 25E.3 Options
 
-| Option                                  | Effect                                             |
-| --------------------------------------- | -------------------------------------------------- |
-| `direction down`                        | A cost bridge: a rise is red and a fall green      |
-| `no-connectors`                         | Drop the dashed connectors                         |
-| `no-value`                              | Hide the value labels                              |
-| `orientation-horizontal` (`horizontal`) | Steps down the left, values across, as on `bar`    |
-| `format`, `unit`, `locale`              | The number format of the values and the axis (§16) |
-| `subtitle`, `footnote`                  | The chart frame (§1)                               |
-| `palette`                               | Draw in a built-in palette                         |
+| Option                                      | Effect                                                                              |
+| ------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `direction down`                            | A cost bridge: a rise is red and a fall green                                       |
+| `no-connectors`                             | Drop the dashed connectors                                                          |
+| `no-value`                                  | Hide the value labels                                                               |
+| `fill-tint` · `fill-solid` · `fill-outline` | The bars: a 25% tint (default), the solid colour, or no fill and a coloured outline |
+| `orientation-horizontal` (`horizontal`)     | Steps down the left, values across, as on `bar`                                     |
+| `format`, `unit`, `locale`                  | The number format of the values and the axis (§16)                                  |
+| `subtitle`, `footnote`                      | The chart frame (§1)                                                                |
+| `palette`                                   | Draw in a built-in palette                                                          |
 
 Not in this version: stacked steps (one step split into parts) and a percent axis.
 
@@ -7131,15 +7135,16 @@ technological
 
 ### 25H.3 Options
 
-| Option         | Effect                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `view: grid`   | The grid, the default                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `view: matrix` | A 3×3 grid of impact (up) against likelihood (across), with "Act now" in the high-high cell. Each scored factor is a numbered dot in its section colour, numbered by score (1 is the highest); a threat gets a dashed ring. A numbered key sits below; a factor without both `impact:` and `likely:` has no cell and is listed under the key                                                                                                                              |
-| `view: radar`  | One sector per section, clockwise from twelve o'clock, and three rings from `when:`: now at the centre, then 1–3 years, then 3–5 years. A factor with no `when:` sits in an outer, dashed "Unscheduled" band, drawn only when one needs it. Every factor is a numbered dot in its section colour, sized by impact (no `impact:` draws at the low size); a threat gets a dashed ring. The numbered key is the matrix view's                                                |
-| `view: swot`   | SWOT's 2×2. Opportunities holds every `+` factor scoring 6 or more (impact × likely), Threats every `-` factor that does, each sorted by score (ties in source order) and tagged by its section's letter in the section colour. Strengths and Weaknesses draw empty, "Internal: not in a PESTLE". A key under the panels names the letters and counts the factors left out below 6                                                                                        |
-| `view: ranked` | A table for reports: every factor across all sections, one row each, sorted by score (ties in source order). Columns: rank, score, the section's letter in its colour, the factor with its notes, direction (▲ Opportunity, ▼ Threat or Neutral), when and trend in words, a dash where none is given. Tied scores share a rank and the next rank skips (9, 6, 6, 4 rank 1, 2, 2, 4); an unscored factor comes last with no rank. A key under the table names the letters |
-| `no-title`     | Hide the title and the acronym                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `palette`      | Draw in a built-in palette                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Option                                      | Effect                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `view: grid`                                | The grid, the default                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `view: matrix`                              | A 3×3 grid of impact (up) against likelihood (across), with "Act now" in the high-high cell. Each scored factor is a numbered dot in its section colour, numbered by score (1 is the highest); a threat gets a dashed ring. A numbered key sits below; a factor without both `impact:` and `likely:` has no cell and is listed under the key                                                                                                                              |
+| `view: radar`                               | One sector per section, clockwise from twelve o'clock, and three rings from `when:`: now at the centre, then 1–3 years, then 3–5 years. A factor with no `when:` sits in an outer, dashed "Unscheduled" band, drawn only when one needs it. Every factor is a numbered dot in its section colour, sized by impact (no `impact:` draws at the low size); a threat gets a dashed ring. The numbered key is the matrix view's                                                |
+| `view: swot`                                | SWOT's 2×2. Opportunities holds every `+` factor scoring 6 or more (impact × likely), Threats every `-` factor that does, each sorted by score (ties in source order) and tagged by its section's letter in the section colour. Strengths and Weaknesses draw empty, "Internal: not in a PESTLE". A key under the panels names the letters and counts the factors left out below 6                                                                                        |
+| `view: ranked`                              | A table for reports: every factor across all sections, one row each, sorted by score (ties in source order). Columns: rank, score, the section's letter in its colour, the factor with its notes, direction (▲ Opportunity, ▼ Threat or Neutral), when and trend in words, a dash where none is given. Tied scores share a rank and the next rank skips (9, 6, 6, 4 rank 1, 2, 2, 4); an unscored factor comes last with no rank. A key under the table names the letters |
+| `no-title`                                  | Hide the title and the acronym                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `fill-tint` · `fill-solid` · `fill-outline` | The section header bands of the grid and swot views: a tint of the section colour (default), the solid colour, or no fill and a frame in the colour. The swot view's internal panel, the radar's band ramp and the letter tags do not change                                                                                                                                                                                                                              |
+| `palette`                                   | Draw in a built-in palette                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 
 PESTLE takes no tag group.
 

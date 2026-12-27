@@ -32,7 +32,12 @@ import {
   takeFootnoteBlock,
 } from '../utils/chart-frame-parse';
 import { parseNumberFormatLine } from '../utils/number-format';
-import { extractColor, parseFirstLine } from '../utils/parsing';
+import {
+  extractColor,
+  FILL_FAMILY_TOKENS,
+  parseFirstLine,
+  tryParseSharedOption,
+} from '../utils/parsing';
 import { WATERFALL_DX } from './diagnostics';
 import type { ParsedWaterfall, WaterfallRow } from './types';
 
@@ -45,6 +50,9 @@ const BOOLEAN_OPTIONS = new Set([
 ]);
 const OPTION_WORDS = [
   ...BOOLEAN_OPTIONS,
+  'fill-tint',
+  'fill-solid',
+  'fill-outline',
   'direction',
   'format',
   'unit',
@@ -138,6 +146,11 @@ function parseWaterfallRaw(content: string): ParsedWaterfall {
       else if (word === 'no-value') result.values = false;
       else if (word === 'orientation-horizontal' || word === 'horizontal')
         result.horizontal = true;
+      continue;
+    }
+    // §1.9 fill family (#3452): last one wins.
+    if (!rest && FILL_FAMILY_TOKENS.has(word)) {
+      tryParseSharedOption(word, options);
       continue;
     }
     if (word === 'direction') {

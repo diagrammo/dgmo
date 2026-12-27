@@ -17,10 +17,12 @@ import type {
 import { PESTLE_REGISTRY } from '../utils/reserved-key-registry';
 import {
   extractColor,
+  FILL_FAMILY_TOKENS,
   measureIndent,
   parseFirstLine,
   peelQuotedName,
   splitNameAndMeta,
+  tryParseSharedOption,
   warnUnknownMetaKeys,
 } from '../utils/parsing';
 import type { Writable } from '../utils/brand';
@@ -381,6 +383,11 @@ function parsePestleRaw(
 
       if (BOOLEAN_OPTIONS.has(keyword) && !rest) {
         options[keyword] = 'on';
+        continue;
+      }
+      // §1.9 fill family (#3452): last one wins.
+      if (!rest && FILL_FAMILY_TOKENS.has(keyword)) {
+        tryParseSharedOption(keyword, options);
         continue;
       }
       if (VALUE_OPTIONS.has(keyword) && rest) {

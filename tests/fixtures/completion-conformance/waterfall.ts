@@ -16,6 +16,10 @@ export const fixture: ConformanceFixture = {
     'no-connectors',
     'no-value',
     'orientation-horizontal',
+    // §1.9 fill family (#3452).
+    'fill-tint',
+    'fill-solid',
+    'fill-outline',
   ],
   pipeKeys: {},
   enumChecks: [{ directive: 'direction', values: ['down'] }],

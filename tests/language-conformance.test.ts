@@ -1261,3 +1261,40 @@ describe.each(CONSTRUCTS)('language rule — %s', (construct) => {
       expect(NOT_APPLICABLE[construct][id]).toBeUndefined();
   });
 });
+
+// ── §1.9 fill family (#3452, decision #97) ── every type reads `fill-tint`,
+// `fill-solid` and `fill-outline` in its header and adds no diagnostic, or it
+// is on the §1.9 exemption list and warns W_UNKNOWN_DIRECTIVE once for each
+// (the router drops the line). The solid-only tier reads `fill-solid` and
+// `fill-tint` and warns on `fill-outline`. A new type is in neither list, so
+// it must honour the family or be added here with its reason.
+const FILL_FAMILY_EXEMPT: Record<string, string> = {
+  map: 'region fills are the choropleth datum',
+  infra: 'severity tints are the datum',
+  'tech-radar': 'blip fills are the datum',
+  comparison: 'cell tints are the good-to-bad ramp',
+  dot: 'marks are solid dots and lines',
+  slope: 'marks are solid dots and lines',
+  'version-control': 'commits and branches are solid dots and lines',
+  wordcloud: 'the marks are words',
+  whiteboard: "each shape's own `fill:` key sets its fill",
+  'live-link': 'a reference card, not a chart',
+};
+const FILL_SOLID_ONLY = new Set(['function', 'sankey']);
+const FILL_TOKENS = ['fill-tint', 'fill-solid', 'fill-outline'] as const;
+
+describe('fill family — honoured, or exempt and warned (§1.9)', () => {
+  const W = 'warning:W_UNKNOWN_DIRECTIVE';
+  const cases = IDS.filter((id) =>
+    existsSync(join(FIXTURE_DIR, `${id}.dgmo`))
+  ).flatMap((id) => FILL_TOKENS.map((t) => [id, t] as const));
+  it.each(cases)('%s: %s', (id, token) => {
+    const base = fixture(id);
+    const l = base.split('\n');
+    l.splice(1, 0, token);
+    const warns =
+      id in FILL_FAMILY_EXEMPT ||
+      (FILL_SOLID_ONLY.has(id) && token === 'fill-outline');
+    expect(added(base, l.join('\n'))).toEqual(warns ? [W] : []);
+  });
+});

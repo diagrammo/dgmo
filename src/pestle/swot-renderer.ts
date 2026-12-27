@@ -15,7 +15,12 @@ import * as d3Selection from 'd3-selection';
 import { FONT_FAMILY } from '../fonts';
 import { growChartFrame } from '../utils/chart-frame';
 import type { PaletteColors } from '../palettes';
-import { contrastText, mix } from '../palettes/color-utils';
+import {
+  bandFill as headerBand,
+  contrastText,
+  mix,
+} from '../palettes/color-utils';
+import { fillModeFromOptions } from '../utils/parsing';
 import { measureText, wrapTextToWidth } from '../utils/text-measure';
 import { FRAME_BODY_TOP } from '../utils/title-constants';
 import { naturalCanvasWidth } from '../utils/fit-canvas';
@@ -205,6 +210,7 @@ export function renderPestleSwot(
 
   drawPestleTitle(svg, parsed, title, palette);
 
+  const fillMode = fillModeFromOptions(parsed.options);
   const panelFill = isDark
     ? mix(palette.surface, palette.bg, 50)
     : mix(palette.surface, palette.bg, 30);
@@ -235,21 +241,28 @@ export function renderPestleSwot(
     }
 
     // Rounded on top only, so the band meets the panel body in a straight edge.
-    const bandFill = mix(
-      panel.color,
-      internal ? palette.bg : panelFill,
-      internal ? INTERNAL_COLOR_PCT : HEADER_COLOR_PCT
-    );
+    // The internal panel stays muted in every fill mode: it marks the
+    // panel as outside the PESTLE scan, not a colour (§1.9 exemption).
+    const band = internal
+      ? {
+          fill: mix(panel.color, palette.bg, INTERNAL_COLOR_PCT),
+          stroke: null,
+        }
+      : headerBand(panel.color, panelFill, HEADER_COLOR_PCT, fillMode);
+    const bandFill = band.fill;
     const r = PANEL_RADIUS;
     const right = x + PANEL_WIDTH;
     const bandBottom = y + HEADER_HEIGHT;
-    g.append('path')
+    const bandPath = g
+      .append('path')
       .attr('class', 'pestle-header')
       .attr(
         'd',
         `M${x},${bandBottom}V${y + r}Q${x},${y} ${x + r},${y}H${right - r}Q${right},${y} ${right},${y + r}V${bandBottom}Z`
       )
       .attr('fill', bandFill);
+    if (band.stroke)
+      bandPath.attr('stroke', band.stroke).attr('stroke-width', 1.5);
     g.append('text')
       .attr('x', x + PANEL_PADDING)
       .attr('y', y + HEADER_HEIGHT / 2)

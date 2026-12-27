@@ -13,7 +13,12 @@ import * as d3Selection from 'd3-selection';
 import { FONT_FAMILY } from '../fonts';
 import { growChartFrame } from '../utils/chart-frame';
 import type { PaletteColors } from '../palettes';
-import { contrastText, mix } from '../palettes/color-utils';
+import {
+  bandFill as headerBand,
+  contrastText,
+  mix,
+} from '../palettes/color-utils';
+import { fillModeFromOptions } from '../utils/parsing';
 import { measureText, wrapTextToWidth } from '../utils/text-measure';
 import { FRAME_BODY_TOP } from '../utils/title-constants';
 import { naturalCanvasWidth } from '../utils/fit-canvas';
@@ -233,6 +238,7 @@ export function renderPestle(
   const panelFill = isDark
     ? mix(palette.surface, palette.bg, 50)
     : mix(palette.surface, palette.bg, 30);
+  const fillMode = fillModeFromOptions(parsed.options);
   const forColor = palette.colors.green;
   const againstColor = palette.colors.red;
   const dotOff = mix(palette.textMuted, panelFill, 25);
@@ -261,17 +267,26 @@ export function renderPestle(
       .attr('fill', panelFill);
 
     // Rounded on top only, so the band meets the panel body in a straight edge.
-    const bandFill = mix(section.color, panelFill, HEADER_COLOR_PCT);
+    const band = headerBand(
+      section.color,
+      panelFill,
+      HEADER_COLOR_PCT,
+      fillMode
+    );
+    const bandFill = band.fill;
     const r = PANEL_RADIUS;
     const right = x + PANEL_WIDTH;
     const bandBottom = py + panel.headerHeight;
-    g.append('path')
+    const bandPath = g
+      .append('path')
       .attr('class', 'pestle-header')
       .attr(
         'd',
         `M${x},${bandBottom}V${py + r}Q${x},${py} ${x + r},${py}H${right - r}Q${right},${py} ${right},${py + r}V${bandBottom}Z`
       )
       .attr('fill', bandFill);
+    if (band.stroke)
+      bandPath.attr('stroke', band.stroke).attr('stroke-width', 1.5);
     const labelColor = contrastText(
       bandFill,
       palette.textOnFillLight,

@@ -20,10 +20,12 @@ import { unrecognizedLine } from '../language-rule-diagnostics';
 import { SWOT_REGISTRY, withTagAliases } from '../utils/reserved-key-registry';
 import {
   extractColor,
+  FILL_FAMILY_TOKENS,
   measureIndent,
   parseFirstLine,
   peelQuotedName,
   splitNameAndMeta,
+  tryParseSharedOption,
   warnUnknownMetaKeys,
 } from '../utils/parsing';
 import {
@@ -299,6 +301,11 @@ function parseSwotRaw(content: string, palette?: PaletteColors): ParsedSwot {
 
       if (BOOLEAN_OPTIONS.has(keyword) && !rest) {
         options[keyword] = 'on';
+        continue;
+      }
+      // §1.9 fill family (#3452): last one wins.
+      if (!rest && FILL_FAMILY_TOKENS.has(keyword)) {
+        tryParseSharedOption(keyword, options);
         continue;
       }
       if (VALUE_OPTIONS.has(keyword) && rest) {

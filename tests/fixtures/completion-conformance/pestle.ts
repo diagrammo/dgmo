@@ -17,7 +17,14 @@ export const fixture: ConformanceFixture = {
   ],
   specSection: '46',
   firstLineKeyword: 'pestle',
-  directives: [...FRAME_DIRECTIVES, 'view'],
+  directives: [
+    ...FRAME_DIRECTIVES,
+    'view',
+    // §1.9 fill family (#3452).
+    'fill-tint',
+    'fill-solid',
+    'fill-outline',
+  ],
   pipeKeys: {
     node: ['impact', 'likely', 'when', 'trend'],
   },

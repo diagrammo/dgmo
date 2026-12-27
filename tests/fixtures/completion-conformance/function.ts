@@ -22,6 +22,9 @@ export const fixture: ConformanceFixture = {
     'x-axis',
     'y-axis',
     'fill',
+    // §1.9 fill family, solid-only: fill-outline warns (#3452).
+    'fill-tint',
+    'fill-solid',
   ],
   pipeKeys: {},
 };

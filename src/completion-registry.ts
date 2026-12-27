@@ -1543,8 +1543,14 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
 // version-control have no tinted shape fill) intentionally don't list them —
 // keeps the completion popup honest. `line` honors them only for area
 // (`fill`) charts; line/function area fills and sankey ribbons honor
-// `fill-solid` but ignore `fill-outline` (the fill is the data surface).
+// `fill-solid` but ignore `fill-outline` (the fill is the data surface):
+// those list `fill-tint`/`fill-solid` only (FILL_SOLID_ONLY), so the router
+// warns on `fill-outline` there (#3452). The types in neither set are §1.9's
+// exemption list; the router warns on the whole family there.
 const FILL_FAMILY_CAPABLE = new Set([
+  'pestle',
+  'swot',
+  'waterfall',
   'calendar',
   'flowchart',
   'ownership',
@@ -1591,7 +1597,18 @@ const FILL_FAMILY_CAPABLE = new Set([
   'countdown',
   'raci',
 ]);
+const FILL_SOLID_ONLY = new Set(['function', 'sankey']);
 for (const [type, spec] of COMPLETION_REGISTRY) {
+  if (FILL_SOLID_ONLY.has(type)) {
+    spec.directives['fill-solid'] = {
+      description:
+        'Render the area at full intent color instead of the default 25% tint',
+    };
+    spec.directives['fill-tint'] = {
+      description:
+        'The default 25% tint fill, spelled explicitly (overrides an earlier fill-solid)',
+    };
+  }
   if (FILL_FAMILY_CAPABLE.has(type)) {
     spec.directives['fill-solid'] = {
       description:

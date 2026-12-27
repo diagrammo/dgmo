@@ -14,6 +14,7 @@ import { scaleBand } from 'd3-scale';
 import { resolveColor } from '../colors';
 import type { PaletteColors } from '../palettes';
 import { mix, shapeFill, themeBaseBg } from '../palettes/color-utils';
+import { fillModeFromOptions } from '../utils/parsing';
 import { applyChartFrame, placeFrameTitle } from '../utils/chart-frame';
 import { initFramedChart } from '../utils/framed-chart';
 import type { D3ExportDimensions } from '../utils/d3-types';
@@ -95,6 +96,7 @@ export function renderWaterfall(
   const zeroColor = mix(palette.textMuted, bg, 55);
   const connectorColor = palette.textMuted;
   const horizontal = parsed.horizontal;
+  const fillMode = fillModeFromOptions(parsed.options);
 
   const levels = rows.flatMap((r) => [r.from, r.to]);
   const lo = Math.min(0, ...levels);
@@ -250,7 +252,7 @@ export function renderWaterfall(
     const rect = item
       .append('rect')
       .attr('class', 'waterfall-bar')
-      .attr('fill', shapeFill(palette, hue, isDark))
+      .attr('fill', shapeFill(palette, hue, isDark, { mode: fillMode }))
       .attr('stroke', hue)
       .attr('stroke-width', 1.5);
     if (!horizontal) {

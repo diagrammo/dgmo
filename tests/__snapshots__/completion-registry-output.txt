@@ -252,6 +252,8 @@ sankey	no-value	{"description":"Hide the value beside each node name"}
 sankey	period	{"description":"Alluvial mode: name the columns, then one path row each (period Q1 Q2 Q3)"}
 sankey	highlight	{"description":"Light the named flow and recede everything else (highlight Barrel Aging)"}
 sankey	dim	{"description":"Recede the named nodes and their flows, leaving the rest untouched (dim Spoilage)"}
+sankey	fill-solid	{"description":"Render the area at full intent color instead of the default 25% tint"}
+sankey	fill-tint	{"description":"The default 25% tint fill, spelled explicitly (overrides an earlier fill-solid)"}
 boxplot	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
 boxplot	no-title	{"description":"Hide the diagram title"}
 boxplot	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
@@ -315,6 +317,8 @@ function	no-legend	{"description":"Hide the legend"}
 function	x-axis	{"description":"X-axis line: title, range, log (x-axis Crew 1..1000 log)"}
 function	y-axis	{"description":"Y-axis line: title, range, log (y-axis Revenue 0..)"}
 function	fill	{"description":"Shade the area below each curve (translucent tint)"}
+function	fill-solid	{"description":"Render the area at full intent color instead of the default 25% tint"}
+function	fill-tint	{"description":"The default 25% tint fill, spelled explicitly (overrides an earlier fill-solid)"}
 slope	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
 slope	no-title	{"description":"Hide the diagram title"}
 slope	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
@@ -645,6 +649,9 @@ swot	x-axis	{"description":"Column labels (default: Helpful, Harmful)"}
 swot	y-axis	{"description":"Row labels (default: Internal, External)"}
 swot	no-axes	{"description":"Hide the axis labels; wins over x-axis and y-axis"}
 swot	no-tint-items	{"description":"Don't tint a tagged item's row in its tag colour"}
+swot	fill-solid	{"description":"Render shapes with full intent color instead of the default 25% tint"}
+swot	fill-outline	{"description":"No fill — theme-background shapes with the color carried by the outline"}
+swot	fill-tint	{"description":"The default 25% tint fill, spelled explicitly (overrides an earlier fill-solid/fill-outline)"}
 pestle	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
 pestle	no-title	{"description":"Hide the diagram title"}
 pestle	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
@@ -658,6 +665,9 @@ pestle	footer-align	{"description":"Put the footnote left, center or right","val
 pestle	legend-box	{"description":"Draw a thin box round the exported legend"}
 pestle	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
 pestle	view	{"description":"Which picture to draw","values":["grid","matrix","radar","swot","ranked"]}
+pestle	fill-solid	{"description":"Render shapes with full intent color instead of the default 25% tint"}
+pestle	fill-outline	{"description":"No fill — theme-background shapes with the color carried by the outline"}
+pestle	fill-tint	{"description":"The default 25% tint fill, spelled explicitly (overrides an earlier fill-solid/fill-outline)"}
 ownership	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
 ownership	no-title	{"description":"Hide the diagram title"}
 ownership	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}
@@ -724,6 +734,9 @@ waterfall	orientation-horizontal	{"description":"Steps down the left, values acr
 waterfall	format	{"description":"Number format: currency USD, percent 1, compact, or a quoted pattern"}
 waterfall	unit	{"description":"What the numbers count (unit $k)"}
 waterfall	locale	{"description":"Separators and currency style (locale de-DE)"}
+waterfall	fill-solid	{"description":"Render shapes with full intent color instead of the default 25% tint"}
+waterfall	fill-outline	{"description":"No fill — theme-background shapes with the color carried by the outline"}
+waterfall	fill-tint	{"description":"The default 25% tint fill, spelled explicitly (overrides an earlier fill-solid/fill-outline)"}
 dot	palette	{"description":"Draw this diagram in a built-in palette, optionally pinned to light or dark","values":["atlas","blueprint","broadsheet","catppuccin","nord","slate","tidewater","tokyo-night"],"minPrefix":"pal"}
 dot	no-title	{"description":"Hide the diagram title"}
 dot	legend-inline	{"description":"Title left, legend right on one row (§1.9)"}

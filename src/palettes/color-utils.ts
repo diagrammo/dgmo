@@ -414,6 +414,22 @@ export function shapeFill(
   return mix(intent, themeBaseBg(palette, isDark), 25);
 }
 
+/**
+ * A section's header band over a panel (swot, pestle), under the §1.9 fill
+ * family: a `pct`% tint of `color` over `base` by default, `color` itself
+ * under `fill-solid`, and `base` with a `color` outline under `fill-outline`.
+ */
+export function bandFill(
+  color: string,
+  base: string,
+  pct: number,
+  mode: 'solid' | 'outline' | undefined
+): { fill: string; stroke: string | null } {
+  if (mode === 'solid') return { fill: color, stroke: null };
+  if (mode === 'outline') return { fill: base, stroke: color };
+  return { fill: mix(color, base, pct), stroke: null };
+}
+
 // ============================================================
 // Series Colors
 // ============================================================
