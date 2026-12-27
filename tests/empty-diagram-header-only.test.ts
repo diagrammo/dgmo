@@ -92,6 +92,56 @@ describe('header lines and no data rows (#3524)', () => {
     expect(codes).not.toContain('E_EMPTY_DIAGRAM');
   });
 
+  // diagrammo/diagrammo#3557 — the content guide's fences sit inside a list
+  // item (2 spaces) or an indented code block (4 spaces), so the whole block
+  // arrives indented. Indentation counts from the chart-type line's indent.
+  const indent = (src: string, by: string) =>
+    src
+      .split('\n')
+      .map((l) => by + l)
+      .join('\n');
+  const CLOCK = [
+    'clock Crew availability',
+    'hours 9-17',
+    'workweek mon-fri',
+    'color-by work',
+    'London        as Quartermaster',
+    'New York      as Dani (NY)',
+    'Tokyo         as Deckhand',
+  ].join('\n');
+  const SEQUENCE = [
+    'sequence Claim path',
+    'User -Claim chest #42-> WebApp',
+    'WebApp -POST /claim-> TreasureAPI',
+  ].join('\n');
+
+  it.each([
+    ['clock at 2 spaces', indent(CLOCK, '  ')],
+    ['sequence at 4 spaces', indent(SEQUENCE, '    ')],
+    ['clock at a tab', indent(CLOCK, '\t')],
+  ])('a block indented as a whole is not empty: %s (#3557)', (_n, src) => {
+    expect(errorCodes(src)).not.toContain('E_EMPTY_DIAGRAM');
+  });
+
+  it.each(['  ', '    '])(
+    'header lines alone are still empty at a uniform indent of %j (#3557)',
+    (by) => {
+      expect(errorCodes(indent('bar T\nstack A, B', by))).toEqual([
+        'E_EMPTY_DIAGRAM',
+      ]);
+      expect(errorCodes(indent('pie T\nhole 50\nno-percent', by))).toEqual([
+        'E_EMPTY_DIAGRAM',
+      ]);
+    }
+  );
+
+  it("an indented mindmap's children under its root are still content (#3557)", () => {
+    const codes = parseDgmo(
+      indent('mindmap Root\n  Only Child', '  ')
+    ).diagnostics.map((d) => d.code);
+    expect(codes).not.toContain('E_EMPTY_DIAGRAM');
+  });
+
   it.each([
     ['countdown', 'countdown Launch\ndate 2027-01-01'],
     ['goal', 'goal Raised\nactual 6400\ntarget 10000'],

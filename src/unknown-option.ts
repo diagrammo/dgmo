@@ -378,25 +378,33 @@ function headerEnd(lines: readonly string[], chartType: string): number {
  * opens content (#3524). `stack A, B` alone under `bar` is such a file, and
  * so is a bare chart-type line. An inferred chart (no chart-type line) is
  * never header-only.
+ *
+ * Indentation is measured from the chart-type line's own indent, so a block
+ * indented as a whole (a fence inside a list item or an indented code block)
+ * reads as it does at column 0 (#3557).
  */
 export function isHeaderOnly(content: string, chartType: string): boolean {
   const lines = content.split('\n');
   const first = lines.find((l) => l.trim() && !l.trim().startsWith('//'));
   if (!first || parseFirstLine(first.trim())?.chartType !== chartType)
     return false;
+  const base = first.length - first.trimStart().length;
+  const indented = (line: string) =>
+    line.length - line.trimStart().length > base;
   if (headerEnd(lines, chartType) >= 0) return false;
   // headerEnd reads another chart type's option (`users`) as header too, and
-  // passes over indented lines. Here every line at indent 0 must be an option
-  // of THIS chart type, or option-shaped, and an indented line belongs to the
-  // line above it: under an option (`stack` and its series) it is header,
-  // under the chart-type line it is content (a mindmap's children).
+  // passes over indented lines. Here every line at the chart-type line's
+  // indent must be an option of THIS chart type, or option-shaped, and a
+  // line indented past it belongs to the line above it: under an option
+  // (`stack` and its series) it is header, under the chart-type line it is
+  // content (a mindmap's children).
   const options = optionsOf(chartType);
   const elements = elementKeywordsOf(chartType);
   let underChartLine = false;
   for (const line of lines) {
     const t = line.trim();
     if (!t || t.startsWith('//')) continue;
-    if (/^\s/.test(line)) {
+    if (indented(line)) {
       if (underChartLine) return false;
       continue;
     }
