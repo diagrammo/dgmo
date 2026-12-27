@@ -158,8 +158,10 @@ export function detectBorrowedArrows(
 // Unsupported arrows (diagrammo/diagrammo#3423, spec §26.9)
 // ============================================================
 //
-// DGMO arrows are few: `->` everywhere, `~>` where a type draws async or
-// message flow, `<->` on boxes-and-lines. Most parsers read any other token
+// DGMO arrows are few: `->` everywhere but er, `~>` where a type gives it a
+// meaning (async on sequence, infra and c4; a message flow between pools on
+// swimlane; an arc on map), `<->` on boxes-and-lines only, and the undirected
+// `--` on map and sankey (§1.10.1, decision #90). Most parsers read any other token
 // (`=>`, `<->`, `~>`, `--`, `..`, `<-`) as part of a name, or drop the line,
 // with no diagnostic. Sequence and c4 refused `<->` in their own words.
 //
@@ -177,9 +179,12 @@ interface ArrowSet {
   readonly bidi?: true;
   /** A graph type: `--`, `..` and `<-` between two names are edge attempts. */
   readonly graph?: true;
-  /** Only a line that starts with the token is an edge (class members are
-   *  type expressions, where `=>` is text). */
+  /** On an indented line only a token that starts it is an edge (class
+   *  members are type expressions, where `=>` is text). An unindented line
+   *  is a declaration, where any arrow is a flat-edge attempt. */
   readonly leading?: true;
+  /** `->` and `-label->` are not this type's arrows (er draws cardinalities). */
+  readonly noArrow?: true;
 }
 
 const ARROWS_BY_TYPE: Readonly<Record<string, ArrowSet>> = {
@@ -193,15 +198,28 @@ const ARROWS_BY_TYPE: Readonly<Record<string, ArrowSet>> = {
   c4: { shown: ['->', '~>'], tilde: true, graph: true },
   sequence: { shown: ['->', '~>'], tilde: true, graph: true },
   // Map has undirected `--` and `-label-` edges, so only the arrow tokens.
-  map: { shown: ['->', '~>'], tilde: true },
+  map: { shown: ['->', '~>', '--', '~~'], tilde: true },
   gantt: { shown: ['->'] },
   pert: { shown: ['->'] },
   ownership: { shown: ['->'] },
   arc: { shown: ['->'] },
-  sankey: { shown: ['->'] },
+  // Sankey's `--` is an undirected link, so it is not a graph type here.
+  sankey: { shown: ['->', '--'] },
   timeline: { shown: ['->'] },
-  // Class keeps its own relationship arrows; `--` and `..` are part of them.
-  class: { shown: ['->', '--|>', '..|>', '*--', 'o--', '..>'], leading: true },
+  // Class keeps its own relationship arrows; `--|>` and `..|>` hold `--` and
+  // `..`, but a bare `--` or `..` between two names is none of them.
+  class: {
+    shown: ['->', '--|>', '..|>', '*--', 'o--', '..>'],
+    graph: true,
+    leading: true,
+  },
+  // ER draws a relationship as a cardinality pair, never an arrow.
+  er: {
+    shown: ['1-*', '?-1', '1-label-*'],
+    graph: true,
+    leading: true,
+    noArrow: true,
+  },
 };
 
 const BOTH_WAYS = 'To draw both directions, write two edges.';
@@ -245,6 +263,11 @@ const UNSUPPORTED: Unsupported[] = [
   {
     find: /(?<=^\s*|\S\s+)(?:--|\.\.)(?=\s+\S)/,
     applies: (s) => !!s.graph,
+  },
+  // `->` and `-label->` where no arrow is an edge (er).
+  {
+    find: /(?<=^|\s)(?:-(?![-\s>])([^>]*?[^\s-]))?->(?=\s)/,
+    applies: (s) => !!s.noArrow,
   },
 ];
 
@@ -302,7 +325,8 @@ export function liftUnsupportedArrows(
         hit = { at: m.index, len: m[0].length, label: m[1], u };
     }
     if (!hit) continue;
-    if (set.leading && scan.slice(0, hit.at).trim() !== '') continue;
+    if (set.leading && /^\s/.test(line) && scan.slice(0, hit.at).trim())
+      continue;
     const matched = line.slice(hit.at, hit.at + hit.len);
     // `-label=>` quotes back as `=>`; the two-way forms quote whole.
     const token = matched.startsWith('<') ? matched : matched.slice(-2);

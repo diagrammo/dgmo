@@ -17,10 +17,7 @@ import { fillModeFromOptions } from '../utils/parsing';
 import * as d3Selection from 'd3-selection';
 import * as d3Shape from 'd3-shape';
 import { FONT_FAMILY } from '../fonts';
-import {
-  appendArrowheadMarkers,
-  appendReverseArrowheadMarkers,
-} from '../utils/arrow-markers';
+import { appendArrowheadMarkers } from '../utils/arrow-markers';
 import type { PaletteColors } from '../palettes';
 import {
   contrastText,
@@ -172,11 +169,7 @@ const lineGenerator = d3Shape
 // ============================================================
 
 function isDashedEdge(arrowType: string): boolean {
-  return arrowType === 'async' || arrowType === 'bidirectional-async';
-}
-
-function hasBidirectionalMarkers(arrowType: string): boolean {
-  return arrowType === 'bidirectional' || arrowType === 'bidirectional-async';
+  return arrowType === 'async';
 }
 
 // ============================================================
@@ -507,10 +500,6 @@ function beginC4Canvas(
     baseFill: palette.textMuted,
   };
   appendArrowheadMarkers(defs, markerOpts);
-  appendReverseArrowheadMarkers(defs, {
-    ...markerOpts,
-    reverseSuffix: 'arrow-start',
-  });
 
   // ── Title ──
   drawC4Title(svg, parsed, width, palette, onClickItem);
@@ -651,7 +640,6 @@ function drawC4EdgePath(
 
   const edgeColor = palette.textMuted;
   const dashed = isDashedEdge(edge.arrowType);
-  const bidir = hasBidirectionalMarkers(edge.arrowType);
 
   const pathD = lineGenerator(edge.points);
   if (pathD) {
@@ -666,10 +654,6 @@ function drawC4EdgePath(
 
     if (dashed) {
       pathEl.attr('stroke-dasharray', EDGE_DASH);
-    }
-
-    if (bidir) {
-      pathEl.attr('marker-start', 'url(#c4-arrow-start)');
     }
   }
 

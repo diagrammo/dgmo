@@ -199,6 +199,15 @@ const CHAINED_ARROWS_ACCEPT: Record<string, EdgeSite> = {
   swimlane: ['  Draft Post -> Review', '  Draft Post -> Review -> Schedule'],
 };
 
+/** §1.10.1 (#3442): an arrow line for the edge types whose fixture has no
+ *  `->` — an arrow the type does not read, written where an edge would go. */
+const UNSUPPORTED_ARROW_SITES: Record<string, EdgeSite> = {
+  class: [null, 'Galleon ~> Vessel'],
+  er: [null, 'crew_members <-> ships'],
+  map: [null, 'San Francisco <-> London'],
+  sankey: [null, 'Rum ~> Port 5'],
+};
+
 function edgeProbe(s: string, site: EdgeSite | undefined): string | null {
   if (!site) return null;
   const [from, to] = site;
@@ -452,7 +461,12 @@ const PROBES: Record<
   // (before its metadata, if it has any).
   'invalid-color': (s, id) => colorProbe(s, id, 'crimson'),
   // The first arrow in the fixture becomes `=>`, which no type accepts.
-  'unsupported-arrow': (s) => (s.includes('->') ? s.replace('->', '=>') : null),
+  // A fixture with no `->` gets a line with an arrow its type does not read
+  // (UNSUPPORTED_ARROW_SITES, #3442).
+  'unsupported-arrow': (s, id) =>
+    s.includes('->')
+      ? s.replace('->', '=>')
+      : edgeProbe(s, UNSUPPORTED_ARROW_SITES[id]),
   // The first `[Group]` header loses its closing bracket. A type with no
   // `[Group]` line gets a `[Outer` line at the end: no DGMO line opens a `[`
   // it does not close (#3424).
@@ -563,13 +577,11 @@ const NOT_APPLICABLE: Record<RuleConstruct, Record<string, string>> = {
       'boxplot',
       'bracket',
       'calendar',
-      'class',
       'clock',
       'comparison',
       'countdown',
       'cycle',
       'dot',
-      'er',
       'event-line',
       'family',
       'function',
@@ -581,7 +593,6 @@ const NOT_APPLICABLE: Record<RuleConstruct, Record<string, string>> = {
       'kanban',
       'line',
       'live-link',
-      'map',
       'mindmap',
       'org',
       'pestle',
@@ -593,7 +604,6 @@ const NOT_APPLICABLE: Record<RuleConstruct, Record<string, string>> = {
       'raci',
       'radar',
       'ring',
-      'sankey',
       'scatter',
       'slope',
       'swot',

@@ -120,7 +120,7 @@ describe('sankey', () => {
     expect(w).toEqual([
       expect.objectContaining({ line: 3, code: 'E_UNSUPPORTED_ARROW' }),
     ]);
-    expect(w[0]!.message).toContain("Use '->'.");
+    expect(w[0]!.message).toContain("Use '->' or '--'.");
   });
 
   it('is silent on a valid sankey', () => {

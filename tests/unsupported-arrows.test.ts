@@ -32,6 +32,26 @@ const UNSUPPORTED: [string, string, string][] = [
   ['sankey =>', 'sankey T\nA -> B 10\nB => C 10\n', '=>'],
   ['gantt =>', 'gantt T\nstart-date 2026-01-05\nA 5d\n  => B 3d\nB 3d\n', '=>'],
   ['timeline =>', 'timeline T\n2020-01 => 2020-06 Build\n', '=>'],
+  // One arrow table (#3442, spec §1.10.1): each finding's form, per type.
+  ['flowchart --', 'flowchart T\nA\nB\nA -- B\n', '--'],
+  ['state --', 'state T\nA\nB\nA -- B\n', '--'],
+  ['sitemap ~>', 'sitemap T\nA\nB\nA ~> B\n', '~>'],
+  ['sitemap --', 'sitemap T\nA\nB\nA -- B\n', '--'],
+  ['cycle --', 'cycle T\nA\nB\nA -- B\n', '--'],
+  ['infra --', 'infra T\nedge\n  -- C\nC\n', '--'],
+  ['c4 <-label->', 'c4 T\nA is a person\n  <-x-> B\nB is a system\n', '<-x->'],
+  ['c4 --', 'c4 T\nA is a person\n  -- B\nB is a system\n', '--'],
+  ['sequence --', 'sequence T\nA -> B\nA -- B\n', '--'],
+  ['sankey ~>', 'sankey T\nA -> B 10\nA ~> C 3\n', '~>'],
+  ['sankey <->', 'sankey T\nA -> B 10\nA <-> C 3\n', '<->'],
+  ['class unindented <->', 'class T\nA\nC\nA <-> C\n', '<->'],
+  ['class unindented ~>', 'class T\nA\nC\nA ~> C\n', '~>'],
+  ['class unindented --', 'class T\nA\nC\nA -- C\n', '--'],
+  ['class indented ~>', 'class T\nA\n  ~> C\nC\n', '~>'],
+  ['er ~>', 'er T\nA\n  id int pk\nC\n  id int pk\nA ~> C\n', '~>'],
+  ['er <->', 'er T\nA\n  id int pk\nC\n  id int pk\nA <-> C\n', '<->'],
+  ['er ->', 'er T\nA\n  id int pk\nC\n  id int pk\nA -> C\n', '->'],
+  ['er indented ~>', 'er T\nA\n  id int pk\n  ~> C\nC\n  id int pk\n', '~>'],
 ];
 
 describe('E_UNSUPPORTED_ARROW (#3423)', () => {
@@ -68,6 +88,17 @@ describe('E_UNSUPPORTED_ARROW (#3423)', () => {
       'a gantt lead',
       'gantt T\nstart-date 2026-01-05\nA 5d\n  --2d-> B 3d\nB 3d\n',
     ],
+    ['er relationship', 'er T\nA\n  id int pk\n  1-has-* C\nC\n  id int pk\n'],
+    ['sankey undirected --', 'sankey T\nA -> B 10\nB -- C 5\n'],
+    [
+      'swimlane ~> between pools',
+      'swimlane T\npool P\n  lane L\n    A\npool Q\n  lane M\n    C\nA ~> C\n',
+    ],
+    ['boxes-and-lines ~~', 'boxes-and-lines T\nA\nB\nA ~~ B\n'],
+    [
+      'map arc ~> and ~~',
+      'map T\nregion us\npoi Denver\npoi Boulder\nDenver ~> Boulder\nDenver ~~ Boulder\n',
+    ],
     [
       'map undirected --',
       'map T\nregion us\npoi Denver\npoi Boulder\nDenver -- Boulder\n',
@@ -77,6 +108,15 @@ describe('E_UNSUPPORTED_ARROW (#3423)', () => {
   it.each(ACCEPTED)('%s is not an unsupported arrow', (_, src) => {
     expect(keys(src).filter((k) => k.includes('E_UNSUPPORTED_ARROW'))).toEqual(
       []
+    );
+  });
+
+  it('er names its cardinalities, not an arrow', () => {
+    const d = parseDgmo(
+      'er T\nA\n  id int pk\nC\n  id int pk\nA -rel-> C\n'
+    ).diagnostics.find((x) => x.code === 'E_UNSUPPORTED_ARROW');
+    expect(d!.message).toBe(
+      "\"->\" is not an arrow in er. Use '1-*', '?-1' or '1-label-*'."
     );
   });
 

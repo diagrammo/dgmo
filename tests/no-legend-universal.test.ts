@@ -108,9 +108,9 @@ tag Domain
 
 users domain: Sales
   id int pk
+  1--* orders
 orders domain: Ops
-  id int pk
-users -- orders`,
+  id int pk`,
   },
   {
     type: 'sitemap',

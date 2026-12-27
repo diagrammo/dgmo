@@ -97,7 +97,7 @@ const IS_A_RE = /(?<!\s)\s+is\s+a(?:n)?\s+(\w+)\s*$/i;
 const C4_IS_A_RE =
   /^([^:]+?)(?<!\s)\s+is\s+an?\s+(person|system|container|component|external|database)\b(.*)$/i;
 
-/** Matches relationship arrows: `->`, `~>`, `<->`, `<~>` */
+/** Matches relationship arrows: `->`, `~>`, and the refused `<->`, `<~>` */
 const RELATIONSHIP_RE = /^(<?-?>|<?~?>)\s*(.+)$/;
 
 /**
@@ -258,10 +258,6 @@ function parseArrowType(arrow: string): C4ArrowType | null {
       return 'sync';
     case '~>':
       return 'async';
-    case '<->':
-      return 'bidirectional';
-    case '<~>':
-      return 'bidirectional-async';
     default:
       return null;
   }
@@ -760,12 +756,14 @@ function parseC4Raw(content: string, palette?: PaletteColors): ParsedC4 {
     // ── Labeled arrow relationships: -label->, ~label~>, <-label->, <~label~> ──
     // Must be checked BEFORE plain RELATIONSHIP_RE to avoid partial matches
     {
+      // A two-way arrow is refused (§1.10.1): the router lifts it first, so
+      // only a direct parseC4 call reaches these two.
       const labeledPatterns: {
         re: RegExp;
-        arrowType: C4ArrowType;
+        arrowType: C4ArrowType | '<->' | '<~>';
       }[] = [
-        { re: C4_LABELED_BIDI_SYNC_RE, arrowType: 'bidirectional' },
-        { re: C4_LABELED_BIDI_ASYNC_RE, arrowType: 'bidirectional-async' },
+        { re: C4_LABELED_BIDI_SYNC_RE, arrowType: '<->' },
+        { re: C4_LABELED_BIDI_ASYNC_RE, arrowType: '<~>' },
         { re: C4_LABELED_SYNC_RE, arrowType: 'sync' },
         { re: C4_LABELED_ASYNC_RE, arrowType: 'async' },
       ];
@@ -778,15 +776,11 @@ function parseC4Raw(content: string, palette?: PaletteColors): ParsedC4 {
         const targetBody = m[2]!.trim();
         if (!rawLabel) break; // empty label — fall through to plain arrow
 
-        // Reject bidirectional arrows
-        if (
-          arrowType === 'bidirectional' ||
-          arrowType === 'bidirectional-async'
-        ) {
+        if (arrowType === '<->' || arrowType === '<~>') {
           const source = findParentElement(indent, stack)?.element.name ?? '?';
           const d = unsupportedArrow(
             lineNumber,
-            arrowType === 'bidirectional' ? '<->' : '<~>',
+            arrowType,
             'c4',
             ['->', '~>'],
             `To draw both directions, write two arrows: '-${rawLabel}-> ${targetBody}' under ${source}, and '${targetBody} -${rawLabel}-> ${source}'.`
@@ -848,14 +842,10 @@ function parseC4Raw(content: string, palette?: PaletteColors): ParsedC4 {
     const relMatch = trimmed.match(RELATIONSHIP_RE);
     if (relMatch) {
       // Capture groups [1] and [2] guaranteed by regex match.
-      const arrowType = parseArrowType(relMatch[1]!);
-      if (arrowType) {
-        // Reject bidirectional arrows
-        if (
-          arrowType === 'bidirectional' ||
-          arrowType === 'bidirectional-async'
-        ) {
-          const arrow = relMatch[1]!;
+      const arrow = relMatch[1]!;
+      const arrowType = parseArrowType(arrow);
+      if (arrowType || arrow === '<->' || arrow === '<~>') {
+        if (!arrowType) {
           const target = relMatch[2]!.trim();
           const source = findParentElement(indent, stack)?.element.name ?? '?';
           const d = unsupportedArrow(

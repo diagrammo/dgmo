@@ -459,17 +459,22 @@ No code migration is required for in-arrow label character escaping — any labe
 
 #### Arrows each chart type reads
 
-Every edge type reads `->` and the labelled `-label->`. A few read more:
+One table holds every arrow. An arrow means one thing on a chart type, and only the types in its row read it. The `~` family is type-specific: async, message flow, an arc, or an invisible layout line.
 
-| Chart types                                                                     | Arrows                                                                        |
-| ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| boxes-and-lines                                                                 | `->`, `<->` (and `<-label->`)                                                 |
-| infra, c4, sequence, swimlane, map                                              | `->`, `~>` (and `~label~>` where the type labels async edges)                 |
-| flowchart, state, sitemap, cycle, gantt, pert, ownership, arc, sankey, timeline | `->`                                                                          |
-| class                                                                           | `->`, `--\|>`, `..\|>`, `*--`, `o--`, `..>` (indented under the source class) |
-| map                                                                             | also the undirected `--` and `-label-`                                        |
+| Arrow (labelled form)                 | Meaning                                                                                       | Chart types               |
+| ------------------------------------- | --------------------------------------------------------------------------------------------- | ------------------------- |
+| `->` (`-label->`)                     | a directed edge                                                                               | every edge type except er |
+| `~>` (`~label~>`)                     | an asynchronous call, drawn dashed (on infra, wiggly with a Fan-Out badge)                    | sequence, infra, c4       |
+| `~>`                                  | a message flow between two pools; inside one pool it is `E_SWIMLANE_MESSAGE_SAME_POOL`        | swimlane                  |
+| `~>` (`~label~>`)                     | the same directed edge, drawn as an arc                                                       | map                       |
+| `<->` (`<-label->`)                   | one edge with a head at each end                                                              | boxes-and-lines           |
+| `--` (`-label-`)                      | an undirected edge                                                                            | map; sankey (`--` only)   |
+| `~~` (`~label~`)                      | an undirected edge, drawn as an arc                                                           | map                       |
+| `~~`                                  | an invisible line that ranks two boxes, never drawn                                           | boxes-and-lines           |
+| `--\|>`, `..\|>`, `*--`, `o--`, `..>` | inheritance, implementation, composition, aggregation, dependency (indented under the source) | class                     |
+| `1-*`, `?-1` (`1-label-*`)            | a relationship with its cardinality at each end (indented under the source table)             | er                        |
 
-Any other arrow is the error `E_UNSUPPORTED_ARROW`, which names the arrows the type reads: `=>`, `<->` off boxes-and-lines, `<~>`, `~>` off the types above, and on the graph types a left arrow (`<-`, `<-label-`) or a `--` or `..` between two names. The chart reads the line as `->`, so nothing else is reported on it. Arrows point left to right; a two-way edge is two edges. A token inside quotes, a `key: value` value or a free-text line is text. Borrowed arrows (`-->`, `==>`, `-.->`) keep `W_BORROWED_ARROW`.
+Any other arrow is the error `E_UNSUPPORTED_ARROW`, which names the arrows the type reads: `=>`, `<~>`, `<->` off boxes-and-lines, `~>` off the types above, on the graph types (including class and er) a left arrow (`<-`, `<-label-`) or a `--` or `..` between two names, and on er any `->`. The chart reads the line as `->`, so nothing else is reported on it. Arrows point left to right; a two-way edge is two edges. A token inside quotes, a `key: value` value or a free-text line is text; on class and er an indented line is checked only when it starts with the token. Borrowed arrows (`-->`, `==>`, `-.->`) keep `W_BORROWED_ARROW`.
 
 #### Flat and chained arrows
 

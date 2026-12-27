@@ -2506,7 +2506,7 @@ type C4TagEntry = TagEntry;
 type C4TagGroup = TagGroup;
 type C4ElementType = 'person' | 'system' | 'container' | 'component';
 type C4Shape = 'default' | 'database' | 'cache' | 'queue' | 'cloud' | 'external';
-type C4ArrowType = 'sync' | 'async' | 'bidirectional' | 'bidirectional-async';
+type C4ArrowType = 'sync' | 'async';
 interface C4Relationship {
     readonly target: string;
     readonly label?: string;

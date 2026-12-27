@@ -18,8 +18,7 @@ export type C4ElementType = 'person' | 'system' | 'container' | 'component';
 export type C4Shape =
   'default' | 'database' | 'cache' | 'queue' | 'cloud' | 'external';
 
-export type C4ArrowType =
-  'sync' | 'async' | 'bidirectional' | 'bidirectional-async';
+export type C4ArrowType = 'sync' | 'async';
 
 // ── Relationships ────────────────────────────────────────────
 
