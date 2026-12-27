@@ -36,7 +36,7 @@
 // pass wires the edges (so edges may point at not-yet-declared nodes).
 // Detection is via `ALL_CHART_TYPES` (utils/parsing.ts) / `parseFirstLine`.
 
-import { emit, type DgmoError } from '../diagnostics';
+import { emit, makeDgmoError, type DgmoError } from '../diagnostics';
 import { withPaletteLifted } from '../palettes/directive';
 import {
   duplicateName,
@@ -68,6 +68,7 @@ import {
   addTagEntryLine,
   finalizeAutoTagColors,
   tagAttrKey,
+  activeTagNoMatchMessage,
   type TagGroup,
 } from '../utils/tag-groups';
 import type { Writable } from '../utils/brand';
@@ -387,6 +388,7 @@ function parseSwimlaneRaw(
   const phaseByKey = new Map<string, SwimPhase>();
   const metaAliasMap = new Map<string, string>();
   const options: Record<string, string> = {};
+  let activeTagLine = 0;
   let direction: SwimDirection = 'LR';
 
   const rawLines = content.split('\n');
@@ -477,6 +479,7 @@ function parseSwimlaneRaw(
       indent === 0 ? /^active-tag\s+(.+)$/i.exec(trimmed) : null;
     if (activeTag) {
       options['active-tag'] = activeTag[1]!.trim();
+      activeTagLine = lineNum;
       continue;
     }
 
@@ -1329,6 +1332,20 @@ function parseSwimlaneRaw(
   }
 
   finalizeAutoTagColors(tagGroups, palette);
+  const activeTagWarning = activeTagNoMatchMessage(
+    options['active-tag'],
+    tagGroups
+  );
+  if (activeTagWarning) {
+    diagnostics.push(
+      makeDgmoError(
+        activeTagLine || 1,
+        activeTagWarning,
+        'warning',
+        'W_ACTIVE_TAG_NO_MATCH'
+      )
+    );
+  }
   diagnostics.push(...nodeAliases.finish());
 
   // Per-element diagnostics (duplicate/unknown/unsupported/ambiguous) are

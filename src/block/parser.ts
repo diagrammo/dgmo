@@ -37,6 +37,7 @@ import {
   finalizeAutoTagColors,
   AUTO_TAG_COLOR_SENTINEL,
   tagAttrKey,
+  activeTagNoMatchMessage,
 } from '../utils/tag-groups';
 import {
   measureIndent,
@@ -151,6 +152,7 @@ function parseBlockRaw(content: string, palette?: PaletteColors): ParsedBlock {
   let contentStarted = false;
   let topCols: number | null = null;
   let currentTagGroup: Writable<TagGroup> | null = null;
+  let activeTagLine = 0;
   const aliasMap = new Map<string, string>();
   const contentLines: ContentLine[] = [];
 
@@ -249,6 +251,13 @@ function parseBlockRaw(content: string, palette?: PaletteColors): ParsedBlock {
         }
         if (/^no-legend\s*$/i.test(trimmed)) {
           options.noLegend = true;
+          continue;
+        }
+        // `active-tag <Group>|none` (§1.3): which tag group colours the cells.
+        const activeTag = trimmed.match(/^active-tag\s+(.+)$/i);
+        if (activeTag) {
+          options.activeTag = activeTag[1]!.trim();
+          activeTagLine = lineNumber;
           continue;
         }
         if (/^legend-inline\s*$/i.test(trimmed)) {
@@ -449,6 +458,16 @@ function parseBlockRaw(content: string, palette?: PaletteColors): ParsedBlock {
     cascade(result.top, {});
     validateTagValues(allNodes, result.tagGroups, pushWarning, suggest);
     validateTagGroupNames(result.tagGroups, pushWarning);
+  }
+
+  // Outside the tagGroups guard: naming a group when none is declared is
+  // exactly the case worth reporting.
+  const activeTagWarning = activeTagNoMatchMessage(
+    options.activeTag,
+    result.tagGroups
+  );
+  if (activeTagWarning) {
+    pushWarning(activeTagLine || 1, activeTagWarning, 'W_ACTIVE_TAG_NO_MATCH');
   }
 
   if (allNodes.length === 0 && !result.error) {

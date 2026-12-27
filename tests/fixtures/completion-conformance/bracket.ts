@@ -14,6 +14,7 @@ export const fixture: ConformanceFixture = {
     'seed',
     'no-round',
     'no-legend',
+    'active-tag',
     'single-elim',
     'double-elim',
     'seeded',

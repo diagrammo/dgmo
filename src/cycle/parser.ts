@@ -549,21 +549,23 @@ export function parseCycle(
       suggest
     );
     validateTagGroupNames(result.tagGroups, (line, msg) => warn(line, msg));
-    const activeTagWarning = activeTagNoMatchMessage(
-      options['active-tag'],
-      result.tagGroups
-    );
-    if (activeTagWarning) {
-      result.diagnostics.push(
-        makeDgmoError(
-          activeTagLine || 1,
-          activeTagWarning,
-          'warning',
-          'W_ACTIVE_TAG_NO_MATCH'
-        )
-      );
-    }
     injectDefaultTagMetadata(result.nodes, result.tagGroups);
+  }
+  // Outside the tagGroups guard: naming a group when none is declared is
+  // exactly the case worth reporting.
+  const activeTagWarning = activeTagNoMatchMessage(
+    options['active-tag'],
+    result.tagGroups
+  );
+  if (activeTagWarning) {
+    result.diagnostics.push(
+      makeDgmoError(
+        activeTagLine || 1,
+        activeTagWarning,
+        'warning',
+        'W_ACTIVE_TAG_NO_MATCH'
+      )
+    );
   }
 
   // ── Post-parse validation ──

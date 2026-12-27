@@ -38,6 +38,7 @@ import {
   injectDefaultTagMetadata,
   AUTO_TAG_COLOR_SENTINEL,
   tagAttrKey,
+  activeTagNoMatchMessage,
 } from '../utils/tag-groups';
 import {
   measureIndent,
@@ -194,6 +195,7 @@ function parseEventLineRaw(
     /^year\s+\d{1,4}$/.test(t);
 
   let contentStarted = false;
+  let activeTagLine = 0;
   let headerParsed = false;
   const sharedOptions: Record<string, string> = {};
 
@@ -405,6 +407,13 @@ function parseEventLineRaw(
         options.noLegend = true;
         continue;
       }
+      // `active-tag <Group>|none` (§1.3): which tag group colours the events.
+      const activeTag = trimmed.match(/^active-tag\s+(.+)$/i);
+      if (activeTag) {
+        options.activeTag = activeTag[1]!.trim();
+        activeTagLine = lineNumber;
+        continue;
+      }
       if (trimmed.toLowerCase() === 'legend-inline') {
         options.legendInline = true;
         continue;
@@ -513,6 +522,13 @@ function parseEventLineRaw(
     // org/boxes-and-lines/pert — so color AND legend focus treat the default as
     // a real category (e.g. hovering "Scope" lights every untagged event).
     injectDefaultTagMetadata(result.events, result.tagGroups);
+  }
+  const activeTagWarning = activeTagNoMatchMessage(
+    options.activeTag,
+    result.tagGroups
+  );
+  if (activeTagWarning) {
+    pushWarning(activeTagLine || 1, activeTagWarning, 'W_ACTIVE_TAG_NO_MATCH');
   }
 
   if (result.events.length === 0 && !result.error) {

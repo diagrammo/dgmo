@@ -41,6 +41,7 @@ import {
   finalizeAutoTagColors,
   validateTagValues,
   validateTagGroupNames,
+  activeTagNoMatchMessage,
   AUTO_TAG_COLOR_SENTINEL,
   type TagGroup,
 } from '../utils/tag-groups';
@@ -163,6 +164,7 @@ export function parseState(
 
 function parseStateRaw(content: string, palette?: PaletteColors): ParsedGraph {
   const lines = content.split('\n');
+  let activeTagLine = 0;
   const options: Record<string, string> = {};
   const result: Writable<ParsedGraph> = {
     type: 'state',
@@ -584,6 +586,7 @@ function parseStateRaw(content: string, palette?: PaletteColors): ParsedGraph {
         }
 
         options[key] = value;
+        if (key === 'active-tag') activeTagLine = lineNumber;
         continue;
       }
     }
@@ -748,6 +751,20 @@ function parseStateRaw(content: string, palette?: PaletteColors): ParsedGraph {
         result.diagnostics.push(diag);
         result.error ??= formatDgmoError(diag);
       }
+    );
+  }
+  const activeTagWarning = activeTagNoMatchMessage(
+    options['active-tag'],
+    tagGroups
+  );
+  if (activeTagWarning) {
+    result.diagnostics.push(
+      makeDgmoError(
+        activeTagLine || 1,
+        activeTagWarning,
+        'warning',
+        'W_ACTIVE_TAG_NO_MATCH'
+      )
     );
   }
 

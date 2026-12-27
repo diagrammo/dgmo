@@ -12,6 +12,7 @@ export const fixture: ConformanceFixture = {
     ...FRAME_DIRECTIVES,
     'columns',
     'no-legend',
+    'active-tag',
     'fill-tint',
     'fill-solid',
     'fill-outline',

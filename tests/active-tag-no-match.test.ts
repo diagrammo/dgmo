@@ -13,6 +13,14 @@ import { parseOrg } from '../src/org/parser';
 import { parseSequenceDgmo } from '../src/sequence/parser';
 import { parseMindmap } from '../src/mindmap/parser';
 import { parseMap } from '../src/map/parser';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { parseDgmo } from '../src/dgmo-router';
+import { DIRECTIVES_REGISTRY } from '../src/directives-registry';
+import { parseBlock } from '../src/block/parser';
+import { parseBracket } from '../src/bracket/parser';
+import { parseBody } from '../src/body/parser';
+import { parseEventLine } from '../src/event-line/parser';
 
 const groups = (...names: string[]): Array<{ name: string }> =>
   names.map((name) => ({ name }));
@@ -191,4 +199,83 @@ describe('map — the two bugs its hand-rolled check had', () => {
     );
     expect(activeTagDiags(parsed)).toHaveLength(1);
   });
+});
+
+// #3454: block, bracket and body read `active-tag`; sitemap, swimlane,
+// timeline, event-line and infra read it but never checked the name. Every
+// source declares two groups, so `Size` (the second) is a real choice.
+const TWO_GROUP_SOURCES: Record<string, string> = {
+  block:
+    'block Stack\nACTIVE\n\ntag Layer as l\n  Edge red\n\ntag Size as z\n  Big blue\n\n[Web] l: Edge, z: Big\n',
+  bracket:
+    'bracket Cup\nACTIVE\n\ntag Layer as l\n  Edge red\n\ntag Size as z\n  Big blue\n\nseed 1 Alpha l: Edge, z: Big\nseed 2 Beta\nAlpha beats Beta 2-1\n',
+  body: 'body Day\nACTIVE\n\ntag Layer as l\n  Edge red\n\ntag Size as z\n  Big blue\n\nchest l: Edge, z: Big\n',
+  sitemap:
+    'sitemap Site\nACTIVE\n\ntag Layer as l\n  Edge red\n\ntag Size as z\n  Big blue\n\nHome l: Edge, z: Big\n  About\n',
+  swimlane:
+    'swimlane Flow\nACTIVE\n\ntag Layer as l\n  Edge red\n\ntag Size as z\n  Big blue\n\nlane Ops\n\n[Start]\n  Ops\n    Do it l: Edge, z: Big\n',
+  timeline:
+    'timeline Years\nACTIVE\n\ntag Layer as l\n  Edge red\n\ntag Size as z\n  Big blue\n\n1720 Launch l: Edge, z: Big\n1721 Land\n',
+  'event-line':
+    'event-line Years\nACTIVE\n\ntag Layer as l\n  Edge red\n\ntag Size as z\n  Big blue\n\n1720-01 Launch l: Edge, z: Big\n1721-01 Land\n',
+  infra:
+    'infra Net\nACTIVE\n\ntag Layer as l\n  Edge red\n\ntag Size as z\n  Big blue\n\nEdge\n  -> App\n\nApp l: Edge, z: Big\n',
+};
+
+describe('active-tag on every tag-bearing chart type (#3454)', () => {
+  for (const [type, src] of Object.entries(TWO_GROUP_SOURCES)) {
+    const parse = (active: string) =>
+      parseDgmo(src.replace('ACTIVE', active)).diagnostics;
+
+    it(`${type}: a name no group carries warns on its own line`, () => {
+      const diags = activeTagDiags({ diagnostics: parse('active-tag Siz') });
+      expect(diags).toHaveLength(1);
+      expect(diags[0]!.line).toBe(2);
+      expect(diags[0]!.message).toContain("Did you mean 'Size'?");
+    });
+
+    it(`${type}: a declared group and \`none\` are read without a word`, () => {
+      for (const active of ['active-tag Size', 'active-tag none']) {
+        const diags = parse(active);
+        expect(diags.filter((d) => d.severity === 'error')).toEqual([]);
+        expect(diags.filter((d) => d.line === 2)).toEqual([]);
+      }
+    });
+  }
+
+  it('block, bracket, body and event-line colour by the named group', () => {
+    const pick = (type: string) =>
+      TWO_GROUP_SOURCES[type]!.replace('ACTIVE', 'active-tag Size');
+    expect(parseBlock(pick('block')).options.activeTag).toBe('Size');
+    expect(parseBracket(pick('bracket')).activeTag).toBe('Size');
+    expect(parseBody(pick('body')).options.activeTag).toBe('Size');
+    expect(parseEventLine(pick('event-line')).options.activeTag).toBe('Size');
+    // `none` switches colouring off.
+    expect(
+      parseBracket(
+        TWO_GROUP_SOURCES.bracket!.replace('ACTIVE', 'active-tag none')
+      ).activeTag
+    ).toBeNull();
+  });
+});
+
+describe('every type the registry offers active-tag to checks the name (#3454)', () => {
+  const entry = DIRECTIVES_REGISTRY.find((e) => e.token === 'active-tag')!;
+  // Wireframe has no tag groups at all; its own warning covers the line.
+  const types = (entry.chartTypes as readonly string[]).filter(
+    (t) => t !== 'wireframe'
+  );
+  for (const type of types) {
+    it(`${type} warns W_ACTIVE_TAG_NO_MATCH on line 2`, () => {
+      const lines = readFileSync(
+        join(__dirname, 'fixtures/conformance', `${type}.dgmo`),
+        'utf8'
+      ).split('\n');
+      lines.splice(1, 0, 'active-tag Nope');
+      const diags = parseDgmo(lines.join('\n')).diagnostics.filter(
+        (d) => d.code === CODE
+      );
+      expect(diags.map((d) => d.line)).toEqual([2]);
+    });
+  }
 });

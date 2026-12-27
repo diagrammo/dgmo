@@ -49,6 +49,7 @@ import {
   matchTagBlockHeading,
   stripDefaultModifier,
   validateTagGroupNames,
+  activeTagNoMatchMessage,
 } from '../utils/tag-groups';
 import { INFRA_REGISTRY, withTagAliases } from '../utils/reserved-key-registry';
 import { AliasRegistry } from '../utils/alias-registry';
@@ -301,6 +302,7 @@ export function parseInfra(content: string): ParsedInfra {
 function parseInfraRaw(content: string): ParsedInfra {
   const lines = content.split('\n');
   const options: Record<string, string> = {};
+  let activeTagLine = 0;
   const result: Writable<ParsedInfra> = {
     type: 'infra',
     title: null,
@@ -705,6 +707,9 @@ function parseInfraRaw(content: string): ParsedInfra {
       // Capture groups 1 & 2 in-bounds after successful match.
       if (optMatch && TOP_LEVEL_OPTIONS.has(optMatch[1]!.toLowerCase())) {
         options[optMatch[1]!.toLowerCase()] = optMatch[2]!.trim();
+        if (optMatch[1]!.toLowerCase() === 'active-tag') {
+          activeTagLine = lineNumber;
+        }
         continue;
       }
 
@@ -1360,6 +1365,13 @@ function parseInfraRaw(content: string): ParsedInfra {
 
   assignAutoTagColorNames(result.tagGroups);
   validateTagGroupNames(result.tagGroups, warn, setError);
+  const activeTagWarning = activeTagNoMatchMessage(
+    options['active-tag'],
+    result.tagGroups
+  );
+  if (activeTagWarning) {
+    warn(activeTagLine || 1, activeTagWarning, 'W_ACTIVE_TAG_NO_MATCH');
+  }
 
   // The node limit (#2446): past INFRA_MAX_NODES nothing is drawn. The error
   // sits on the first node past the limit, in source order (a stub node made

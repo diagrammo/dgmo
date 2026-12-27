@@ -1139,6 +1139,7 @@ block	legend-box	{"description":"Draw a thin box round the exported legend"}
 block	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
 block	columns	{"description":"Grid width (columns); inferred from the widest row if omitted"}
 block	no-legend	{"description":"Hide the tag legend"}
+block	active-tag	{"description":"Active tag group name"}
 block	fill-solid	{"description":"Render shapes with full intent color instead of the default 25% tint"}
 block	fill-outline	{"description":"No fill — theme-background shapes with the color carried by the outline"}
 block	fill-tint	{"description":"The default 25% tint fill, spelled explicitly (overrides an earlier fill-solid/fill-outline)"}
@@ -1260,6 +1261,7 @@ bracket	legend-pill	{"description":"Draw a faint pill behind the exported legend
 bracket	rounds	{"description":"Name the columns (comma-separated, or an indented block with per-round colors)"}
 bracket	seed	{"description":"Declare a seeded entrant (`seed N Name`) → day-0 skeleton"}
 bracket	no-legend	{"description":"Hide the tag legend"}
+bracket	active-tag	{"description":"Active tag group name"}
 bracket	no-round	{"description":"Suppress the round/column labels"}
 bracket	single-elim	{"description":"Single-elimination format (default)"}
 bracket	double-elim	{"description":"Double-elimination (reserved — not yet supported)"}

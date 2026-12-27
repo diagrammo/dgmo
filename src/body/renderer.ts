@@ -467,7 +467,7 @@ export function renderBody(
   const accent = getSeriesColors(palette)[0]!;
   const activeGroup = resolveActiveTagGroup(
     parsed.tagGroups,
-    undefined,
+    parsed.options.activeTag,
     tagOverride
   );
   const partColor = (part: BodyPart): string =>

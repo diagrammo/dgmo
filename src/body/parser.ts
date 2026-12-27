@@ -13,7 +13,7 @@
 
 import type { PaletteColors } from '../palettes';
 import { withPaletteLifted } from '../palettes/directive';
-import { emit } from '../diagnostics';
+import { emit, makeDgmoError } from '../diagnostics';
 import type { DgmoError } from '../diagnostics';
 import type { Writable } from '../utils/brand';
 import type { ChartFrame } from '../utils/chart-frame-parse';
@@ -28,6 +28,7 @@ import {
   finalizeAutoTagColors,
   AUTO_TAG_COLOR_SENTINEL,
   tagAttrKey,
+  activeTagNoMatchMessage,
 } from '../utils/tag-groups';
 import {
   measureIndent,
@@ -77,6 +78,7 @@ function parseBodyRaw(content: string, palette?: PaletteColors): ParsedBody {
   let titleLineNumber: number | null = null;
   let headerParsed = false;
   let currentTagGroup: Writable<TagGroup> | null = null;
+  let activeTagLine = 0;
   let currentPart: Writable<BodyPart> | null = null;
   let contentStarted = false;
   let firstError: DgmoError | null = null;
@@ -153,6 +155,14 @@ function parseBodyRaw(content: string, palette?: PaletteColors): ParsedBody {
       }
       if (/^no-title$/i.test(trimmed)) {
         options.noTitle = true;
+        continue;
+      }
+      // `active-tag <Group>|none` (§1.3): which tag group colours the parts.
+      const activeTag = trimmed.match(/^active-tag\s+(.+)$/i);
+      if (activeTag) {
+        options.activeTag = activeTag[1]!.trim();
+        activeTagLine = lineNumber;
+        currentTagGroup = null;
         continue;
       }
       // §1.9 fill family — mutually exclusive, last one wins (`fill-tint` is
@@ -270,6 +280,21 @@ function parseBodyRaw(content: string, palette?: PaletteColors): ParsedBody {
   }
 
   finalizeAutoTagColors(tagGroups, palette);
+
+  const activeTagWarning = activeTagNoMatchMessage(
+    options.activeTag,
+    tagGroups
+  );
+  if (activeTagWarning) {
+    diagnostics.push(
+      makeDgmoError(
+        activeTagLine || 1,
+        activeTagWarning,
+        'warning',
+        'W_ACTIVE_TAG_NO_MATCH'
+      )
+    );
+  }
 
   // Default to the front view when none is named.
   if (views.length === 0) views.push('front');

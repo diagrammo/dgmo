@@ -49,6 +49,8 @@ export interface BodyOptions {
   readonly noLegend: boolean;
   /** True when `no-title` — hide the diagram title. */
   readonly noTitle: boolean;
+  /** §1.3 `active-tag <Group>|none`; absent ⇒ the first declared group. */
+  readonly activeTag?: string;
   /** §1.9 fill family (`fill-solid` / `fill-outline`); absent ⇒ default fill. */
   readonly fillMode?: FillMode;
 }

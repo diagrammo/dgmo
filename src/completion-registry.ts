@@ -1260,14 +1260,16 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
   ],
   [
     'block',
-    // Author-controlled grid; columns are inferred from placement, so the only
-    // directives are an explicit `columns` override and `no-legend`.
+    // Author-controlled grid; columns are inferred from placement, so the
+    // directives are an explicit `columns` override, `no-legend` and
+    // `active-tag`.
     withGlobals({
       columns: {
         description:
           'Grid width (columns); inferred from the widest row if omitted',
       },
       'no-legend': SHARED_DIRECTIVES.noTagLegend,
+      'active-tag': SHARED_DIRECTIVES.activeTag,
     }),
   ],
   [
@@ -1432,6 +1434,7 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
       // trailing color token is the canonical winner-accent slot, so the
       // directive is no longer offered in completion.
       'no-legend': SHARED_DIRECTIVES.noTagLegend,
+      'active-tag': SHARED_DIRECTIVES.activeTag,
       'no-round': { description: 'Suppress the round/column labels' },
       'single-elim': { description: 'Single-elimination format (default)' },
       'double-elim': {

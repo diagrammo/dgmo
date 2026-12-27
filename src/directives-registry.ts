@@ -635,8 +635,10 @@ export const DIRECTIVES_REGISTRY: readonly RegistryEntry[] = [
     gantt: ['option'],
     map: true,
     chartTypes: [
+      'block',
       'body',
       'boxes-and-lines',
+      'bracket',
       'c4',
       'calendar',
       'comparison',

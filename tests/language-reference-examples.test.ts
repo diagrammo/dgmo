@@ -342,7 +342,7 @@ describe('the CATEGORIZE rule places active-tag and names the types it skips', (
     const named =
       rule
         .match(
-          /\*\*([^*]+)\*\* take the tag group but no `active-tag` line/
+          /\*\*([^*]+)\*\* takes? the tag group but no `active-tag` line/
         )?.[1]
         .toLowerCase()
         .split(/,\s*|\s+and\s+/)
@@ -448,7 +448,7 @@ describe('the CATEGORIZE rule places active-tag and names the types it skips', (
       ),
       ...list(
         rule.match(
-          /\*\*([^*]+)\*\* take the tag group but no `active-tag` line/
+          /\*\*([^*]+)\*\* takes? the tag group but no `active-tag` line/
         )?.[1] ?? ''
       ),
     ]);

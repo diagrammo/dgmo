@@ -89,6 +89,7 @@ import {
   matchTagBlockHeading,
   stripDefaultModifier,
   validateTagGroupNames,
+  activeTagNoMatchMessage,
   validateTagValues,
   tagAttrKey,
   peelTagTreatments,
@@ -520,6 +521,7 @@ function parseVisualizationFull(
   // (chain roots, undated tasks); this registry covers every dated event.
   const tlEventAliases = new AliasRegistry();
   const tlArrowParents = tlArrow ? arrowParents(lines) : new Set<number>();
+  let timelineActiveTagLine = 0;
 
   for (let i = 0; i < lines.length; i++) {
     // In-bounds by loop guard.
@@ -1077,6 +1079,7 @@ function parseVisualizationFull(
       const activeTagMatch = line.match(/^active-tag\s+(.+)$/i);
       if (activeTagMatch) {
         result.timelineActiveTag = activeTagMatch[1]!.trim();
+        timelineActiveTagLine = lineNumber;
         continue;
       }
     }
@@ -2011,6 +2014,20 @@ function parseVisualizationFull(
           }
         }
       }
+    }
+    const activeTagWarning = activeTagNoMatchMessage(
+      result.timelineActiveTag,
+      result.timelineTagGroups
+    );
+    if (activeTagWarning) {
+      result.diagnostics.push(
+        makeDgmoError(
+          timelineActiveTagLine || 1,
+          activeTagWarning,
+          'warning',
+          'W_ACTIVE_TAG_NO_MATCH'
+        )
+      );
     }
 
     return result;

@@ -14,7 +14,11 @@ import { renderCollapseBar } from '../utils/card';
 import * as d3Selection from 'd3-selection';
 import { FONT_FAMILY } from '../fonts';
 import { mix, themeBaseBg } from '../palettes/color-utils';
-import { resolveTagColor, tagAttrKey } from '../utils/tag-groups';
+import {
+  resolveActiveTagGroup,
+  resolveTagColor,
+  tagAttrKey,
+} from '../utils/tag-groups';
 import { layoutInlineHeader } from '../utils/inline-header';
 import { renderIntegratedLegend } from '../utils/legend-integration';
 import {
@@ -219,8 +223,7 @@ export function renderBlock(
     }
   }
 
-  const activeGroup =
-    parsed.tagGroups.length > 0 ? parsed.tagGroups[0]!.name : null;
+  const activeGroup = blockActiveGroup(parsed)?.name ?? null;
   const neutral = mix(palette.text, palette.bg, 22);
 
   const root = svg
@@ -642,11 +645,25 @@ interface BlockLegend {
   activeGroup: string | null;
 }
 
-/** One legend group from the first tag group, listing only the values actually
- *  used in the diagram — the shared tag-group framework. */
+/** The tag group that colours the cells: `active-tag` (§1.3), else the first
+ *  declared group; `active-tag none` or an unmatched name ⇒ none. */
+function blockActiveGroup(
+  parsed: ParsedBlock
+): ParsedBlock['tagGroups'][number] | null {
+  const name = resolveActiveTagGroup(
+    parsed.tagGroups,
+    parsed.options.activeTag
+  );
+  if (!name) return null;
+  const key = tagAttrKey(name);
+  return parsed.tagGroups.find((g) => tagAttrKey(g.name) === key) ?? null;
+}
+
+/** One legend group from the active tag group, listing only the values
+ *  actually used in the diagram — the shared tag-group framework. */
 function buildBlockLegend(parsed: ParsedBlock): BlockLegend | null {
-  if (parsed.tagGroups.length === 0) return null;
-  const tg = parsed.tagGroups[0]!;
+  const tg = blockActiveGroup(parsed);
+  if (!tg) return null;
   const key = tagAttrKey(tg.name);
   const used = new Set<string>();
   const walk = (grid: ParsedBlock['top']): void => {

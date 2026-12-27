@@ -193,7 +193,7 @@ export function renderEventLine(
   );
   const activeGroup = resolveActiveTagGroup(
     parsed.tagGroups,
-    undefined,
+    parsed.options.activeTag,
     tagOverride
   );
 

@@ -46,6 +46,7 @@ import {
   stripDefaultModifier,
   finalizeAutoTagColors,
   resolveActiveTagGroup,
+  activeTagNoMatchMessage,
   AUTO_TAG_COLOR_SENTINEL,
   tagAttrKey,
 } from '../utils/tag-groups';
@@ -144,6 +145,8 @@ function parseBracketRaw(
   const tagGroups: Writable<TagGroup>[] = [];
   const metaAliasMap = new Map<string, string>();
   const competitorMeta = new Map<string, Record<string, string>>();
+  let explicitActiveTag: string | undefined;
+  let activeTagLine = 0;
 
   const fail = makeFail(result);
   const warn = (line: number, message: string): void => {
@@ -329,6 +332,14 @@ function parseBracketRaw(
     }
     if (lower === 'no-legend') {
       result.noLegend = true;
+      continue;
+    }
+    // `active-tag <Group>|none` (§1.3): which tag group colours the outlines.
+    const activeTagM =
+      indent === 0 ? trimmed.match(/^active-tag\s+(.+)$/i) : null;
+    if (activeTagM) {
+      explicitActiveTag = activeTagM[1]!.trim();
+      activeTagLine = lineNum;
       continue;
     }
     if (lower === 'no-round' || lower === 'no-rounds') {
@@ -518,7 +529,21 @@ function parseBracketRaw(
   result.tagGroups = tagGroups;
   result.competitorMeta = competitorMeta;
   // `no-legend` hides the legend only — tags still color the outlines.
-  result.activeTag = resolveActiveTagGroup(tagGroups, undefined);
+  result.activeTag = resolveActiveTagGroup(tagGroups, explicitActiveTag);
+  const activeTagWarning = activeTagNoMatchMessage(
+    explicitActiveTag,
+    tagGroups
+  );
+  if (activeTagWarning) {
+    result.diagnostics.push(
+      makeDgmoError(
+        activeTagLine || 1,
+        activeTagWarning,
+        'warning',
+        'W_ACTIVE_TAG_NO_MATCH'
+      )
+    );
+  }
 
   if (!result.seeded && matches.length === 0) {
     warn(

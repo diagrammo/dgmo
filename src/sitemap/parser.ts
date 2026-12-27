@@ -37,6 +37,7 @@ import {
   matchTagBlockHeading,
   validateTagValues,
   validateTagGroupNames,
+  activeTagNoMatchMessage,
   stripDefaultModifier,
   finalizeAutoTagColors,
   AUTO_TAG_COLOR_SENTINEL,
@@ -201,6 +202,7 @@ function parseSitemapRaw(
   palette?: PaletteColors
 ): ParsedSitemap {
   const options: Record<string, string> = {};
+  let activeTagLine = 0;
   const result: Writable<ParsedSitemap> = {
     title: null,
     titleLineNumber: null,
@@ -438,6 +440,7 @@ function parseSitemapRaw(
         // Capture groups 1 and 2 present by regex shape.
         const key = optMatch[1]!.trim().toLowerCase();
         options[key] = optMatch[2]!.trim();
+        if (key === 'active-tag') activeTagLine = lineNumber;
         continue;
       }
     }
@@ -747,6 +750,14 @@ function parseSitemapRaw(
     collectAll(result.roots);
     validateTagValues(allNodes, result.tagGroups, pushWarning, suggest);
     validateTagGroupNames(result.tagGroups, pushWarning, pushError);
+  }
+
+  const activeTagWarning = activeTagNoMatchMessage(
+    options['active-tag'],
+    result.tagGroups
+  );
+  if (activeTagWarning) {
+    pushWarning(activeTagLine || 1, activeTagWarning, 'W_ACTIVE_TAG_NO_MATCH');
   }
 
   if (
