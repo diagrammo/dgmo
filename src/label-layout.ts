@@ -395,7 +395,17 @@ export function computeQuadrantPointLabels(
       },
     ];
 
-    for (const { gen } of directions) {
+    // A point outside the bounds (a value off the axis, or not finite) has
+    // no spot beside it to walk toward. Every walk below steps out from the
+    // point, and from one ~1e24 px away `cy + offset` rounds the offset away,
+    // so the walk never ends (#3522). Such a point goes to the fallbacks.
+    const pointInBounds =
+      pt.cx >= chartBounds.left &&
+      pt.cx <= chartBounds.right &&
+      pt.cy >= chartBounds.top &&
+      pt.cy <= chartBounds.bottom;
+
+    for (const { gen } of pointInBounds ? directions : []) {
       for (let offset = minGap; ; offset += stepSize) {
         const cand = gen(offset);
         if (!cand) break; // out of bounds in this direction
@@ -450,7 +460,7 @@ export function computeQuadrantPointLabels(
     // least; a label with no in-bounds spot at all is pinned inside the plot.
     if (!best && fit) {
       let leastArea = Infinity;
-      for (const { gen } of directions) {
+      for (const { gen } of pointInBounds ? directions : []) {
         for (let offset = minGap; ; offset += stepSize) {
           const cand = gen(offset);
           if (!cand) break;

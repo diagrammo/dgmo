@@ -1270,11 +1270,21 @@ function parseGanttRaw(content: string, palette?: PaletteColors): ParsedGantt {
             })
           );
           break;
-        case 'start-date':
-          // Liberal input → canonical ISO (§ BL-121). Unparseable input falls
-          // through verbatim so downstream diagnostics are unchanged.
-          result.options.start = wholeDate(value)?.iso ?? value;
+        case 'start-date': {
+          // Liberal input → canonical ISO (§ BL-121). Unparseable input is an
+          // error and leaves the chart undated: passed through verbatim it
+          // became an Invalid Date, and render never returned (#3522).
+          const sd = wholeDate(value);
+          if (!sd) {
+            softError(
+              lineNumber,
+              `Invalid start-date: "${value}". Expected a date like YYYY-MM-DD, 7/4, or Jul 4 (optionally with HH:MM).`
+            );
+          } else {
+            result.options.start = sd.iso;
+          }
           break;
+        }
         case 'title':
           result.options.title = value;
           result.options.titleLineNumber = lineNumber;
