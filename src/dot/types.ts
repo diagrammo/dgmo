@@ -24,9 +24,9 @@ export type DotSort =
   | { readonly by: 'name' }
   | { readonly by: 'series'; readonly index: number };
 
-/** `connector direction` colours each connector by its row's rise or fall;
- *  `connector direction down` flips it, for when a fall is good. */
-export type DotConnector = 'grey' | 'direction' | 'direction-down';
+/** `connector change` colours each connector by its row's rise or fall;
+ *  `connector change lower-better` flips it, for when a fall is good. */
+export type DotConnector = 'grey' | 'change' | 'change-lower-better';
 
 export interface ParsedDot {
   readonly type: 'dot';

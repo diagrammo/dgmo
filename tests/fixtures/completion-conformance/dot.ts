@@ -20,6 +20,6 @@ export const fixture: ConformanceFixture = {
   pipeKeys: {},
   enumChecks: [
     { directive: 'sort', values: ['gap', 'name'] },
-    { directive: 'connector', values: ['direction', 'direction down'] },
+    { directive: 'connector', values: ['change', 'change lower-better'] },
   ],
 };

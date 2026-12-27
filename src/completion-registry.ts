@@ -950,8 +950,8 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
       },
       connector: {
         description:
-          'Colour connectors by rise and fall: connector direction [down]',
-        values: ['direction', 'direction down'],
+          'Colour connectors by rise and fall: connector change [lower-better]',
+        values: ['change', 'change lower-better'],
       },
       'x-axis': { description: 'Value range and scale (x-axis 40..100 log)' },
       format: SHARED_DIRECTIVES.format,
@@ -1182,8 +1182,8 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
   [
     'cycle',
     withGlobals({
-      'direction-counterclockwise': {
-        description: 'Reverse cycle direction to counterclockwise',
+      counterclockwise: {
+        description: 'Run the cycle counterclockwise (default: clockwise)',
       },
       'circle-nodes': {
         description: 'Render nodes as circles instead of rectangles',
@@ -1743,13 +1743,7 @@ export const STRUCTURAL_KEYWORDS = new Map<string, string[]>([
   ['er', ['tag']],
   [
     'cycle',
-    [
-      'direction-counterclockwise',
-      'circle-nodes',
-      'center',
-      'autonumber',
-      'tag',
-    ],
+    ['counterclockwise', 'circle-nodes', 'center', 'autonumber', 'tag'],
   ],
   ['journey-map', ['persona', 'tag']],
   // Map (§24B): `poi` and `tag` open root lines; `note` goes indented under a

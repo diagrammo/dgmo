@@ -15,7 +15,7 @@
 // running total) or `Label total` (a total bar at the running total so far).
 // A trailing colour word on the label overrides the bar's hue (§1.5).
 // Header options: `direction down`, `no-connectors`, `no-value`,
-// `orientation-horizontal` (or `horizontal`), `format` / `unit` / `locale`,
+// `orientation-horizontal`, `format` / `unit` / `locale`,
 // and the chart frame lines.
 
 import { emit, formatDgmoError, makeFail, suggest } from '../diagnostics';
@@ -36,6 +36,7 @@ import {
   extractColor,
   FILL_FAMILY_TOKENS,
   parseFirstLine,
+  removedSpellingWarning,
   tryParseSharedOption,
 } from '../utils/parsing';
 import { WATERFALL_DX } from './diagnostics';
@@ -46,7 +47,6 @@ const BOOLEAN_OPTIONS = new Set([
   'no-value',
   'no-title',
   'orientation-horizontal',
-  'horizontal',
 ]);
 const OPTION_WORDS = [
   ...BOOLEAN_OPTIONS,
@@ -144,8 +144,17 @@ function parseWaterfallRaw(content: string): ParsedWaterfall {
       options[word] = 'on';
       if (word === 'no-connectors') result.connectors = false;
       else if (word === 'no-value') result.values = false;
-      else if (word === 'orientation-horizontal' || word === 'horizontal')
-        result.horizontal = true;
+      else if (word === 'orientation-horizontal') result.horizontal = true;
+      continue;
+    }
+    // `orientation-*` is the one spelling of an axis flip (#3458, decision
+    // #100); the bare word would otherwise be read as a row.
+    if (word === 'horizontal' && !rest) {
+      diagnostics.push(
+        removedSpellingWarning(word, lineNumber, {
+          suggestion: 'orientation-horizontal',
+        })
+      );
       continue;
     }
     // §1.9 fill family (#3452): last one wins.

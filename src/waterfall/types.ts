@@ -35,7 +35,7 @@ export interface ParsedWaterfall {
   readonly connectors: boolean;
   /** `no-value` turns the value labels off. */
   readonly values: boolean;
-  /** `orientation-horizontal` (or `horizontal`): steps down the left. */
+  /** `orientation-horizontal`: steps down the left. */
   readonly horizontal: boolean;
   /** `format`, `unit`, `locale` (#1831). */
   readonly numberFormat?: NumberFormatSpec;

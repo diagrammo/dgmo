@@ -14,7 +14,7 @@
 // with no `series` line. One value draws a dot plot, two a dumbbell, three or
 // more a strip. Header options: `series` (one line or an indented block,
 // colour words allowed), `sort gap|name|<series>`, `gap`,
-// `connector direction [down]`, `x-axis <min>..<max> [log]`,
+// `connector change [lower-better]`, `x-axis <min>..<max> [log]`,
 // `format` / `unit` / `locale`, `no-title`, and the chart frame lines.
 
 import { emit, formatDgmoError, makeFail, suggest } from '../diagnostics';
@@ -201,8 +201,8 @@ function parseDotRaw(content: string): ParsedDot {
     }
     if (word === 'connector') {
       const v = rest.toLowerCase().replace(/\s+/g, ' ');
-      if (v === 'direction' || v === 'direction down') {
-        result.connector = v === 'direction' ? 'direction' : 'direction-down';
+      if (v === 'change' || v === 'change lower-better') {
+        result.connector = v === 'change' ? 'change' : 'change-lower-better';
         options['connector'] = v;
         connectorLine = lineNumber;
       } else {

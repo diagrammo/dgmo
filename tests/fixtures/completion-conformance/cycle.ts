@@ -10,7 +10,7 @@ import { FRAME_DIRECTIVES } from './_frame';
 export const fixture: ConformanceFixture = {
   chartType: 'cycle',
   structuralKeywords: [
-    'direction-counterclockwise',
+    'counterclockwise',
     'circle-nodes',
     'center',
     'autonumber',
@@ -21,7 +21,7 @@ export const fixture: ConformanceFixture = {
 
   directives: [
     ...FRAME_DIRECTIVES,
-    'direction-counterclockwise',
+    'counterclockwise',
     'circle-nodes',
     'center',
     'autonumber',

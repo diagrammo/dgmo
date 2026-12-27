@@ -6,7 +6,7 @@
 // axis, so zero need not be on it (`x-axis` overrides the range). One value
 // per row draws a dot; two or more draw a connector from the row's lowest to
 // its highest value, under the dots. The connector is grey, or with
-// `connector direction` green for a rise and red for a fall (`down` flips it).
+// `connector change` green for a rise and red for a fall (`lower-better` flips it).
 // Each series name sits above its dot in the first row, in the series colour,
 // so there is no legend. A long one wraps to two lines, then ends in `…`,
 // within an even share of the plot's width, so the names always fit side by
@@ -96,7 +96,7 @@ export function dotConnectorColor(
 ): string {
   const gap = dotGap(row);
   if (parsed.connector === 'grey' || gap === 0) return grey;
-  const good = gap > 0 !== (parsed.connector === 'direction-down');
+  const good = gap > 0 !== (parsed.connector === 'change-lower-better');
   return good ? palette.colors.green : palette.colors.red;
 }
 

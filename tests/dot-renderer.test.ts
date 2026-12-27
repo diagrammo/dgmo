@@ -113,7 +113,7 @@ describe('dot renderer (#1849)', () => {
     expect(noGap.querySelectorAll('.dot-gap')).toHaveLength(0);
   });
 
-  it('connectors are grey by default and coloured by direction on request', () => {
+  it('connectors are grey by default and coloured by change on request', () => {
     const stroke = (c: Element) =>
       [...c.querySelectorAll('.dot-connector')].map((l) =>
         l.getAttribute('stroke')
@@ -122,9 +122,12 @@ describe('dot renderer (#1849)', () => {
     expect(new Set(grey).size).toBe(1);
     expect(grey[0]).not.toBe(palette.colors.green);
     const { green, red } = palette.colors;
-    const up = DUMBBELL.replace('gap\n', 'gap\nconnector direction\n');
+    const up = DUMBBELL.replace('gap\n', 'gap\nconnector change\n');
     expect(stroke(draw(up))).toEqual([green, red, green]);
-    const down = DUMBBELL.replace('gap\n', 'gap\nconnector direction down\n');
+    const down = DUMBBELL.replace(
+      'gap\n',
+      'gap\nconnector change lower-better\n'
+    );
     expect(stroke(draw(down))).toEqual([red, green, red]);
   });
 

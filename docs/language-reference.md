@@ -389,6 +389,8 @@ The three `fill-*` words are one family: the last one wins. **Exempt types** war
 
 Examples: `no-legend` (universal), `no-title` (all chart types with a banner title), `no-value` (boxes-and-lines, treemap, and the data-chart label family).
 
+**`direction-*` and `orientation-*` mean one thing each** (spec §1.9). `direction-lr` / `direction-tb` say which way a laid-out chart flows (flowchart, org, state, swimlane, clock panels and the rest); there is no other `direction-` word. `orientation-horizontal` / `orientation-vertical` flip the axes of a cartesian chart (bar, boxplot, waterfall, calendar `layout months`), and are the only spelling of that flip. A rotation sense or a good-or-bad reading takes its own word: cycle `counterclockwise`, dot `connector change`.
+
 ### 1.9 In-Arrow Message Labels
 
 An **in-arrow label** is the text embedded inside an arrow between the opening delimiter and the arrow token, as in `A -label-> B`.
@@ -4999,12 +5001,12 @@ Act red
 
 ### Shape and Direction Directives
 
-| Directive                    | Effect                                                                             |
-| ---------------------------- | ---------------------------------------------------------------------------------- |
-| `circle-nodes`               | Render nodes as uniform-diameter circles instead of rounded rectangles             |
-| `direction-counterclockwise` | Reverse the cycle (default: clockwise)                                             |
-| `center TEXT`                | Text in the middle of the ring (`center PDCA`; quotes optional, lowercase keyword) |
-| `autonumber`                 | Number the steps 1, 2, 3… in source order, as a badge on each node's outer edge    |
+| Directive          | Effect                                                                             |
+| ------------------ | ---------------------------------------------------------------------------------- |
+| `circle-nodes`     | Render nodes as uniform-diameter circles instead of rounded rectangles             |
+| `counterclockwise` | Run the cycle counterclockwise (default: clockwise)                                |
+| `center TEXT`      | Text in the middle of the ring (`center PDCA`; quotes optional, lowercase keyword) |
+| `autonumber`       | Number the steps 1, 2, 3… in source order, as a badge on each node's outer edge    |
 
 ### Span Metadata
 
@@ -6868,7 +6870,7 @@ FY25 total
 | `no-connectors`                             | Drop the dashed connectors                                                          |
 | `no-value`                                  | Hide the value labels                                                               |
 | `fill-tint` · `fill-solid` · `fill-outline` | The bars: a 25% tint (default), the solid colour, or no fill and a coloured outline |
-| `orientation-horizontal` (`horizontal`)     | Steps down the left, values across, as on `bar`                                     |
+| `orientation-horizontal`                    | Steps down the left, values across, as on `bar`                                     |
 | `format`, `unit`, `locale`                  | The number format of the values and the axis (§16)                                  |
 | `subtitle`, `footnote`                      | The chart frame (§1)                                                                |
 | `palette`                                   | Draw in a built-in palette                                                          |
@@ -6933,30 +6935,30 @@ Designer 141
 
 ### 25F.3 Options
 
-| Option                     | Effect                                                                              |
-| -------------------------- | ----------------------------------------------------------------------------------- |
-| `sort gap`                 | Rows by last − first, largest first (two or more series)                            |
-| `sort <series>`            | Rows by that series' value, largest first                                           |
-| `sort name`                | Rows A–Z by name. Default: as written                                               |
-| `gap`                      | Print last − first at each row's right end, signed (`+7`, `−3`). Two or more series |
-| `connector direction`      | Each connector green for a rise and red for a fall. Default: grey                   |
-| `connector direction down` | The same, flipped, for when a fall is good                                          |
-| `x-axis [min..max] [log]`  | The value range and scale                                                           |
-| `format`, `unit`, `locale` | The number format of the axis and the gaps (§16.1.4)                                |
-| `subtitle`, `footnote`     | The chart frame (§1)                                                                |
-| `palette`                  | Draw in a built-in palette                                                          |
+| Option                          | Effect                                                                              |
+| ------------------------------- | ----------------------------------------------------------------------------------- |
+| `sort gap`                      | Rows by last − first, largest first (two or more series)                            |
+| `sort <series>`                 | Rows by that series' value, largest first                                           |
+| `sort name`                     | Rows A–Z by name. Default: as written                                               |
+| `gap`                           | Print last − first at each row's right end, signed (`+7`, `−3`). Two or more series |
+| `connector change`              | Each connector green for a rise and red for a fall. Default: grey                   |
+| `connector change lower-better` | The same, flipped, for when a fall is good                                          |
+| `x-axis [min..max] [log]`       | The value range and scale                                                           |
+| `format`, `unit`, `locale`      | The number format of the axis and the gaps (§16.1.4)                                |
+| `subtitle`, `footnote`          | The chart frame (§1)                                                                |
+| `palette`                       | Draw in a built-in palette                                                          |
 
 ### 25F.4 Diagnostics
 
-| Code                         | Fires on                                                              |
-| ---------------------------- | --------------------------------------------------------------------- |
-| `E_UNRECOGNIZED_LINE`        | a row with no number after its name                                   |
-| `E_DOT_NO_ROWS`              | a chart with no rows                                                  |
-| `W_DOT_VALUE_COUNT`          | a row whose value count differs from `series` (one with no `series`)  |
-| `W_DOT_GAP_ONE_SERIES`       | `gap` or `sort gap` on a chart with one series; the line is ignored   |
-| `W_DOT_SORT_UNKNOWN_SERIES`  | `sort` naming no series; the rows stay as written                     |
-| `W_DOT_CONNECTOR_ONE_SERIES` | `connector direction` on a chart with one series; the line is ignored |
-| `W_DOT_BAD_CONNECTOR`        | `connector` with any value other than `direction` or `direction down` |
+| Code                         | Fires on                                                                |
+| ---------------------------- | ----------------------------------------------------------------------- |
+| `E_UNRECOGNIZED_LINE`        | a row with no number after its name                                     |
+| `E_DOT_NO_ROWS`              | a chart with no rows                                                    |
+| `W_DOT_VALUE_COUNT`          | a row whose value count differs from `series` (one with no `series`)    |
+| `W_DOT_GAP_ONE_SERIES`       | `gap` or `sort gap` on a chart with one series; the line is ignored     |
+| `W_DOT_SORT_UNKNOWN_SERIES`  | `sort` naming no series; the rows stay as written                       |
+| `W_DOT_CONNECTOR_ONE_SERIES` | `connector change` on a chart with one series; the line is ignored      |
+| `W_DOT_BAD_CONNECTOR`        | `connector` with any value other than `change` or `change lower-better` |
 
 ## 25G. Comparison
 

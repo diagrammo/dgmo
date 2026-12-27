@@ -5,7 +5,7 @@ export const fixture: HighlightFixture = {
   chartType: 'cycle',
   specSection: '21',
   source: `cycle OODA Loop
-direction-counterclockwise
+counterclockwise
 circle-nodes
 center OODA
 autonumber
@@ -21,7 +21,7 @@ Review the roles list
     // A keyword in another chart type stays text here (#1734).
     { text: 'roles', role: 'default' },
     { text: 'cycle', role: 'chartType' },
-    { text: 'direction-counterclockwise', role: 'keyword' },
+    { text: 'counterclockwise', role: 'keyword' },
     { text: 'circle-nodes', role: 'keyword' },
     { text: 'center', role: 'keyword' },
     { text: 'autonumber', role: 'keyword' },

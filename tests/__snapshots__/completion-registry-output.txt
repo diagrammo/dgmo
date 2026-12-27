@@ -752,7 +752,7 @@ dot	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
 dot	series	{"description":"Name the value columns (series 2020, 2025); two draw a dumbbell"}
 dot	sort	{"description":"Order the rows: gap, a series name, or name (A–Z)","values":["gap","name"]}
 dot	gap	{"description":"Print last − first at each row end (two or more series)"}
-dot	connector	{"description":"Colour connectors by rise and fall: connector direction [down]","values":["direction","direction down"]}
+dot	connector	{"description":"Colour connectors by rise and fall: connector change [lower-better]","values":["change","change lower-better"]}
 dot	x-axis	{"description":"Value range and scale (x-axis 40..100 log)"}
 dot	format	{"description":"Number format: currency USD, percent 1, compact, or a quoted pattern"}
 dot	unit	{"description":"What the numbers count (unit $k)"}
@@ -1043,7 +1043,7 @@ cycle	legend-align	{"description":"Put the legend left, center or right","values
 cycle	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
 cycle	legend-box	{"description":"Draw a thin box round the exported legend"}
 cycle	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
-cycle	direction-counterclockwise	{"description":"Reverse cycle direction to counterclockwise"}
+cycle	counterclockwise	{"description":"Run the cycle counterclockwise (default: clockwise)"}
 cycle	circle-nodes	{"description":"Render nodes as circles instead of rectangles"}
 cycle	center	{"description":"Text in the middle of the ring (center PDCA)"}
 cycle	autonumber	{"description":"Number the steps in source order"}

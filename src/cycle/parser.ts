@@ -39,6 +39,7 @@ import {
   measureIndent,
   parseFirstLine,
   peelQuotedName,
+  removedSpellingWarning,
   splitNameAndMeta,
   tryParseSharedOption,
   warnUnknownMetaKeys,
@@ -71,7 +72,7 @@ const CYCLE_EDGE_KEYS = new Set(['color', 'width', 'description']);
  * ```
  * cycle Title
  *
- * direction-counterclockwise
+ * counterclockwise
  * center PDCA
  * autonumber
  *
@@ -264,9 +265,20 @@ export function parseCycle(
       continue;
     }
 
-    // ── Directive: direction-counterclockwise ──
-    if (indent === 0 && trimmed === 'direction-counterclockwise') {
+    // ── Directive: counterclockwise ──
+    // `direction-*` names layout flow only (#3458, decision #100), so the
+    // rotation sense is its own bare word. The old spelling would otherwise
+    // be read as a step, so it warns and is dropped.
+    if (indent === 0 && trimmed === 'counterclockwise') {
       result.direction = 'counterclockwise';
+      continue;
+    }
+    if (indent === 0 && trimmed === 'direction-counterclockwise') {
+      result.diagnostics.push(
+        removedSpellingWarning(trimmed, lineNum, {
+          suggestion: 'counterclockwise',
+        })
+      );
       continue;
     }
 

@@ -99,20 +99,27 @@ B 4 5.5 -6
     expect(p.rows[1]!.values).toEqual([4, 5.5, -6]);
   });
 
-  it('reads connector direction and connector direction down', () => {
+  it('reads connector change and connector change lower-better', () => {
     // A header line after the rows is still read, as on waterfall.
-    expect(parseDot(DUMBBELL + 'connector direction\n').connector).toBe(
-      'direction'
-    );
-    const up = parseDot(
-      DUMBBELL.replace('gap\n', 'gap\nconnector direction\n')
-    );
-    expect(up.connector).toBe('direction');
+    expect(parseDot(DUMBBELL + 'connector change\n').connector).toBe('change');
+    const up = parseDot(DUMBBELL.replace('gap\n', 'gap\nconnector change\n'));
+    expect(up.connector).toBe('change');
     const down = parseDot(
-      DUMBBELL.replace('gap\n', 'gap\nconnector direction down\n')
+      DUMBBELL.replace('gap\n', 'gap\nconnector change lower-better\n')
     );
-    expect(down.connector).toBe('direction-down');
+    expect(down.connector).toBe('change-lower-better');
   });
+
+  // #3458: `direction` names layout flow only, so the old connector words are gone.
+  it.each(['connector direction', 'connector direction down'])(
+    '%s is not read and warns W_DOT_BAD_CONNECTOR',
+    (line) => {
+      const p = parseDot(DUMBBELL.replace('gap\n', `gap\n${line}\n`));
+      expect(p.connector).toBe('grey');
+      const d = p.diagnostics.find((x) => x.code === 'W_DOT_BAD_CONNECTOR');
+      expect(d?.message).toContain(line.slice('connector '.length));
+    }
+  );
 
   it('reads an x-axis range', () => {
     const p = parseDot(DUMBBELL.replace('gap\n', 'gap\nx-axis 0..100\n'));
@@ -142,9 +149,9 @@ describe('dot diagnostics (#1849)', () => {
     ]);
   });
 
-  it('gap, sort gap and connector direction with one series warn and are dropped', () => {
+  it('gap, sort gap and connector change with one series warn and are dropped', () => {
     const p = parseDot(
-      `dot Salary\ngap\nsort gap\nconnector direction\nStaff 212\nDesigner 141\n`
+      `dot Salary\ngap\nsort gap\nconnector change\nStaff 212\nDesigner 141\n`
     );
     expect(p.diagnostics.map((d) => d.code).sort()).toEqual([
       'W_DOT_CONNECTOR_ONE_SERIES',

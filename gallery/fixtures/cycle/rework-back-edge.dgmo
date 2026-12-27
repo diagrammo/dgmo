@@ -1,6 +1,6 @@
 cycle Release Train
 
-direction-counterclockwise
+counterclockwise
 circle-nodes
 autonumber
 center SHIP

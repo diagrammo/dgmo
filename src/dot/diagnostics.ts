@@ -51,9 +51,9 @@ export const DOT_DX = {
     chartType: 'dot',
     title: 'A connector needs two series',
     message: () =>
-      '`connector direction` needs two or more series, and this chart has one, so the line is ignored.',
+      '`connector change` needs two or more series, and this chart has one, so the line is ignored.',
     hint: 'Add a `series` line naming two columns and a second value on each row, or drop the line.',
-    example: `dot Median salary\nconnector direction\n\nStaff engineer 212`,
+    example: `dot Median salary\nconnector change\n\nStaff engineer 212`,
   },
   BAD_CONNECTOR: {
     code: 'W_DOT_BAD_CONNECTOR',
@@ -62,8 +62,8 @@ export const DOT_DX = {
     title: 'Connector not understood',
     message: (p) =>
       `\`connector ${(p.value as string) ?? ''}\` is not a connector colour, so the connectors stay grey.`,
-    hint: 'Write `connector direction` (a rise green, a fall red), or `connector direction down` when a fall is good.',
-    example: `dot Engagement score\nseries 2020, 2025\nconnector direction\n\nEngineering 71 78`,
+    hint: 'Write `connector change` (a rise green, a fall red), or `connector change lower-better` when a fall is good.',
+    example: `dot Engagement score\nseries 2020, 2025\nconnector change\n\nEngineering 71 78`,
   },
   NO_ROWS: {
     code: 'E_DOT_NO_ROWS',

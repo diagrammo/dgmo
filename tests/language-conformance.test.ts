@@ -29,6 +29,8 @@ import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it, expect } from 'vitest';
 import { CHART_TYPE_REGISTRY } from '../src/chart-type-registry';
+import { COMPLETION_REGISTRY } from '../src/completion-registry';
+import { DIRECTIVES_REGISTRY } from '../src/directives-registry';
 import { parseDgmo } from '../src/dgmo-router';
 import { listDiagnosticCodes } from '../src/diagnostics-registry';
 import {
@@ -1296,5 +1298,70 @@ describe('fill family — honoured, or exempt and warned (§1.9)', () => {
       id in FILL_FAMILY_EXEMPT ||
       (FILL_SOLID_ONLY.has(id) && token === 'fill-outline');
     expect(added(base, l.join('\n'))).toEqual(warns ? [W] : []);
+  });
+});
+
+// ── §1.9 direction vs orientation (#3458, decision #100) ── `direction-*`
+// names which way a laid-out chart flows and nothing else: only
+// `direction-lr` and `direction-tb` exist. `orientation-*` names a cartesian
+// axis flip, and is the only spelling of one. A rotation sense or a
+// good-or-bad polarity takes its own word (`counterclockwise`,
+// `lower-better`, `connector change`).
+describe('direction and orientation — one meaning each (§1.9)', () => {
+  const tokens = [
+    ...[...COMPLETION_REGISTRY.entries()].flatMap(([id, spec]) =>
+      Object.entries(spec.directives).flatMap(([t, d]) => [
+        [id, t] as const,
+        ...((d as { values?: readonly string[] }).values ?? []).map(
+          (v) => [id, `${t} ${v}`] as const
+        ),
+      ])
+    ),
+    // The bare stems `direction` and `orientation` are highlight-only
+    // entries for the family prefix, not options.
+    ...DIRECTIVES_REGISTRY.filter(
+      (e) => e.token !== 'direction' && e.token !== 'orientation'
+    ).map((e) => ['*', e.token] as const),
+  ];
+  // Waterfall's `direction down` becomes `lower-better` with #3456 (decision
+  // #99), built on branch lang-3456 but not landed. Each pair here must still
+  // fail, so landing #3456 forces its removal.
+  const AWAITING = ['waterfall\tdirection', 'waterfall\tdirection down'];
+  it('the only direction- options are direction-lr and direction-tb', () => {
+    const bad = tokens
+      .filter(
+        ([, t]) =>
+          /^direction\b/.test(t) && t !== 'direction-lr' && t !== 'direction-tb'
+      )
+      .map(([id, t]) => `${id}\t${t}`);
+    expect(bad.filter((p) => !AWAITING.includes(p))).toEqual([]);
+    for (const p of AWAITING)
+      expect(bad, `${p} now conforms: remove it`).toContain(p);
+  });
+  it('the only orientation- options are orientation-horizontal and orientation-vertical', () => {
+    const bad = tokens.filter(
+      ([, t]) =>
+        /^orientation\b/.test(t) &&
+        t !== 'orientation-horizontal' &&
+        t !== 'orientation-vertical'
+    );
+    expect(bad).toEqual([]);
+  });
+  it('no option word takes direction as its value', () => {
+    expect(tokens.filter(([, t]) => / direction\b/.test(t))).toEqual([]);
+  });
+  it.each([
+    ['cycle T\n\ndirection-counterclockwise\n\nA\nB\nC', 'counterclockwise'],
+    ['waterfall T\nhorizontal\n\nA 1', 'orientation-horizontal'],
+  ])('the removed spelling in %j warns and names %s', (src, fix) => {
+    const ds = parseDgmo(src).diagnostics;
+    expect(ds.map((d) => d.code)).toEqual(['W_UNKNOWN_DIRECTIVE']);
+    expect(ds[0]!.message).toContain(`'${fix}'`);
+  });
+  it('dot connector direction warns W_DOT_BAD_CONNECTOR', () => {
+    const ds = parseDgmo(
+      'dot T\nseries 2020, 2025\nconnector direction\n\nA 1 2\nB 3 2'
+    ).diagnostics;
+    expect(ds.map((d) => d.code)).toEqual(['W_DOT_BAD_CONNECTOR']);
   });
 });

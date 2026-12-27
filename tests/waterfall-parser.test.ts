@@ -116,9 +116,15 @@ describe('waterfall walk (#1850)', () => {
       values: false,
       horizontal: true,
     });
-    expect(parseWaterfall('waterfall\nhorizontal\n\nA 1').horizontal).toBe(
-      true
-    );
+  });
+
+  // #3458: `orientation-*` is the one spelling of an axis flip.
+  it('bare horizontal is not read: it warns and names orientation-horizontal', () => {
+    const p = parseWaterfall('waterfall\nhorizontal\n\nA 1');
+    expect(p.horizontal).toBe(false);
+    expect(p.rows.map((r) => r.label)).toEqual(['A']);
+    expect(p.diagnostics.map((d) => d.code)).toEqual(['W_UNKNOWN_DIRECTIVE']);
+    expect(p.diagnostics[0]!.message).toContain("'orientation-horizontal'");
   });
 
   it('reads the number format lines', () => {

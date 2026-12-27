@@ -1155,7 +1155,7 @@ export const DIRECTIVES_REGISTRY: readonly RegistryEntry[] = [
   { token: 'roles', category: 'directive', chartTypes: ['raci'] },
   // ── Cycle ────────────────────────────────────────────────
   {
-    token: 'direction-counterclockwise',
+    token: 'counterclockwise',
     category: 'directive',
     chartTypes: ['cycle'],
   },

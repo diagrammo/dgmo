@@ -7,7 +7,7 @@ export const fixture: HighlightFixture = {
 series 2020, 2025
 sort gap
 gap
-connector direction
+connector change
 
 Review the roles list 71 78
 Sales 64 61

@@ -258,15 +258,28 @@ C`);
 });
 
 describe('cycle parser — directives', () => {
-  it('parses direction-counterclockwise', () => {
+  it('parses counterclockwise', () => {
     const result = parseCycle(`cycle CCW
 
-direction-counterclockwise
+counterclockwise
 
 A
 B
 C`);
     expect(result.direction).toBe('counterclockwise');
+  });
+
+  // #3458: `direction-*` names layout flow only; the old spelling is not read.
+  it('direction-counterclockwise warns, names counterclockwise and draws no step', () => {
+    const result = parseCycle(
+      'cycle CCW\n\ndirection-counterclockwise\ncircle-nodes\n\nA\nB\nC'
+    );
+    expect(result.direction).toBe('clockwise');
+    expect(result.nodes.map((n) => n.label)).toEqual(['A', 'B', 'C']);
+    expect(result.diagnostics.map((d) => d.code)).toEqual([
+      'W_UNKNOWN_DIRECTIVE',
+    ]);
+    expect(result.diagnostics[0]!.message).toContain("'counterclockwise'");
   });
 
   it('defaults to clockwise', () => {
@@ -471,10 +484,7 @@ D
 
   it('works on a counterclockwise ring', () => {
     const result = parseCycle(
-      src.replace(
-        'cycle Release',
-        'cycle Release\n\ndirection-counterclockwise'
-      )
+      src.replace('cycle Release', 'cycle Release\n\ncounterclockwise')
     );
     expect(result.direction).toBe('counterclockwise');
     expect(result.edges.filter((e) => e.back)).toHaveLength(1);
@@ -608,7 +618,7 @@ describe('cycle layout — counterclockwise', () => {
   it('reverses angle direction', () => {
     const parsed = parseCycle(`cycle CCW
 
-direction-counterclockwise
+counterclockwise
 
 A
 B
@@ -962,7 +972,7 @@ describe('cycle layout — arrows touch the target outline', () => {
     return Math.abs(Math.max(dx, dy));
   }
 
-  for (const dirLine of ['', 'direction-counterclockwise\n']) {
+  for (const dirLine of ['', 'counterclockwise\n']) {
     it(`arrow tip lands on the node edge (${dirLine ? 'ccw' : 'cw'})`, () => {
       const parsed = parseCycle(`cycle T
 ${dirLine}Plan
@@ -1030,7 +1040,7 @@ T4
     );
   }
 
-  for (const dirLine of ['', 'direction-counterclockwise\n']) {
+  for (const dirLine of ['', 'counterclockwise\n']) {
     const label = dirLine ? 'ccw' : 'cw';
     it(`draws a chord from T4 ending at T2 and no T4→T1 path (${label})`, () => {
       const parsed = parseCycle(src.replace('\n\nT1', `\n${dirLine}\nT1`));
@@ -1155,9 +1165,9 @@ describe('cycle layout and render — back edges (#2342)', () => {
 
   const variants: Array<[string, string]> = [
     ['plain', ''],
-    ['ccw', 'direction-counterclockwise\n'],
+    ['ccw', 'counterclockwise\n'],
     ['circle-nodes', 'circle-nodes\n'],
-    ['all', 'direction-counterclockwise\ncircle-nodes\nautonumber\n'],
+    ['all', 'counterclockwise\ncircle-nodes\nautonumber\n'],
   ];
   for (const [name, directives] of variants) {
     it(`draws a chord that clears the other steps and the centre text (${name})`, () => {
@@ -1297,7 +1307,7 @@ D span: 5`;
     'span weights': SPAN_WEIGHTS,
     'span weights, counterclockwise': SPAN_WEIGHTS.replace(
       'autonumber',
-      'autonumber\ndirection-counterclockwise'
+      'autonumber\ncounterclockwise'
     ),
     'span weights, circle nodes': SPAN_WEIGHTS.replace(
       'autonumber',
