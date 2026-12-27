@@ -4293,7 +4293,7 @@ Roberts 12 52
 
 <!-- TIPS start -->
 
-**Styling tips:** Make the largest and smallest terms differ enough in size to read at a glance — set an explicit `size <min> <max>` when raw weights are bunched together. Keep to the signal terms: cap the list (~30–40) and drop filler words.
+**Styling tips:** Make the largest and smallest terms differ enough in size to read at a glance — set an explicit `word-size <min> <max>` when raw weights are bunched together. Keep to the signal terms: cap the list (~30–40) and drop filler words.
 
 <!-- TIPS end -->
 
