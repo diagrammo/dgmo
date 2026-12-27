@@ -223,7 +223,7 @@ function parseFlowchartRaw(
   };
 
   // Keyed by the normalized name ALONE: a node's identity is its name, not
-  // its shape (spec §5.1, decision #88). The id keeps the first shape seen.
+  // its shape (spec §5.2, decision #88). The id keeps the first shape seen.
   const nodeMap = new Map<string, GraphNode>();
   const nodeById = new Map<string, GraphNode>();
   const indentStack: { nodeId: string; indent: number }[] = [];
