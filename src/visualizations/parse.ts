@@ -882,8 +882,9 @@ function parseVisualizationFull(
     if (result.type === 'arc') {
       // The colour after the weight (`A -> C 8 red`) used to make a target
       // named `C 8 red` in silence (#3445). It is the error, as on sankey.
+      // `(?!\s)` after the arrow: without it a long space run there is O(n²).
       const late = line.match(
-        /^(.+?)(?<!\s)\s*->\s*(.+?)(?<!\s)\s+(-?[\d,_]+(?:\.[\d]+)?)\s+(red|orange|yellow|green|blue|purple|teal|cyan|gray|black|white)$/
+        /^(.+?)(?<!\s)\s*->\s*(?!\s)(.+?)(?<!\s)\s+(-?[\d,_]+(?:\.[\d]+)?)\s+(red|orange|yellow|green|blue|purple|teal|cyan|gray|black|white)$/
       );
       if (late) {
         const [, src, tgt, weight, color] = late;
