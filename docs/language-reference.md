@@ -420,11 +420,11 @@ Examples: `no-legend` (universal), `no-title` (all chart types with a banner tit
 
 **Picking one of several modes.** Each kind of choice has one form (spec §1.9, decision #99):
 
-| Kind of choice | Form | Examples |
-| --- | --- | --- |
-| Two or three choices that several chart types share | a family of bare words, `key-choice`; the last one wins | `direction-lr` / `direction-tb`, the `fill-*` family, `legend-box` / `legend-pill`, `orientation-horizontal` / `orientation-vertical` |
-| A different drawing of the chart (another named chart form), or one setting that is not the default | one bare word that names it; several drawings are several words, and the last one wins | `radial`, `sunburst`, `icicle`, `gauge`, `chord`, `analog`, `waffle`, `lollipop`, `inverted`, `lower-better`, `time-24`, `no-activations` |
-| Anything else: one chart type's own set of choices, a key that several chart types share, or a value from a larger set | `key value`, with no colon | `rotate mixed`, `sort gap`, `layout months`, `align left`, `scale diverging`, `stack 100%`, `maps google`, `week-start monday`, `notation labels` |
+| Kind of choice                                                                                                         | Form                                                                                   | Examples                                                                                                                                          |
+| ---------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Two or three choices that several chart types share                                                                    | a family of bare words, `key-choice`; the last one wins                                | `direction-lr` / `direction-tb`, the `fill-*` family, `legend-box` / `legend-pill`, `orientation-horizontal` / `orientation-vertical`             |
+| A different drawing of the chart (another named chart form), or one setting that is not the default                    | one bare word that names it; several drawings are several words, and the last one wins | `radial`, `sunburst`, `icicle`, `gauge`, `chord`, `analog`, `waffle`, `lollipop`, `inverted`, `lower-better`, `time-24`, `no-activations`         |
+| Anything else: one chart type's own set of choices, a key that several chart types share, or a value from a larger set | `key value`, with no colon                                                             | `rotate mixed`, `sort gap`, `layout months`, `align left`, `scale diverging`, `stack 100%`, `maps google`, `week-start monday`, `notation labels` |
 
 A two-state option is never `key on` / `key off`: write the bare word, or `no-` and the word for off.
 
@@ -4327,7 +4327,7 @@ navigation 88
 
 <!-- TIPS start -->
 
-**Styling tips:** Set `order appearance` and list links so the busiest pairs sit next to each other — heavy connections then read as short arcs hugging the axis instead of long sweeps (otherwise placement is automatic and row order is ignored). Add `chord` for the circular ("chord") layout when relationships are genuinely reciprocal and many-to-many; leave it off (linear default) for hub-and-spoke or mostly one-directional flows.
+**Styling tips:** Set `order appearance` and list links so the busiest pairs sit next to each other — heavy connections then read as short arcs hugging the axis instead of long sweeps (otherwise placement is automatic and row order is ignored). Add `layout chord` for the circular ("chord") layout when relationships are genuinely reciprocal and many-to-many; leave it off (linear default) for hub-and-spoke or mostly one-directional flows.
 
 <!-- TIPS end -->
 
@@ -6941,7 +6941,7 @@ The title row has the title on the left and, on the right, the legend and under 
 
 <!-- TIPS start -->
 
-**Styling tips:** Open with a total that has a number, write each change as it happened, and close with a bare `total` so the chart adds it up. Use `lower-better` on a cost bridge, where a rise is bad news.
+**Styling tips:** Open with a total that has a number, write each change as it happened, and close with a bare `total` so the chart adds it up. Use `direction down` on a cost bridge, where a rise is bad news.
 
 <!-- TIPS end -->
 
@@ -6999,12 +6999,12 @@ Not in this version: stacked steps (one step split into parts) and a percent axi
 
 ### 25E.4 Diagnostics
 
-| Code                        | Fires on                                                          |
-| --------------------------- | ----------------------------------------------------------------- |
-| `E_UNRECOGNIZED_LINE`       | a row with no number that is not a `total`                        |
-| `E_WATERFALL_NO_ROWS`       | a chart with no rows                                              |
-| `W_WATERFALL_SIGNED_TOTAL`  | a `total` row whose number carries a sign                         |
-| `W_WATERFALL_RECONCILE`     | a `Label N total` that differs from the running total             |
+| Code                       | Fires on                                              |
+| -------------------------- | ----------------------------------------------------- |
+| `E_UNRECOGNIZED_LINE`      | a row with no number that is not a `total`            |
+| `E_WATERFALL_NO_ROWS`      | a chart with no rows                                  |
+| `W_WATERFALL_SIGNED_TOTAL` | a `total` row whose number carries a sign             |
+| `W_WATERFALL_RECONCILE`    | a `Label N total` that differs from the running total |
 
 ## 25F. Dot
 
