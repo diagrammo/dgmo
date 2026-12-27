@@ -1009,7 +1009,7 @@ function getDisplayProps(
   if (node.isEdge) return [];
   const rows: { key: string; displayKey: string; value: string }[] = [];
   for (const p of node.properties) {
-    const displayKey = PROP_DISPLAY[p.key];
+    const displayKey = ownValue(PROP_DISPLAY, p.key);
     if (!displayKey) continue;
     // Rate limit and max-rps are already shown in the RPS denominator —
     // only show the dedicated row when the node is expanded (selected).

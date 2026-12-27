@@ -50,6 +50,7 @@ import {
 } from './chart-type-registry';
 import type { RenderCategory } from './chart-type-registry';
 import { normalizeLineSeparators } from './utils/line-separators';
+import { ownValue } from './utils/own-key';
 
 // ============================================================
 // Public render-category API — derived from the chart-type registry.
@@ -319,7 +320,9 @@ function detectMistypedChartType(
     // `graph` is four edits from `gantt` and nowhere near `flowchart` — and
     // arriving from Mermaid is the single likeliest way to type a first line
     // DGMO does not know.
-    const alias = MERMAID_FIRST_WORDS[word] ?? RETIRED_CHART_TYPES[word];
+    const alias =
+      ownValue(MERMAID_FIRST_WORDS, word) ??
+      ownValue(RETIRED_CHART_TYPES, word);
     const suggestion = alias
       ? `Did you mean '${alias}'?`
       : suggest(word, [...ALL_KNOWN_TYPES]);

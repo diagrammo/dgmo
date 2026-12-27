@@ -1,3 +1,4 @@
+import { ownValue } from '../utils/own-key';
 // ============================================================
 // Clock chart — IANA zone → representative coordinates (DATA, not a dep)
 // ============================================================
@@ -157,5 +158,5 @@ export const ZONE_COORDS: Record<string, LatLon> = {
 
 /** Representative coordinates for `zone`, or null when unknown. */
 export function coordsFor(zone: string): LatLon | null {
-  return ZONE_COORDS[zone] ?? null;
+  return ownValue(ZONE_COORDS, zone) ?? null;
 }

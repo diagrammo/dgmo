@@ -175,8 +175,8 @@ function parseRelationship(
     // Groups 3 and 4 are non-optional in REL_KEYWORD_RE — always defined on match.
     const fromKw = kw[3]!;
     const toKw = kw[4]!;
-    const fromSym = KEYWORD_TO_SYMBOL[fromKw.toLowerCase()] ?? fromKw;
-    const toSym = KEYWORD_TO_SYMBOL[toKw.toLowerCase()] ?? toKw;
+    const fromSym = ownValue(KEYWORD_TO_SYMBOL, fromKw.toLowerCase()) ?? fromKw;
+    const toSym = ownValue(KEYWORD_TO_SYMBOL, toKw.toLowerCase()) ?? toKw;
     pushError(
       lineNumber,
       `Use symbolic cardinality (1--*, ?--1, *--*) instead of "${fromKw}-to-${toKw}". Example: ${sourceName} ${fromSym}--${toSym} ${targetName}`
@@ -233,7 +233,7 @@ function parseColumn(trimmed: string): ColumnParse {
     // In-bounds by loop guard.
     const tok = stripQuotes(rawTokens[i]!);
     const lower = tok.toLowerCase();
-    const constraint = CONSTRAINT_MAP[lower];
+    const constraint = ownValue(CONSTRAINT_MAP, lower);
     if (constraint) {
       constraints.push(constraint);
     } else if (type === undefined) {

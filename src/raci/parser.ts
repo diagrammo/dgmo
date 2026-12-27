@@ -53,6 +53,7 @@ import type {
 } from './types';
 import type { Writable } from '../utils/brand';
 import { normalizeLineSeparators } from '../utils/line-separators';
+import { ownValue } from '../utils/own-key';
 
 /** Header options that take a value (`key value`). */
 /** Header options that are bare booleans (presence = on). */
@@ -407,7 +408,7 @@ export function parseRaci(
       }
 
       const lower = trimmed.toLowerCase();
-      const removedMsg = REMOVED_BOOLEANS[lower];
+      const removedMsg = ownValue(REMOVED_BOOLEANS, lower);
       if (removedMsg) {
         warn(lineNumber, removedMsg);
         continue;
@@ -422,7 +423,7 @@ export function parseRaci(
       if (optMatch) {
         // Capture groups [1] and [2] guaranteed by OPTION_NOCOLON_RE shape.
         const key = optMatch[1]!.trim().toLowerCase();
-        const inertMsg = INERT_OPTIONS[key];
+        const inertMsg = ownValue(INERT_OPTIONS, key);
         if (inertMsg) {
           warn(lineNumber, inertMsg);
           continue;

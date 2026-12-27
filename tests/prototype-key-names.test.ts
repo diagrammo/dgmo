@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { parseERDiagram } from '../src/er/parser';
 import { sweepShard, throwsOn } from './prototype-key-sweep';
 
 // diagrammo/diagrammo#3523 — Object.prototype keys (`constructor`,
@@ -19,6 +20,26 @@ describe('Object.prototype keys as words (#3523)', () => {
   for (const [id, src] of FILED) {
     it(`${id}: ${JSON.stringify(src)} neither throws`, async () => {
       expect(await throwsOn(src)).toBeNull();
+    });
+  }
+
+  // A keyword table read by plain index answered `Object` for `constructor`
+  // without throwing: the ER column type was taken for a constraint and
+  // dropped silently. A word that is not a keyword stays the column's type.
+  for (const key of [
+    'constructor',
+    '__proto__',
+    'toString',
+    'hasOwnProperty',
+    'valueOf',
+  ]) {
+    it(`er: a column typed ${key} keeps its type`, () => {
+      const parsed = parseERDiagram(`er T\n\nOrder\n  id ${key} pk\n`);
+      expect(parsed.tables[0]?.columns[0]).toMatchObject({
+        name: 'id',
+        type: key,
+        constraints: ['pk'],
+      });
     });
   }
 

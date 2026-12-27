@@ -1,3 +1,4 @@
+import { ownValue } from './own-key';
 // ============================================================
 // Math expression evaluator for `function` charts.
 // Supports: +, -, *, /, ^, unary -, parens, sin, cos, tan,
@@ -169,7 +170,7 @@ class Parser {
       if (tk.v === 'x') return this.x;
       if (tk.v === 'pi') return Math.PI;
       if (tk.v === 'e') return Math.E;
-      const fn = FUNCS[tk.v];
+      const fn = ownValue(FUNCS, tk.v);
       if (fn) {
         this.eatOp('(');
         const arg = this.parseExpr();

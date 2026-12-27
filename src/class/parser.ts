@@ -421,7 +421,7 @@ function parseClassDiagramRaw(
         // OPTION_NOCOLON_RE: [1]=key, [2]=value.
         const key = optMatch[1]!.toLowerCase();
         const value = optMatch[2]!.trim();
-        const inertMsg = INERT_OPTIONS[key];
+        const inertMsg = ownValue(INERT_OPTIONS, key);
         if (inertMsg) {
           result.diagnostics.push(
             makeDgmoError(lineNumber, inertMsg, 'warning')
@@ -763,6 +763,7 @@ export function looksLikeClassDiagram(content: string): boolean {
 // ============================================================
 
 import type { DiagramSymbols } from '../completion-types';
+import { ownValue } from '../utils/own-key';
 
 /**
  * Extract class names (entities) from class diagram document text.

@@ -17,6 +17,7 @@ import {
   truncateText,
   CHAR_WIDTH_RATIO,
 } from '../utils/text-measure';
+import { ownValue } from '../utils/own-key';
 
 // ============================================================
 // Layout types
@@ -246,7 +247,7 @@ function computeNodeWidth(
   // Declared property keys only included when expanded
   if (expanded) {
     for (const p of node.properties) {
-      const dk = DISPLAY_NAMES[p.key];
+      const dk = ownValue(DISPLAY_NAMES, p.key);
       if (dk) allKeys.push(dk);
     }
     // Default property keys
@@ -347,7 +348,7 @@ function computeNodeWidth(
   // Declared property value widths only when expanded
   if (expanded) {
     for (const p of node.properties) {
-      const dk = DISPLAY_NAMES[p.key];
+      const dk = ownValue(DISPLAY_NAMES, p.key);
       if (!dk) continue;
       const numVal =
         typeof p.value === 'number'

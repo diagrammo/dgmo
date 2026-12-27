@@ -9,6 +9,7 @@ import type {
   ParsedWireframe,
   WireframeFormFactor,
 } from './types';
+import { ownValue } from '../utils/own-key';
 
 // ============================================================
 // Constants
@@ -281,7 +282,7 @@ function allocateHorizontalWidths(
   for (let i = 0; i < elements.length; i++) {
     // In-bounds by loop guard; split always returns at least one element.
     const name = elements[i]!.label.toLowerCase().split(/\s+/)[0]!;
-    const fraction = REGION_SIZES[name];
+    const fraction = ownValue(REGION_SIZES, name);
 
     if (fraction !== undefined && fraction > 0) {
       widths[i] = available * fraction;

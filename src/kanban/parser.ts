@@ -55,6 +55,7 @@ import type {
   KanbanTagGroup,
 } from './types';
 import { normalizeLineSeparators } from '../utils/line-separators';
+import { ownValue } from '../utils/own-key';
 
 // ============================================================
 // Regex patterns
@@ -298,7 +299,7 @@ export function parseKanban(
           continue;
         }
       }
-      const removedMsg = REMOVED_BOOLEANS[trimmed.toLowerCase()];
+      const removedMsg = ownValue(REMOVED_BOOLEANS, trimmed.toLowerCase());
       if (removedMsg && !contentStarted && !COLUMN_RE.test(trimmed)) {
         warn(lineNumber, removedMsg);
         continue;

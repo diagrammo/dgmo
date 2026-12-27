@@ -1882,7 +1882,7 @@ function parseVisualizationFull(
     // opening move was a wrong answer, offering a seventh of what it can draw
     // and omitting `flowchart`, the likeliest thing the person was typing.
     const word = firstNonEmpty.split(/\s/)[0]!;
-    const successor = RETIRED_CHART_TYPES[word.toLowerCase()];
+    const successor = ownValue(RETIRED_CHART_TYPES, word.toLowerCase());
     const hint = successor
       ? `Did you mean '${successor}'?`
       : suggest(word.toLowerCase(), allChartTypeIds);

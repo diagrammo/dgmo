@@ -27,6 +27,7 @@ import type {
 } from './types';
 import { normalizeLineSeparators } from '../utils/line-separators';
 import { GROUP_ONLY_METADATA, STATE_KEYWORDS } from './keywords';
+import { ownValue } from '../utils/own-key';
 
 // ============================================================
 // Internal mutable view of WireframeElement for parser construction.
@@ -289,7 +290,7 @@ function matchKeyword(segment: string): {
   const words = segment.split(/\s+/);
   // In-bounds: split always returns at least one element.
   const first = words[0]!.toLowerCase();
-  const kw = ELEMENT_KEYWORDS[first];
+  const kw = ownValue(ELEMENT_KEYWORDS, first);
   if (!kw) return null;
 
   // Sole content — just the keyword
@@ -540,7 +541,7 @@ function parseSegment(
       }
     }
     // Block keywords become containers
-    if (ELEMENT_KEYWORDS[kwMatch.keyword]?.block) {
+    if (ownValue(ELEMENT_KEYWORDS, kwMatch.keyword)?.block) {
       el.isContainer = true;
     }
     return el;
@@ -818,7 +819,7 @@ export function parseWireframe(content: string): ParsedWireframe {
       // the canonical name missed it (#251).
       if (optMatch) {
         const key = optMatch[1]!.toLowerCase();
-        const inertMsg = INERT_OPTIONS[key];
+        const inertMsg = ownValue(INERT_OPTIONS, key);
         if (inertMsg) {
           pushWarning(lineNumber, inertMsg);
           continue;
@@ -859,7 +860,7 @@ export function parseWireframe(content: string): ParsedWireframe {
         // who had already written it lowercase (#251).
         // In-bounds: OPTION_NOCOLON_RE has 2 capture groups; first is required by match.
         const key = optMatch[1]!.toLowerCase();
-        const inertMsg = INERT_OPTIONS[key];
+        const inertMsg = ownValue(INERT_OPTIONS, key);
         if (inertMsg) {
           pushWarning(lineNumber, inertMsg);
           continue;
