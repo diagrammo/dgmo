@@ -27,7 +27,6 @@ export interface Offset {
 
 export interface GanttDependency {
   readonly targetName: string; // raw string from `-> X` or `-> Group.X`
-  readonly label?: string; // optional label from `-label-> X` syntax
   readonly offset?: Offset;
   readonly lineNumber: number;
 }

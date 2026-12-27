@@ -833,7 +833,7 @@ describe('pert parser — edge types and lag/lead', () => {
   it('invalid type emits a diagnostic: `-XY+2d-> B`', () => {
     const r = parseTwoActivityEdge('-XY+2d-> B');
     const err = r.diagnostics.find(
-      (d) => d.severity === 'error' && /Invalid edge label/.test(d.message)
+      (d) => d.severity === 'error' && d.code === 'E_INVALID_DEPENDENCY'
     );
     expect(err).toBeDefined();
   });
@@ -841,7 +841,7 @@ describe('pert parser — edge types and lag/lead', () => {
   it('invalid unit emits a diagnostic: `-SS+2x-> B`', () => {
     const r = parseTwoActivityEdge('-SS+2x-> B');
     const err = r.diagnostics.find(
-      (d) => d.severity === 'error' && /Invalid edge label/.test(d.message)
+      (d) => d.severity === 'error' && d.code === 'E_INVALID_DEPENDENCY'
     );
     expect(err).toBeDefined();
   });

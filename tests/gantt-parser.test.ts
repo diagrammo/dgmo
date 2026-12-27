@@ -363,63 +363,35 @@ describe('gantt parser', () => {
       ).toBe(true);
     });
 
-    it('parses labeled arrow -blocks-> Design', () => {
-      const input =
-        'gantt\nTask A duration: 10d\n  -blocks-> Design\nDesign duration: 10d';
+    // #3447 (§13.9, §26.9): the slot holds a lag or a lead and nothing else.
+    // Other text is E_INVALID_DEPENDENCY and the line is not read.
+    it.each([
+      ['a PERT typed dependency', '  -SS+2d-> Design 5d', 'SS+2d'],
+      ['a free-text label', '  -blocks-> Design', 'blocks'],
+      ['a spaced lag', '  -3w -> Design', '3w'],
+    ])('refuses %s in the arrow slot', (_what, arrow, label) => {
+      const input = `gantt\nTask A 10d\n${arrow}\nDesign 10d`;
       const result = parseGantt(input, palette);
-      expect(result.error).toBeNull();
+      const errs = result.diagnostics.filter((d) => d.severity === 'error');
+      expect(errs.map((d) => d.code)).toEqual(['E_INVALID_DEPENDENCY']);
+      expect(errs[0]!.line).toBe(3);
+      expect(errs[0]!.message).toContain(`"-${label}->"`);
       const taskA = result.nodes[0];
-      if (taskA.kind === 'task') {
-        expect(taskA.dependencies).toHaveLength(1);
-        expect(taskA.dependencies[0].label).toBe('blocks');
-        expect(taskA.dependencies[0].targetName).toBe('Design');
-      }
+      expect(taskA.kind === 'task' && taskA.dependencies).toEqual([]);
     });
 
-    it('parses -> Design with no label (regression)', () => {
+    it('reads a lag, a lead and a plain arrow with no diagnostic', () => {
       const input =
-        'gantt\nTask A duration: 10d\n  -> Design\nDesign duration: 10d';
+        'gantt\nTask A 10d\n  -3w-> B\n  --2d-> C\n  -> D\nB 2d\nC 2d\nD 2d';
       const result = parseGantt(input, palette);
-      expect(result.error).toBeNull();
+      expect(result.diagnostics).toEqual([]);
       const taskA = result.nodes[0];
       if (taskA.kind === 'task') {
-        expect(taskA.dependencies).toHaveLength(1);
-        expect(taskA.dependencies[0].label).toBeUndefined();
-        expect(taskA.dependencies[0].targetName).toBe('Design');
-      }
-    });
-
-    it('parses labeled arrow with metadata -depends on-> API offset: 2d', () => {
-      const input =
-        'gantt\nTask A duration: 10d\n  -depends on-> API offset: 2d\nAPI duration: 10d';
-      const result = parseGantt(input, palette);
-      expect(result.error).toBeNull();
-      const taskA = result.nodes[0];
-      if (taskA.kind === 'task') {
-        expect(taskA.dependencies).toHaveLength(1);
-        expect(taskA.dependencies[0].label).toBe('depends on');
-        expect(taskA.dependencies[0].targetName).toBe('API');
-        expect(taskA.dependencies[0].offset).toEqual({
-          duration: { amount: 2, unit: 'd' },
-          direction: 1,
-        });
-      }
-    });
-
-    it('parses labeled arrow with offset -blocks-> Design offset: 1w', () => {
-      const input =
-        'gantt\nTask A duration: 10d\n  -blocks-> Design offset: 1w\nDesign duration: 10d';
-      const result = parseGantt(input, palette);
-      expect(result.error).toBeNull();
-      const taskA = result.nodes[0];
-      if (taskA.kind === 'task') {
-        expect(taskA.dependencies).toHaveLength(1);
-        expect(taskA.dependencies[0].label).toBe('blocks');
-        expect(taskA.dependencies[0].targetName).toBe('Design');
-        expect(taskA.dependencies[0].offset).toEqual({
-          duration: { amount: 1, unit: 'w' },
-          direction: 1,
-        });
+        expect(taskA.dependencies.map((d) => d.offset?.direction)).toEqual([
+          1,
+          -1,
+          undefined,
+        ]);
       }
     });
   });

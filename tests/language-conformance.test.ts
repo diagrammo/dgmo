@@ -251,6 +251,35 @@ const EDGE_METADATA_ACCEPT: Record<string, EdgeSite> = {
   ],
 };
 
+/**
+ * Dependency slot (#3447, §1.10, §13.9). Each site puts text that is not a
+ * dependency in a gantt, timeline or PERT arrow's slot; the ACCEPT sites put
+ * the forms the type reads and must add nothing. Timeline reads arrows only
+ * once a chart uses one, so its site hangs a chain from a dated event.
+ */
+const TIMELINE_ROOT = '  1718-11 Last stand at Ocracoke';
+const TIMELINE_CHAIN = (slot: string): EdgeSite => [
+  TIMELINE_ROOT,
+  `${TIMELINE_ROOT}\n    -> Careening 2w\n      ${slot} Set Sail 1w`,
+];
+const DEPENDENCY_LABEL_SITES: Record<string, EdgeSite> = {
+  gantt: ['  -> Rigging Overhaul 8bd', '  -SS+2d-> Rigging Overhaul 8bd'],
+  timeline: TIMELINE_CHAIN('-blocks->'),
+  pert: ['  -> sail to atoll', '  -blocks-> sail to atoll'],
+};
+const DEPENDENCY_LABEL_ACCEPT: Record<string, EdgeSite[]> = {
+  gantt: [
+    ['  -> Rigging Overhaul 8bd', '  -3d-> Rigging Overhaul 8bd'],
+    ['  -> Rigging Overhaul 8bd', '  --2d-> Rigging Overhaul 8bd'],
+  ],
+  timeline: [TIMELINE_CHAIN('-3d->'), TIMELINE_CHAIN('--2d->')],
+  pert: [
+    ['  -> sail to atoll', '  -SS+2d-> sail to atoll'],
+    ['  -> sail to atoll', '  -2d-> sail to atoll'],
+    ['  -> sail to atoll', '  -FF-> sail to atoll'],
+  ],
+};
+
 function edgeProbe(s: string, site: EdgeSite | undefined): string | null {
   if (!site) return null;
   const [from, to] = site;
@@ -543,6 +572,8 @@ const PROBES: Record<
   'chained-arrows': (s, id) => edgeProbe(s, CHAINED_ARROWS_SITES[id]),
   // `weight: 3`, a key no edge reads, on one edge (EDGE_METADATA_SITES).
   'edge-metadata': (s, id) => edgeProbe(s, EDGE_METADATA_SITES[id]),
+  // Text in a dependency arrow's slot (DEPENDENCY_LABEL_SITES).
+  'dependency-label': (s, id) => edgeProbe(s, DEPENDENCY_LABEL_SITES[id]),
 };
 
 const BARE_LINE_IS_ELEMENT =
@@ -766,6 +797,14 @@ const NOT_APPLICABLE: Record<RuleConstruct, Record<string, string>> = {
             : 'no node edge to carry metadata, or #3445 (sankey, arc) owns it',
     ])
   ),
+  // §1.10 (#3447): only gantt, timeline and PERT put a dependency in the
+  // arrow's slot; every other type reads text there or has no arrow.
+  'dependency-label': Object.fromEntries(
+    IDS.filter((id) => !(id in DEPENDENCY_LABEL_SITES)).map((id) => [
+      id,
+      "the arrow's slot holds no dependency on this type (§1.10)",
+    ])
+  ),
   // §1.8 (#3431): only the types that fold carry the marker.
   'collapsed-colon': Object.fromEntries(
     IDS.filter((id) => !(id in COLLAPSED_SITES)).map((id) => [
@@ -862,6 +901,8 @@ const KNOWN_NONCONFORMING: Record<RuleConstruct, readonly string[]> = {
   'chained-arrows': [],
   // #3444: every edge type warns with W_EDGE_METADATA.
   'edge-metadata': [],
+  // #3447: gantt, timeline and PERT emit invalidDependency.
+  'dependency-label': [],
 };
 
 /**
@@ -1156,6 +1197,18 @@ describe('language rule — registry', () => {
       const probed = collapsedProbe(base, id, 'collapsed');
       expect(probed, 'the site text is not in the fixture').not.toBeNull();
       expect(added(base, probed!)).toEqual([]);
+    }
+  );
+
+  it.each(Object.keys(DEPENDENCY_LABEL_ACCEPT))(
+    '%s: a dependency the slot reads adds nothing (§1.10, §13.9)',
+    (id) => {
+      const base = fixture(id);
+      for (const site of DEPENDENCY_LABEL_ACCEPT[id]!) {
+        const probed = edgeProbe(base, site);
+        expect(probed, 'the site text is not in the fixture').not.toBeNull();
+        expect(added(base, probed!), site[1]).toEqual([]);
+      }
     }
   );
 

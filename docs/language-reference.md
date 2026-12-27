@@ -402,14 +402,16 @@ A -label-> B
 
 **Where an edge's label goes.** Each chart type that labels an edge has one form:
 
-| Label form                                                                          | Chart types                                                                           |
-| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| In the arrow: `A -label-> B` (and `~label~>` where the type has `~>`)               | sequence, flowchart, state, infra, c4, boxes-and-lines, sitemap, swimlane, cycle, map |
-| Between the cardinalities: `1-label-* B`                                            | er                                                                                    |
-| After a colon: `--\|> Vessel : extends`                                             | class                                                                                 |
-| None: the arrow's slot holds a typed dependency (`-SS+2d->`, lag `-3w->`), not text | gantt, pert, timeline                                                                 |
+| Label form                                                                                             | Chart types                                                                           |
+| ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
+| In the arrow: `A -label-> B` (and `~label~>` where the type has `~>`)                                  | sequence, flowchart, state, infra, c4, boxes-and-lines, sitemap, swimlane, cycle, map |
+| Between the cardinalities: `1-label-* B`                                                               | er                                                                                    |
+| After a colon: `--\|> Vessel : extends`                                                                | class                                                                                 |
+| None: the arrow's slot holds a dependency, not text (lag `-3w->`, lead `--2w->`; pert also `-SS+2d->`) | gantt, timeline, pert                                                                 |
 
 Class reads no in-arrow label: `-uses-> Port` is `E_UNSUPPORTED_ARROW`; write `-> Port : uses`.
+
+On gantt, timeline and pert, other text in the slot (`-blocks->`, or `-SS+2d->` on gantt) is the error `E_INVALID_DEPENDENCY`, and the line is not read.
 
 #### Cheat sheet
 
@@ -2304,7 +2306,11 @@ Progress: `progress: 80` in metadata (integer 0–100)
 API Integration duration: 10bd
   -> E2E Testing
   -> Launch Day offset: 10bd
+  -3w-> Handover 2d
+  --2d-> Docs 3d
 ```
+
+`-3w->` is a lag (the target starts 3 weeks after the source ends); `--2d->` is a lead (2 days before). Nothing else goes between `-` and `->`: gantt reads no dependency type and no text label, so `-SS+2d-> X` and `-blocks-> X` are the error `E_INVALID_DEPENDENCY` and the line is not read.
 
 ### 13.10 Parallel Scheduling
 
@@ -2430,7 +2436,7 @@ Edges default to **Finish-to-Start (FS) with zero lag**. The arrow may carry an 
 | FF   | `B.EF ≥ A.EF + lag` | Synchronized finish             |
 | SF   | `B.EF ≥ A.ES + lag` | Rare; included for completeness |
 
-Type names are case-insensitive. Lag amount inherits the diagram's `time-unit`; per-edge unit overrides are accepted (`-SS+2d->`, `-FF+4h->`). A `-` sign denotes a **lead** (overlap). Non-default edges paint a small midpoint label (`SS +2d`, `FF -1d`); FS+0 edges stay clean. Every `->` is independently FS — there is no `default-edge-type` directive.
+Type names are case-insensitive. Lag amount inherits the diagram's `time-unit`; per-edge unit overrides are accepted (`-SS+2d->`, `-FF+4h->`). A `-` sign denotes a **lead** (overlap). Non-default edges paint a small midpoint label (`SS +2d`, `FF -1d`); FS+0 edges stay clean. Every `->` is independently FS — there is no `default-edge-type` directive. Any other text in the slot (`-blocks->`, `-XY->`) is the error `E_INVALID_DEPENDENCY`.
 
 ### Groups
 

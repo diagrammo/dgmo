@@ -10,6 +10,7 @@ import { withPaletteLifted } from '../palettes/directive';
 import { emit, formatDgmoError, makeDgmoError } from '../diagnostics';
 import {
   chainedArrows,
+  invalidDependency,
   flatArrow,
   isChainedArrowLine,
   unrecognizedLine,
@@ -86,8 +87,12 @@ import type {
 /** Group container: `[GroupName]` with optional pipe metadata */
 const GROUP_RE = /^\[(.+?)\]\s*(.*)$/;
 
-/** Dependency: `-> TargetName` or `-label-> TargetName` (label captured) */
-const DEPENDENCY_RE = /^(?:-(.+?))?->\s*(.+)$/;
+/**
+ * Any arrow with text in its slot: `-SS+2d-> Target`, `-blocks-> Target`.
+ * Gantt reads only a lag or a lead there (§13.9), so a match that is neither
+ * is E_INVALID_DEPENDENCY (#3447).
+ */
+const SLOT_ARROW_RE = /^-(.+?)->\s*(.+)$/;
 
 /** Comment line */
 const COMMENT_RE = /^\/\//;
@@ -775,6 +780,12 @@ function parseGanttRaw(content: string, palette?: PaletteColors): ParsedGantt {
         diagnostics.push(chainedArrows(lineNumber, line, 'gantt'));
         continue;
       }
+      if (arrowResult?.invalid !== undefined) {
+        diagnostics.push(
+          invalidDependency(lineNumber, arrowResult.invalid, 'gantt')
+        );
+        continue;
+      }
       if (arrowResult) {
         // Parse remainder as task content (name + optional duration +
         // metadata).
@@ -802,9 +813,6 @@ function parseGanttRaw(content: string, palette?: PaletteColors): ParsedGantt {
             // bare reference resolve to the one task (§2.2).
             lastTaskNode.dependencies.push({
               targetName: task.label,
-              ...(arrowResult.label !== undefined && {
-                label: arrowResult.label,
-              }),
               ...(arrowResult.lag !== undefined && { offset: arrowResult.lag }),
               lineNumber,
             });
@@ -882,9 +890,6 @@ function parseGanttRaw(content: string, palette?: PaletteColors): ParsedGantt {
 
             lastTaskNode.dependencies.push({
               targetName,
-              ...(arrowResult.label !== undefined && {
-                label: arrowResult.label,
-              }),
               ...(offset !== undefined && { offset }),
               lineNumber,
             });
@@ -1663,7 +1668,8 @@ function parseGanttRaw(content: string, palette?: PaletteColors): ParsedGantt {
   interface ArrowMatch {
     rest: string;
     lag?: Offset | undefined;
-    label?: string | undefined;
+    /** Text in the arrow's slot that is not a lag or a lead (#3447). */
+    invalid?: string | undefined;
   }
 
   function matchArrowLine(trimmedLine: string): ArrowMatch | null {
@@ -1688,12 +1694,11 @@ function parseGanttRaw(content: string, palette?: PaletteColors): ParsedGantt {
     if (basicMatch) {
       return { rest: basicMatch[1]! };
     }
-    // Labeled arrow: `-blocks-> Rest` / `-depends on-> Rest`.
-    // The label is any text between the leading `-` and `->` that is
-    // NOT a pure lag/lead duration (those are handled above).
-    const labeledMatch = trimmedLine.match(DEPENDENCY_RE);
-    if (labeledMatch?.[1]) {
-      return { rest: labeledMatch[2]!, label: labeledMatch[1].trim() };
+    // Any other text in the slot (`-SS+2d->`, `-blocks->`) is not a
+    // dependency gantt reads: the caller refuses the line (#3447).
+    const slotMatch = trimmedLine.match(SLOT_ARROW_RE);
+    if (slotMatch) {
+      return { rest: slotMatch[2]!, invalid: slotMatch[1]!.trim() };
     }
     return null;
   }

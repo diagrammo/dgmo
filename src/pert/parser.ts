@@ -21,6 +21,7 @@ import type { ChartFrame } from '../utils/chart-frame-parse';
 import { PERT_DX } from './diagnostics';
 import {
   chainedArrows,
+  invalidDependency,
   duplicateName,
   flatArrow,
   isChainedArrowLine,
@@ -918,10 +919,8 @@ export function parsePert(
         // In-bounds by regex match: groups 1 and 2 are guaranteed present.
         const parsedLabel = parseEdgeLabel(labeledMatch[1]!, options.timeUnit);
         if (!parsedLabel) {
-          error(
-            lineNumber,
-            `Invalid edge label '${labeledMatch[1]!}' in '${trimmed}'. ` +
-              `Expected a dependency type (FS/SS/FF/SF) and/or lag (e.g. '+2d', '-1d').`
+          diagnostics.push(
+            invalidDependency(lineNumber, labeledMatch[1]!.trim(), 'pert')
           );
           continue;
         }

@@ -279,18 +279,6 @@ Task B 10d`;
     expect(arrows.length).toBeGreaterThanOrEqual(1);
   });
 
-  it('renders labeled dependency arrow with text element', () => {
-    const input = `gantt
-start-date 2024-01-15
-Task A 10d
-  -blocks-> Task B
-Task B 10d`;
-    const container = renderFromInput(input);
-    const labels = container.querySelectorAll('.gantt-dep-label');
-    expect(labels.length).toBeGreaterThanOrEqual(1);
-    expect(labels[0].textContent).toBe('blocks');
-  });
-
   it('puts a time-axis tick at the x of a bar starting on its date, after January (#1414)', () => {
     // Ticks once used the approximate month/12 + (day-1)/365 scale while bars
     // used the exact one, so in March "Mar 8" sat about two days left of Mar 8.

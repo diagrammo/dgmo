@@ -29,6 +29,8 @@
 //                           sitemap, cycle and pert error texts,
 //                           E_SWIMLANE_UNKNOWN_NODE, E_OWNERSHIP_UNKNOWN_ENTITY
 //                           (#3428)
+//   E_INVALID_DEPENDENCY  ← PERT's uncoded "Invalid edge label" text, and
+//                           gantt's silent drop of the same label (#3447)
 // W_UNKNOWN_DIRECTIVE (#3419) and W_DIRECTIVE_AFTER_CONTENT (#3425) keep
 // their codes and live in diagnostics.ts.
 // E_TAG_DECLARED_AFTER_CONTENT (#3427) is older than the rule and lives in
@@ -616,6 +618,44 @@ export function unclosedBracket(lineNumber: number, line: string): DgmoError {
   return emit(UNCLOSED_BRACKET_ERROR_DX, lineNumber, { text: line.trim() });
 }
 
+const INVALID_DEPENDENCY_ERROR_DX: DiagnosticSpec = {
+  code: 'E_INVALID_DEPENDENCY',
+  severity: 'error',
+  chartType: null,
+  title: 'Not a dependency this chart type reads',
+  message: (p) =>
+    `"-${text(p.label, 'SS+2d')}->" is not a dependency ${text(p.chart, 'gantt')} reads, so the line is not drawn. ${text(p.expected, "Write a lag '-3d->', a lead '--2d->' or a plain '->'.")}`,
+  hint: 'The slot between "-" and "->" holds a dependency, not text. Gantt and timeline read a lag or a lead; PERT also reads a type (FS, SS, FF, SF). Section 1.10 of the language reference lists the label form of each chart type.',
+  example: 'gantt Plan\nstart-date 2026-01-05\nDesign 5d\n  -SS+2d-> Build 3d',
+};
+
+/**
+ * What a dependency arrow's slot reads (#3447, §1.10, §13.9, §13A.4). Gantt
+ * and timeline (which schedules with gantt's parser) read a lag or a lead;
+ * PERT also reads a dependency type.
+ */
+const DEPENDENCY_SLOT: Readonly<Record<string, string>> = {
+  gantt: "Write a lag '-3d->', a lead '--2d->' or a plain '->'.",
+  pert: "Write a dependency type (FS, SS, FF, SF) and/or a lag, e.g. '-SS->', '-2d->', '-SS+2d->'.",
+};
+
+/**
+ * The one diagnostic for text in a dependency arrow's slot that is not a
+ * dependency (#3447, spec §26.9): gantt, timeline and PERT. The line is not
+ * read, so neither the arrow nor a task it declares is drawn.
+ */
+export function invalidDependency(
+  lineNumber: number,
+  label: string,
+  chart: 'gantt' | 'pert'
+): DgmoError {
+  return emit(INVALID_DEPENDENCY_ERROR_DX, lineNumber, {
+    label,
+    chart: chart === 'pert' ? 'PERT' : 'gantt',
+    expected: DEPENDENCY_SLOT[chart],
+  });
+}
+
 /** The specs above, for the diagnostic registry. */
 export const LANGUAGE_RULE_DIAGNOSTICS: DiagnosticSpec[] = [
   UNRECOGNIZED_LINE_ERROR_DX,
@@ -628,6 +668,7 @@ export const LANGUAGE_RULE_DIAGNOSTICS: DiagnosticSpec[] = [
   FLAT_ARROW_ERROR_DX,
   CHAINED_ARROWS_ERROR_DX,
   EDGE_METADATA_WARNING_DX,
+  INVALID_DEPENDENCY_ERROR_DX,
 ];
 
 /** The constructs the rule covers. */
@@ -646,7 +687,8 @@ export type RuleConstruct =
   | 'alias-collision'
   | 'flat-arrow'
   | 'chained-arrows'
-  | 'edge-metadata';
+  | 'edge-metadata'
+  | 'dependency-label';
 
 /** The rule: one outcome per construct, on every chart type (spec §26.9). */
 export const LANGUAGE_RULE: Readonly<
@@ -696,4 +738,8 @@ export const LANGUAGE_RULE: Readonly<
   // the metadata is dropped. The keys an edge reads are checked to add
   // nothing.
   'edge-metadata': { code: 'W_EDGE_METADATA', severity: 'warning' },
+  // §1.10, §13.9 (#3447): text in a dependency arrow's slot that is not a
+  // dependency, on gantt, timeline and PERT. The lag, lead and PERT typed
+  // forms are checked to add nothing.
+  'dependency-label': { code: 'E_INVALID_DEPENDENCY', severity: 'error' },
 };
