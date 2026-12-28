@@ -4825,6 +4825,8 @@ interface ResolverMatch {
 interface ResolverError {
     kind: 'not_found' | 'ambiguous';
     message: string;
+    /** A bare `Group.Task`: the bracketed rewrite to suggest (decision #110). */
+    fix?: string;
 }
 type ResolverResult = ResolverMatch | ResolverError;
 /**
