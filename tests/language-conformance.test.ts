@@ -32,6 +32,7 @@ import { CHART_TYPE_REGISTRY } from '../src/chart-type-registry';
 import { COMPLETION_REGISTRY } from '../src/completion-registry';
 import { DIRECTIVES_REGISTRY } from '../src/directives-registry';
 import { parseDgmo } from '../src/dgmo-router';
+import { parseChart } from '../src/chart';
 import { listDiagnosticCodes } from '../src/diagnostics-registry';
 import {
   LANGUAGE_RULE,
@@ -1298,6 +1299,44 @@ describe('fill family — honoured, or exempt and warned (§1.9)', () => {
       id in FILL_FAMILY_EXEMPT ||
       (FILL_SOLID_ONLY.has(id) && token === 'fill-outline');
     expect(added(base, l.join('\n'))).toEqual(warns ? [W] : []);
+  });
+});
+
+// ── §16.1 positive flags (#3464, decision #103) ── a data-chart flag only
+// suppresses a part drawn by default (`no-*`). Two positive flags are named
+// exceptions: org `show-sub-node-count` (decision #48) and line `values`
+// (decision #103). Any other positive show-flag is a defect.
+describe('positive flags — two named exceptions (§16.1, #3464)', () => {
+  const rows = [...COMPLETION_REGISTRY].flatMap(([type, spec]) =>
+    Object.keys(spec.directives).map((key) => `${type} ${key}`)
+  );
+
+  it('the only positive show-flags are org show-sub-node-count and line values', () => {
+    expect(
+      rows.filter((r) => /^\S+ (show-.*|values|all-values)$/.test(r)).sort()
+    ).toEqual(['line values', 'org show-sub-node-count']);
+  });
+
+  it('line lists every option its parser reads, no-auto-y included', () => {
+    expect(rows).toContain('line no-auto-y');
+  });
+
+  const LINE = 'line L\n@\n\nseries\n  A\n\nJan 1\nFeb 3\nMar 2';
+  it('line `values` prints every point and draws no diagnostic', () => {
+    const on = parseChart(LINE.replace('@', 'values'));
+    expect(on.allValues).toBe(true);
+    expect(on.diagnostics).toEqual([]);
+    expect(parseChart(LINE.replace('@\n', '')).allValues).toBeUndefined();
+  });
+
+  it('`values` on another data chart is dropped silently, like any value-display flag', () => {
+    for (const src of ['bar B', 'pie P', 'scatter S\n\nA 1 2\nB 2 3']) {
+      const [head, ...rest] = src.split('\n');
+      const body = rest.length ? rest.join('\n') : '\nA 1\nB 2';
+      expect(parseDgmo(`${head}\nvalues\n${body}`).diagnostics, head).toEqual(
+        parseDgmo(`${head}\n${body}`).diagnostics
+      );
+    }
   });
 });
 

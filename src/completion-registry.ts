@@ -355,6 +355,9 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
       'no-extremes': {
         description: 'Hide the high and low marked on each series by default',
       },
+      'no-auto-y': {
+        description: 'Anchor the y-axis at 0 instead of fitting it to the data',
+      },
       trend: SHARED_DIRECTIVES.trend,
       'no-notes': SHARED_DIRECTIVES.noNotes,
       band: {

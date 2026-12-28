@@ -69,7 +69,6 @@ const PARSER_OWNED: Readonly<Record<string, readonly string[]>> = {
   mindmap: ['no-descriptions'],
   cycle: ['no-descriptions', 'direction-counterclockwise'],
   raci: ['active-tag', 'no-rule-enforcement'],
-  line: ['no-auto-y'],
   'event-line': ['direction-tb', 'direction-lr'],
   'tech-radar': ['show-blip-legend'],
   goal: ['no-note'],
@@ -148,10 +147,15 @@ function classify(
   if (ANY_OPTION.has(first)) {
     // Another chart type's option. A value-display flag stays silent on a
     // chart that honours any of them (spec §16.1), so a block copied
-    // between data charts keeps working.
-    if (!shaped) return 'option';
-    if (VALUE_FLAGS.has(first) && options.some((o) => VALUE_FLAGS.has(o)))
+    // between data charts keeps working. Line's `values` is one word, so
+    // it is checked before the shape test (#3464).
+    if (
+      VALUE_FLAGS.has(first) &&
+      (shaped || tokens.length === 1) &&
+      options.some((o) => VALUE_FLAGS.has(o))
+    )
       return 'silent';
+    if (!shaped) return 'option';
     return emit(UNKNOWN_DIRECTIVE_DX, lineNumber, {
       word: first,
       detail: `It is an option of other chart types, not of ${chartType}, so the line is ignored.`,

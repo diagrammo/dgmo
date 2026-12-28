@@ -80,6 +80,7 @@ line	target	{"description":"Line at a goal; points that reach it are filled (tar
 line	moving-average	{"description":"Trailing N-point average per series, drawn over a thinner raw line (moving-average 3)"}
 line	values	{"description":"Print every point's value, not only each series' high, low and latest"}
 line	no-extremes	{"description":"Hide the high and low marked on each series by default"}
+line	no-auto-y	{"description":"Anchor the y-axis at 0 instead of fitting it to the data"}
 line	trend	{"description":"Least-squares trend line per series, labelled with its slope per step"}
 line	no-notes	{"description":"Hide every note"}
 line	band	{"description":"Shaded value range (band 40..60 Normal range), or between two series (band Forecast Low High)"}

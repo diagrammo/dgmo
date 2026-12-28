@@ -3419,7 +3419,7 @@ no-context               // facet line: no grey lines for the other series
   the universal `no-legend` flag (§1.8). Single-series charts render no legend,
   and take the flag as a no-op.
 
-**Value-display flags — show-everything default.** Every renderable part is on by default. Suppress with `no-*`:
+**Value-display flags — show-everything default.** Every renderable part is on by default. Suppress with `no-*`. Line's `values` is the one positive flag here: a line prints each series' high, low and latest by default, and `values` prints every point. It and org's `show-sub-node-count` are the only flags that turn something on; no other is added.
 
 - `no-name` — hide name (segment / point / cell / node / set)
 - `no-value` — hide numeric value
@@ -3436,7 +3436,7 @@ Each chart honors the subset of flags that has a renderable atom on it:
 - sankey: `no-value` (the node values)
 - sankey, arc, slope, quadrant, venn: name-suppression deferred — names render by default and cannot yet be hidden
 
-`no-percent` on a chart with no percent atom is silently ignored. Cartesian charts (bar, line) render values on each bar / point by default. When two values would print over each other — two line series a few
+`no-percent` on a chart with no percent atom is silently ignored. Bar renders a value on each bar by default; line prints each series' high, low and latest. A value-display flag the chart does not honour (`values` on a bar, `no-extremes` on a pie) is dropped silently. When two values would print over each other — two line series a few
 pixels apart, thin side-by-side bars — one moves aside (a line value goes below,
 right or left of its point), and where no room is left the smaller value is
 dropped; it still shows on hover.
