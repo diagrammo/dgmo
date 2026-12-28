@@ -201,8 +201,10 @@ export function truncateText(
  */
 export function breakAtoms(word: string): string[] {
   const upper = (c: string): boolean => c >= 'A' && c <= 'Z';
+  const lower = (c: string | undefined): boolean =>
+    c !== undefined && c >= 'a' && c <= 'z';
   const lowerOrDigit = (c: string): boolean =>
-    (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9');
+    lower(c) || (c >= '0' && c <= '9');
   const out: string[] = [];
   let current = '';
   for (let i = 0; i < word.length; i++) {
@@ -218,11 +220,10 @@ export function breakAtoms(word: string): string[] {
     if (next === undefined) continue;
     const boundary =
       (lowerOrDigit(c) && upper(next)) ||
-      // An acronym run ending where a capitalised word begins.
-      (upper(c) &&
-        upper(next) &&
-        word[i + 2] !== undefined &&
-        lowerOrDigit(word[i + 2]!));
+      // An acronym run ending where a capitalised word begins. The letter
+      // after the pair must be LOWER-case: a digit there (`FY2025`, `UTF8`,
+      // `HTTP2`) continues the acronym, it does not start a word.
+      (upper(c) && upper(next) && lower(word[i + 2]));
     if (boundary) {
       out.push(current);
       current = '';

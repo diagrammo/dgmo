@@ -224,6 +224,16 @@ describe('breakAtoms', () => {
     ]);
   });
 
+  it('keeps a capital pair followed by a digit whole', () => {
+    // A digit after an upper-case pair continues the acronym: `FY2025` was
+    // drawn as `F` / `Y2025` when its line was full (#3576).
+    expect(breakAtoms('FY2025')).toEqual(['FY2025']);
+    expect(breakAtoms('FY25')).toEqual(['FY25']);
+    expect(breakAtoms('UTF8')).toEqual(['UTF8']);
+    expect(breakAtoms('HTTP2')).toEqual(['HTTP2']);
+    expect(breakAtoms('FY2025Plan')).toEqual(['FY2025', 'Plan']);
+  });
+
   it('breaks between a digit and a capital', () => {
     expect(breakAtoms('queue2Store')).toEqual(['queue2', 'Store']);
   });
