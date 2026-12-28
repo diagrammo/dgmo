@@ -47,7 +47,11 @@ import {
 import { unrecognizedLine } from '../language-rule-diagnostics';
 import { extractPaletteDirective } from '../palettes/directive';
 import type { Writable } from '../utils/brand';
-import { parseFirstLine, recognizeGlobalBoolean } from '../utils/parsing';
+import {
+  measureIndent,
+  parseFirstLine,
+  recognizeGlobalBoolean,
+} from '../utils/parsing';
 import {
   matchTagBlockHeading,
   tagAttrKey,
@@ -172,10 +176,8 @@ function splitLine(rest: string): Split {
   return { name: name.trim(), meta };
 }
 
-/** Leading whitespace width (a tab counts as one). */
-function indentOf(raw: string): number {
-  return raw.length - raw.trimStart().length;
-}
+/** Leading whitespace width (a tab counts as four, spec 1.6). */
+const indentOf = measureIndent;
 
 /**
  * The indented body under the element line at `head`: every following line

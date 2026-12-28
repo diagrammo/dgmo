@@ -71,6 +71,12 @@ describe('whiteboard sticky notes — parse', () => {
     expect(note('note at: 0 0').text).toBe('');
   });
 
+  it('counts a tab as four columns when it measures a body (spec 1.6)', () => {
+    // The head sits at two spaces; a tab (4) is deeper, one column would not be.
+    const p = parseWhiteboard(wb('  note at: 0 0', '\tfirst'));
+    expect((p.elements[0] as WhiteboardNote).text).toBe('first');
+  });
+
   it('warns on an unknown colour and stays yellow', () => {
     const p = parseWhiteboard(wb('note Hi at: 0 0, color: pink'));
     expect(p.diagnostics.map((d) => d.code)).toEqual([
