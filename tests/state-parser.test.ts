@@ -591,3 +591,30 @@ describe('parseState — a second tag written without a comma (#3179)', () => {
     expect(w[0]!.message).toContain('Insert a comma: ph: Docked, r: Low');
   });
 });
+
+describe('parseState: unknown key after a tag value (#3487)', () => {
+  const src = (line: string) =>
+    `state\n\ntag K as k\n  X red\n  Y blue\n\n${line}\n`;
+  const warned = (line: string) =>
+    parseState(src(line)).diagnostics.map((d) => d.message);
+
+  it('cuts the value at an unknown key and warns on the key', () => {
+    const r = parseState(src('A k: X bogus: 1'));
+    const msgs = r.diagnostics.map((d) => d.message);
+    expect(msgs).toHaveLength(1);
+    expect(msgs[0]).toContain('Unknown metadata key "bogus"');
+    expect(r.nodes.find((n) => n.label === 'A')?.metadata).toEqual({ k: 'X' });
+  });
+
+  it('warns on a comma-separated unknown key and drops it', () => {
+    const r = parseState(src('A k: X, bogus: 1'));
+    expect(r.diagnostics.map((d) => d.message)).toEqual([
+      expect.stringContaining('Unknown metadata key "bogus"'),
+    ]);
+    expect(r.nodes.find((n) => n.label === 'A')?.metadata).toEqual({ k: 'X' });
+  });
+
+  it('says nothing when every key is a declared tag group', () => {
+    expect(warned('A k: X')).toEqual([]);
+  });
+});

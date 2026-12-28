@@ -12,6 +12,7 @@ import {
 import {
   groupNestingUnsupported,
   readEdgeMetadata,
+  unknownMetadataKey,
   unrecognizedLine,
 } from '../language-rule-diagnostics';
 import { parseInArrowLabel, splitArrows } from '../utils/arrows';
@@ -156,6 +157,9 @@ function parseStateNodeRef(text: string): NodeRef | null {
 // Main parser
 // ============================================================
 
+/** A `key:` inside a tag value: a lowercase word, then a colon and a space. */
+const INNER_KEY_RE = /\s([a-z][\w-]*):(?=\s|$)/;
+
 export function parseState(
   content: string,
   palette?: PaletteColors
@@ -227,15 +231,33 @@ function parseStateRaw(content: string, palette?: PaletteColors): ParsedGraph {
     if (metaAliasMap.size === 0) return { text, meta: {} };
     const cut = cutUnionMetadata(text, registry);
     if (cut === -1) return { text, meta: {} };
-    return {
-      text: text.substring(0, cut).trimEnd(),
-      meta: parseMetadataRegion(
-        text.substring(cut),
-        metaAliasMap,
-        result.diagnostics,
-        lineNumber
-      ),
-    };
+    const meta = parseMetadataRegion(
+      text.substring(cut),
+      metaAliasMap,
+      result.diagnostics,
+      lineNumber
+    );
+    // State reserves no key of its own: a pair whose key is not a declared
+    // tag group warns once, and a `key:` inside a tag value ends the value
+    // there instead of being read as part of it (#3487, §1.4.1).
+    const known = new Set(metaAliasMap.values());
+    const candidates = [...registry.tagAliases];
+    for (const [key, value] of Object.entries(meta)) {
+      if (!known.has(key)) {
+        result.diagnostics.push(
+          unknownMetadataKey(lineNumber, key, { candidates })
+        );
+        delete meta[key];
+        continue;
+      }
+      const inner = INNER_KEY_RE.exec(value);
+      if (!inner) continue;
+      result.diagnostics.push(
+        unknownMetadataKey(lineNumber, inner[1]!, { candidates })
+      );
+      meta[key] = value.substring(0, inner.index).trim();
+    }
+    return { text: text.substring(0, cut).trimEnd(), meta };
   }
 
   // Per-parse alias namespace (TD-18, §2A). Per C8. The registry polices it
