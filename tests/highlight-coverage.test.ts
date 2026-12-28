@@ -35,6 +35,8 @@ import {
   REGISTRY_COLON_KEY_TOKENS,
   REGISTRY_NON_HIGHLIGHT_TOKENS,
 } from '../src/directives-registry';
+import { COMPLETION_REGISTRY } from '../src/completion-registry';
+import { ALL_REGISTRY_TOKENS } from '../src/directives-registry';
 import { GANTT_KNOWN_OPTIONS, GANTT_KNOWN_BOOLEANS } from '../src/gantt/parser';
 import { MAP_DIRECTIVE_SET } from '../src/map/parser';
 import { INFRA_TOP_LEVEL_OPTIONS } from '../src/infra/parser';
@@ -222,8 +224,10 @@ const INVENTORY = {
     'collapse-notes',
     'color',
     'color-by',
+    'color-by-depth',
     'colored',
     'columns',
+    'compact',
     'components',
     'connector',
     'contact-mecard',
@@ -249,6 +253,7 @@ const INVENTORY = {
     'facet',
     'facet-free-y',
     'fill',
+    'fill-between',
     'fill-outline',
     'fill-solid',
     'fill-tint',
@@ -260,17 +265,21 @@ const INVENTORY = {
     'from',
     'gap',
     'gauge',
+    'generations',
     'heat',
     'hide',
     'higher-better',
     'highlight',
+    'hole',
     'holiday',
     'horizontal',
     'hours',
+    'icicle',
     'implements',
     'import',
     'interface',
     'inverted',
+    'join-gaps',
     'labels',
     'lane',
     'lane-by',
@@ -281,6 +290,7 @@ const INVENTORY = {
     'legend-pill',
     'level',
     'locale',
+    'lollipop',
     'lower-better',
     'maps-apple',
     'maps-google',
@@ -289,12 +299,16 @@ const INVENTORY = {
     'max',
     'mean',
     'median',
+    'mirror',
     'months-per-row',
     'moving-average',
     'no-activations',
     'no-auto-color',
+    'no-auto-y',
     'no-axes',
     'no-blip-legend',
+    'no-box',
+    'no-center-total',
     'no-cities',
     'no-cluster-pois',
     'no-coastline',
@@ -303,9 +317,14 @@ const INVENTORY = {
     'no-context',
     'no-context-labels',
     'no-current-year',
+    'no-daggers',
     'no-dependencies',
     'no-details',
     'no-extremes',
+    'no-head',
+    'no-headers',
+    'no-labels',
+    'no-lanes',
     'no-legend',
     'no-name',
     'no-note-tint',
@@ -317,11 +336,14 @@ const INVENTORY = {
     'no-relief',
     'no-ribbon',
     'no-ribbon-labels',
+    'no-scale',
+    'no-semantic-colors',
     'no-summary',
     'no-sun',
     'no-tint-items',
     'no-title',
     'no-value',
+    'no-visual',
     'node-detail',
     'notation',
     'now',
@@ -330,6 +352,7 @@ const INVENTORY = {
     'orientation',
     'orientation-horizontal',
     'orientation-vertical',
+    'other-below',
     'pareto',
     'percent',
     'period',
@@ -340,6 +363,7 @@ const INVENTORY = {
     'pool',
     'projected',
     'proportional',
+    'radial',
     'rank',
     'region-heat',
     'rings',
@@ -368,9 +392,11 @@ const INVENTORY = {
     'stacked',
     'start',
     'start-date',
+    'step-before',
     'sub-node-label',
     'subtitle',
     'subtitle-align',
+    'sunburst',
     'tags',
     'target',
     'technology',
@@ -382,10 +408,13 @@ const INVENTORY = {
     'top-right',
     'trend',
     'trials',
+    'tz',
     'unit',
     'url',
     'values',
+    'waffle',
     'week-start',
+    'widths',
     'word-size',
     'workweek',
     'x-axis',
@@ -576,4 +605,48 @@ describe('highlight coverage — label demotion (R3)', () => {
     const targetLabel = highlightDgmo('flowchart\nA -pay target-> B\n');
     expect(targetLabel.find((t) => t.text === 'target')!.role).toBe('default');
   });
+});
+
+// ============================================================
+// 3. Completion registry vs directives registry (#3501)
+// ============================================================
+
+/**
+ * Completion keys that are not bare directives and so are not registry tokens.
+ * Each is a reviewed exclusion: a value word, a statement keyword or a prefix.
+ */
+const COMPLETION_NOT_DIRECTIVES = new Set<string>([
+  'palette', // global, lifted out before any parser reads it; offered after `pal`
+  // version-control statements
+  'merge',
+  'cherry-pick',
+  'rebase',
+  'reset',
+  'revert',
+  'ref',
+  // body view / figure values
+  'muscle',
+  'skin',
+  'male',
+  'female',
+  'front',
+  'back',
+  // event-line date prefix
+  'TBD',
+]);
+
+describe('completion registry vs directives registry (#3501)', () => {
+  for (const [chart, spec] of COMPLETION_REGISTRY) {
+    for (const key of Object.keys(spec.directives)) {
+      it(`${chart}: completion key '${key}' is a registry token, a colon key or a reviewed exclusion`, () => {
+        expect(
+          ALL_REGISTRY_TOKENS.has(key) ||
+            ATTRIBUTE_KEYS.has(key) ||
+            COMPLETION_NOT_DIRECTIVES.has(key),
+          `completion-registry offers '${key}' for ${chart} but directives-registry.ts has no entry. ` +
+            `Add one (category, or noHighlight for an everyday word), or list it in COMPLETION_NOT_DIRECTIVES.`
+        ).toBe(true);
+      });
+    }
+  }
 });

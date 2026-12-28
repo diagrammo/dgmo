@@ -42,7 +42,6 @@ export const METADATA_KEYS = new Set([
   'size',
   'word-size',
   'order',
-  'sort',
   'scale',
   'values',
   'notation',

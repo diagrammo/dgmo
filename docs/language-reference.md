@@ -6004,6 +6004,8 @@ every 2 weeks
 | `on-day <text>`      | Shown on the occurrence day itself (`on-day 🎂 Today!`).                                                                                                                                                                                     |
 | `tz <IANA>`          | Pin authored times to a zone (`America/New_York`, `Asia/Kolkata`, `UTC`) so the count is the **same for every viewer** and doesn't drift when the host moves zones. Default viewer-local. Footer then shows the in-zone time + a `UTC±` tag. |
 | `units <days\|full>` | `days` (default) shows whole days (ceil); `full` ticks `Nd HH:MM:SS` on live surfaces.                                                                                                                                                       |
+| `no-visual`          | Bare flag: drop the default-on calendar band, leaving the header only (title, resolution line, hero).                                                                                                                                        |
+| `compact`            | Bare flag: one-row shape for notes and embeds — title, count and a mini calendar. With `no-visual`, the title, resolution line and hero alone.                                                                                               |
 | `expired <text>`     | Shown once the target passes; the tick stops. Default `"Now!"`. One-shot blocks only — a recurring block rolls forward to its next occurrence instead.                                                                                       |
 
 ### Values & color

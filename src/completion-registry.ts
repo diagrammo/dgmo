@@ -658,6 +658,9 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
         description:
           'Mark a moment: now-marker now | <date> | <time> [caption] [color] (red by default)',
       },
+      'lane-by': {
+        description: 'One lane per value of a tag group: lane-by <TagGroup>',
+      },
       'active-tag': SHARED_DIRECTIVES.activeTag,
     }),
   ],
@@ -802,10 +805,13 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
   ],
   [
     'kanban',
-    // Spec §11 §11.4: hide, active-tag.
+    // Spec §11 §11.4: hide, active-tag, lane-by.
     withGlobals({
       'no-legend': SHARED_DIRECTIVES.noLegend,
       hide: SHARED_DIRECTIVES.hide,
+      'lane-by': {
+        description: 'One lane per value of a tag group: lane-by <TagGroup>',
+      },
       'active-tag': SHARED_DIRECTIVES.activeTag,
     }),
   ],
@@ -1076,8 +1082,8 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
     withGlobals({
       'no-legend': SHARED_DIRECTIVES.noLegend,
       ...DATE_DIRECTIVES,
-      // Canonical since decision #48; bare `start` parses as a legacy alias
-      // but is no longer offered.
+      // Decision #48. The bare `start` spelling was removed (#3430): the gantt
+      // parser warns and names `start-date`.
       'start-date': { description: 'Project start date (ISO, 7/4, or Jul 4)' },
       'now-marker': {
         description:
@@ -1092,9 +1098,9 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
       'sprint-number': SHARED_DIRECTIVES.sprintNumber,
       'sprint-start': SHARED_DIRECTIVES.sprintStart,
       'active-tag': SHARED_DIRECTIVES.activeTag,
-      // Legacy positive form `dependencies` — kept for back-compat. Use
-      // `no-dependencies` to suppress dependency arrows in new code.
-      dependencies: { description: 'Show dependencies (legacy form)' },
+      // Dependency arrows are on by default; only `no-dependencies` is offered.
+      // The bare `dependencies` stays a parser no-op (it names the boolean that
+      // `no-dependencies` negates), so it is not completed.
     }),
   ],
   [

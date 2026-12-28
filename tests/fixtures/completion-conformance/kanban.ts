@@ -13,6 +13,7 @@ export const fixture: ConformanceFixture = {
     'no-legend',
     'hide',
     'active-tag',
+    'lane-by',
     'fill-tint',
     'fill-solid',
     'fill-outline',

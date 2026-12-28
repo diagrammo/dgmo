@@ -21,11 +21,14 @@
 // every registry token routes to the correct highlight set, so the three
 // representations cannot diverge.
 //
-// SCOPE: this registry currently owns the infra / gantt / map vocab — the
-// scattered-literal cases. Other chart types whose parsers use inline checks
-// (no extractable Set) remain hand-declared in `keywords.ts`; folding them in
-// is mechanical follow-up work, not a correctness gap (the Phase 1b guard
-// covers them via rendered-role assertions).
+// SCOPE: every chart type's bare flags, headers and colon keys. Outside it:
+//   - `editor/keywords.ts` METADATA_KEYS (the `key: value` header list the app
+//     reads), and `completion-registry.ts`, which carries values and
+//     descriptions. tests/highlight-coverage.test.ts asserts every completion
+//     key is either a registry token, an ATTRIBUTE_KEYS entry or a reviewed
+//     exclusion, so the lists cannot diverge silently.
+//   - statement words and value words (`merge`, `muscle`, `TBD`) that are
+//     not directives.
 
 import type { ChartTypeId } from './chart-types';
 import { GLYPH_NAMES } from './glyphs/registry';
@@ -1459,6 +1462,60 @@ export const DIRECTIVES_REGISTRY: readonly RegistryEntry[] = [
   // that sentence false in the editor: `editor/tokens.ts` specializes only
   // against the keyword registries, so it would render as plain identifier text.
   { token: 'url', category: 'directive', chartTypes: ['live-link'] },
+
+  // ── Per-chart flags the completion registry offers (#3501) ──
+  // Parser-accepted bare flags and headers that no other section declared, so
+  // the editor neither highlighted nor recognised them. Hyphenated or
+  // chart-specific words highlight as directives in their own chart type.
+  { token: 'color-by-depth', category: 'directive', chartTypes: ['mindmap'] },
+  { token: 'radial', category: 'directive', chartTypes: ['mindmap'] },
+  { token: 'no-semantic-colors', category: 'directive', chartTypes: ['er'] },
+  { token: 'lollipop', category: 'directive', chartTypes: ['bar'] },
+  { token: 'mirror', category: 'directive', chartTypes: ['bar'] },
+  { token: 'widths', category: 'directive', chartTypes: ['bar'] },
+  { token: 'fill-between', category: 'directive', chartTypes: ['line'] },
+  { token: 'step-before', category: 'directive', chartTypes: ['line'] },
+  { token: 'join-gaps', category: 'directive', chartTypes: ['line'] },
+  { token: 'no-auto-y', category: 'directive', chartTypes: ['line'] },
+  { token: 'hole', category: 'directive', chartTypes: ['pie'] },
+  { token: 'waffle', category: 'directive', chartTypes: ['pie'] },
+  { token: 'no-center-total', category: 'directive', chartTypes: ['pie'] },
+  { token: 'other-below', category: 'directive', chartTypes: ['pie'] },
+  { token: 'no-scale', category: 'directive', chartTypes: ['event-line'] },
+  { token: 'no-box', category: 'directive', chartTypes: ['event-line'] },
+  { token: 'no-daggers', category: 'directive', chartTypes: ['family'] },
+  { token: 'generations', category: 'directive', chartTypes: ['family'] },
+  {
+    token: 'no-labels',
+    category: 'directive',
+    chartTypes: ['version-control'],
+  },
+  { token: 'no-lanes', category: 'directive', chartTypes: ['version-control'] },
+  { token: 'no-head', category: 'directive', chartTypes: ['version-control'] },
+  { token: 'no-headers', category: 'directive', chartTypes: ['treemap'] },
+  { token: 'sunburst', category: 'directive', chartTypes: ['treemap'] },
+  { token: 'icicle', category: 'directive', chartTypes: ['treemap'] },
+  { token: 'no-visual', category: 'directive', chartTypes: ['countdown'] },
+  { token: 'compact', category: 'directive', chartTypes: ['countdown'] },
+  { token: 'tz', category: 'directive', chartTypes: ['countdown'] },
+  // Everyday words that also appear as labels and series names in their chart
+  // type: accepted and completed, deliberately not highlighted (the same
+  // reason as `dependencies` above). `since`, `since-label` and `on-day`
+  // highlight through the recurrence pass in highlight-api.ts, not here.
+  { token: 'stack', noHighlight: true, chartTypes: ['bar', 'line'] },
+  { token: 'group', noHighlight: true, chartTypes: ['bar'] },
+  { token: 'step', noHighlight: true, chartTypes: ['line'] },
+  { token: 'connect', noHighlight: true, chartTypes: ['scatter'] },
+  { token: 'side', noHighlight: true, chartTypes: ['event-line'] },
+  { token: 'depth', noHighlight: true, chartTypes: ['treemap'] },
+  { token: 'units', noHighlight: true, chartTypes: ['countdown'] },
+  { token: 'round', noHighlight: true, chartTypes: ['countdown'] },
+  { token: 'fields', noHighlight: true, chartTypes: ['countdown'] },
+  { token: 'lang', noHighlight: true, chartTypes: ['countdown'] },
+  { token: 'expired', noHighlight: true, chartTypes: ['countdown'] },
+  { token: 'since', noHighlight: true, chartTypes: ['countdown'] },
+  { token: 'since-label', noHighlight: true, chartTypes: ['countdown'] },
+  { token: 'on-day', noHighlight: true, chartTypes: ['countdown'] },
 ];
 
 // ============================================================
