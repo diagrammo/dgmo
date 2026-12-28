@@ -114,10 +114,11 @@ function labelFaults(
 async function lay(
   width: number,
   height: number,
-  isDark: boolean
+  isDark: boolean,
+  src: string = SRC
 ): Promise<{ r: MapLayout; height: number }> {
   const data = await loadMapData();
-  const resolved = resolveMap(parseMap(SRC), data);
+  const resolved = resolveMap(parseMap(src), data);
   const dims = mapExportDimensions(resolved, data, width);
   const h = height || dims.height;
   const pal = getPalette('nord');
@@ -214,9 +215,48 @@ describe('map POI labels: hover-only is the last resort (#3208)', () => {
     const hidden = r.labels.filter((l) => l.hidden);
     expect(hidden.length).toBeGreaterThan(0);
     expect(labelBoxes(r).length).toBeGreaterThan(hidden.length);
+    // A leader may cross another leader since #3578; nothing else may fail.
     const faults = labelFaults(r, 800, 600, false).filter(
-      (f) => !f.startsWith('hover-only') && !/has 0 visible/.test(f)
+      (f) =>
+        !f.startsWith('hover-only') &&
+        !/has 0 visible/.test(f) &&
+        !f.endsWith(' leader')
     );
     expect(faults).toEqual([]);
   });
+});
+
+// #3578: a 24-ship anchorage inside 0.13° of a 1200-wide canvas left three
+// POIs hover-only and four labels between dots, because pass 3 refused any
+// leader that crossed another leader.
+const ANCHORAGE = readFileSync(
+  join(
+    __dirname,
+    '..',
+    'stress',
+    'map',
+    'many-items--clustered-anchorage.dgmo'
+  ),
+  'utf8'
+);
+
+describe('map POI labels: a dense anchorage labels every ship (#3578)', () => {
+  for (const isDark of [false, true]) {
+    const theme = isDark ? 'dark' : 'light';
+    it(`all 24 ships get a visible label, none overprinted (${theme})`, async () => {
+      const { r, height } = await lay(1200, 0, isDark, ANCHORAGE);
+      expect(r.pois).toHaveLength(24);
+      const faults = labelFaults(r, 1200, height, false).filter(
+        (f) => !f.endsWith(' leader') // a leader may cross a leader; nothing else
+      );
+      expect(faults).toEqual([]);
+      const names = r.pois.map((p) => p.id);
+      const seen = new Set(
+        r.labels
+          .filter((l) => !l.hidden && l.poiId !== undefined)
+          .map((l) => l.poiId)
+      );
+      expect(names.filter((id) => !seen.has(id))).toEqual([]);
+    });
+  }
 });

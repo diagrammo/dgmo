@@ -3583,7 +3583,9 @@ export function layoutMap(
       y1: number,
       x2: number,
       y2: number,
-      own: ReadonlySet<string>
+      own: ReadonlySet<string>,
+      // Last resort (#3578): let the leader cross another leader.
+      mayCrossLeaders = false
     ): boolean =>
       obstacles.some((o) => segmentRectOverlap(x1, y1, x2, y2, o)) ||
       pois.some(
@@ -3591,9 +3593,10 @@ export function layoutMap(
           !own.has(q.id) &&
           pointSegmentDistance(q.cx, q.cy, x1, y1, x2, y2) < q.r + 1
       ) ||
-      poiLeaders.some((l) =>
-        segmentsCross(x1, y1, x2, y2, l[0], l[1], l[2], l[3])
-      );
+      (!mayCrossLeaders &&
+        poiLeaders.some((l) =>
+          segmentsCross(x1, y1, x2, y2, l[0], l[1], l[2], l[3])
+        ));
     // Register a committed leader: later labels keep off it, later leaders never
     // cross it.
     const addLeader = (
@@ -3955,7 +3958,8 @@ export function layoutMap(
       // label or another leader — rather than lose its label.
       const search = (
         own: ReadonlySet<string>,
-        leaderCost?: (x1: number, y1: number, x2: number, y2: number) => number
+        leaderCost?: (x1: number, y1: number, x2: number, y2: number) => number,
+        mayCrossLeaders = false
       ) =>
         placeCalloutLabel({
           dot: o.p,
@@ -3964,21 +3968,39 @@ export function layoutMap(
           width,
           height,
           collides,
-          leaderBlocked: (x1, y1, x2, y2) => leaderBlocked(x1, y1, x2, y2, own),
+          leaderBlocked: (x1, y1, x2, y2) =>
+            leaderBlocked(x1, y1, x2, y2, own, mayCrossLeaders),
           maxReach: calloutReach,
           ...(leaderCost && { leaderCost }),
         });
+      // Then, before hover-only, the leader may cross another LEADER too
+      // (#3578): a dot in the middle of a ring of leaders has no other seat. A
+      // label is the text the reader needs; a crossed leader costs only
+      // tidiness, so a label is still never crossed. Fewest crossings win.
+      const dotsCrossed = (x1: number, y1: number, x2: number, y2: number) =>
+        pois.reduce(
+          (n, q) =>
+            q.id !== o.p.id &&
+            pointSegmentDistance(q.cx, q.cy, x1, y1, x2, y2) < q.r + 1
+              ? n + 1
+              : n,
+          0
+        );
       const c =
         search(new Set([o.p.id])) ??
-        search(allPoiIds, (x1, y1, x2, y2) =>
-          pois.reduce(
-            (n, q) =>
-              q.id !== o.p.id &&
-              pointSegmentDistance(q.cx, q.cy, x1, y1, x2, y2) < q.r + 1
-                ? n + 1
-                : n,
-            0
-          )
+        search(allPoiIds, dotsCrossed) ??
+        search(
+          allPoiIds,
+          (x1, y1, x2, y2) =>
+            dotsCrossed(x1, y1, x2, y2) +
+            poiLeaders.reduce(
+              (n, l) =>
+                segmentsCross(x1, y1, x2, y2, l[0], l[1], l[2], l[3])
+                  ? n + 1
+                  : n,
+              0
+            ),
+          true
         );
       if (!c) {
         pushHidden(o.p);

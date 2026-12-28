@@ -1,6 +1,5 @@
 map Vessels Waiting Off the Fujairah Anchorage
 // stress: many-items — twenty-four coordinate POIs inside 0.13 degrees, each with a name, on a map that must frame the cluster
-// known: diagrammo/diagrammo#3578
 subtitle Ships at anchor, 17 December 2026, by vessel type
 
 tag Ship as s
