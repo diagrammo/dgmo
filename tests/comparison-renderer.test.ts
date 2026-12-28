@@ -34,6 +34,9 @@ function draw(src: string): HTMLElement {
 const num = (el: Element | null, attr: string) =>
   Number(el?.getAttribute(attr));
 
+// Row heights of the stress fixture at base, the labels cut at two lines (#3582).
+const BASE_ROW_HEIGHTS = [103, 103, 100, 54, 54, 54];
+
 describe('comparison renderer', () => {
   it('draws a header per option and a row per criterion', () => {
     const c = draw(fixture('comparison.dgmo'));
@@ -295,6 +298,38 @@ C
       );
     });
     expect(new Set(ys.map((y) => Number(y).toFixed(2))).size).toBe(1);
+  });
+
+  it('lets a row label use the height its row already has, and never grows the row (#3582)', () => {
+    const src = readFileSync(
+      join(
+        __dirname,
+        '..',
+        'stress',
+        'comparison',
+        'long-labels--criteria-and-notes.dgmo'
+      ),
+      'utf8'
+    );
+    const c = draw(src);
+    const names = [...c.querySelectorAll('.comparison-row-name')];
+    const fullOf = (t: Element) =>
+      [...t.querySelectorAll('tspan')].map((s) => s.textContent).join(' ');
+    // The first three criteria were cut at two lines with room to spare.
+    expect(names.slice(0, 3).map(fullOf)).toEqual([
+      'Handles our peak of 2.4 million claims per month without queueing',
+      'Supports the state-specific adjudication rules we are audited against',
+      'Integrates with the existing mainframe eligibility service over MQ',
+    ]);
+    for (const n of names.slice(0, 3)) {
+      expect(n.textContent).not.toContain('…');
+      expect(n.hasAttribute('data-full-text')).toBe(false);
+    }
+    // Every row is the height it was with the label cut at two lines.
+    const heights = [...c.querySelectorAll('.comparison-row-hit')].map((r) =>
+      num(r, 'height')
+    );
+    expect(heights).toEqual(BASE_ROW_HEIGHTS);
   });
 
   it('draws at its own width whatever the pane, for the host to fit and centre', () => {

@@ -124,6 +124,8 @@ const HEADER_FONT = 13;
 const HEADER_LINE_H = Math.round(HEADER_FONT * 1.3);
 const HEADER_MAX_LINES = 3;
 const LABEL_MAX_LINES = 2;
+/** A row label may use height its row already has, up to this many lines (#3582). */
+const LABEL_CEILING_LINES = 5;
 const TEXT_MAX_LINES = 3;
 const NOTE_FONT = 11.5;
 const NOTE_FONT_SMALL = 11;
@@ -578,6 +580,23 @@ export function renderComparison(
       ...row.map((l) => (l ? l.contentH : 0))
     )
   );
+  // A label cut at LABEL_MAX_LINES is refitted to the height its row already
+  // has: the band plus the notes hanging beneath it. The row never grows for
+  // it; only a label that still does not fit is ellipsized (#3582).
+  const labelAreaH = layouts.map(
+    (row, i) => rowBand[i]! + Math.max(0, ...row.map((l) => (l ? noteH(l) : 0)))
+  );
+  const labelTall = labels.map(() => false);
+  labels.forEach((lab, i) => {
+    if (!lab.truncated) return;
+    const room = Math.min(
+      LABEL_CEILING_LINES,
+      Math.floor(labelAreaH[i]! / LINE_H)
+    );
+    if (room <= LABEL_MAX_LINES) return;
+    labels[i] = fitLabel(rowName(i), FONT, labelInner, room, { bold: true });
+    labelTall[i] = labels[i].lines.length > LABEL_MAX_LINES;
+  });
   // In lr a folded group's placeholder row has no height: only its band shows.
   const rowH = layouts.map((row, i) =>
     !tb && hidden.has(i)
@@ -871,7 +890,9 @@ export function renderComparison(
       .attr('font-weight', 700)
       .attr('fill', palette.text);
     if (lab.truncated) lt.attr(FULL_TEXT_ATTR, rowName(i));
-    const band = rowBand[i]!;
+    // A label taller than two lines is centred on the whole content area, the
+    // band and the notes under it; any other on the band, as ever.
+    const band = labelTall[i]! ? labelAreaH[i]! : rowBand[i]!;
     const bandTop = ry + CELL_PAD_Y;
     const lineY = bandTop + band / 2;
     const ly = lineY - ((lab.lines.length - 1) * LINE_H) / 2;

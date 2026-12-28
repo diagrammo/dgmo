@@ -1,7 +1,6 @@
 comparison Choosing the replacement for the legacy claims-adjudication platform
 subtitle Four vendors scored by the modernisation steering committee, with the evaluators' notes
 // stress: long-labels — criteria of 40–70 characters, option names of 30+ and note text of 80+
-// known: diagrammo/diagrammo#3582
 criteria
   Handles our peak of 2.4 million claims per month without queueing
   Supports the state-specific adjudication rules we are audited against
