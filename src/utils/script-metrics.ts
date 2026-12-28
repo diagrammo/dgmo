@@ -72,21 +72,21 @@ const ARABIC_W = 0.66;
 /**
  * Devanagari, per base glyph. The WIDEST real face rather than a mean, as with
  * Arabic above: a word that measures wide only wraps a line early, one that
- * measures narrow is drawn over its neighbour (#3577, a word cloud's `आरेख`
- * painted across the end of `Collaboration`).
+ * measures narrow is drawn over its neighbour (#3577, a word cloud's Devanagari
+ * "diagram" painted across the end of the Latin "Collaboration").
  *
  * Re-measured 2026-12-28 through resvg on Linux (Inter plus this host's system
  * fallback), bold, font-size 90, the advance taken as `ink(s + s) − ink(s)`.
- * Advance per base glyph (combining marks charged nothing): `आरेख` 0.867,
- * `कीमत` 0.736, `सहयोग` 0.672, `नमस्ते` 0.609, `टेम्पलेट` 0.581 em. The 0.553
- * this replaced was taken on macOS and drew up to 36% narrow here (an
- * independent vowel such as `आ`, or a consonant with a vowel sign, is far wider
- * than a bare consonant). At 0.80 every word above measures at least as wide
- * as it draws bar `आरेख`, the widest per glyph, which measures 216 of its 234
- * (92%). It errs wide elsewhere (`टेम्पलेट` measures 360 of 261), which costs a
- * little early wrapping and never an overprint. A host
- * whose fallback face draws a word still wider is a finding to report, not a
- * reason to raise this number again.
+ * Five words (the samples in tests/text-metrics-scripts.test.ts and #3577)
+ * drew 0.867, 0.736, 0.672, 0.609 and 0.581 em per base glyph, combining marks
+ * charged nothing. The 0.553 this replaced was taken on macOS and drew up to
+ * 36% narrow here (an independent vowel, or a consonant with a vowel sign, is
+ * far wider than a bare consonant). At 0.80 four of the five measure at least
+ * as wide as they draw; the widest per glyph, "diagram", measures 216 of its
+ * 234 (92%). The rest err wide (the 0.581 word measures 360 of 261), which
+ * costs a little early wrapping and never an overprint. A host whose fallback
+ * face draws a word still wider is a finding to report, not a reason to raise
+ * this number again.
  */
 const DEVANAGARI_W = 0.8;
 
