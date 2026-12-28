@@ -53,7 +53,7 @@ function formatNumber(n: number): string {
 export const unitFor = pluralUnit;
 
 /** An amount as printed: the chart's `format` / `locale` (§16.1.4), then the
- *  group's `unit`, pluralised by the count. */
+ *  group's `unit`, in the plural the count needs. */
 export function amount(
   n: number,
   unit: string | undefined,

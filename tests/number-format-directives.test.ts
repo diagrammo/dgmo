@@ -404,7 +404,7 @@ describe('number format — treemap, goal, map, calendar, arc', () => {
     expect(el.innerHTML).toContain('$39,500,000');
   });
 
-  it('calendar: the format runs before the pluralised unit', async () => {
+  it('calendar: the format runs before the plural unit', async () => {
     const t = texts(
       await svgOf(
         'calendar Commits\nyear 2026\nunit commit\nformat compact\n2026-01-05 1500\n2026-01-06 1'
