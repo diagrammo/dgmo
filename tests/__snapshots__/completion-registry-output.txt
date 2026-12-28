@@ -371,6 +371,9 @@ arc	legend-align	{"description":"Put the legend left, center or right","values":
 arc	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
 arc	legend-box	{"description":"Draw a thin box round the exported legend"}
 arc	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+arc	format	{"description":"Number format: currency USD, percent 1, compact, or a quoted pattern"}
+arc	unit	{"description":"What the numbers count (unit ms)"}
+arc	locale	{"description":"Separators and currency style (locale de-DE)"}
 arc	order	{"description":"Node ordering","values":["appearance","name","group","degree"]}
 arc	layout	{"description":"Arcs on a line, or chord ribbons on a ring","values":["arc","chord"]}
 arc	fill-solid	{"description":"Render shapes with full intent color instead of the default 25% tint"}
@@ -698,6 +701,8 @@ calendar	legend-align	{"description":"Put the legend left, center or right","val
 calendar	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
 calendar	legend-box	{"description":"Draw a thin box round the exported legend"}
 calendar	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+calendar	format	{"description":"Number format: currency USD, percent 1, compact, or a quoted pattern"}
+calendar	locale	{"description":"Separators and currency style (locale de-DE)"}
 calendar	no-legend	{"description":"Hide the legend above the grid"}
 calendar	now-marker	{"description":"Mark a moment: now-marker now | <date> | <time> [caption] [color] (red by default)"}
 calendar	active-tag	{"description":"The legend pill open first: a group name, or none"}
@@ -1114,6 +1119,9 @@ treemap	legend-align	{"description":"Put the legend left, center or right","valu
 treemap	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
 treemap	legend-box	{"description":"Draw a thin box round the exported legend"}
 treemap	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+treemap	format	{"description":"Number format: currency USD, percent 1, compact, or a quoted pattern"}
+treemap	unit	{"description":"What the numbers count (unit ms)"}
+treemap	locale	{"description":"Separators and currency style (locale de-DE)"}
 treemap	heat	{"description":"Name the color-by-value ramp (`heat <Label> [low] [high]`); pairs with the per-node `heat:` key"}
 treemap	depth	{"description":"Render N levels; deeper subtrees collapse to a drillable block"}
 treemap	active-tag	{"description":"Resting color dimension: a tag group name, the heat label, or none (branch)"}
@@ -1178,6 +1186,9 @@ goal	legend-align	{"description":"Put the legend left, center or right","values"
 goal	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
 goal	legend-box	{"description":"Draw a thin box round the exported legend"}
 goal	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+goal	format	{"description":"Number format: currency USD, percent 1, compact, or a quoted pattern"}
+goal	unit	{"description":"What the numbers count (unit ms)"}
+goal	locale	{"description":"Separators and currency style (locale de-DE)"}
 goal	thermometer	{"description":"Render as a vertical thermometer"}
 goal	gauge	{"description":"Render as a semicircular gauge dial"}
 goal	actual	{"description":"Current value (key value; no colon)"}
@@ -1296,6 +1307,8 @@ map	legend-align	{"description":"Put the legend left, center or right","values":
 map	footer-align	{"description":"Put the footnote left, center or right","values":["left","center","right"]}
 map	legend-box	{"description":"Draw a thin box round the exported legend"}
 map	legend-pill	{"description":"Draw a faint pill behind the exported legend"}
+map	format	{"description":"Number format: currency USD, percent 1, compact, or a quoted pattern"}
+map	unit	{"description":"What the numbers count (unit ms)"}
 map	region-heat	{"description":"Label for the region value→colour ramp, with an optional trailing [low] [high] color pair (pairs with the `heat:` key)"}
 map	scale	{"description":"Region colours split at a midpoint (scale diverging 0), or flat classes: a count (scale binned 5) or thresholds (scale binned 10 50 100)","values":["diverging","binned"]}
 map	poi-size	{"description":"Label for the POI value→marker-size channel (pairs with the `size:` key)"}

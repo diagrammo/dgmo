@@ -868,6 +868,7 @@ function summarizeTreemap(content: string): string | null {
   const leaves = treemapLeaves(parsed.roots);
   if (leaves.length === 0) return 'Treemap with no items.';
   const total = leaves.reduce((sum, n) => sum + (n.value ?? 0), 0);
+  const fmt = makeNumberFormatter(parsed.numberFormat, compactNumber);
   const largest = leaves.reduce((a, b) =>
     (b.value ?? 0) > (a.value ?? 0) ? b : a
   );
@@ -882,9 +883,9 @@ function summarizeTreemap(content: string): string | null {
           groups.map((g) => g.label),
           'group',
           'groups'
-        )}, totalling ${compactNumber(total)}`
-      : `Treemap of ${plural(leaves.length, 'item', 'items')} totalling ${compactNumber(total)}`;
-  return `${head}; the largest is ${largest.label} at ${compactNumber(largest.value ?? 0)}.`;
+        )}, totalling ${fmt(total)}`
+      : `Treemap of ${plural(leaves.length, 'item', 'items')} totalling ${fmt(total)}`;
+  return `${head}; the largest is ${largest.label} at ${fmt(largest.value ?? 0)}.`;
 }
 
 /** Blocks drawn, and blocks inside a collapsed container that are not. */
@@ -921,11 +922,12 @@ function summarizeBlock(content: string): string | null {
 function summarizeGoal(content: string): string | null {
   const parsed = parseGoal(content);
   if (parsed.error) return null;
+  const fmt = makeNumberFormatter(parsed.numberFormat, compactNumber);
   const one = (m: GoalMeasure): string => {
-    const actual = compactNumber(m.actual);
+    const actual = fmt(m.actual);
     if (!m.hasTarget) return `${actual}, with no target set`;
     const pct = Math.round((m.actual / m.target) * 100);
-    return `${actual} of ${compactNumber(m.target)}, ${pct}%`;
+    return `${actual} of ${fmt(m.target)}, ${pct}%`;
   };
   if (parsed.multi) {
     const rows = parsed.measures.map((m) => `${m.name} ${one(m)}`);
@@ -933,10 +935,10 @@ function summarizeGoal(content: string): string | null {
   }
   const m = parsed.measures[0];
   if (!m) return null;
-  const actual = compactNumber(m.actual);
+  const actual = fmt(m.actual);
   if (!m.hasTarget) return `Progress of ${actual}, with no target set.`;
   const pct = Math.round((m.actual / m.target) * 100);
-  return `Progress toward a target of ${compactNumber(m.target)}: ${actual} so far, ${pct}%.`;
+  return `Progress toward a target of ${fmt(m.target)}: ${actual} so far, ${pct}%.`;
 }
 
 const MONTHS = [

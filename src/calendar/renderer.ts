@@ -784,7 +784,11 @@ export function renderCalendar(
       }
 
       const shownValue = numberGroup
-        ? amount(entry?.numbers[numberGroup.key] ?? 0, numberGroup.unit)
+        ? amount(
+            entry?.numbers[numberGroup.key] ?? 0,
+            numberGroup.unit,
+            parsed.numberFormat
+          )
         : active?.kind === 'tag'
           ? (tag ?? parsed.emptyLabel)
           : evs.length > 0
@@ -1042,7 +1046,9 @@ function dayCard(
     for (const g of parsed.numberGroups) {
       const v = entry.numbers[g.key];
       if (v !== undefined)
-        rows.push(`${escapeHtml(g.name)}: ${escapeHtml(amount(v, g.unit))}`);
+        rows.push(
+          `${escapeHtml(g.name)}: ${escapeHtml(amount(v, g.unit, parsed.numberFormat))}`
+        );
     }
     for (const g of parsed.tagGroups) {
       const v = ownValue(entry.tags, tagAttrKey(g.name));

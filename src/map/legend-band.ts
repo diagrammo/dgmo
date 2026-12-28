@@ -55,6 +55,8 @@ export function mapLegendGroups(legend: MapLayoutLegend): LegendGroupData[] {
           low: ramp.low,
           high: ramp.high,
           ...(ramp.stops && { stops: ramp.stops }),
+          ...(ramp.minLabel !== undefined && { minLabel: ramp.minLabel }),
+          ...(ramp.maxLabel !== undefined && { maxLabel: ramp.maxLabel }),
         },
       }
     : null;

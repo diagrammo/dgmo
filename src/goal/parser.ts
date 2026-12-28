@@ -17,7 +17,8 @@
 //   [no-percent] [no-value] [fill-*] [no-title] [no-auto-color] [no-notes]
 //   [no-ribbon] [no-ribbon-labels] [shared-scale]
 //
-// Unit lives in the title (treemap rule §24C); values accept `_` separators.
+// Number format is the shared directive (§16.1.4, #3495); values accept
+// `_` separators.
 
 import type { PaletteColors } from '../palettes';
 import { withPaletteLifted } from '../palettes/directive';
@@ -25,6 +26,7 @@ import { emit, makeDgmoError, makeFail } from '../diagnostics';
 import { unrecognizedLine } from '../language-rule-diagnostics';
 import { GOAL_DX, GOAL_MAX_CELLS, GOAL_MAX_MEASURES } from './limits';
 import type { Writable } from '../utils/brand';
+import { parseNumberFormatLine } from '../utils/number-format';
 import { peelGroupColor, resolveColor } from '../colors';
 import {
   parseChartFrameLine,
@@ -251,6 +253,13 @@ function parseGoalRaw(content: string, palette?: PaletteColors): ParsedGoal {
       parseChartFrameLine(result, raw, lineNum, result.diagnostics, {
         heroTitle: 'Goal',
       })
+    )
+      continue;
+
+    // Number format (§16.1.4, #3495): `format …`, `unit …`, `locale …`.
+    if (
+      measureIndent(raw) === 0 &&
+      parseNumberFormatLine(trimmed, lineNum, result, result.diagnostics)
     )
       continue;
 

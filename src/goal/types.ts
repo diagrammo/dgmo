@@ -1,5 +1,6 @@
 import type { DgmoError } from '../diagnostics';
 import type { ChartFrame } from '../utils/chart-frame-parse';
+import type { NumberFormatSpec } from '../utils/number-format';
 
 // ============================================================
 // Goal chart — Parsed Types
@@ -82,6 +83,8 @@ export interface ParsedGoal {
   readonly multi: boolean;
   /** One entry for a single goal; one per `[Measure]` otherwise. */
   readonly measures: readonly GoalMeasure[];
+  /** `format` / `unit` / `locale` for every value printed (§16.1.4, #3495). */
+  readonly numberFormat?: NumberFormatSpec;
   readonly options: GoalOptions;
   readonly diagnostics: readonly DgmoError[];
   readonly error: string | null;

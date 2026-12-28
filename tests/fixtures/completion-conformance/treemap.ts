@@ -1,5 +1,5 @@
 import type { ConformanceFixture } from './_types';
-import { FRAME_DIRECTIVES } from './_frame';
+import { FRAME_DIRECTIVES, NUMBER_FORMAT_DIRECTIVES } from './_frame';
 
 // Spec §24C (Treemap). The only node metadata key besides tag values is `heat`.
 export const fixture: ConformanceFixture = {
@@ -9,6 +9,8 @@ export const fixture: ConformanceFixture = {
   structuralKeywords: ['tag'],
   directives: [
     ...FRAME_DIRECTIVES,
+    // #3495 number format.
+    ...NUMBER_FORMAT_DIRECTIVES,
     'heat',
     'active-tag',
     'depth',

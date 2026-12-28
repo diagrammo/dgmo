@@ -13,6 +13,8 @@ import type {
   ParsedCalendar,
 } from './types';
 import { ownValue } from '../utils/own-key';
+import { makeNumberFormatter } from '../utils/number-format';
+import type { NumberFormatSpec } from '../utils/number-format';
 
 export const WEEKDAYS = [
   'Sunday',
@@ -50,8 +52,15 @@ function formatNumber(n: number): string {
  */
 export const unitFor = pluralUnit;
 
-export function amount(n: number, unit: string | undefined): string {
-  return unit ? `${formatNumber(n)} ${unitFor(unit, n)}` : formatNumber(n);
+/** An amount as printed: the chart's `format` / `locale` (§16.1.4), then the
+ *  group's `unit`, pluralised by the count. */
+export function amount(
+  n: number,
+  unit: string | undefined,
+  spec?: NumberFormatSpec
+): string {
+  const num = makeNumberFormatter(spec, formatNumber)(n);
+  return unit ? `${num} ${unitFor(unit, n)}` : num;
 }
 
 /**
@@ -144,8 +153,8 @@ export function calendarSummary(
         0
       );
       const head = unit
-        ? amount(total, unit)
-        : `${formatNumber(total)} in total`;
+        ? amount(total, unit, parsed.numberFormat)
+        : `${amount(total, undefined, parsed.numberFormat)} in total`;
       return `${head} · ${best.phrase}`;
     }
   } else if (active?.kind === 'tag') {

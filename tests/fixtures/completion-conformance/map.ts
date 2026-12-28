@@ -10,6 +10,9 @@ export const fixture: ConformanceFixture = {
   structuralKeywords: ['poi', 'route', 'note', 'tag'],
   directives: [
     ...FRAME_DIRECTIVES,
+    // #3495 number format (no number locale).
+    'format',
+    'unit',
     'region-heat',
     'scale',
     'poi-size',

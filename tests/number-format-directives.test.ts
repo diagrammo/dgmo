@@ -13,6 +13,11 @@ import {
 } from '../src/utils/number-format';
 import { getPalette } from '../src/palettes';
 import { render } from '../src/render';
+import { parseDgmo } from '../src/dgmo-router';
+import { parseMap } from '../src/map/parser';
+import { resolveMap } from '../src/map/resolver';
+import { renderMap } from '../src/map/renderer';
+import { loadMapData } from '../src/map/load-data';
 import { summarizeDiagram } from '../src/utils/diagram-summary';
 
 const palette = getPalette('nord').light;
@@ -343,5 +348,98 @@ describe('number format — a word unit goes on the axis title', () => {
     expect(summarizeDiagram('bar T\nunit votes\nA 40\nB 70', 'bar')).toContain(
       '70 votes'
     );
+  });
+});
+
+// The directive on the charts that lacked it (#3495, decision #121).
+describe('number format — treemap, goal, map, calendar, arc', () => {
+  const svgOf = async (src: string) => (await render(src)).svg;
+
+  it('treemap: cell values take the format', async () => {
+    const t = texts(
+      await svgOf(
+        'treemap Spend\nformat currency USD\n\nEng 320000\nOps 180000'
+      )
+    ).join('|');
+    expect(t).toContain('$320,000');
+    expect(t).toContain('$180,000');
+  });
+
+  it('treemap: no directive keeps the compact default', async () => {
+    const t = texts(await svgOf('treemap Spend\n\nEng 320000\nOps 180000'));
+    expect(t.join('|')).toContain('320k');
+  });
+
+  it('goal: actual and target take the format', async () => {
+    const t = texts(
+      await svgOf(
+        'goal Raised\nformat currency USD\nactual 42000\ntarget 100000'
+      )
+    ).join('|');
+    expect(t).toContain('$42,000');
+    expect(t).toContain('$100,000');
+  });
+
+  it('goal: a word unit follows the value', async () => {
+    const t = texts(
+      await svgOf('goal Signups\nunit users\nactual 420\ntarget 1000')
+    ).join('|');
+    expect(t).toContain('420 users');
+  });
+
+  it('map: region values take the format', async () => {
+    const data = await loadMapData();
+    const src =
+      'map US Sales\nformat currency USD\nregion-heat Sales\n\nCalifornia heat: 39500000\nTexas heat: 29000000';
+    const el = document.createElement('div');
+    renderMap(
+      el,
+      resolveMap(parseMap(src), data),
+      data,
+      palette,
+      false,
+      undefined,
+      { width: 800, height: 600 }
+    );
+    expect(el.innerHTML).toContain('$39,500,000');
+  });
+
+  it('calendar: the format runs before the pluralised unit', async () => {
+    const t = texts(
+      await svgOf(
+        'calendar Commits\nyear 2026\nunit commit\nformat compact\n2026-01-05 1500\n2026-01-06 1'
+      )
+    ).join('|');
+    expect(t).toContain('1.5K commits');
+  });
+
+  it('calendar: locale alone groups the digits', () => {
+    const p = parseDgmo('calendar C\nyear 2026\nlocale de-DE\n2026-01-05 1500');
+    expect(p.diagnostics).toEqual([]);
+  });
+
+  it('arc: chord values take the format', async () => {
+    const t = texts(
+      await svgOf(
+        'arc Flows\nlayout chord\nformat currency USD\nA -> B 5\nB -> C 3'
+      )
+    ).join('|');
+    expect(t).toContain('$5');
+    expect(t).toContain('$8');
+  });
+
+  it('the generated description uses the format (treemap, goal)', () => {
+    expect(
+      summarizeDiagram(
+        'treemap Spend\nformat currency USD\n\nEng 320000\nOps 180000',
+        'treemap'
+      )
+    ).toContain('$500,000');
+    expect(
+      summarizeDiagram(
+        'goal Raised\nformat currency USD\nactual 42000\ntarget 100000',
+        'goal'
+      )
+    ).toContain('$42,000');
   });
 });

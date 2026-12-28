@@ -1,5 +1,5 @@
 import type { ConformanceFixture } from './_types';
-import { FRAME_DIRECTIVES } from './_frame';
+import { FRAME_DIRECTIVES, NUMBER_FORMAT_DIRECTIVES } from './_frame';
 
 // Spec §34 (Goal). `actual`, `target`, `bands` and `note` are space-separated
 // key-value directives; `thermometer` / `gauge` pick the face.
@@ -9,6 +9,8 @@ export const fixture: ConformanceFixture = {
   firstLineKeyword: 'goal',
   directives: [
     ...FRAME_DIRECTIVES,
+    // #3495 number format.
+    ...NUMBER_FORMAT_DIRECTIVES,
     'actual',
     'target',
     'bands',

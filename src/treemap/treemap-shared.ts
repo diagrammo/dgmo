@@ -23,6 +23,7 @@ import type { ParsedTreemap, TreemapColorMode, TreemapNode } from './types';
 import { resolveEmphasis, storyPaint } from '../utils/emphasis';
 import type { StoryPaint } from '../utils/emphasis';
 import { ownValue } from '../utils/own-key';
+import { makeNumberFormatter } from '../utils/number-format';
 
 /**
  * Fill for cells with no resolvable colour (missing heat / tag / node).
@@ -263,6 +264,14 @@ export function compactNumber(v: number): string {
   if (abs >= 1e6) return strip(v / 1e6) + 'M';
   if (abs >= 1e3) return strip(v / 1e3) + 'k';
   return strip(Math.round(v * 100) / 100);
+}
+
+/** The cell-value formatter: the chart's `format` / `unit` / `locale`
+ *  (§16.1.4), else the compact default above. */
+export function treemapValueFormat(
+  parsed: ParsedTreemap
+): (n: number) => string {
+  return makeNumberFormatter(parsed.numberFormat, compactNumber);
 }
 
 export function strip(n: number): string {

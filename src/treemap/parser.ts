@@ -28,6 +28,7 @@ import {
   takeFootnoteBlock,
 } from '../utils/chart-frame-parse';
 import { parseEmphasisDirective } from '../utils/emphasis';
+import { parseNumberFormatLine } from '../utils/number-format';
 import type { TagGroup } from '../utils/tag-groups';
 import {
   matchTagBlockHeading,
@@ -179,6 +180,17 @@ function parseTreemapRaw(
     // Chart frame: subtitle, source, footnote, byline (#1827), column 1.
     // A column-1 line closes the open tag group and the node nesting.
     if (parseChartFrameLine(result, line, lineNumber, result.diagnostics)) {
+      currentTagGroup = null;
+      indentStack.length = 0;
+      continue;
+    }
+
+    // Number format (§16.1.4, #3495): `format …`, `unit …`, `locale …` at
+    // column 1, lowercase, so a root named `Format` stays data.
+    if (
+      measureIndent(line) === 0 &&
+      parseNumberFormatLine(trimmed, lineNumber, result, result.diagnostics)
+    ) {
       currentTagGroup = null;
       indentStack.length = 0;
       continue;

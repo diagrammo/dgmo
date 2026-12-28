@@ -40,7 +40,7 @@ import {
   activeTagGroupOf,
   buildHeatScale,
   buildLegend,
-  compactNumber,
+  treemapValueFormat,
   formatPct,
   resolveCellColor,
   resolveColorMode,
@@ -113,6 +113,7 @@ export function renderTreemapSunburst(
 
   const mode = resolveColorMode(parsed, options.colorMode);
   const opts = parsed.options;
+  const fmtValue = treemapValueFormat(parsed);
   const exportMode = options.exportMode ?? false;
   const seriesColors = getSeriesColors(palette);
 
@@ -262,7 +263,8 @@ export function renderTreemapSunburst(
         cell,
         opts,
         palette,
-        fill
+        fill,
+        fmtValue
       );
     }
   }
@@ -353,7 +355,9 @@ function drawCenterDisc(
   // The grand total shows in full with thousand-separators (e.g. "1,040") — the
   // disc has room and compacting it ("1k") is imprecise and reads as a unit
   // (doubly so under a "$k"-style title). Shrink-to-fit keeps big totals inside.
-  const totalStr = groupedNumber(total);
+  const totalStr = parsed.numberFormat
+    ? treemapValueFormat(parsed)(total)
+    : groupedNumber(total);
   const titleFs = clampFs(15, discRadius);
   const totalFs = fitFs(totalStr, clampFs(22, discRadius), maxW);
 
@@ -404,7 +408,8 @@ function drawArcLabel(
   cell: SunburstCell,
   opts: ParsedTreemap['options'],
   palette: PaletteColors,
-  fill: string
+  fill: string,
+  fmtValue: (n: number) => string
 ): void {
   const sweep = cell.endAngle - cell.startAngle;
   // AC7 small-arc dropout: no inline label below the threshold.
@@ -420,7 +425,7 @@ function drawArcLabel(
 
   const name = cell.label;
   const valParts = [
-    opts.noValues ? '' : compactNumber(cell.value),
+    opts.noValues ? '' : fmtValue(cell.value),
     opts.noPercent ? '' : formatPct(cell.pctOfRoot),
   ].filter(Boolean);
   const valStr = valParts.join(' · ');

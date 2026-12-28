@@ -6,6 +6,7 @@ import type { BinnedScale } from './binning';
 import type { DgmoError } from '../diagnostics';
 import type { TagGroup } from '../utils/tag-groups';
 import type { ChartFrame } from '../utils/chart-frame-parse';
+import type { NumberFormatSpec } from '../utils/number-format';
 
 /** A POI / route-stop position: gazetteer name (+ optional ISO scope) or coords. */
 export type PoiPos =
@@ -43,6 +44,9 @@ export interface MapDirectives {
    *  biases ambiguous bare cities to that nation; the subdivision part further
    *  prefers that state. Inferred from content; explicit only to steer a guess. */
   locale?: string;
+  /** `format` / `unit` for region values and the value legend (§16.1.4,
+   *  #3495). No number `locale`: on a map `locale` is the name scope above. */
+  numberFormat?: NumberFormatSpec;
   activeTag?: string;
   /** `no-title` — suppress the title banner (the chart frame, if any, still
    *  render). Mirrors the `no-title` directive across the other chart types. */
@@ -236,5 +240,8 @@ export interface MapLayoutLegend {
     /** The ramp's own stops (offset 0–1 along min→max) when it is not a
      *  two-endpoint fade — `scale diverging` puts a neutral at its midpoint. */
     stops?: ReadonlyArray<{ offset: number; color: string }>;
+    /** The ends as printed, when the map sets a `format` or `unit`. */
+    minLabel?: string;
+    maxLabel?: string;
   };
 }

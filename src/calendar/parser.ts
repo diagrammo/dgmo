@@ -42,6 +42,7 @@ import {
   takeFootnoteBlock,
 } from '../utils/chart-frame-parse';
 import { normalizeName } from '../utils/name-normalize';
+import { parseNumberFormatLine } from '../utils/number-format';
 import {
   cutUnionMetadata,
   extractColor,
@@ -106,6 +107,8 @@ const LAYOUTS: readonly CalendarLayout[] = ['weeks', 'months', 'month'];
 const OPTION_WORDS = [
   'year',
   'unit',
+  'format',
+  'locale',
   'from',
   'date-order',
   'week-start',
@@ -488,6 +491,13 @@ function parseCalendarRaw(content: string): ParsedCalendar {
         });
       continue;
     }
+    // Number format (§16.1.4, #3495): `format …` and `locale …`. `unit` is
+    // the calendar's own above: a singular noun that takes a plural.
+    if (
+      (keyword === 'format' || keyword === 'locale') &&
+      parseNumberFormatLine(trimmed, lineNumber, result, diagnostics)
+    )
+      continue;
     if (keyword === 'max') {
       const n = NUMBER_RE.test(rest) ? Number(rest) : NaN;
       if (n > 0) headerMax = n;

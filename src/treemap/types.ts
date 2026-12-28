@@ -2,6 +2,7 @@ import type { DgmoError } from '../diagnostics';
 import type { ChartFrame } from '../utils/chart-frame-parse';
 import type { EmphasisDirective } from '../utils/emphasis';
 import type { TagGroup } from '../utils/tag-groups';
+import type { NumberFormatSpec } from '../utils/number-format';
 
 // ============================================================
 // Treemap — Parsed Types
@@ -62,6 +63,8 @@ export interface ParsedTreemap {
   readonly tagGroups: TagGroup[];
   /** §1.11 emphasis: `highlight <Name>[, <Name>…]` names nodes (#1829). */
   readonly emphasis?: EmphasisDirective;
+  /** `format` / `unit` / `locale` for the cell values (§16.1.4, #3495). */
+  readonly numberFormat?: NumberFormatSpec;
   /** True when any `heat:` value or a `heat` directive was declared. */
   readonly hasHeat: boolean;
   /** Raw `active-tag` directive value (§24C.6) — source-level pre-selection of

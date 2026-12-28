@@ -43,7 +43,7 @@ import {
   activeTagGroupOf,
   buildHeatScale,
   buildLegend,
-  compactNumber,
+  treemapValueFormat,
   formatPct,
   resolveCellColor,
   resolveColorMode,
@@ -118,6 +118,7 @@ export function renderTreemap(
 
   const mode = resolveColorMode(parsed, options.colorMode);
   const opts = parsed.options;
+  const fmtValue = treemapValueFormat(parsed);
   const fillMode = opts.fillMode;
   const exportMode = options.exportMode ?? false;
   const seriesColorsTop = getSeriesColors(palette);
@@ -386,7 +387,7 @@ export function renderTreemap(
     // container's share is readable without drilling.
     if (cell.isContainer && headerH > 0 && w > 34 && h > headerH) {
       const valParts: string[] = [];
-      if (!opts.noValues) valParts.push(compactNumber(cell.value));
+      if (!opts.noValues) valParts.push(fmtValue(cell.value));
       if (!opts.noPercent) valParts.push(formatPct(cell.pctOfRoot));
       const valStr = valParts.join(' · ');
       // Only reserve space for the focus icon when one is actually drawn (a
@@ -498,7 +499,7 @@ export function renderTreemap(
       y += (fit.label.lines.length - 1) * lineH;
 
       const valParts = [
-        opts.noValues ? '' : compactNumber(cell.value),
+        opts.noValues ? '' : fmtValue(cell.value),
         opts.noPercent ? '' : formatPct(cell.pctOfRoot),
       ].filter(Boolean);
       const combined = valParts.join(' · ');

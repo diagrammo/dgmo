@@ -1,6 +1,7 @@
 import type { DgmoError } from '../diagnostics';
 import type { NowMarker } from '../utils/now-marker';
 import type { ChartFrame } from '../utils/chart-frame-parse';
+import type { NumberFormatSpec } from '../utils/number-format';
 import type { FillMode } from '../utils/parsing';
 import type { TagGroup } from '../utils/tag-groups';
 
@@ -68,6 +69,9 @@ export interface ParsedCalendar {
   readonly type: 'calendar';
   /** `subtitle`, `source`, `footnote`, `byline` (#1827). */
   readonly frame?: ChartFrame;
+  /** `format` and `locale` for every amount printed (§16.1.4, #3495). The
+   *  calendar's own `unit` stays on its number groups. */
+  readonly numberFormat?: NumberFormatSpec;
   readonly title?: string;
   readonly titleLineNumber?: number;
   /** `year YYYY`, when written. */

@@ -33,6 +33,7 @@ import { COMPLETION_REGISTRY } from '../src/completion-registry';
 import { DIRECTIVES_REGISTRY } from '../src/directives-registry';
 import { parseDgmo } from '../src/dgmo-router';
 import { parseChart } from '../src/chart';
+import { parseMap } from '../src/map/parser';
 import { listDiagnosticCodes } from '../src/diagnostics-registry';
 import {
   GROUPS_NEST,
@@ -1926,5 +1927,72 @@ describe('date anchors — each word names what the date is (§2B.4, #3494, deci
     expect(diag('clock\ntz America/Denver\nLondon')).toEqual([
       `W_UNKNOWN_DIRECTIVE "tz America/Denver" is not a keyword here. A clock row is its zone: write 'America/Denver' on its own line.`,
     ]);
+  });
+});
+
+describe('number format — one directive on every value chart (§16.1.4, #3495)', () => {
+  // A minimal body per chart type; the registry's `format` row is the list.
+  const BODY: Record<string, string> = {
+    arc: 'A -> B 5',
+    bar: 'A 1',
+    boxplot: '1 2 3 4 5',
+    calendar: '2026-01-05 3',
+    dot: 'A 1',
+    function: 'f: x^2',
+    funnel: 'A 10\nB 5',
+    goal: 'actual 40\ntarget 100',
+    heatmap: 'columns Mon, Tue\nA 1, 2',
+    histogram: '1\n2\n3',
+    line: 'A 1\nB 2',
+    map: 'California heat: 5',
+    pie: 'A 1',
+    'polar-area': 'A 1',
+    radar: 'A 1\nB 2\nC 3',
+    sankey: 'A -> B 5',
+    scatter: 'A 1 2',
+    slope: 'period 2020 2024\nA 1 2',
+    treemap: 'A 1',
+    waterfall: 'Start 10\nB -2',
+  };
+  const typesOf = (token: string): string[] => {
+    const e = DIRECTIVES_REGISTRY.find(
+      (r) => r.token === token && r.category === 'directive'
+    );
+    return Array.isArray(e?.chartTypes) ? [...e.chartTypes] : [];
+  };
+  const diag = (src: string) =>
+    parseDgmo(src).diagnostics.map((d) => `${d.code ?? '?'} ${d.message}`);
+
+  it('the registry lists every value chart, and only those', () => {
+    expect(typesOf('format').sort()).toEqual(Object.keys(BODY).sort());
+  });
+
+  it.each(Object.keys(BODY))('%s reads `format currency USD` clean', (t) => {
+    expect(diag(`${t} X\nformat currency USD\n${BODY[t]}`)).toEqual([]);
+  });
+
+  it.each(Object.keys(BODY).filter((t) => t !== 'map'))(
+    '%s reads `locale de-DE` clean',
+    (t) => {
+      expect(diag(`${t} X\nlocale de-DE\n${BODY[t]}`)).toEqual([]);
+    }
+  );
+
+  it.each(Object.keys(BODY))('%s reads `unit` clean', (t) => {
+    expect(diag(`${t} X\nunit kg\n${BODY[t]}`)).toEqual([]);
+  });
+
+  it.each(Object.keys(BODY))('%s warns on a format it cannot read', (t) => {
+    expect(diag(`${t} X\nformat money\n${BODY[t]}`)).toEqual([
+      'W_NUMBER_FORMAT_INVALID format: "money" is not a format — use currency, percent, compact or a quoted pattern — the line is ignored.',
+    ]);
+  });
+
+  it('map keeps `locale` as its name scope, not a number locale', () => {
+    const d = parseMap(
+      'map X\nlocale US\nformat compact\nCalifornia heat: 5'
+    ).directives;
+    expect(d.locale).toBe('US');
+    expect(d.numberFormat).toEqual({ kind: 'compact' });
   });
 });

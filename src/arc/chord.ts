@@ -19,6 +19,7 @@ import {
 } from '../utils/text-measure';
 import { FONT_FAMILY } from '../fonts';
 import { HAIRLINE_DASH } from '../utils/visual-conventions';
+import { makeNumberFormatter } from '../utils/number-format';
 
 type G = d3Selection.Selection<SVGGElement, unknown, null, undefined>;
 
@@ -629,7 +630,7 @@ export function groupRuns(
   }
 }
 
-function fmt(v: number): string {
+function plainValue(v: number): string {
   return Number.isInteger(v) ? v.toLocaleString('en-US') : String(v);
 }
 
@@ -673,6 +674,8 @@ export function renderArcChord(args: ChordRenderArgs): void {
     for (const nm of grp.nodes) if (!owner.has(nm)) owner.set(nm, grp);
   const layout = layoutChord(nodes, links, owner);
   const showTotal = !parsed.noValue;
+  // The chart's `format` / `unit` / `locale` (§16.1.4), else plain grouping.
+  const fmt = makeNumberFormatter(parsed.numberFormat, plainValue);
 
   // Node colour follows arc's rules: the group's colour, else the palette.
   const nodeColor = new Map<string, string>();

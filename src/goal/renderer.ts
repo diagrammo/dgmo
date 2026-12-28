@@ -26,6 +26,7 @@ import {
 } from '../palettes/color-utils';
 import { resolveColor } from '../colors';
 import { compactNumber } from '../treemap/treemap-shared';
+import { makeNumberFormatter } from '../utils/number-format';
 import { parseInlineMarkdown } from '../utils/inline-markdown';
 import {
   measureText,
@@ -258,9 +259,17 @@ function buildView(
   };
 }
 
+/** A goal value as printed: the chart's `format` / `unit` / `locale`
+ *  (§16.1.4), else the compact default. */
+function goalNumber(parsed: ParsedGoal, n: number): string {
+  return makeNumberFormatter(parsed.numberFormat, compactNumber)(n);
+}
+
 function ariaFor(parsed: ParsedGoal): string {
+  const num = (n: number): string =>
+    parsed.numberFormat ? goalNumber(parsed, n) : String(n);
   const one = (m: GoalMeasure): string =>
-    `${m.actual} of ${m.hasTarget ? m.target : '?'} (${Math.round(
+    `${num(m.actual)} of ${m.hasTarget ? num(m.target) : '?'} (${Math.round(
       (m.hasTarget ? m.actual / m.target : 0) * 100
     )}%)`;
   if (!parsed.multi)
@@ -796,7 +805,7 @@ function drawBarTrack(
   // Past the level, nothing may be drawn left of `clearX`.
   let clearX = x + fillW;
   if (!parsed.options.noValue) {
-    const valueText = compactNumber(v.m.actual);
+    const valueText = goalNumber(parsed, v.m.actual);
     const valuePad = Math.round(valueSize * 0.66);
     const valueW = measureText(valueText, valueSize, { bold: true });
     const insideFits = fillW >= valueW + valuePad * 2;
@@ -901,7 +910,7 @@ function renderBar(svg: Svg, parsed: ParsedGoal, v: GoalView): Box {
       .attr('font-family', FONT_FAMILY)
       .attr('font-size', 26)
       .attr('font-weight', 'bold')
-      .text(compactNumber(m.target));
+      .text(goalNumber(parsed, m.target));
   }
 
   let bottom = y + trackH;
@@ -933,7 +942,7 @@ function renderBarRows(svg: Svg, parsed: ParsedGoal, views: GoalView[]): Box {
     ...views.map((v) => measureText(v.m.name ?? '', nameSize, { bold: true }))
   );
   const targetText = (v: GoalView): string =>
-    v.m.hasTarget ? `/ ${compactNumber(v.m.target)}` : '';
+    v.m.hasTarget ? `/ ${goalNumber(parsed, v.m.target)}` : '';
   const targetColW = Math.max(
     0,
     ...views.map((v) => measureText(targetText(v), valSize, { bold: true }))
@@ -1409,8 +1418,8 @@ function renderThermometer(
     const capSize = 15;
     const capText = 'TARGET';
     const capW = measureText(capText, capSize, { bold: true }) + capText.length;
-    const targetText = compactNumber(m.target);
-    const actualText = compactNumber(m.actual);
+    const targetText = goalNumber(parsed, m.target);
+    const actualText = goalNumber(parsed, m.actual);
     let cT = yForFrac(tf);
     let cA = fillTopY;
     const need = ((targetSize + actualSize) * CAP_HEIGHT) / 2 + VALUE_LABEL_GAP;
@@ -1468,7 +1477,7 @@ function renderThermometer(
       });
     for (const mark of rest) {
       const base = yForFrac(mark.f) + 19 * 0.35;
-      const text = compactNumber(v.scaleEnd * mark.f);
+      const text = goalNumber(parsed, v.scaleEnd * mark.f);
       const box = labelBox(text, tickLabelX, base, 19, 'start', false);
       if (placed.some((o) => boxesHit(box, o, 3))) continue;
       g.append('text')
@@ -1858,10 +1867,18 @@ function renderGauge(
     // halfway mark on a single gauge only. The end label gives way to the
     // target number when the target IS the end.
     const footY = cy + stroke / 2 + 6 + footSize * CAP_HEIGHT;
-    put(compactNumber(0), cx - r, footY, footSize, 'middle', paint.muted, 500);
+    put(
+      goalNumber(parsed, 0),
+      cx - r,
+      footY,
+      footSize,
+      'middle',
+      paint.muted,
+      500
+    );
     if (!targetAtEnd) {
       put(
-        compactNumber(v.scaleEnd),
+        goalNumber(parsed, v.scaleEnd),
         cx + r,
         footY,
         footSize,
@@ -1874,7 +1891,7 @@ function renderGauge(
       tickAt(0.5, bandInner, bandInner - 12, 2, paint.muted);
       const halfSize = 18;
       const halfBox = labelBox(
-        compactNumber(v.scaleEnd * 0.5),
+        goalNumber(parsed, v.scaleEnd * 0.5),
         cx,
         cy - bandInner + 12 + 6 + halfSize * CAP_HEIGHT,
         halfSize,
@@ -1883,7 +1900,7 @@ function renderGauge(
       );
       if (!boxes.some((o) => boxesHit(halfBox, o, 3))) {
         put(
-          compactNumber(v.scaleEnd * 0.5),
+          goalNumber(parsed, v.scaleEnd * 0.5),
           cx,
           halfBox.y1,
           halfSize,
@@ -1901,7 +1918,7 @@ function renderGauge(
     const ca = Math.cos(ang);
     const sa = Math.sin(ang);
     const anchor = ca > 0.2 ? 'start' : ca < -0.2 ? 'end' : 'middle';
-    const tText = compactNumber(m.target);
+    const tText = goalNumber(parsed, m.target);
     const h = targetSize * CAP_HEIGHT;
     const ringOut = v.ribbon
       ? bandOuter + ribbonOut + (zoneLabelW > 0 ? labelOut + zoneLabelW : 0)
@@ -1921,7 +1938,7 @@ function renderGauge(
   // `actual` value dominates the interior: bold, in the arc's belly with its
   // baseline just above the hub line. Shrunk until its box sits inside the
   // arc and meets no label.
-  const nowLabel = compactNumber(m.actual);
+  const nowLabel = goalNumber(parsed, m.actual);
   const nowBase = cy - 14;
   let nowSize = Math.min(
     r * 0.62,

@@ -23,6 +23,7 @@ import {
   takeFootnoteBlock,
 } from '../utils/chart-frame-parse';
 import { MAP_DX } from './diagnostics';
+import { parseNumberFormatLine } from '../utils/number-format';
 import { MAP_DIRECTIVE_KEY_SET } from '../directives-registry';
 import type { Writable } from '../utils/brand';
 import type { PaletteColors } from '../palettes/types';
@@ -364,6 +365,14 @@ function parseMapRaw(content: string, palette?: PaletteColors): ParsedMap {
     // (2) Keyword lines. The chart frame first (#1827): `subtitle`, `source`,
     // `footnote`, `byline` — `source` and `footnote` replaced `caption`.
     if (parseChartFrameLine(result, cleaned, lineNumber, diagnostics)) continue;
+    // Number format (§16.1.4, #3495): `format …` and `unit …` at column 1.
+    // `locale` keeps its map meaning, the name scope (§24B.8).
+    if (
+      indent === 0 &&
+      (firstWord === 'format' || firstWord === 'unit') &&
+      parseNumberFormatLine(trimmed, lineNumber, result.directives, diagnostics)
+    )
+      continue;
     // A `note` with nothing to sit under (column 1, or under a line that takes
     // none) warns and is skipped with its body (#2215).
     const strayNote = NOTE_RE.exec(trimmed);

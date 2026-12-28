@@ -56,9 +56,11 @@ function roundBreak(v: number): number {
   return v === 0 ? 0 : parseFloat(v.toPrecision(2));
 }
 
-const fmt = (n: number): string => compactNumber(n);
-
-function labelFor(from: number | undefined, to: number | undefined): string {
+function labelFor(
+  from: number | undefined,
+  to: number | undefined,
+  fmt: (n: number) => string
+): string {
   if (from === undefined && to !== undefined) return `under ${fmt(to)}`;
   if (to === undefined && from !== undefined) return `${fmt(from)} and up`;
   return `${fmt(from!)}–${fmt(to!)}`;
@@ -73,7 +75,8 @@ function classOf(v: number, breaks: readonly number[]): number {
 
 export function computeMapBins(
   values: readonly number[],
-  scale: BinnedScale
+  scale: BinnedScale,
+  fmt: (n: number) => string = compactNumber
 ): MapBins | null {
   if (values.length === 0) return null;
   const sorted = [...values].sort((a, b) => a - b);
@@ -94,7 +97,7 @@ export function computeMapBins(
         ...(from !== undefined && { from }),
         ...(to !== undefined && { to }),
         slot: s,
-        label: labelFor(from, to),
+        label: labelFor(from, to, fmt),
       });
     }
     return {
@@ -129,7 +132,7 @@ export function computeMapBins(
       ...(from !== undefined && { from }),
       ...(to !== undefined && { to }),
       slot: s,
-      label: classes === 1 ? fmt(sorted[0]!) : labelFor(from, to),
+      label: classes === 1 ? fmt(sorted[0]!) : labelFor(from, to, fmt),
     };
   });
   return {

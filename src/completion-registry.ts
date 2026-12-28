@@ -636,6 +636,9 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
   [
     'arc',
     withGlobals({
+      format: SHARED_DIRECTIVES.format,
+      unit: SHARED_DIRECTIVES.unit,
+      locale: SHARED_DIRECTIVES.locale,
       order: {
         description: 'Node ordering',
         values: ['appearance', 'name', 'group', 'degree'],
@@ -867,6 +870,8 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
     'calendar',
     // §41.7 (#1877). The fill family via FILL_FAMILY_CAPABLE.
     withGlobals({
+      format: SHARED_DIRECTIVES.format,
+      locale: SHARED_DIRECTIVES.locale,
       'no-legend': { description: 'Hide the legend above the grid' },
       'now-marker': {
         description:
@@ -1233,6 +1238,9 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
     'treemap',
     // Hierarchy sized by a bare trailing number; color modes + opt-outs.
     withGlobals({
+      format: SHARED_DIRECTIVES.format,
+      unit: SHARED_DIRECTIVES.unit,
+      locale: SHARED_DIRECTIVES.locale,
       heat: {
         description:
           'Name the color-by-value ramp (`heat <Label> [low] [high]`); pairs with the per-node `heat:` key',
@@ -1305,6 +1313,9 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
     // (thermometer/gauge; the progress bar is the default). Fill
     // family/`no-title` come via globals.
     withGlobals({
+      format: SHARED_DIRECTIVES.format,
+      unit: SHARED_DIRECTIVES.unit,
+      locale: SHARED_DIRECTIVES.locale,
       thermometer: { description: 'Render as a vertical thermometer' },
       gauge: { description: 'Render as a semicircular gauge dial' },
       actual: { description: 'Current value (key value; no colon)' },
@@ -1468,6 +1479,8 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
     // content keywords, not directives; metadata keys (heat/size/width/label/style)
     // live in the reserved-key registry.
     withGlobals({
+      format: SHARED_DIRECTIVES.format,
+      unit: SHARED_DIRECTIVES.unit,
       'region-heat': {
         description:
           'Label for the region value→colour ramp, with an optional trailing [low] [high] color pair (pairs with the `heat:` key)',

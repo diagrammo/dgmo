@@ -433,7 +433,8 @@ export function dayLabel(
     );
   for (const g of parsed.numberGroups) {
     const v = entry?.numbers[g.key];
-    if (v !== undefined) said.push(`${g.name}: ${amount(v, g.unit)}`);
+    if (v !== undefined)
+      said.push(`${g.name}: ${amount(v, g.unit, parsed.numberFormat)}`);
   }
   for (const g of parsed.tagGroups) {
     const v = ownValue(entry?.tags, tagAttrKey(g.name));
@@ -491,7 +492,9 @@ function dayCard(
     for (const g of parsed.numberGroups) {
       const v = entry.numbers[g.key];
       if (v !== undefined)
-        rows.push(`${escapeHtml(g.name)}: ${escapeHtml(amount(v, g.unit))}`);
+        rows.push(
+          `${escapeHtml(g.name)}: ${escapeHtml(amount(v, g.unit, parsed.numberFormat))}`
+        );
     }
     for (const g of parsed.tagGroups) {
       const v = ownValue(entry.tags, tagAttrKey(g.name));

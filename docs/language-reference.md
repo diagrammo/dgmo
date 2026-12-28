@@ -3736,17 +3736,23 @@ unit ms                  // what the numbers count: a word goes on the axis titl
 locale de-DE             // separators and currency placement: 1.234,5 · 1.200 €
 ```
 
-- **Where.** bar, line, pie, polar-area, radar, scatter, function, heatmap,
-  funnel, sankey and slope. On scatter and function the format applies to the y
-  values; x stays plain unless its axis block sets it.
+- **Where** (#3495). Every chart that prints a value: bar, line, pie,
+  polar-area, radar, scatter, function, heatmap, funnel, sankey, boxplot,
+  histogram, slope, waterfall, dot, treemap, goal, map, calendar and arc. On
+  scatter and function the format applies to the y values; x stays plain
+  unless its axis block sets it. On a histogram it applies to the x values,
+  and counts print plain. A map takes `format` and `unit` only: its
+  `locale` is the name scope (§24B). A calendar takes `format` and `locale`;
+  its `unit` is its own singular noun, pluralised after the formatted number
+  (§41.7). Word cloud and venn print no numbers and take none of the three.
 - **Unit placement** (#2088). A unit that starts with a letter (`votes`,
   `ms`) is stated once, on the value-axis title, and the ticks and value labels
   print bare numbers. A title that holds the word keeps it as written
   (`y-axis Crew votes`), another title gains it (`Crew (votes)`), and an
   untitled axis is titled with the unit (`Votes`; an abbreviation such as `ms`
   keeps its case). A symbol unit (`%`, `°`, `$`) stays on every number. A chart
-  with no value axis (pie, funnel, sankey, heatmap, radar, polar-area, slope)
-  keeps the unit on every number, and the generated description always does.
+  with no value axis (pie, funnel, sankey, heatmap, radar, polar-area, slope,
+  treemap, goal, map, arc) keeps the unit on every number, and the generated description always does.
 - **Decimals.** A named format with no count trims trailing zeros: currency
   shows up to 2 decimals, percent and compact up to 1. A count fixes them.
 - **Data held as fractions** (0.125 for 12.5%) takes the pattern form:
@@ -4302,7 +4308,7 @@ order group
 
 - Link: `Source -> Target [color] [weight]` — the color goes before the weight; `A -> C 8 red` is `E_UNRECOGNIZED_LINE`
 - Options: `order appearance|name|group|degree`
-- `layout arc|chord` — `arc` (default) draws nodes on a line with connecting arcs; `chord` draws the same links as ribbons on a ring. Each node is an outer segment sized by its total flow (given + received), labelled outside the ring with that total (`no-value` hides it). Each link is one ribbon whose width at both ends is its weight, so `A -> B` and `B -> A` stay two ribbons. A ribbon takes the colour of the larger of its two nodes (a tie goes to the source); a link colour wins. Direction is not drawn — hovering a ribbon names it. Each `[Group]` is set apart by a wider gap on the ring, its segments in the full group colour; a bracket in the group's colour spans its nodes outside every label, with the name beyond it as straight bold text (a long name wraps onto two lines). Hovering the name or bracket highlights the group's nodes and ribbons. The chord layout is reachable **only** through arc + `layout chord` (there is no standalone `chord` chart type).
+- `layout arc|chord` — `arc` (default) draws nodes on a line with connecting arcs; `chord` draws the same links as ribbons on a ring. Each node is an outer segment sized by its total flow (given + received), labelled outside the ring with that total (`no-value` hides it; `format`, `unit` and `locale` set how it prints, §16.1.4). Each link is one ribbon whose width at both ends is its weight, so `A -> B` and `B -> A` stay two ribbons. A ribbon takes the colour of the larger of its two nodes (a tie goes to the source); a link colour wins. Direction is not drawn — hovering a ribbon names it. Each `[Group]` is set apart by a wider gap on the ring, its segments in the full group colour; a bracket in the group's colour spans its nodes outside every label, with the name beyond it as straight bold text (a long name wraps onto two lines). Hovering the name or bracket highlights the group's nodes and ribbons. The chord layout is reachable **only** through arc + `layout chord` (there is no standalone `chord` chart type).
 
 ### 17.4 Event Line Diagrams
 
@@ -5399,7 +5405,7 @@ When ring band thickness would force the in-band label below the readable floor 
 
 <!-- TIPS start -->
 
-**Styling tips:** Put the unit in the title (`Cloud Spend ($)`) — there is no currency/format directive. Reach for `depth N` once a tree goes past ~3 levels (deeper subtrees collapse to a drillable block) and `other-below N` to fold a long tail of tiny categories into one **Other** box. Pick the color mode to match intent: tags for categories, `heat` for a gain/loss heatmap, branch for zero-config structure. Add `sunburst` to render a **sunburst / hierarchical pie** — best for shallow trees where you want "share of a circle"; keep the rectangular default for deep trees or precise magnitude comparison.
+**Styling tips:** Format the values with `format currency USD`, `format compact` or `unit` (§16.1.4); with none they compact (`320k`). Reach for `depth N` once a tree goes past ~3 levels (deeper subtrees collapse to a drillable block) and `other-below N` to fold a long tail of tiny categories into one **Other** box. Pick the color mode to match intent: tags for categories, `heat` for a gain/loss heatmap, branch for zero-config structure. Add `sunburst` to render a **sunburst / hierarchical pie** — best for shallow trees where you want "share of a circle"; keep the rectangular default for deep trees or precise magnitude comparison.
 
 <!-- TIPS end -->
 
@@ -5483,7 +5489,7 @@ Add a per-node `heat:` number (a second metric, distinct from size; negatives/fl
 | `sunburst`                            | Render as a **sunburst / hierarchical pie** (concentric rings) instead of rectangles. Formerly `radial`, which is now an error.                                                                                                                    |
 | `icicle`                              | Render as an **icicle**: root on the left, one column per depth level, each node's height its share of the whole. Not with `sunburst`.                                                                                                             |
 
-Numbers auto-compact (1.2M, 940k). Units live in the title — there is no format/currency directive.
+With no `format`, numbers compact (1.2M, 940k); `format`, `unit` and `locale` set them (§16.1.4).
 
 ### Sunburst mode (hierarchical pie)
 
@@ -5788,7 +5794,7 @@ A malformed line is a warning and is skipped; the rest of the board renders. Onl
 
 <!-- TIPS start -->
 
-**Styling tips:** A progress-toward-a-target reading — one `actual` against one `target`, answering "how close am I?". Reach for it for a KPI tile, a fundraising thermometer, a quarterly quota, or a completion percentage; there is no time axis or series (use `line` for a trend, `countdown` for a live deadline). Put the **unit in the title** (`Marathon Fund ($)`, `Grog Barrel Fill (L)`) — there is no format/currency directive. `actual` and `target` are **space-separated `key value`** directives, no colon (`actual 6400` / `target 10000`); the percent is `actual / target` and values auto-compact (`6.4k`, `1.2M`). Pick the face for the story with a bare flag on its own line: the default progress **bar** for a plain KPI, `thermometer` for fundraising/fill-the-tank framings, `gauge` for a speedometer/quota dial — all three read the same value pair. With no `bands` the fill is **auto traffic-light** by completion (`< 50%` red, `50–80%` orange, `≥ 80%` green) — leave it unless you have reason to override with a trailing color on the title line (`goal Marathon Fund ($) green`) or `no-auto-color` (flat palette color). To name the zones, add a **`bands` block** (`4000 Poor red`, `6000 OK`, `80% Good`) — each edge is where a band starts; the fill takes the color of the band the actual is in, the zones tint the bar's track (thermometer and gauge: a thin ribbon beside it), and the readout reads `64% · OK`. A last line with only a number (`12000`) closes the scale, so a band can run past the target; the target then draws as a tick. For **several measures at once — a bullet chart, a KPI dashboard — add `[Measure]` header rows**, each with its own `actual` / `target` / optional `bands`; top-level `bands` and `target` are the defaults for rows without their own. Add a `note` — inline (`note Still waiting on three crews`) or a block header on its own line with an indented body — to caption the chart (one note for the whole chart); it takes simple markdown (`**bold**`, `*italic*`, `` `code` ``) and `- ` bullets. `fill-solid` for a bolder fill; `no-percent` / `no-value` / `no-title` / `no-notes` to drop labels; `no-ribbon` / `no-ribbon-labels` to drop the ribbon or just its names.
+**Styling tips:** A progress-toward-a-target reading — one `actual` against one `target`, answering "how close am I?". Reach for it for a KPI tile, a fundraising thermometer, a quarterly quota, or a completion percentage; there is no time axis or series (use `line` for a trend, `countdown` for a live deadline). Format the values with `format currency USD`, `unit L` or `locale de-DE` (§16.1.4). `actual` and `target` are **space-separated `key value`** directives, no colon (`actual 6400` / `target 10000`); the percent is `actual / target` and, with no `format`, values compact (`6.4k`, `1.2M`). Pick the face for the story with a bare flag on its own line: the default progress **bar** for a plain KPI, `thermometer` for fundraising/fill-the-tank framings, `gauge` for a speedometer/quota dial — all three read the same value pair. With no `bands` the fill is **auto traffic-light** by completion (`< 50%` red, `50–80%` orange, `≥ 80%` green) — leave it unless you have reason to override with a trailing color on the title line (`goal Marathon Fund ($) green`) or `no-auto-color` (flat palette color). To name the zones, add a **`bands` block** (`4000 Poor red`, `6000 OK`, `80% Good`) — each edge is where a band starts; the fill takes the color of the band the actual is in, the zones tint the bar's track (thermometer and gauge: a thin ribbon beside it), and the readout reads `64% · OK`. A last line with only a number (`12000`) closes the scale, so a band can run past the target; the target then draws as a tick. For **several measures at once — a bullet chart, a KPI dashboard — add `[Measure]` header rows**, each with its own `actual` / `target` / optional `bands`; top-level `bands` and `target` are the defaults for rows without their own. Add a `note` — inline (`note Still waiting on three crews`) or a block header on its own line with an indented body — to caption the chart (one note for the whole chart); it takes simple markdown (`**bold**`, `*italic*`, `` `code` ``) and `- ` bullets. `fill-solid` for a bolder fill; `no-percent` / `no-value` / `no-title` / `no-notes` to drop labels; `no-ribbon` / `no-ribbon-labels` to drop the ribbon or just its names.
 
 <!-- TIPS end -->
 
@@ -5921,7 +5927,7 @@ target 1300
 
 ### Values & color
 
-Values accept digit grouping, `1,000` or `1_000` (§16 Rule A); the unit lives in the title. Color precedence: (1) an explicit trailing color token on the title line (`goal Marathon Fund ($) green`, §1.5), or on a `[Measure]` header, always wins for the fill; (2) otherwise the color of the band the `actual` is in — the authored `bands`, or with none the hidden default `< 50%` red, `50–80%` orange, `≥ 80%` green (no ribbon), which needs a `target`; (3) `no-auto-color` disables the status color and falls back to the palette series color. The fill is a 25% tint of the resolved color; `fill-solid` opts into full saturation; `fill-outline` hollows the meter (color on the rim, advancement reads from the outlined extent).
+Values accept digit grouping, `1,000` or `1_000` (§16 Rule A); `format`, `unit` and `locale` set how they print (§16.1.4). Color precedence: (1) an explicit trailing color token on the title line (`goal Marathon Fund ($) green`, §1.5), or on a `[Measure]` header, always wins for the fill; (2) otherwise the color of the band the `actual` is in — the authored `bands`, or with none the hidden default `< 50%` red, `50–80%` orange, `≥ 80%` green (no ribbon), which needs a `target`; (3) `no-auto-color` disables the status color and falls back to the palette series color. The fill is a 25% tint of the resolved color; `fill-solid` opts into full saturation; `fill-outline` hollows the meter (color on the rim, advancement reads from the outlined extent).
 
 ### Semantics
 
@@ -6352,6 +6358,7 @@ Florida heat: 51
 
 - `region-heat <label> [low] [high]` labels the ramp in the legend; one trailing color sets the high hue over a neutral low (`region-heat Sales ($M) blue` → blue ramp, default red), two set explicit `low high` endpoints (`region-heat Peril green red` → a straight green→red fade, no midpoint hue). Order is literal — polarity is your choice.
 - The ramp **auto-fits** from the lowest value to the highest.
+- `format` and `unit` (§16.1.4) set how region values, bin ranges and the ramp ends print (`format currency USD` → `$39,500,000`). A map has no number `locale`: `locale` is the name scope below.
 - **Diverging scale** — `scale diverging <mid>` colours regions below `mid` blue and above it red, through a neutral at `mid`; the legend bar shows the same three colours. Use it when the values are a change, a gap or a margin, where above and below the midpoint mean opposite things. `mid` defaults to 0, and each side spans its own distance from `mid`. Two `region-heat` colours replace blue and red (`region-heat Net green purple`). A `mid` outside the data widens the range to include it.
 
 ```
@@ -6543,7 +6550,7 @@ Singapore -> Rotterdam
 
 ### Directives & reserved keys
 
-The map's own directive set is **all colon-free**: six naming intent the renderer can't infer — `region-heat`, `scale`, `poi-size`, `flow-width`, `locale`, `active-tag` — plus the chart frame (§1.12), and seven `no-*` cosmetic opt-outs — `no-legend`, `no-coastline`, `no-relief`, `no-context-labels`, `no-region-labels`, `no-poi-labels`, `no-colorize`. There is **no** `projection`, `caption`, `surface`, `region`, or label-enum directive, and cosmetics have no positive opt-in form. Reserved metadata keys (need colons) are the per-element numeric channels plus `label`, `style`: `heat:` (region choropleth shade), `size:` (POI marker radius), `width:` (edge/leg thickness) — a channel key on the wrong element kind errors; `surface:` is no longer recognized. A bare US state postal code resolves to that state (`poi Portland OR` → Oregon; `CA` = California). Coordinates are positional (no `at:` key). Projection is inferred from extent + whether the map carries data (US → albers-usa; world data → Equal Earth; world reference → natural-earth; regional → mercator) and cannot be overridden.
+The map's own directive set is **all colon-free**: eight naming intent the renderer can't infer — `region-heat`, `scale`, `poi-size`, `flow-width`, `locale`, `active-tag`, `format`, `unit` — plus the chart frame (§1.12), and seven `no-*` cosmetic opt-outs — `no-legend`, `no-coastline`, `no-relief`, `no-context-labels`, `no-region-labels`, `no-poi-labels`, `no-colorize`. There is **no** `projection`, `caption`, `surface`, `region`, or label-enum directive, and cosmetics have no positive opt-in form. Reserved metadata keys (need colons) are the per-element numeric channels plus `label`, `style`: `heat:` (region choropleth shade), `size:` (POI marker radius), `width:` (edge/leg thickness) — a channel key on the wrong element kind errors; `surface:` is no longer recognized. A bare US state postal code resolves to that state (`poi Portland OR` → Oregon; `CA` = California). Coordinates are positional (no `at:` key). Projection is inferred from extent + whether the map carries data (US → albers-usa; world data → Equal Earth; world reference → natural-earth; regional → mercator) and cannot be overridden.
 
 ---
 
@@ -6751,6 +6758,7 @@ tag Mood as m
 | `months-per-row N`                        | Months per row in `layout month` (1–6)              |
 | `week-start monday`                       | Monday first. Default `sunday`                      |
 | `unit <noun>`                             | What a bare number counts, singular (`unit commit`) |
+| `format <form>`, `locale <tag>`           | How the number prints (§16.1.4): `1.5K commits`     |
 | `max N`                                   | Pin the top shade of the bare numbers at N          |
 | `empty <label>`                           | The legend label for blank tag days                 |
 | `active-tag <Name \| none>`               | The pill open first                                 |
@@ -6759,7 +6767,7 @@ tag Mood as m
 | `no-summary`, `no-legend`, `no-notes`     | Hide that part                                      |
 | `subtitle`, `footnote`, `palette`         | The chart frame (§1)                                |
 
-A unit that is a word takes an English plural; one with no vowel (`km`, `kg`) stays as written.
+A unit that is a word takes an English plural; one with no vowel (`km`, `kg`) stays as written. The number is formatted first, then the unit follows it.
 
 ### 25C.6 Diagnostics
 

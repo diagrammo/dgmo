@@ -34,7 +34,7 @@ import {
 } from '../label-layout';
 import type { LabelRect, PointCircle } from '../label-layout';
 import { measureLegendText } from '../utils/legend-constants';
-import { compactNumber } from '../utils/number-format';
+import { compactNumber, makeNumberFormatter } from '../utils/number-format';
 import {
   TITLE_FONT_SIZE,
   TITLE_LINE_HEIGHT,
@@ -1634,13 +1634,21 @@ export function layoutMap(
   // contrast. Equal-value data (rampMin === rampMax) falls back to t = 1 below.
   // `scale diverging <mid>` (#1837) widens the range to take `mid` in, so the
   // neutral always sits on the legend bar even when every value is one side.
+  // Region values and the value legend print through the map's `format` /
+  // `unit` (§16.1.4, #3495), else the compact default.
+  const regionNumber = makeNumberFormatter(
+    resolved.directives.numberFormat,
+    compactNumber
+  );
   const scaleDirective = resolved.directives.regionScale;
   const regionScale =
     scaleDirective?.kind === 'diverging' ? scaleDirective : undefined;
   // `scale binned` (#1988): flat classes instead of a continuous ramp.
   const binnedScale =
     scaleDirective?.kind === 'binned' ? scaleDirective : undefined;
-  const bins = binnedScale ? computeMapBins(values, binnedScale) : null;
+  const bins = binnedScale
+    ? computeMapBins(values, binnedScale, regionNumber)
+    : null;
   const layoutDiagnostics: DgmoError[] = [];
   if (binnedScale && bins?.requested !== undefined)
     layoutDiagnostics.push(
@@ -2073,6 +2081,10 @@ export function layoutMap(
               }),
               min: rampMin,
               max: rampMax,
+              ...(resolved.directives.numberFormat && {
+                minLabel: regionNumber(rampMin),
+                maxLabel: regionNumber(rampMax),
+              }),
               low: divergingLow ?? rampLow ?? rampLowFloor,
               high: rampHue,
               ...(divergingLow !== undefined && {
@@ -3312,7 +3324,7 @@ export function layoutMap(
   // Compact value string for a region, or undefined when there's nothing to show
   // (no value, or the feature is off). Shared formatter so it matches the legend.
   const regionValueStr = (value: number | undefined): string | undefined =>
-    showRegionValues && value !== undefined ? compactNumber(value) : undefined;
+    showRegionValues && value !== undefined ? regionNumber(value) : undefined;
   const isCompact = width < COMPACT_WIDTH_PX;
   // Zoomed sub-national US choropleth (map-us-subnational-zoom): a US-states
   // mercator view with the score ramp active. Here a cramped state (NH, RI, CT,

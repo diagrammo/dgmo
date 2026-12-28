@@ -572,9 +572,10 @@ function parseVisualizationFull(
     // §1.11 emphasis (#1829): `highlight A, B` on slope keeps the named series
     // and recedes the rest. Column 1, lowercase, like the frame lines above, so
     // a series named `Highlight Reel` stays data. `dim` is not adopted here.
-    // Number format on slope (#1831): `format …`, `unit …`, `locale …`.
+    // Number format on slope (#1831) and arc (#3495): `format …`, `unit …`,
+    // `locale …`.
     if (
-      result.type === 'slope' &&
+      (result.type === 'slope' || result.type === 'arc') &&
       indent === 0 &&
       parseNumberFormatLine(line, lineNumber, result, result.diagnostics)
     ) {

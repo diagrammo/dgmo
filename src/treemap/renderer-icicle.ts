@@ -41,7 +41,7 @@ import {
   activeTagGroupOf,
   buildHeatScale,
   buildLegend,
-  compactNumber,
+  treemapValueFormat,
   formatPct,
   resolveCellColor,
   resolveColorMode,
@@ -119,6 +119,7 @@ export function renderTreemapIcicle(
 
   const mode = resolveColorMode(parsed, options.colorMode);
   const opts = parsed.options;
+  const fmtValue = treemapValueFormat(parsed);
   const exportMode = options.exportMode ?? false;
   const seriesColors = getSeriesColors(palette);
   const showTitle = !!parsed.title;
@@ -309,7 +310,7 @@ export function renderTreemapIcicle(
         .attr('stroke', palette.bg)
         .attr('stroke-width', 1);
 
-      drawBandLabel(g, cell, w, h, opts, palette, fill);
+      drawBandLabel(g, cell, w, h, opts, palette, fill, fmtValue);
     }
   }
 
@@ -365,7 +366,8 @@ function drawBandLabel(
   h: number,
   opts: ParsedTreemap['options'],
   palette: PaletteColors,
-  fill: string
+  fill: string,
+  fmtValue: (n: number) => string
 ): void {
   if (h < ICICLE_MIN_NAME_H || w < MIN_LABEL_W) return;
   const maxW = w - LABEL_PAD_X * 2;
@@ -387,7 +389,7 @@ function drawBandLabel(
     .text(name);
 
   const valStr = [
-    opts.noValues ? '' : compactNumber(cell.value),
+    opts.noValues ? '' : fmtValue(cell.value),
     opts.noPercent ? '' : formatPct(cell.pctOfRoot),
   ]
     .filter(Boolean)

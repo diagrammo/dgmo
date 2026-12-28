@@ -10,6 +10,9 @@ export const fixture: ConformanceFixture = {
   specSection: 'calendar',
   firstLineKeyword: 'calendar',
   directives: [
+    // #3495 number format; `unit` is its own.
+    'format',
+    'locale',
     'no-legend',
     'active-tag',
     'now-marker',
