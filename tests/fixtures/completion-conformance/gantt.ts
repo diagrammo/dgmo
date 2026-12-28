@@ -22,7 +22,7 @@ export const fixture: ConformanceFixture = {
     'now-marker',
     'critical-path',
     'no-dependencies',
-    'sort',
+    'lane-by',
     'active-tag',
     'sprint-length',
     'sprint-number',
@@ -37,5 +37,4 @@ export const fixture: ConformanceFixture = {
     edge: ['offset'],
   },
   allowExtras: ['dependencies'], // legacy positive form
-  enumChecks: [{ directive: 'sort', values: ['time', 'group', 'tag'] }],
 };

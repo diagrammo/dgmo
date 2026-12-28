@@ -542,6 +542,9 @@ describe('COMPLETION_REGISTRY', () => {
     expect(ganttSpec.directives['now-marker']).toBeDefined();
     expect(ganttSpec.directives['today-marker']).toBeUndefined();
     expect(ganttSpec.directives['critical-path']).toBeDefined();
+    // `sort tag:X` was removed (#3430, #3485); `lane-by` is the one spelling.
+    expect(ganttSpec.directives.sort).toBeUndefined();
+    expect(ganttSpec.directives['lane-by']).toBeDefined();
 
     // Verify the language reference mentions these directives
     expect(refContent).toContain('palette');

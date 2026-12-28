@@ -1077,7 +1077,9 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
         description:
           'Mark a moment: now-marker now | <date> | <time> [caption] [color] (red by default)',
       },
-      sort: { description: 'Sort order', values: ['time', 'group', 'tag'] },
+      'lane-by': {
+        description: 'One lane per value of a tag group: lane-by <TagGroup>',
+      },
       'critical-path': { description: 'Show critical path' },
       'no-dependencies': { description: 'Hide dependency arrows' },
       'sprint-length': SHARED_DIRECTIVES.sprintLength,

@@ -908,7 +908,7 @@ gantt	date-order	{"description":"How numeric slash/dash dates read: mdy (US, def
 gantt	no-current-year	{"description":"Treat a fully-bare date (no year anywhere) as an error instead of assuming the current year"}
 gantt	start-date	{"description":"Project start date (ISO, 7/4, or Jul 4)"}
 gantt	now-marker	{"description":"Mark a moment: now-marker now | <date> | <time> [caption] [color] (red by default)"}
-gantt	sort	{"description":"Sort order","values":["time","group","tag"]}
+gantt	lane-by	{"description":"One lane per value of a tag group: lane-by <TagGroup>"}
 gantt	critical-path	{"description":"Show critical path"}
 gantt	no-dependencies	{"description":"Hide dependency arrows"}
 gantt	sprint-length	{"description":"Sprint duration (e.g. 2w)"}
