@@ -32,6 +32,7 @@ import {
   extractColor,
   peelRampColors,
   removedSpellingWarning,
+  normalizeNumericToken,
 } from '../utils/parsing';
 import {
   MAP_REGISTRY,
@@ -675,7 +676,7 @@ function parseMapRaw(content: string, palette?: PaletteColors): ParsedMap {
     const value = meta['heat'];
     if (value !== undefined) {
       delete meta['heat']; // lifted out of meta
-      valueNum = Number(value);
+      valueNum = Number(normalizeNumericToken(value) ?? value);
       if (!Number.isFinite(valueNum)) {
         pushError(line, `heat must be a number (got "${value}").`);
         valueNum = undefined;

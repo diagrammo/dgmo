@@ -51,6 +51,7 @@ import {
   parseMetadataRegion,
   peelRampColors,
   peelAsAlias,
+  normalizeNumericToken,
 } from '../utils/parsing';
 import {
   type ReservedKeyRegistry,
@@ -768,8 +769,9 @@ function parseCalendarRaw(content: string): ParsedCalendar {
     for (const [key, raw] of Object.entries(meta)) {
       const kind = keyKind.get(key);
       if (kind === 'number') {
-        if (NUMBER_RE.test(raw))
-          into.numbers[key] = (into.numbers[key] ?? 0) + Number(raw);
+        const num = normalizeNumericToken(raw) ?? raw;
+        if (NUMBER_RE.test(num))
+          into.numbers[key] = (into.numbers[key] ?? 0) + Number(num);
         else report(CALENDAR_DX.BAD_VALUE, lineNumber, { value: raw });
       } else if (kind === 'tag') {
         const value = tagValueOf(key, raw);

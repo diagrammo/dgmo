@@ -3099,7 +3099,7 @@ now-marker now
 
 Every section under §15 follows the same two rules.
 
-**Rule A — data rows are space-separated; commas are tolerated.** Spaces are the canonical separator. A comma in a value position is **accepted** since 0.43.0 (#28 reversed the short-lived hard error): a separator comma (`Q1 400, 700`) and a thousands grouping (`Revenue 1,000` → 1000) both parse. Still, write the canonical form — whole numbers without thousands commas (`1000`, or `1_000` if you want digit grouping), values separated by spaces.
+**Rule A — data rows are space-separated; commas are tolerated.** Spaces are the canonical separator. A comma in a value position is **accepted** since 0.43.0 (#28 reversed the short-lived hard error): a separator comma (`Q1 400, 700`) and a thousands grouping (`Revenue 1,000` → 1000) both parse. Still, write the canonical form — whole numbers without thousands commas (`1000`, or `1_000` if you want digit grouping), values separated by spaces. Every chart that reads numbers from a row does this. Inside a `key: value` pair (`heat: 1_000`) a comma separates pairs, so only `1_000` groups digits there.
 
 ```
 Q1 400 700 300 500     ✅  canonical
@@ -4212,7 +4212,7 @@ Roberts 12 52
     After COVID
   ```
 - Data rows: `Label value1 value2` — follows §15 Rule A (space-separated canonical; commas tolerated)
-- Thousands commas are removed — write `1000`, not `1,000` (underscore grouping `1_000` is accepted)
+- Digit grouping is accepted, `1,000` or `1_000` (§16 Rule A)
 - Color annotations: `Label color value1 value2` (trailing color word before numeric values)
 - Minimum 2 periods required; any number more is drawn
 - `y-axis 0..100 log` (§16.1.2) fixes the vertical range, so two slope charts can share one scale
@@ -5412,7 +5412,7 @@ Operations t: Ops
 ### Value & hierarchy
 
 - **Indentation** sets the hierarchy (same model as mindmap / org).
-- A **bare trailing number** on a leaf is its size (`Platform 320`) — the funnel/sankey idiom (§1.5). No thousands commas (`1_000` is fine).
+- A **bare trailing number** on a leaf is its size (`Platform 320`) — the funnel/sankey idiom (§1.5). Digit grouping is accepted, `1,000` or `1_000` (§16 Rule A).
 - **Parents auto-sum** their descendants; a trailing number on a branch line stays part of its name (`Level 0`), never a size.
 - To keep a label that genuinely ends in a digit, **quote it** (`"Region 5"`); unquoted `Region 5` parses as label `Region`, value `5`.
 
@@ -5893,7 +5893,7 @@ target 1300
 
 ### Values & color
 
-Values accept `_` separators (`10_000`) but not thousands commas; the unit lives in the title. Color precedence: (1) an explicit trailing color token on the title line (`goal Marathon Fund ($) green`, §1.5), or on a `[Measure]` header, always wins for the fill; (2) otherwise the color of the band the `actual` is in — the authored `bands`, or with none the hidden default `< 50%` red, `50–80%` orange, `≥ 80%` green (no ribbon), which needs a `target`; (3) `no-auto-color` disables the status color and falls back to the palette series color. The fill is a 25% tint of the resolved color; `fill-solid` opts into full saturation; `fill-outline` hollows the meter (color on the rim, advancement reads from the outlined extent).
+Values accept digit grouping, `1,000` or `1_000` (§16 Rule A); the unit lives in the title. Color precedence: (1) an explicit trailing color token on the title line (`goal Marathon Fund ($) green`, §1.5), or on a `[Measure]` header, always wins for the fill; (2) otherwise the color of the band the `actual` is in — the authored `bands`, or with none the hidden default `< 50%` red, `50–80%` orange, `≥ 80%` green (no ribbon), which needs a `target`; (3) `no-auto-color` disables the status color and falls back to the palette series color. The fill is a 25% tint of the resolved color; `fill-solid` opts into full saturation; `fill-outline` hollows the meter (color on the rim, advancement reads from the outlined extent).
 
 ### Semantics
 
@@ -6889,6 +6889,7 @@ FY25 total
 | `Label total`   | a total bar at the running total so far: a subtotal or the end (1505 and 1560 above)     |
 
 - **First row**: if it is not a `total`, the walk starts from 0.
+- **Digit grouping** (§16 Rule A): `1,000` and `1_000` read as 1000, signed too (`-1,000`, `+1_000`).
 - **Reconcile**: a `Label N total` after the first row whose N differs from the running total draws N and warns, naming both numbers (`FY25 is 1500 but the steps add up to 1560`).
 - **Colour**: rises green, falls red, totals grey. A colour word before the number wins for that bar (§1.5): `One-off purple +50`.
 - **Labels**: steps print their signed change in their colour (`+340`, `−180`, with a true minus sign); totals print their level in bold.
@@ -6960,6 +6961,7 @@ Designer 141
 ```
 
 - **Rows**: `Label v1 [v2 …]`, one value per `series` name, in `series` order. A row with another count warns and is not drawn. Under a `series` line the values are read from the end of the row, so a name that ends in a number keeps it (`Windows 11 45 50` under two series). With no `series` line a second number warns.
+- **Digit grouping** (§16 Rule A): `1,000` and `1_000` read as 1000 in any value position.
 - **`series`**: names the columns, on one line (`series 2020, 2025`) or as an indented block, as on `line` (§16.1). A colour word after a name sets that series' colour (`series 2020 gray, 2025 blue`).
 - **Labels**: each series name sits above its dot in the first row, in the series colour. There is no legend.
 - **Dots** are drawn in the series colours over the connector, each with a thin ring in the background colour.

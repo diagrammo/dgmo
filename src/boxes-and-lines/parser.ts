@@ -51,6 +51,7 @@ import {
   removedDirectionWarning,
   removedSpellingWarning,
   removedCollapsedWarning,
+  normalizeNumericToken,
 } from '../utils/parsing';
 import {
   BOXES_AND_LINES_REGISTRY,
@@ -1320,7 +1321,7 @@ function parseNodeLine(
   let value: number | undefined;
   if (metadata['heat'] !== undefined) {
     const raw = metadata['heat'];
-    const num = Number(raw);
+    const num = Number(normalizeNumericToken(raw) ?? raw);
     if (Number.isFinite(num)) {
       value = num;
     } else {

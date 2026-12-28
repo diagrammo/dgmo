@@ -35,6 +35,7 @@ import { parseNumberFormatLine } from '../utils/number-format';
 import {
   extractColor,
   FILL_FAMILY_TOKENS,
+  normalizeNumericToken,
   parseFirstLine,
   removedSpellingWarning,
   tryParseSharedOption,
@@ -60,8 +61,17 @@ const OPTION_WORDS = [
   'palette',
 ];
 
-/** A signed number: `340`, `+340`, `-180`, `−180` (true minus), `12.5`. */
-const NUMBER_RE = /^([+\-−])?(\d+(?:\.\d*)?|\.\d+)$/;
+/** A signed number: `340`, `+340`, `-180`, `−180` (true minus), `12.5`, `1,200`, `1_200` (§16 Rule A). */
+const NUMBER_RE = /^([+\-−])?(\d[\d,_]*(?:\.\d*)?|\.\d+)$/;
+
+/** Match a signed number, digit grouping folded out of group 2; null if malformed. */
+function matchNumber(token: string): [string | undefined, string] | null {
+  const m = NUMBER_RE.exec(token);
+  if (!m) return null;
+  const digits = normalizeNumericToken(m[2]!) ?? m[2]!;
+  if (/[,_]/.test(digits)) return null; // malformed grouping (`1,00`)
+  return [m[1], digits];
+}
 
 /** Running totals are sums of decimals; round off the float noise. */
 const tidy = (n: number): number => Math.round(n * 1e9) / 1e9;
@@ -177,7 +187,7 @@ function parseWaterfallRaw(content: string): ParsedWaterfall {
     const isTotal = body.length >= 2 && body[body.length - 1] === 'total';
     if (isTotal) body.pop();
     const numMatch =
-      body.length >= 2 ? NUMBER_RE.exec(body[body.length - 1]!) : null;
+      body.length >= 2 ? matchNumber(body[body.length - 1]!) : null;
     const numToken = numMatch ? body.pop()! : null;
     if (!isTotal && !numToken) {
       const diag = unrecognizedLine(lineNumber, trimmed, {
@@ -195,8 +205,8 @@ function parseWaterfallRaw(content: string): ParsedWaterfall {
       diagnostics,
       lineNumber
     );
-    const signed = numMatch?.[1];
-    const magnitude = numMatch ? Number(numMatch[2]) : 0;
+    const signed = numMatch?.[0];
+    const magnitude = numMatch ? Number(numMatch[1]) : 0;
     const value = signed === '-' || signed === '−' ? -magnitude : magnitude;
     const first = rowsSeen === 0;
     rowsSeen++;
