@@ -16,7 +16,7 @@ export const CALENDAR_DX = {
     chartType: 'calendar',
     title: 'Not a dated entry',
     message: (p) => `'${(p.line as string) ?? 'line'}' is not a dated entry.`,
-    hint: 'Start the line with a date (YYYY-MM-DD, MM-DD under `year`, or a day number under a YYYY-MM header), then marks or an event name. Notes go under an event.',
+    hint: 'Start the line with a date (2026-03-10, Mar 10, 3/10 or 03-10; a day number under a YYYY-MM header), then marks or an event name. Notes go under an event.',
     example: `calendar Runs\n\n2026-03-10`,
   },
   BAD_DATE: {
@@ -25,7 +25,7 @@ export const CALENDAR_DX = {
     chartType: 'calendar',
     title: 'Not a calendar date',
     message: (p) => `'${(p.date as string) ?? 'date'}' is not a calendar date.`,
-    hint: 'Write the date as YYYY-MM-DD, for example 2026-03-10.',
+    hint: 'Write a day that exists, for example 2026-03-10 or Mar 10.',
     example: `calendar Runs\n\n2026-02-30 5`,
   },
   SHORT_DATE_NO_YEAR: {
@@ -34,8 +34,8 @@ export const CALENDAR_DX = {
     chartType: 'calendar',
     title: 'Short date with no year',
     message: (p) =>
-      `'${(p.date as string) ?? 'MM-DD'}' has no year, and the chart sets none.`,
-    hint: 'Add `year YYYY` or `from YYYY-MM-DD` under the first line, or write the full date YYYY-MM-DD.',
+      `'${(p.date as string) ?? 'Mar 10'}' has no year, and the chart sets none.`,
+    hint: 'Add `year YYYY` or `from YYYY-MM-DD` under the first line, or give the date its year: 2026-03-10 or Mar 10 2026.',
     example: `calendar Runs\n\n03-10 5`,
   },
   BAD_VALUE: {
@@ -55,7 +55,7 @@ export const CALENDAR_DX = {
     title: 'Option value not understood',
     message: (p) =>
       `'${(p.option as string) ?? 'option'}' cannot take '${(p.value as string) ?? ''}'.`,
-    hint: 'year takes YYYY, max a number above zero, week-start sunday or monday, from takes `from YYYY-MM-DD [to YYYY-MM-DD]`; under `heat` only `unit` and `max` are allowed.',
+    hint: 'year takes YYYY, max a number above zero, week-start sunday or monday, from takes `from <date> [-> <date>]`, date-order mdy or dmy; under `heat` only `unit` and `max` are allowed.',
     example: `calendar Runs\nweek-start friday\n\n2026-03-10 5`,
   },
   BAD_RANGE: {
@@ -65,8 +65,8 @@ export const CALENDAR_DX = {
     title: 'Span ends before it starts',
     message: (p) =>
       `The span ends on ${(p.to as string) || 'its last day'}, before it starts on ${(p.from as string) ?? 'its first day'}.`,
-    hint: 'Swap the two dates: `from` is the first day, `to` the last.',
-    example: `calendar Runs\nfrom 2026-11-30 to 2026-09-01`,
+    hint: 'Swap the two dates: the first day goes before `->`, the last after it.',
+    example: `calendar Runs\nfrom 2026-11-30 -> 2026-09-01`,
   },
   SPAN_TOO_LONG: {
     code: 'E_CALENDAR_SPAN_TOO_LONG',
@@ -75,8 +75,8 @@ export const CALENDAR_DX = {
     title: 'Span is too long',
     message: (p) =>
       `The span ${(p.from as string) ?? 'start'} to ${(p.to as string) ?? 'end'} is longer than ${(p.years as number) ?? 10} years; the chart stops at ${(p.years as number) ?? 10} years.`,
-    hint: 'Shorten the span: `from` and `to` may sit at most 10 years apart.',
-    example: `calendar Runs\nfrom 2000-01-01 to 2030-12-31`,
+    hint: 'Shorten the span: the two dates of `from … -> …` may sit at most 10 years apart.',
+    example: `calendar Runs\nfrom 2000-01-01 -> 2030-12-31`,
   },
   END_BEFORE_START: {
     code: 'E_CALENDAR_END_BEFORE_START',
@@ -95,7 +95,7 @@ export const CALENDAR_DX = {
     title: 'Date outside the span',
     message: (p) =>
       `${(p.date as string) ?? 'This date'} falls outside the span the chart draws, so it is left out.`,
-    hint: 'Widen `year` or `from … to …`, or remove the line.',
+    hint: 'Widen `year` or `from … -> …`, or remove the line.',
     example: `calendar Runs\nyear 2026\n\n2025-12-31 4`,
   },
   UNKNOWN_TAG: {

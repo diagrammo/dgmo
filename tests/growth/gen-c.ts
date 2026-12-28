@@ -287,7 +287,7 @@ export const GENERATORS_C: Record<string, Generator> = {
       const days = n * 7;
       const lines = [
         'calendar Growth activity',
-        `from ${day(0)} to ${day(days - 1)}`,
+        `from ${day(0)} -> ${day(days - 1)}`,
         'unit commit',
         '',
       ];

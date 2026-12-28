@@ -988,7 +988,8 @@ suggests `tag Status as s`.
 <a id="2b-universal-date-handling"></a>
 
 Every date-bearing chart — **gantt (§13), pert (§13A), timeline (§15),
-event-line (§28), countdown (§36)** — accepts one liberal date grammar. Write
+event-line (§28), countdown (§36), calendar (§25C)** — accepts one liberal date
+grammar. Write
 dates however is natural; they store internally as ISO. (Family uses year-grain
 only; clock has no date input.)
 
@@ -1001,11 +1002,17 @@ only; clock has no date input.)
 - `Jul 4` / `July 4` / `July 4, 2026` / `4 Jul 2026` — month-name
 - `753 BCE` / `14 CE` — era-signed year (timeline)
 
+**A date range is `a -> b`** on every chart type that reads one (timeline,
+gantt eras and holidays, calendar entries and its `from` span). `to` and `..`
+between two dates do not make a range: the second date would land in the name,
+so they warn `W_DATE_RANGE_WORD`. `..` is for number ranges (`0..100`).
+
 **Rarely type a year.** A bare month-day resolves via: (1) an explicit year on
 the date → (2) a `year 20XX` directive → (3) a sibling dated row (timeline/
 event-line carry forward + roll across New Year; gantt/pert anchor to the first
 full date, usually `start`) → (4) the current render year (only if the chart has
-no full date at all; emits a soft `year 20XX` hint).
+no full date at all; emits a soft `year 20XX` hint). Calendar reads a bare
+month-day in its span instead (`year`, `from`, or the month header above it).
 
 **Directives** (any date-bearing chart; position-independent):
 
@@ -6658,9 +6665,11 @@ A calendar draws a span of days as tiles. A day can hold **marks** (a number or 
 | ------------------------------- | ------------------------------------------------ |
 | `year YYYY`                     | that calendar year; `MM-DD` dates are read in it |
 | `from YYYY-MM-DD`               | one year from that day (a fiscal year)           |
-| `from YYYY-MM-DD to YYYY-MM-DD` | exactly that range                               |
+| `from YYYY-MM-DD -> YYYY-MM-DD` | exactly that range                               |
 | month headers only              | the months named                                 |
 | none of these                   | the dates given                                  |
+
+Any §2B date works on these lines: `from Jul 1 2026 -> Jun 30 2027`.
 
 A span is at most 10 years (`CALENDAR_MAX_SPAN_YEARS`); a longer one is clamped and reports `E_CALENDAR_SPAN_TOO_LONG`.
 
@@ -6695,7 +6704,7 @@ tag Mood as m
     Agenda in the **wiki**
 ```
 
-- **Date:** `YYYY-MM-DD`; `MM-DD` when the span gives a year; a bare day number under a `YYYY-MM` header.
+- **Date:** any day-grain §2B date — `2026-07-04`, `Jul 4`, `7/4`, `07-04`, `July 4, 2026`, `now`. A date with no year needs the span to give one. A bare day number under a `YYYY-MM` header. `date-order dmy` reads `7/4` as Apr 7. A four-digit number right after a month-name date is its year (`Jul 4 2026`), so write a mark of 2000 as `c: 2000`.
 - **Range:** `a -> b`. Under a header, `29 -> 10-02` runs into the next month.
 - **After the date:** metadata only (`alias: value, …`) is a set of **marks**; text, then optional metadata, is an **event** with that name and those tags.
 - **Bare shorthand:** with exactly one group (or none), a bare number or a bare declared tag value is a mark: `01-02 8`, `01-02 Great`. With two or more groups, every mark takes `alias:`. A number on an event line is an error.
@@ -6715,7 +6724,7 @@ tag Mood as m
 
 | Option                                    | Effect                                              |
 | ----------------------------------------- | --------------------------------------------------- |
-| `year`, `from … [to …]`                   | The span                                            |
+| `year`, `from … [-> …]`                   | The span                                            |
 | `layout weeks \| months \| month`         | The arrangement                                     |
 | `orientation-horizontal`                  | Months as rows in `layout months`                   |
 | `months-per-row N`                        | Months per row in `layout month` (1–6)              |
@@ -6733,26 +6742,26 @@ A unit that is a word takes an English plural; one with no vowel (`km`, `kg`) st
 
 ### 25C.6 Diagnostics
 
-| Code                            | Fires on                                                                |
-| ------------------------------- | ----------------------------------------------------------------------- |
-| `E_CALENDAR_BAD_ENTRY`          | a line that is not a dated entry, or a note under a mark                |
-| `E_CALENDAR_BAD_DATE`           | a date that does not exist (`2026-02-30`)                               |
-| `E_CALENDAR_SHORT_DATE_NO_YEAR` | an `MM-DD` date with no year in the span                                |
-| `E_CALENDAR_BAD_VALUE`          | a number-group value that is not a number of zero or more               |
-| `E_CALENDAR_BAD_OPTION`         | `year`, `max`, `week-start`, `unit`, `empty` or `from` with a bad value |
-| `E_CALENDAR_BAD_RANGE`          | a `from … to …` that ends before it starts                              |
-| `E_CALENDAR_SPAN_TOO_LONG`      | a span longer than 10 years (clamped to 10)                             |
-| `E_CALENDAR_END_BEFORE_START`   | an `a -> b` range that ends before it starts                            |
-| `E_CALENDAR_BAD_LAYOUT`         | `layout` with another value                                             |
-| `E_CALENDAR_NO_ENTRIES`         | no entries and no span                                                  |
-| `E_CALENDAR_UNKNOWN_TAG`        | a tag value its group does not declare                                  |
-| `E_CALENDAR_AMBIGUOUS_NUMBER`   | a bare number when two or more number groups exist                      |
-| `E_CALENDAR_NUMBER_ON_EVENT`    | a number-group value on an event line                                   |
-| `E_CALENDAR_DAY_OUTSIDE_MONTH`  | a day number past its month header's end                                |
-| `W_CALENDAR_OUTSIDE_SPAN`       | a date outside the span; it is left out                                 |
-| `W_CALENDAR_DUPLICATE_TAG_DAY`  | a date tagged twice in one group; the later line wins                   |
-| `W_CALENDAR_MONTHS_PER_ROW`     | `months-per-row` outside 1–6; the default is used                       |
-| `W_CALENDAR_NAME_LIKE_TAG`      | an event name one edit from a tag value, under the bare shorthand       |
+| Code                            | Fires on                                                                              |
+| ------------------------------- | ------------------------------------------------------------------------------------- |
+| `E_CALENDAR_BAD_ENTRY`          | a line that is not a dated entry, or a note under a mark                              |
+| `E_CALENDAR_BAD_DATE`           | a date that does not exist (`2026-02-30`)                                             |
+| `E_CALENDAR_SHORT_DATE_NO_YEAR` | a date with no year (`07-04`, `Jul 4`) and no year in the span                        |
+| `E_CALENDAR_BAD_VALUE`          | a number-group value that is not a number of zero or more                             |
+| `E_CALENDAR_BAD_OPTION`         | `year`, `max`, `week-start`, `unit`, `empty`, `date-order` or `from` with a bad value |
+| `E_CALENDAR_BAD_RANGE`          | a `from … -> …` that ends before it starts                                            |
+| `E_CALENDAR_SPAN_TOO_LONG`      | a span longer than 10 years (clamped to 10)                                           |
+| `E_CALENDAR_END_BEFORE_START`   | an `a -> b` range that ends before it starts                                          |
+| `E_CALENDAR_BAD_LAYOUT`         | `layout` with another value                                                           |
+| `E_CALENDAR_NO_ENTRIES`         | no entries and no span                                                                |
+| `E_CALENDAR_UNKNOWN_TAG`        | a tag value its group does not declare                                                |
+| `E_CALENDAR_AMBIGUOUS_NUMBER`   | a bare number when two or more number groups exist                                    |
+| `E_CALENDAR_NUMBER_ON_EVENT`    | a number-group value on an event line                                                 |
+| `E_CALENDAR_DAY_OUTSIDE_MONTH`  | a day number past its month header's end                                              |
+| `W_CALENDAR_OUTSIDE_SPAN`       | a date outside the span; it is left out                                               |
+| `W_CALENDAR_DUPLICATE_TAG_DAY`  | a date tagged twice in one group; the later line wins                                 |
+| `W_CALENDAR_MONTHS_PER_ROW`     | `months-per-row` outside 1–6; the default is used                                     |
+| `W_CALENDAR_NAME_LIKE_TAG`      | an event name one edit from a tag value, under the bare shorthand                     |
 
 ## 25D. Ownership Charts
 

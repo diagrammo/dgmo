@@ -1,6 +1,6 @@
 calendar Sprint 14
 layout month
-from 2026-01-01 to 2026-01-31
+from 2026-01-01 -> 2026-01-31
 now-marker 2026-01-15
 tag Kind as k
   Work blue

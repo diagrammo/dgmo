@@ -62,7 +62,9 @@ import {
   removedSprintSuffix,
 } from '../utils/duration';
 import {
+  DATE_RANGE_WORD_DX,
   parseDateToken,
+  rangeWordNearMiss,
   toInternal,
   type DateOrder,
   type DateGrain,
@@ -606,6 +608,9 @@ function parseGanttRaw(content: string, palette?: PaletteColors): ParsedGantt {
 
         const dateMatch = leadingDate(line);
         if (dateMatch?.grain === 3 && dateMatch.rest.trim()) {
+          const word = rangeWordNearMiss(dateMatch.rest, dateOrder);
+          if (word)
+            diagnostics.push(emit(DATE_RANGE_WORD_DX, lineNumber, { word }));
           holidays.dates.push({
             date: dateMatch.iso,
             label: dateMatch.rest.trim(),

@@ -6,7 +6,7 @@ const codes = (src: string) =>
 
 describe('calendar span cap (#2274)', () => {
   it('reports E_CALENDAR_SPAN_TOO_LONG past the cap and clamps the span', () => {
-    const r = parseCalendar('calendar Big\nfrom 2000-01-01 to 9999-12-31\n');
+    const r = parseCalendar('calendar Big\nfrom 2000-01-01 -> 9999-12-31\n');
     expect(r.diagnostics.map((d) => d.code)).toContain(
       'E_CALENDAR_SPAN_TOO_LONG'
     );
@@ -17,14 +17,14 @@ describe('calendar span cap (#2274)', () => {
   });
 
   it('a span of exactly the cap is accepted', () => {
-    expect(codes('calendar Ok\nfrom 2020-01-01 to 2029-12-31\n')).not.toContain(
+    expect(codes('calendar Ok\nfrom 2020-01-01 -> 2029-12-31\n')).not.toContain(
       'E_CALENDAR_SPAN_TOO_LONG'
     );
   });
 
   it('the parsed span does not follow the requested span past the cap', () => {
     const size = (to: string) => {
-      const r = parseCalendar(`calendar Big\nfrom 2000-01-01 to ${to}\n`);
+      const r = parseCalendar(`calendar Big\nfrom 2000-01-01 -> ${to}\n`);
       return r.end! - r.start!;
     };
     expect(size('9999-12-31')).toBe(size('2500-12-31'));

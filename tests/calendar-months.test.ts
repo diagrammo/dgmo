@@ -157,7 +157,7 @@ describe('calendar layout months — upright year headers (#2298)', () => {
     return { boxes, clashes };
   }
   const span = (from: string, to: string, extra = '') =>
-    `calendar Runs\nlayout months\nfrom ${from} to ${to}\n${extra}unit run\n\n${from.slice(5)} 1\n`;
+    `calendar Runs\nlayout months\nfrom ${from} -> ${to}\n${extra}unit run\n\n${from.slice(5)} 1\n`;
 
   it('a span over New Year draws no overlapping headers', () => {
     const r = overlaps(span('2026-12-14', '2027-01-17'));

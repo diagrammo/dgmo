@@ -159,6 +159,17 @@ const UNDECLARED_TARGET_SITES: Record<string, [string, string]> = {
  * the types where the form is legal, must add nothing (checked below).
  */
 type EdgeSite = [string | null, string];
+/**
+ * A date range written `a to b` on each type that reads date ranges (#3491,
+ * §2B.1): appended to the fixture. Gantt reads ranges in its holidays block.
+ */
+const DATE_RANGE_WORD_SITES: Record<string, EdgeSite> = {
+  timeline: [null, '1718-02 to 1718-04 Truce'],
+  'event-line': [null, '2021-03 to 2021-05 Roadshow'],
+  calendar: [null, '03-12 to 03-14 Trip'],
+  gantt: [null, 'holidays\n  1718-07-04 to 1718-07-09 Fair'],
+};
+
 const FLAT_ARROW_SITES: Record<string, EdgeSite> = {
   sitemap: [null, 'Home -> Checkout'],
   pert: [null, 'recruit crew -> sail to atoll'],
@@ -634,6 +645,8 @@ const PROBES: Record<
   'nested-group': (s, id) => groupNestProbe(s, id, 2),
   // One group past MAX_GROUP_DEPTH, on a type whose groups nest (§1.8).
   'group-too-deep': (s, id) => groupNestProbe(s, id, MAX_GROUP_DEPTH + 1),
+  // `a to b` where `a -> b` goes (DATE_RANGE_WORD_SITES).
+  'date-range-word': (s, id) => edgeProbe(s, DATE_RANGE_WORD_SITES[id]),
 };
 
 const BARE_LINE_IS_ELEMENT =
@@ -830,6 +843,12 @@ const NOT_APPLICABLE: Record<RuleConstruct, Record<string, string>> = {
   ),
   // §1.7 (#3441, decision #89): the types where a flat edge is legal (checked
   // to add nothing, below), and the types with no node edges in scope.
+  'date-range-word': Object.fromEntries(
+    IDS.filter((id) => !(id in DATE_RANGE_WORD_SITES)).map((id) => [
+      id,
+      'the type reads no date range (§2B.1)',
+    ])
+  ),
   'flat-arrow': Object.fromEntries(
     IDS.filter((id) => !(id in FLAT_ARROW_SITES)).map((id) => [
       id,
@@ -981,6 +1000,8 @@ const KNOWN_NONCONFORMING: Record<RuleConstruct, readonly string[]> = {
   // #3441: every edge type that refuses a form emits flatArrow/chainedArrows.
   'flat-arrow': [],
   'chained-arrows': [],
+  // #3491: every type that reads a date range warns on `to` / `..`.
+  'date-range-word': [],
   // #3444: every edge type warns with W_EDGE_METADATA.
   'edge-metadata': [],
   // #3447: gantt, timeline and PERT emit invalidDependency.

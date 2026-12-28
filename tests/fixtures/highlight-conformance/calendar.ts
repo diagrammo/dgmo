@@ -6,7 +6,7 @@ export const fixture: HighlightFixture = {
   source: `calendar Runs in 2026
 year 2026
 unit km
-from 2026-03-01 to 2026-05-31
+from 2026-03-01 -> 2026-05-31
 week-start monday
 max 20
 no-summary

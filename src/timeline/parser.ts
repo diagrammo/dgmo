@@ -1,5 +1,5 @@
 import type { DgmoError } from '../diagnostics';
-import { makeDgmoError } from '../diagnostics';
+import { emit, makeDgmoError } from '../diagnostics';
 import { splitNameAndMeta, warnUnknownMetaKeys } from '../utils/parsing';
 import { checkAliasSyntax } from '../utils/alias-registry';
 import {
@@ -8,7 +8,9 @@ import {
   type ReservedKeyRegistry,
 } from '../utils/reserved-key-registry';
 import {
+  DATE_RANGE_WORD_DX,
   parseDateToken,
+  rangeWordNearMiss,
   toInternal,
   type DateOrder,
   type DateToken,
@@ -452,6 +454,13 @@ export function parseTimelineEventLine(
     );
     return { event: null, diagnostics };
   }
+
+  // `2026-07-04 to 2026-07-09 Trip` reads as a point named `to 2026-…`.
+  const rangeWord = prefix.endDate
+    ? null
+    : rangeWordNearMiss(prefix.remainder, dateCtx?.order);
+  if (rangeWord)
+    diagnostics.push(emit(DATE_RANGE_WORD_DX, lineNumber, { word: rangeWord }));
 
   // Check for bare date with no name after
   if (!prefix.remainder) {

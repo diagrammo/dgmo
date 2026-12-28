@@ -117,7 +117,7 @@ describe('calendar grid (#1855)', () => {
 
   it('grows the squares for a short span', () => {
     const year = draw(YEAR);
-    const short = draw('calendar\nfrom 2026-09-01 to 2026-11-30\n2026-09-02 6');
+    const short = draw('calendar\nfrom 2026-09-01 -> 2026-11-30\n2026-09-02 6');
     const w = (c: HTMLElement) =>
       Number(c.querySelector('.calendar-day')!.getAttribute('width'));
     expect(w(short)).toBeGreaterThan(w(year));
@@ -282,7 +282,7 @@ tag Mood
 
 describe('calendar multi-year span (#2089)', () => {
   const SPAN = `calendar Voyages
-from 2023-03-10 to 2026-09-20
+from 2023-03-10 -> 2026-09-20
 unit voyage
 
 2023-07-04 5
@@ -344,7 +344,7 @@ describe('calendar hovers (#2090, #2091)', () => {
 
   it('keeps the same month apart in two years', () => {
     const c = draw(`calendar Voyages
-from 2025-11-01 to 2026-12-31
+from 2025-11-01 -> 2026-12-31
 
 2025-12-04 5
 2026-12-20 8

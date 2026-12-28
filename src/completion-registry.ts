@@ -884,8 +884,9 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
       },
       from: {
         description:
-          'The span: `from YYYY-MM-DD` for one year, or `from YYYY-MM-DD to YYYY-MM-DD`',
+          'The span: `from <date>` for one year, or `from <date> -> <date>`',
       },
+      'date-order': DATE_DIRECTIVES['date-order']!,
       'week-start': {
         description: 'The first weekday (default sunday)',
         values: ['sunday', 'monday'],

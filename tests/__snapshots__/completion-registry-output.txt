@@ -703,7 +703,8 @@ calendar	now-marker	{"description":"Mark a moment: now-marker now | <date> | <ti
 calendar	active-tag	{"description":"The legend pill open first: a group name, or none"}
 calendar	year	{"description":"Draw this whole year; also the year of bare MM-DD dates (e.g. `year 2026`)"}
 calendar	unit	{"description":"What a bare number counts, singular (e.g. `unit commit`)"}
-calendar	from	{"description":"The span: `from YYYY-MM-DD` for one year, or `from YYYY-MM-DD to YYYY-MM-DD`"}
+calendar	from	{"description":"The span: `from <date>` for one year, or `from <date> -> <date>`"}
+calendar	date-order	{"description":"How numeric slash/dash dates read: mdy (US, default) or dmy (day-first)","values":["mdy","dmy"]}
 calendar	week-start	{"description":"The first weekday (default sunday)","values":["sunday","monday"]}
 calendar	layout	{"description":"How the days are arranged (default month with events, else weeks)","values":["weeks","months","month"]}
 calendar	orientation-horizontal	{"description":"Months as rows in `layout months`"}

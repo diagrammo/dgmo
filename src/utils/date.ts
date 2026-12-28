@@ -22,6 +22,7 @@
 // every parse, so a chart redrawn tomorrow moves with it; nothing freezes it.
 
 import { now as currentMs } from './now';
+import type { DiagnosticSpec } from '../diagnostics';
 
 export type DateOrder = 'mdy' | 'dmy';
 
@@ -588,4 +589,36 @@ export function normalizeDate(
   const year =
     res.token.year ?? opts.year ?? opts.currentYear ?? new Date().getFullYear();
   return toInternal(res.token, year);
+}
+
+// ── A date range written with the wrong word (§2B.1) ─────────
+
+/** `to` or `..` where a date range's `->` goes. */
+const RANGE_WORD_RE = /^\s*(?:(to)\s+|(\.\.)\s*)/i;
+
+export const DATE_RANGE_WORD_DX: DiagnosticSpec = {
+  code: 'W_DATE_RANGE_WORD',
+  severity: 'warning',
+  chartType: null,
+  title: 'Date range written with `to` or `..`',
+  message: (p: { word?: string }) =>
+    `'${String(p.word ?? 'to')}' between two dates is not a range, so the second date is part of the name. Write a date range with ->.`,
+  hint: 'A date range is `2026-07-04 -> 2026-07-09`. `..` is for number ranges.',
+  example: 'timeline\n2026-07-04 to 2026-07-09 Vacation\n',
+};
+
+/**
+ * The word, when `rest` (what follows a date) opens with `to <date>` or
+ * `.. <date>`: a range written the way §2B does not read, which would
+ * otherwise put the second date silently into the name.
+ */
+export function rangeWordNearMiss(
+  rest: string,
+  dateOrder?: DateOrder
+): string | null {
+  const m = RANGE_WORD_RE.exec(rest);
+  if (!m) return null;
+  return parseDateToken(rest.slice(m[0].length), { dateOrder })
+    ? (m[1] ?? m[2]!)
+    : null;
 }

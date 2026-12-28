@@ -68,7 +68,13 @@ import {
 } from '../utils/tag-groups';
 import { dayNumber, dayToIso, daysInMonth, parts, rollingDay } from './dates';
 import { CALENDAR_DX } from './diagnostics';
-import { isNowWord } from '../utils/date';
+import {
+  DATE_RANGE_WORD_DX,
+  parseDateToken,
+  rangeWordNearMiss,
+  type DateOrder,
+  type DateToken,
+} from '../utils/date';
 import { now as currentMs } from '../utils/now';
 import { parseNowMarker } from '../utils/now-marker';
 
@@ -101,6 +107,7 @@ const OPTION_WORDS = [
   'year',
   'unit',
   'from',
+  'date-order',
   'week-start',
   'max',
   'heat',
@@ -117,8 +124,6 @@ const OPTION_WORDS = [
   ...VALUE_OPTIONS,
 ];
 
-const FULL_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
-const SHORT_DATE_RE = /^(\d{2})-(\d{2})$/;
 const MONTH_HEADER_RE = /^(\d{4})-(\d{2})$/;
 const DAY_RE = /^\d{1,2}$/;
 const NUMBER_RE = /^[+]?(\d+(\.\d*)?|\.\d+)$/;
@@ -136,7 +141,7 @@ interface MonthHeader {
 }
 
 interface RawEntry {
-  tokens: string[];
+  text: string;
   month: MonthHeader | null;
   indent: number;
   lineNumber: number;
@@ -150,11 +155,40 @@ type DateRead =
   | { kind: 'no-year' }
   | { kind: 'outside-month'; max: number };
 
-function isDateToken(token: string): boolean {
-  return (
-    FULL_DATE_RE.test(token) || SHORT_DATE_RE.test(token) || isNowWord(token)
-  );
+/** A day-grain date at the front of `text`, in the §2B grammar. */
+interface LeadDate {
+  token: DateToken;
+  /** The date as written (`Jul 4`, `07-04`, `2026-07-04`, `now`). */
+  raw: string;
+  /** What follows the date, untrimmed. */
+  rest: string;
 }
+
+/** A time of day the shared parser took after the date (`T14:30`, ` 9:05`). */
+const TRAILING_TIME_RE = /[T ]\d{1,2}:\d{2}(?::\d{2})?$/;
+
+/**
+ * Reads the §2B date at the front of `text`. A calendar draws days, so the
+ * date must be a whole day (not `2026` or `2026-07`), and a time after it
+ * stays in the text, as before (`03-10 10:00 Standup` names `10:00 Standup`).
+ * The date must end at a space or the end of the line.
+ */
+function leadDate(text: string, dateOrder: DateOrder): LeadDate | null {
+  const res = parseDateToken(text, { dateOrder });
+  if (!res) return null;
+  const { token } = res;
+  let len = res.consumed;
+  if (token.hasTime && !token.isNow) {
+    const time = TRAILING_TIME_RE.exec(text.slice(0, len));
+    if (time) len -= time[0].length;
+  }
+  if (token.grain !== 3 || token.sign < 0) return null;
+  if (len < text.length && !/\s/.test(text[len]!)) return null;
+  return { token, raw: text.slice(0, len), rest: text.slice(len) };
+}
+
+/** `->` between two dates of a range, with the spaces around it. */
+const RANGE_ARROW_RE = /^\s*->\s*/;
 
 /** Today as a day number, from the pinnable clock: what `now` means (§2B). */
 function todayDay(): DayNumber {
@@ -242,7 +276,7 @@ function parseCalendarRaw(content: string): ParsedCalendar {
   const pushUnrecognized = (line: number, text: string): void => {
     const diag = unrecognizedLine(line, text, {
       expected:
-        'Expected a date (YYYY-MM-DD, MM-DD under `year`, or a day number under a YYYY-MM header) or a known option.',
+        'Expected a date (2026-03-10, Mar 10, 3/10 or 03-10; a day number under a YYYY-MM header) or a known option.',
       keywords: OPTION_WORDS,
     });
     diagnostics.push(diag);
@@ -256,7 +290,8 @@ function parseCalendarRaw(content: string): ParsedCalendar {
   takeFootnoteBlock(result, lines, diagnostics);
 
   let firstLineSeen = false;
-  let range: { from: string; to?: string; lineNumber: number } | null = null;
+  let range: { text: string; lineNumber: number } | null = null;
+  let dateOrder: DateOrder = 'mdy';
   let layoutLine = 0;
   let activeTagLine = 0;
   let headerUnit: string | undefined;
@@ -343,7 +378,7 @@ function parseCalendarRaw(content: string): ParsedCalendar {
       }
       if (currentMonth) {
         currentEntry = {
-          tokens: trimmed.split(/\s+/),
+          text: trimmed,
           month: currentMonth,
           indent,
           lineNumber,
@@ -475,16 +510,16 @@ function parseCalendarRaw(content: string): ParsedCalendar {
       continue;
     }
     if (keyword === 'from') {
-      const m = /^(\S+)(?:\s+to\s+(\S+))?$/i.exec(rest);
-      if (m)
-        range = {
-          from: m[1]!,
-          ...(m[2] !== undefined && { to: m[2] }),
-          lineNumber,
-        };
+      // Read after the loop, once `year` and `date-order` are known.
+      range = { text: rest, lineNumber };
+      continue;
+    }
+    if (keyword === 'date-order') {
+      const v = rest.toLowerCase();
+      if (v === 'mdy' || v === 'dmy') dateOrder = v;
       else
         report(CALENDAR_DX.BAD_OPTION, lineNumber, {
-          option: 'from',
+          option: 'date-order',
           value: rest,
         });
       continue;
@@ -531,12 +566,13 @@ function parseCalendarRaw(content: string): ParsedCalendar {
       continue;
     }
 
-    if (!isDateToken(word)) {
+    // Whether it is a date does not hang on `date-order`, which may come later.
+    if (!leadDate(trimmed, 'mdy')) {
       pushUnrecognized(lineNumber, trimmed);
       continue;
     }
     currentEntry = {
-      tokens: words,
+      text: trimmed,
       month: null,
       indent: 0,
       lineNumber,
@@ -613,39 +649,42 @@ function parseCalendarRaw(content: string): ParsedCalendar {
     start = dayNumber(result.year, 1, 1);
     end = dayNumber(result.year, 12, 31);
   }
-  const readSpanDate = (token: string): DateRead => {
-    if (isNowWord(token)) return { kind: 'ok', day: todayDay() };
-    const full = FULL_DATE_RE.exec(token);
-    if (full) {
-      const day = dayNumber(+full[1]!, +full[2]!, +full[3]!);
-      return day === null ? { kind: 'bad-date' } : { kind: 'ok', day };
-    }
-    const short = SHORT_DATE_RE.exec(token);
-    if (short) {
-      if (result.year === undefined) return { kind: 'no-year' };
-      const day = dayNumber(result.year, +short[1]!, +short[2]!);
-      return day === null ? { kind: 'bad-date' } : { kind: 'ok', day };
-    }
-    return { kind: 'not-date' };
+  /** A date with a known year, or the `year` line's year. */
+  const readSpanDate = (token: DateToken): DateRead => {
+    if (token.isNow) return { kind: 'ok', day: todayDay() };
+    if (token.invalidDate) return { kind: 'bad-date' };
+    const year = token.year ?? result.year;
+    if (year === undefined) return { kind: 'no-year' };
+    const day = dayNumber(year, token.month, token.day);
+    return day === null ? { kind: 'bad-date' } : { kind: 'ok', day };
+  };
+  /** `from <date>` or `from <date> -> <date>`, the whole line. */
+  const splitSpan = (text: string): LeadDate[] | null => {
+    const a = leadDate(text, dateOrder);
+    if (!a) return null;
+    if (!a.rest.trim()) return [a];
+    const arrow = RANGE_ARROW_RE.exec(a.rest);
+    if (!arrow) return null;
+    const b = leadDate(a.rest.slice(arrow[0].length), dateOrder);
+    if (!b || b.rest.trim()) return null;
+    return [a, b];
   };
   if (range) {
-    const tokens = [range.from, ...(range.to !== undefined ? [range.to] : [])];
-    const reads = tokens.map(readSpanDate);
-    let ok = true;
+    const dates = splitSpan(range.text);
+    const reads = (dates ?? []).map((d) => readSpanDate(d.token));
+    let ok = dates !== null;
+    if (!dates)
+      report(CALENDAR_DX.BAD_OPTION, range.lineNumber, {
+        option: 'from',
+        value: range.text,
+      });
     reads.forEach((read, k) => {
       if (read.kind === 'ok') return;
       ok = false;
+      const date = dates![k]!.raw;
       if (read.kind === 'no-year')
-        report(CALENDAR_DX.SHORT_DATE_NO_YEAR, range.lineNumber, {
-          date: tokens[k]!,
-        });
-      else if (read.kind === 'bad-date')
-        report(CALENDAR_DX.BAD_DATE, range.lineNumber, { date: tokens[k]! });
-      else
-        report(CALENDAR_DX.BAD_OPTION, range.lineNumber, {
-          option: 'from',
-          value: tokens.join(' to '),
-        });
+        report(CALENDAR_DX.SHORT_DATE_NO_YEAR, range.lineNumber, { date });
+      else report(CALENDAR_DX.BAD_DATE, range.lineNumber, { date });
     });
     if (ok) {
       const from = (reads[0] as { day: DayNumber }).day;
@@ -658,8 +697,8 @@ function parseCalendarRaw(content: string): ParsedCalendar {
       }
       if (to < from) {
         report(CALENDAR_DX.BAD_RANGE, range.lineNumber, {
-          from: range.from,
-          to: range.to ?? '',
+          from: dates![0]!.raw,
+          to: dates![1]?.raw ?? '',
         });
       } else {
         start = from;
@@ -694,40 +733,47 @@ function parseCalendarRaw(content: string): ParsedCalendar {
     return day === null ? { kind: 'bad-date' } : { kind: 'ok', day };
   };
 
+  /**
+   * The date at the front of an entry's `text`: a day number under a month
+   * header, else any §2B date. A date with no year takes the header's year,
+   * or the year the span puts it in.
+   */
   const readEntryDate = (
-    token: string,
+    text: string,
     month: MonthHeader | null,
     after: DayNumber | null
-  ): DateRead => {
-    if (isNowWord(token)) return { kind: 'ok', day: todayDay() };
-    const full = FULL_DATE_RE.exec(token);
-    if (full) {
-      const day = dayNumber(+full[1]!, +full[2]!, +full[3]!);
-      return day === null ? { kind: 'bad-date' } : { kind: 'ok', day };
-    }
-    const short = SHORT_DATE_RE.exec(token);
-    if (short) {
-      const mm = +short[1]!;
-      const dd = +short[2]!;
-      if (month) {
-        let day = dayNumber(month.year, mm, dd);
-        if (day === null) return { kind: 'bad-date' };
-        // `29 -> 01-02` under `2026-12` runs into the next year.
-        if (after !== null && day < after) {
-          const next = dayNumber(month.year + 1, mm, dd);
-          if (next !== null) day = next;
-        }
-        return { kind: 'ok', day };
-      }
-      return readShort(mm, dd);
-    }
-    if (month && DAY_RE.test(token)) {
-      const dd = +token;
+  ): { read: DateRead; raw: string; rest: string } => {
+    const word = /^\S*/.exec(text)![0];
+    if (month && DAY_RE.test(word)) {
+      const rest = text.slice(word.length);
+      const dd = +word;
       const max = daysInMonth(month.year, month.month);
-      if (dd < 1 || dd > max) return { kind: 'outside-month', max };
-      return { kind: 'ok', day: dayNumber(month.year, month.month, dd)! };
+      if (dd < 1 || dd > max)
+        return { read: { kind: 'outside-month', max }, raw: word, rest };
+      const day = dayNumber(month.year, month.month, dd)!;
+      return { read: { kind: 'ok', day }, raw: word, rest };
     }
-    return { kind: 'not-date' };
+    const lead = leadDate(text, dateOrder);
+    if (!lead) return { read: { kind: 'not-date' }, raw: word, rest: '' };
+    const { token, raw, rest } = lead;
+    const at = (read: DateRead) => ({ read, raw, rest });
+    if (token.isNow) return at({ kind: 'ok', day: todayDay() });
+    if (token.invalidDate) return at({ kind: 'bad-date' });
+    if (token.year !== null) {
+      const day = dayNumber(token.year, token.month, token.day);
+      return at(day === null ? { kind: 'bad-date' } : { kind: 'ok', day });
+    }
+    if (month) {
+      let day = dayNumber(month.year, token.month, token.day);
+      if (day === null) return at({ kind: 'bad-date' });
+      // `29 -> 01-02` under `2026-12` runs into the next year.
+      if (after !== null && day < after) {
+        const next = dayNumber(month.year + 1, token.month, token.day);
+        if (next !== null) day = next;
+      }
+      return at({ kind: 'ok', day });
+    }
+    return at(readShort(token.month, token.day));
   };
 
   const dateFailed = (read: DateRead, token: string, entry: RawEntry): void => {
@@ -743,10 +789,7 @@ function parseCalendarRaw(content: string): ParsedCalendar {
           : '',
         max: read.max,
       });
-    else
-      report(CALENDAR_DX.BAD_ENTRY, entry.lineNumber, {
-        line: entry.tokens.join(' '),
-      });
+    else report(CALENDAR_DX.BAD_ENTRY, entry.lineNumber, { line: entry.text });
   };
 
   // ── Entries ────────────────────────────────────────────────
@@ -811,35 +854,41 @@ function parseCalendarRaw(content: string): ParsedCalendar {
   };
 
   for (const entry of entries) {
-    const { tokens, lineNumber } = entry;
-    const firstRead = readEntryDate(tokens[0]!, entry.month, null);
-    if (firstRead.kind !== 'ok') {
-      dateFailed(firstRead, tokens[0]!, entry);
+    const { lineNumber } = entry;
+    const start = readEntryDate(entry.text, entry.month, null);
+    if (start.read.kind !== 'ok') {
+      dateFailed(start.read, start.raw, entry);
       continue;
     }
-    const first = firstRead.day;
+    const first = start.read.day;
     let last = first;
-    let restAt = 1;
-    if (tokens[1] === '->') {
-      const endToken = tokens[2];
-      const endRead = endToken
-        ? readEntryDate(endToken, entry.month, first)
-        : ({ kind: 'not-date' } as DateRead);
-      if (endRead.kind !== 'ok') {
-        dateFailed(endRead, endToken ?? '', entry);
+    let rest = start.rest;
+    const arrow = RANGE_ARROW_RE.exec(rest);
+    if (arrow) {
+      const end = readEntryDate(
+        rest.slice(arrow[0].length),
+        entry.month,
+        first
+      );
+      if (end.read.kind !== 'ok') {
+        dateFailed(end.read, end.raw, entry);
         continue;
       }
-      if (endRead.day < first) {
+      if (end.read.day < first) {
         report(CALENDAR_DX.END_BEFORE_START, lineNumber, {
-          from: tokens[0]!,
-          to: endToken!,
+          from: start.raw,
+          to: end.raw,
         });
         continue;
       }
-      last = endRead.day;
-      restAt = 3;
+      last = end.read.day;
+      rest = end.rest;
+    } else {
+      // `07-04 to 07-09 Trip` would be an event named `to 07-09 Trip`.
+      const word = rangeWordNearMiss(rest, dateOrder);
+      if (word) report(DATE_RANGE_WORD_DX, lineNumber, { word });
     }
-    const rest = tokens.slice(restAt).join(' ');
+    rest = rest.trim();
     const { name, meta } = splitLine(rest, lineNumber);
 
     // Indented `alias: value` lines stay metadata; other lines are notes.
@@ -858,7 +907,7 @@ function parseCalendarRaw(content: string): ParsedCalendar {
     let mark: Mark | null = null;
     if (!name) {
       if (!hasMeta) {
-        report(CALENDAR_DX.BAD_ENTRY, lineNumber, { line: tokens.join(' ') });
+        report(CALENDAR_DX.BAD_ENTRY, lineNumber, { line: entry.text });
         continue;
       }
       mark = { first, last, numbers: {}, tags: {}, lineNumber };

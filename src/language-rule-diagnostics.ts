@@ -774,7 +774,8 @@ export type RuleConstruct =
   | 'dependency-label'
   | 'title-directive'
   | 'nested-group'
-  | 'group-too-deep';
+  | 'group-too-deep'
+  | 'date-range-word';
 
 /** The rule: one outcome per construct, on every chart type (spec §26.9). */
 export const LANGUAGE_RULE: Readonly<
@@ -836,4 +837,7 @@ export const LANGUAGE_RULE: Readonly<
   'nested-group': { code: 'W_GROUP_NESTING_UNSUPPORTED', severity: 'warning' },
   // §1.8 (#3468): a fifth level of `[Group]` on a type whose groups nest.
   'group-too-deep': { code: 'W_GROUP_TOO_DEEP', severity: 'warning' },
+  // §2B.1 (#3491): `to` or `..` where a date range's `->` goes, on every
+  // type that reads a date range. The second date would land in the name.
+  'date-range-word': { code: 'W_DATE_RANGE_WORD', severity: 'warning' },
 };

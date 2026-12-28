@@ -74,10 +74,10 @@ year 2026
     expect(iso(p.end)).toBe('2026-05-04');
   });
 
-  it('`from … to …` sets exactly that range and leaves out a date outside it', () => {
+  it('`from … -> …` sets exactly that range and leaves out a date outside it', () => {
     const p = parseCalendar(`calendar
 year 2026
-from 03-01 to 2026-05-31
+from 03-01 -> 2026-05-31
 2026-02-10 4
 2026-03-10 2
 `);
@@ -85,7 +85,7 @@ from 03-01 to 2026-05-31
     expect(iso(p.end)).toBe('2026-05-31');
     expect(p.days.map((d) => d.date)).toEqual(['2026-03-10']);
     expect(
-      codes(`calendar\nyear 2026\nfrom 03-01 to 05-31\n2026-02-10 4`)
+      codes(`calendar\nyear 2026\nfrom 03-01 -> 05-31\n2026-02-10 4`)
     ).toEqual(['W_CALENDAR_OUTSIDE_SPAN']);
   });
 
@@ -487,7 +487,7 @@ describe('calendar diagnostics (§41.8)', () => {
     ],
     [
       'a span that ends before it starts',
-      'calendar\nfrom 2026-05-01 to 2026-04-01\n2026-04-10 1',
+      'calendar\nfrom 2026-05-01 -> 2026-04-01\n2026-04-10 1',
       'E_CALENDAR_BAD_RANGE',
     ],
     [
@@ -518,5 +518,78 @@ describe('calendar diagnostics (§41.8)', () => {
     expect(CALENDAR_DIAGNOSTICS.map((d) => d.code)).not.toContain(
       'E_CALENDAR_MIXED_ENTRIES'
     );
+  });
+});
+
+describe('calendar reads the §2B date grammar (#3491)', () => {
+  const events = (src: string) =>
+    parseCalendar(src).events.map((e) => [e.name, iso(e.start), iso(e.end)]);
+
+  it.each([
+    ['Jul 4 Party', ['Party', '2026-07-04', '2026-07-04']],
+    ['7/5 Party', ['Party', '2026-07-05', '2026-07-05']],
+    ['Jul 4 -> Jul 9 Vacation', ['Vacation', '2026-07-04', '2026-07-09']],
+    ['July 4, 2026 Party', ['Party', '2026-07-04', '2026-07-04']],
+    ['4 Jul 2026 Party', ['Party', '2026-07-04', '2026-07-04']],
+    ['07-04 -> 7/9 Trip', ['Trip', '2026-07-04', '2026-07-09']],
+  ])('`%s` is a dated entry', (line, want) => {
+    const src = `calendar\nyear 2026\n${line}\n`;
+    expect(codes(src)).toEqual([]);
+    expect(events(src)).toEqual([want]);
+  });
+
+  it('`date-order dmy` reads a slash date day-first, wherever it stands', () => {
+    expect(events('calendar\nyear 2026\n5/7 Party\ndate-order dmy\n')).toEqual([
+      ['Party', '2026-07-05', '2026-07-05'],
+    ]);
+    expect(codes('calendar\nyear 2026\ndate-order ymd\n5/7 X\n')).toEqual([
+      'E_CALENDAR_BAD_OPTION',
+    ]);
+  });
+
+  it('a time after the date stays in the event name', () => {
+    expect(events('calendar\nyear 2026\n03-10 10:00 Standup\n')).toEqual([
+      ['10:00 Standup', '2026-03-10', '2026-03-10'],
+    ]);
+  });
+
+  it('a month-name date under a month header takes its year', () => {
+    expect(events('calendar\n2026-12\n  Dec 30 Party\n  29 Eve\n')).toEqual([
+      ['Party', '2026-12-30', '2026-12-30'],
+      ['Eve', '2026-12-29', '2026-12-29'],
+    ]);
+  });
+
+  it('a month-name date that does not exist is E_CALENDAR_BAD_DATE', () => {
+    expect(codes('calendar\nyear 2026\nFeb 30 X\n')).toEqual([
+      'E_CALENDAR_BAD_DATE',
+    ]);
+  });
+
+  it('a yearless date with no span is E_CALENDAR_SHORT_DATE_NO_YEAR', () => {
+    expect(codes('calendar\nJul 4 Party\n')).toEqual([
+      'E_CALENDAR_SHORT_DATE_NO_YEAR',
+    ]);
+  });
+
+  it('the span is `from a -> b`, in any §2B form', () => {
+    const p = parseCalendar(
+      'calendar\nfrom Jan 1 2026 -> Mar 31 2026\nFeb 2 5\n'
+    );
+    expect(p.error).toBeNull();
+    expect([iso(p.start), iso(p.end)]).toEqual(['2026-01-01', '2026-03-31']);
+    expect(p.days.map((d) => d.date)).toEqual(['2026-02-02']);
+  });
+
+  it('the removed `from a to b` is E_CALENDAR_BAD_OPTION', () => {
+    expect(
+      codes('calendar\nfrom 2026-01-01 to 2026-03-31\n2026-02-02 5\n')
+    ).toEqual(['E_CALENDAR_BAD_OPTION']);
+  });
+
+  it.each(['to', '..'])('`a %s b` on an entry warns W_DATE_RANGE_WORD', (w) => {
+    expect(codes(`calendar\nyear 2026\n07-04 ${w} 07-09 Trip\n`)).toEqual([
+      'W_DATE_RANGE_WORD',
+    ]);
   });
 });

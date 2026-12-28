@@ -16,6 +16,7 @@ export const fixture: ConformanceFixture = {
     'year',
     'unit',
     'from',
+    'date-order',
     'week-start',
     'layout',
     'orientation-horizontal',

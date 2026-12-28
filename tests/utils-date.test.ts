@@ -5,6 +5,7 @@ import {
   resolveDates,
   normalizeDate,
   monthNameToNum,
+  rangeWordNearMiss,
   type DateToken,
 } from '../src/utils/date';
 
@@ -174,4 +175,21 @@ describe('toInternal — round-trips grain and sign', () => {
   it('BCE sign', () => {
     expect(toInternal(parseDateToken('753 BCE')!.token, 0)).toBe('-753');
   });
+});
+
+describe('rangeWordNearMiss (#3491)', () => {
+  it.each([
+    [' to 2026-07-09 Trip', 'to'],
+    [' .. 2026-07-09 Trip', '..'],
+    ['..Jul 9 Trip', '..'],
+    [' TO 7/9 Trip', 'TO'],
+  ])('`%s` is a range written with %s', (rest, word) => {
+    expect(rangeWordNearMiss(rest)).toBe(word);
+  });
+  it.each([' to the harbour', ' Trip', ' .. and more', ' tomorrow 7/9'])(
+    '`%s` is no range',
+    (rest) => {
+      expect(rangeWordNearMiss(rest)).toBeNull();
+    }
+  );
 });

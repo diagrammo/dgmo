@@ -65,7 +65,9 @@ import {
 } from '../timeline/parser';
 import { NOW_MARKER_LINE_RE, parseNowMarker } from '../utils/now-marker';
 import {
+  DATE_RANGE_WORD_DX,
   parseDateToken,
+  rangeWordNearMiss,
   makeYearContext,
   resolveTokenYear,
   type DateOrder,
@@ -902,6 +904,10 @@ function parseEventHeader(
             'event-line events are points; a date range (`->`) is not supported — using the start date.',
         })
       );
+    } else {
+      const word = rangeWordNearMiss(remainder, dateCtx?.order);
+      if (word)
+        diagnostics.push(emit(DATE_RANGE_WORD_DX, lineNumber, { word }));
     }
   } else if (!future && !dateProblem) {
     const firstToken = trimmed.split(/\s+/)[0]!;

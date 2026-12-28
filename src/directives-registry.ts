@@ -107,7 +107,14 @@ export const DIRECTIVES_REGISTRY: readonly RegistryEntry[] = [
   {
     token: 'date-order',
     category: 'directive',
-    chartTypes: ['countdown', 'event-line', 'gantt', 'pert', 'timeline'],
+    chartTypes: [
+      'calendar',
+      'countdown',
+      'event-line',
+      'gantt',
+      'pert',
+      'timeline',
+    ],
   },
   {
     token: 'no-current-year',
