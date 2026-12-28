@@ -296,13 +296,13 @@ describe('gantt parser', () => {
       }
     });
 
-    it('parses -> with dot notation', () => {
+    it('parses -> with a [Group].Task reference', () => {
       const input =
-        'gantt\nTask A duration: 10d\n  -> Backend.Deploy\nDeploy duration: 10d';
+        'gantt\nTask A duration: 10d\n  -> [Backend].Deploy\nDeploy duration: 10d';
       const result = parseGantt(input, palette);
       const taskA = result.nodes[0];
       if (taskA.kind === 'task') {
-        expect(taskA.dependencies[0].targetName).toBe('Backend.Deploy');
+        expect(taskA.dependencies[0].targetName).toBe('[Backend].Deploy');
       }
     });
 

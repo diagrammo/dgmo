@@ -51,44 +51,32 @@ describe('gantt resolver', () => {
       expect(isResolverError(result)).toBe(true);
       if (isResolverError(result)) {
         expect(result.kind).toBe('ambiguous');
-        expect(result.message).toContain('Backend.Deploy');
-        expect(result.message).toContain('Frontend.Deploy');
+        expect(result.message).toContain('[Backend].Deploy');
+        expect(result.message).toContain('[Frontend].Deploy');
       }
     });
   });
 
-  describe('dot-notation resolution', () => {
-    it('resolves Group.Task', () => {
+  describe('a bare group qualifier is not a reference (decision #110)', () => {
+    it('Group.Task resolves nothing and names the bracketed rewrite', () => {
       const tasks = [
         makeTask('Deploy', ['Backend'], 'task_1'),
         makeTask('Deploy', ['Frontend'], 'task_2'),
       ];
       const result = resolveTaskName('Backend.Deploy', tasks);
-      expect(isResolverError(result)).toBe(false);
-      if (!isResolverError(result)) {
-        expect(result.task.groupPath).toEqual(['Backend']);
+      expect(isResolverError(result)).toBe(true);
+      if (isResolverError(result)) {
+        expect(result.kind).toBe('not_found');
+        expect(result.fix).toContain("'[Backend].Deploy'");
       }
     });
 
-    it('resolves deep path', () => {
-      const tasks = [
-        makeTask('Deploy', ['Backend', 'API'], 'task_1'),
-        makeTask('Deploy', ['Frontend', 'API'], 'task_2'),
-      ];
-      const result = resolveTaskName('Backend.Deploy', tasks);
+    it('a bare name with a dot is one task label', () => {
+      const tasks = [makeTask('v1.2 Release'), makeTask('Release', ['v1'])];
+      const result = resolveTaskName('v1.2 Release', tasks);
       expect(isResolverError(result)).toBe(false);
       if (!isResolverError(result)) {
-        expect(result.task.groupPath[0]).toBe('Backend');
-      }
-    });
-
-    it('handles dots in group names', () => {
-      // "U.S. Operations.Task A" — last dot split gives "U.S. Operations" + "Task A"
-      const tasks = [makeTask('Task A', ['U.S. Operations'], 'task_1')];
-      const result = resolveTaskName('U.S. Operations.Task A', tasks);
-      expect(isResolverError(result)).toBe(false);
-      if (!isResolverError(result)) {
-        expect(result.task.label).toBe('Task A');
+        expect(result.task.label).toBe('v1.2 Release');
       }
     });
   });
@@ -134,18 +122,34 @@ describe('gantt resolver', () => {
       }
     });
 
-    it('bracket form and dot form resolve identically', () => {
+    it('resolves a nested path [Group].[Sub].Task', () => {
       const tasks = [
-        makeTask('Deploy', ['Backend'], 'task_1'),
-        makeTask('Deploy', ['Frontend'], 'task_2'),
+        makeTask('Deploy', ['Backend', 'API'], 'task_1'),
+        makeTask('Deploy', ['Frontend', 'API'], 'task_2'),
       ];
-      const bracket = resolveTaskName('[Backend].Deploy', tasks);
-      const dot = resolveTaskName('Backend.Deploy', tasks);
-      expect(isResolverError(bracket)).toBe(false);
-      expect(isResolverError(dot)).toBe(false);
-      if (!isResolverError(bracket) && !isResolverError(dot)) {
-        expect(bracket.task.id).toBe(dot.task.id);
+      const result = resolveTaskName('[Backend].[API].Deploy', tasks);
+      expect(isResolverError(result)).toBe(false);
+      if (!isResolverError(result)) {
+        expect(result.task.id).toBe('task_1');
       }
+    });
+
+    it('resolves the outer group alone when it is enough', () => {
+      const tasks = [
+        makeTask('Deploy', ['Backend', 'API'], 'task_1'),
+        makeTask('Deploy', ['Frontend', 'API'], 'task_2'),
+      ];
+      const result = resolveTaskName('[Backend].Deploy', tasks);
+      expect(isResolverError(result)).toBe(false);
+      if (!isResolverError(result)) {
+        expect(result.task.id).toBe('task_1');
+      }
+    });
+
+    it('[Group].Task takes the task label whole, dots and all', () => {
+      const tasks = [makeTask('v1.2 Release', ['Ship'], 'task_1')];
+      const result = resolveTaskName('[Ship].v1.2 Release', tasks);
+      expect(isResolverError(result)).toBe(false);
     });
   });
 });

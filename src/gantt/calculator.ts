@@ -153,7 +153,7 @@ export function calculateSchedule(parsed: ParsedGantt): ResolvedSchedule {
 
   // A task name is declared once in its group (§26.2, decision #80): arrows
   // find a task by name, so a second task of the same name in the same group
-  // is an error. The same name in another group is legal (`Group.Task`).
+  // is an error. The same name in another group is legal (`[Group].Task`).
   // A repeat is left out of name lookup, so an arrow finds the first one and
   // the error is the only diagnostic the repeat adds.
   const firstTaskLine = new Map<string, number>();
@@ -210,7 +210,9 @@ export function calculateSchedule(parsed: ParsedGantt): ResolvedSchedule {
             'task',
             {
               candidates: allTasks.map((t) => t.label),
-              fix: `To declare it here, give it a duration ('-> ${dep.targetName} 3d').`,
+              fix:
+                resolved.fix ??
+                `To declare it here, give it a duration ('-> ${dep.targetName} 3d').`,
             }
           );
           diagnostics.push(diag);

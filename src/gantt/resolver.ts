@@ -1,9 +1,9 @@
 // ============================================================
-// Gantt Dot-Notation Task Resolver
+// Gantt Task Reference Resolver
 // ============================================================
 //
 // Resolves `-> TargetName` dependency references to actual tasks.
-// Implements greedy right-to-left dot splitting for disambiguation.
+// A group qualifier is bracketed: `[Group].Task` (§1.8, decision #110).
 
 import type { GanttTask, GanttNode } from './types';
 import { normalizeName } from '../utils/name-normalize';
@@ -16,6 +16,8 @@ interface ResolverMatch {
 interface ResolverError {
   kind: 'not_found' | 'ambiguous';
   message: string;
+  /** A bare `Group.Task`: the bracketed rewrite to suggest (decision #110). */
+  fix?: string;
 }
 
 type ResolverResult = ResolverMatch | ResolverError;
@@ -46,21 +48,76 @@ export function collectTasks(nodes: readonly GanttNode[]): GanttTask[] {
 /**
  * Resolve a dependency target name to a task.
  *
- * Resolution strategy (greedy right-to-left):
- * 1. Try the full string as an exact task label match
- * 2. If no match, split at the last dot → group prefix + task label
- * 3. Recurse for deeper paths
+ * A group is referenced in the brackets it is declared with (§1.8, decision
+ * #110): `[Backend].Deploy`, or `[Backend].[API].Deploy` for a nested group.
+ * A bare name matches a task label exactly, dots and all, so `v1.2 Release`
+ * is one task. A bare `Backend.Deploy` that would name a task in group
+ * Backend resolves nothing; its error names the bracketed rewrite.
  *
  * Returns a match or an error with helpful suggestions.
  */
-/** Strip bracket syntax: `[Backend].API Design` → `Backend.API Design` */
-const BRACKET_GROUP_RE = /^\[(.+?)\]\.(.+)$/;
+const BRACKET_QUALIFIER_RE = /^\[(.+?)\]\.(.+)$/;
+
+/** `[Backend].[API].Deploy` → groups `['Backend', 'API']`, label `Deploy`. */
+function splitQualifiers(
+  name: string
+): { groups: string[]; label: string } | null {
+  const groups: string[] = [];
+  let rest = name;
+  for (let m = rest.match(BRACKET_QUALIFIER_RE); m;) {
+    groups.push(peelQuotedName(m[1]!.trim()));
+    rest = m[2]!.trim();
+    m = rest.match(BRACKET_QUALIFIER_RE);
+  }
+  return groups.length > 0 ? { groups, label: peelQuotedName(rest) } : null;
+}
+
+/** The bracketed reference that names one task: `[Backend].[API].Deploy`. */
+function qualifiedName(t: GanttTask): string {
+  return [...t.groupPath.map((g) => `[${g}]`), t.label].join('.');
+}
 
 /** Disambiguation message when a name matches more than one task. */
-function ambiguousTaskMessage(trimmed: string, suggestions: string[]): string {
-  return `Multiple tasks match "${trimmed}". Did you mean ${suggestions
-    .map((s) => `\`${s}\``)
+function ambiguousTaskMessage(trimmed: string, matches: GanttTask[]): string {
+  return `Multiple tasks match "${trimmed}". Did you mean ${matches
+    .map((t) => `\`${qualifiedName(t)}\``)
     .join(' or ')}?`;
+}
+
+/** True when `groups` matches a contiguous run of the task's group path. */
+function matchesGroupPath(
+  groupPath: readonly string[],
+  groups: readonly string[]
+): boolean {
+  const path = groupPath.map(normalizeName);
+  const want = groups.map(normalizeName);
+  for (let i = 0; i + want.length <= path.length; i++) {
+    if (want.every((g, k) => path[i + k] === g)) return true;
+  }
+  return false;
+}
+
+/**
+ * The bracketed rewrite of a bare `Group.Task` reference, when one task
+ * answers it: `Backend.Deploy` → `[Backend].Deploy`.
+ */
+function bracketedRewrite(
+  normName: string,
+  allTasks: readonly GanttTask[]
+): string | null {
+  const hits = new Set<string>();
+  for (const t of allTasks) {
+    const path = t.groupPath;
+    for (let i = 0; i < path.length; i++) {
+      for (let j = i; j < path.length; j++) {
+        const run = path.slice(i, j + 1);
+        if (normalizeName([...run, t.label].join('.')) === normName) {
+          hits.add([...run.map((g) => `[${g}]`), t.label].join('.'));
+        }
+      }
+    }
+  }
+  return hits.size === 1 ? [...hits][0]! : null;
 }
 
 export function resolveTaskName(
@@ -69,107 +126,38 @@ export function resolveTaskName(
 ): ResolverResult {
   // §2.2 quoting is the escape hatch for a reserved character — peel it so a
   // quoted reference and a bare one land on the same task.
-  let trimmed = peelQuotedName(name.trim()).trim();
+  const trimmed = peelQuotedName(name.trim()).trim();
 
-  // Strip bracket syntax — `[Group].Task` is sugar for `Group.Task`
-  const bracketMatch = trimmed.match(BRACKET_GROUP_RE);
-  if (bracketMatch) {
-    trimmed = `${peelQuotedName(bracketMatch[1]!)}.${bracketMatch[2]}`;
-  }
-
-  const normTrimmed = normalizeName(trimmed);
-
-  // 1. Try exact label match (no dots involved). Forgiving normalization
-  // (case-insensitive, whitespace-collapsed) per the universal name handling
-  // spec — `myTask` and `MyTask` resolve to the same task.
-  const exactMatches = allTasks.filter(
-    (t) => normalizeName(t.label) === normTrimmed
+  const qualified = splitQualifiers(trimmed);
+  const normLabel = normalizeName(qualified ? qualified.label : trimmed);
+  // Forgiving normalization (case-insensitive, whitespace-collapsed) per the
+  // universal name handling spec — `myTask` and `MyTask` are one task.
+  const matches = allTasks.filter(
+    (t) =>
+      normalizeName(t.label) === normLabel &&
+      (!qualified || matchesGroupPath(t.groupPath, qualified.groups))
   );
-  if (exactMatches.length === 1) {
+  if (matches.length === 1) {
     // In-bounds by length === 1 check.
-    return { task: exactMatches[0]! };
+    return { task: matches[0]! };
   }
-  if (exactMatches.length > 1) {
-    // Multiple tasks with same name — need disambiguation
-    const suggestions = exactMatches.map((t) =>
-      t.groupPath.length > 0 ? `${t.groupPath.join('.')}.${t.label}` : t.label
-    );
+  if (matches.length > 1) {
     return {
       kind: 'ambiguous',
-      message: ambiguousTaskMessage(trimmed, suggestions),
+      message: ambiguousTaskMessage(trimmed, matches),
     };
   }
 
-  // 2. Try dot-notation: split at last dot (greedy right-to-left)
-  const lastDotIdx = trimmed.lastIndexOf('.');
-  if (lastDotIdx > 0) {
-    const groupPrefix = peelQuotedName(trimmed.substring(0, lastDotIdx));
-    const taskLabel = peelQuotedName(trimmed.substring(lastDotIdx + 1));
-
-    // Find tasks whose label matches and whose group path ends with the prefix
-    const normTaskLabel = normalizeName(taskLabel);
-    const matches = allTasks.filter((t) => {
-      if (normalizeName(t.label) !== normTaskLabel) return false;
-      return matchesGroupPath(t.groupPath, groupPrefix);
-    });
-
-    if (matches.length === 1) {
-      // In-bounds by length === 1 check.
-      return { task: matches[0]! };
-    }
-    if (matches.length > 1) {
-      const suggestions = matches.map((t) =>
-        t.groupPath.length > 0 ? `${t.groupPath.join('.')}.${t.label}` : t.label
-      );
-      return {
-        kind: 'ambiguous',
-        message: ambiguousTaskMessage(trimmed, suggestions),
-      };
-    }
-
-    // Try further left splits (for dots in group names)
-    // e.g., "U.S. Operations.Task A" — last dot split tried "U.S. Operations" + "Task A"
-    // Now try "U.S." + "Operations.Task A" — but that doesn't help.
-    // The greedy approach handles this: "U.S. Operations" is the group name.
-    // If the group name itself contains dots, the last dot split already tried the correct split.
-  }
-
-  // 3. No match found.
-  // (Case-insensitive fallback removed — the primary match is now itself
-  // case- and whitespace-insensitive via normalizeName.)
-
+  const rewrite = qualified
+    ? null
+    : bracketedRewrite(normalizeName(trimmed), allTasks);
   return {
     kind: 'not_found',
     message: `No task found with name "${trimmed}".`,
+    ...(rewrite
+      ? {
+          fix: `A group is referenced in its brackets: write '${rewrite}'.`,
+        }
+      : {}),
   };
-}
-
-/**
- * Check if a task's group path matches a dot-separated prefix.
- * The prefix can be a single group name or a dot-separated path.
- * Matching is done from the end of the group path.
- *
- * Example: groupPath = ["Backend", "API"], prefix = "Backend" → true
- * Example: groupPath = ["Backend", "API"], prefix = "API" → true
- * Example: groupPath = ["Backend", "API"], prefix = "Backend.API" → true
- */
-function matchesGroupPath(
-  groupPath: readonly string[],
-  prefix: string
-): boolean {
-  const normPrefix = normalizeName(prefix);
-  // Simple case: prefix is a single segment
-  if (!prefix.includes('.')) {
-    return groupPath.some((g) => normalizeName(g) === normPrefix);
-  }
-
-  // Multi-segment prefix: try matching from the start of the group path
-  const pathStr = groupPath.map((g) => normalizeName(g)).join('.');
-  // Check if the full prefix matches any contiguous section of the path
-  return (
-    pathStr === normPrefix ||
-    pathStr.endsWith('.' + normPrefix) ||
-    pathStr.startsWith(normPrefix + '.') ||
-    pathStr.includes('.' + normPrefix + '.')
-  );
 }

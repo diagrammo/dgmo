@@ -357,6 +357,11 @@ tag Change as ch
   Inside the brackets is name text: `[Admin red]` is named "Admin red"
 - Optional same-line metadata (outside brackets)
 - Indented content below belongs to the group
+- **A group is referenced with the sigil it is declared with.** A `[Group]`
+  is referenced in brackets: `-> [Backend]`, `[Backend].Deploy`,
+  `era [Build] -> [Build]`. A swimlane `lane` is declared bare, so it is
+  referenced bare: `Harbor.Inspect`. A bare `Backend.Deploy` on gantt or
+  timeline is an error naming `[Backend].Deploy`
 - **A tag value on the group line colors the group's own frame**, and cascades
   to its children: `[Backend] s: Red`. Supported on boxes-and-lines, infra, c4,
   state, pert, kanban, gantt, sequence, org and block. Two rules: a
@@ -2309,6 +2314,8 @@ marker
 ```
 
 Bracket syntax only. A group draws as a band with a header row; it is not a lane. `lane-by` cuts the chart into lanes by a tag instead.
+
+Reach a task in another group as `[Backend].Deploy`, or `[Backend].[API].Deploy` for a nested group: the brackets are required (§1.7). A bare name is one task label, dots and all.
 
 ### 13.8 Tasks
 

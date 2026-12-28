@@ -64,7 +64,7 @@ describe('gantt calculator', () => {
 start-date 2024-01-15
 [Backend]
   API 10d
-    -> Frontend.Integration
+    -> [Frontend].Integration
 [Frontend]
   Setup 5d
   Integration 5d`;

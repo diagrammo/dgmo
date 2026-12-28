@@ -1587,6 +1587,68 @@ describe('section headers — bracket for a name, keyword for a closed list (§1
   });
 });
 
+// ── §1.8 group references (#3478, decision #110) ── A group is referenced
+// with the sigil it is declared with. A `[Group]` is referenced in brackets
+// (`-> [Group]`, `[Group].Task`, `era [Group] -> [Group]`); a swimlane `lane`
+// is declared bare, so it is referenced bare (`Lane.Node`).
+describe('group references — the sigil the group is declared with (§1.8, #3478)', () => {
+  const GANTT = (ref: string) =>
+    `gantt\nstart-date 2026-01-05\n[Backend]\n  API Design 5d\n[Frontend]\n  Wireframes 3d\n    -> ${ref}`;
+  it.each([
+    ['boxes-and-lines', 'boxes-and-lines\n[A]\n  x\n[B]\n  y\n[A] -> [B]'],
+    ['sitemap', 'sitemap\nHome\n  -> [Port Market]\n[Port Market]\n  Shop'],
+    ['gantt [Group].Task', GANTT('[Backend].API Design')],
+    [
+      'gantt era',
+      'gantt\nstart-date 2026-01-05\n[Build]\n  Design 5d\n    -> Code 4d\nera [Build] -> [Build] Win',
+    ],
+    [
+      'timeline [Group].Task',
+      'timeline\n[Build]\n  Kickoff 1w\n[Ship]\n  Launch 1w\n    -> [Build].Kickoff 1w',
+    ],
+    [
+      'swimlane Lane.Node',
+      'swimlane\nlane Harbor\n  Inspect -> Ship\n  Ship\nlane Port\n  Inspect -> Harbor.Inspect',
+    ],
+  ])('%s is clean', (_name, src) => {
+    expect(parseDgmo(src).diagnostics).toEqual([]);
+  });
+  it.each([
+    [
+      'gantt bare Group.Task',
+      GANTT('Backend.API Design'),
+      "'[Backend].API Design'",
+    ],
+    [
+      'timeline bare Group.Task',
+      'timeline\n[Build]\n  Kickoff 1w\n[Ship]\n  Launch 1w\n    -> Build.Kickoff',
+      "'[Build].Kickoff'",
+    ],
+    [
+      'gantt bare era group',
+      'gantt\nstart-date 2026-01-05\n[Build]\n  Design 5d\nera Build -> Build Win',
+      'nothing named "Build"',
+    ],
+    [
+      'sitemap bare container',
+      'sitemap\nHome\n  -> Port Market\n[Port Market]\n  Shop',
+      'Port Market',
+    ],
+    [
+      'swimlane bracketed lane',
+      'swimlane\nlane Harbor\n  Inspect\nlane Port\n  Go -> [Harbor].Inspect',
+      '[Harbor].Inspect',
+    ],
+  ])('%s is an error', (_name, src, says) => {
+    const errs = parseDgmo(src).diagnostics.filter(
+      (d) => d.severity === 'error'
+    );
+    expect(errs.map((d) => d.message)).toContainEqual(
+      expect.stringContaining(says)
+    );
+  });
+});
+
 // ── §1.9 option words are lowercase (#3462, decision #102) ── A header option
 // matches only as written in the registry. A capitalised or upper-case
 // spelling is not the option: the type reads it as any other line (a node, a
