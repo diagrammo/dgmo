@@ -1860,7 +1860,7 @@ Web App is a container description: SPA, tech: React
 | Type           | Syntax                   |
 | -------------- | ------------------------ |
 | Sync labeled   | `-Makes API calls-> API` |
-| Sync with tech | `-Uses [HTTPS]-> API`    |
+| Sync with tech | `-Uses-> API tech: HTTPS` |
 | Async labeled  | `~Sends emails~> Email`  |
 
 ### 8.6 Sections
