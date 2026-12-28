@@ -1657,7 +1657,7 @@ interface SequenceGroup {
     readonly lineNumber: number;
     /** Name of the enclosing group, when this one is indented inside another. */
     readonly parent?: string;
-    /** 0 for a top-level group, 1 for one nested inside it. Capped at MAX_GROUP_DEPTH - 1. */
+    /** 0 for a top-level group, 1 for one nested inside it. Capped at MAX_GROUP_DEPTH - 1 (§1.8). */
     readonly depth: number;
     /** Pipe-delimited tag metadata (e.g. `[Backend | t: Product]`) */
     readonly metadata?: Readonly<Record<string, string>>;
