@@ -1,0 +1,17 @@
+map Regional Fulfilment Network, Planned Sites for 2027
+// stress: long-labels — POI labels of 45–70 characters on a continental frame, three of them near each other in Texas
+subtitle Sites by build status
+
+tag Status as st
+  Operating green
+  Under construction orange
+  Planned blue
+
+poi 32.78 -96.80 label: Dallas–Fort Worth regional fulfilment and returns processing centre, st: Operating
+poi 29.76 -95.37 label: Houston Ship Channel cross-dock and bonded warehouse annex, st: Under construction
+poi 30.27 -97.74 label: Austin north corridor last-mile sortation hub (phase two), st: Planned
+poi 41.88 -87.63 label: Chicago Joliet intermodal rail-served distribution campus, st: Operating
+poi 40.71 -74.01 label: Newark Port Elizabeth import consolidation and cold-chain facility, st: Under construction
+poi 47.61 -122.33 label: Seattle Tacoma South Harbor seasonal overflow warehouse, st: Planned
+poi 33.45 -112.07 label: Phoenix Goodyear automated micro-fulfilment pilot site, st: Planned
+poi 25.76 -80.19 label: Miami Doral Latin America export gateway and customs bond, st: Operating
