@@ -81,9 +81,10 @@ export function isReservedKey(
 
 // ── Per-chart-type registries (matches spec §1.4.3) ──────────
 
+// `description` is not reserved here: the chart draws no description, so the
+// key warns as unknown instead of being kept and dropped (§1.4.3, #3483).
 export const SEQUENCE_REGISTRY: ReservedKeyRegistry = staticRegistry([
   'color',
-  'description',
   'role',
   'collapsed',
   // Participant layout-order override (§3.2). Colon-keyed `position: N`.
@@ -143,9 +144,10 @@ export const C4_REGISTRY: ReservedKeyRegistry = staticRegistry([
   'type',
 ]);
 
+// `description` is not reserved here: the chart draws no description, so the
+// key warns as unknown instead of being kept and dropped (§1.4.3, #3483).
 export const ER_REGISTRY: ReservedKeyRegistry = staticRegistry([
   'color',
-  'description',
   'domain',
 ]);
 
@@ -190,9 +192,10 @@ export const SITEMAP_REGISTRY: ReservedKeyRegistry = staticRegistry([
   'collapsed', // page / `[Container]` view-state marker (#1741)
 ]);
 
+// `description` is not reserved here: the chart draws no description, so the
+// key warns as unknown instead of being kept and dropped (§1.4.3, #3483).
 export const GANTT_REGISTRY: ReservedKeyRegistry = staticRegistry([
   'color',
-  'description',
   'duration',
   'offset',
   'progress',
@@ -200,9 +203,10 @@ export const GANTT_REGISTRY: ReservedKeyRegistry = staticRegistry([
   'collapsed', // `[Group] collapsed` view-state flag; the key stays reserved so the removed colon form warns (#3430)
 ]);
 
+// `description` is not reserved here: the chart draws no description, so the
+// key warns as unknown instead of being kept and dropped (§1.4.3, #3483).
 export const PERT_REGISTRY: ReservedKeyRegistry = staticRegistry([
   'color',
-  'description',
   'confidence',
   'collapsed',
 ]);
@@ -229,9 +233,10 @@ export const BOXES_AND_LINES_REGISTRY: ReservedKeyRegistry = staticRegistry([
  */
 export const STATE_REGISTRY: ReservedKeyRegistry = staticRegistry([]);
 
+// `description` is not reserved here: the chart draws no description, so the
+// key warns as unknown instead of being kept and dropped (§1.4.3, #3483).
 export const TIMELINE_REGISTRY: ReservedKeyRegistry = staticRegistry([
   'color',
-  'description',
   'duration',
   'collapsed', // `[Lane] collapsed` view-state flag; the key stays reserved so the removed colon form warns (#3430) (#1741)
 ]);

@@ -60,6 +60,7 @@ import type {
 } from './types';
 import { normalizeLineSeparators } from '../utils/line-separators';
 import { ownValue } from '../utils/own-key';
+import { descriptionBodyLine } from '../utils/description-helpers';
 
 // ============================================================
 // Regex patterns
@@ -477,7 +478,7 @@ export function parseKanban(
 
     // Detail lines: indented deeper than the card
     if (currentCard && indent > cardBaseIndent) {
-      currentCard.details.push(trimmed);
+      currentCard.details.push(descriptionBodyLine(trimmed));
       currentCard.endLineNumber = lineNumber;
       continue;
     }
@@ -672,12 +673,17 @@ function parseCardLine(
   // literal title for cards.
   const title = split.color !== undefined ? `${name} ${split.color}` : name;
   const tags: Record<string, string> = { ...split.meta };
+  // `description:` is the first line of the card's detail body, the same
+  // text an indented `description:` line adds (§1.4.3, #3483).
+  const details: string[] = [];
+  if (tags['description'] !== undefined) details.push(tags['description']);
+  delete tags['description'];
 
   return {
     id: `card-${counter}`,
     title,
     tags,
-    details: [],
+    details,
     lineNumber,
     endLineNumber: lineNumber,
   };

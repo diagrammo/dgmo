@@ -71,6 +71,7 @@ import {
 } from '../utils/chart-frame-parse';
 import { normalizeLineSeparators } from '../utils/line-separators';
 import { hasOwnKey } from '../utils/own-key';
+import { descriptionBodyLine } from '../utils/description-helpers';
 
 /** Tag treatments boxes-and-lines draws on a node (#2965): all four. The
  *  edges keep their own styles, so a treatment never touches a line. */
@@ -646,7 +647,7 @@ export function parseBoxesAndLines(
           continue;
         } else {
           // Collect as description
-          descState.lines.push(trimmed);
+          descState.lines.push(descriptionBodyLine(trimmed));
           continue;
         }
       } else {

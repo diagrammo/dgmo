@@ -22,6 +22,17 @@ export function tryStripDescriptionKeyword(line: string): {
 }
 
 /**
+ * One line of a prose description body (§1.12) on a chart that reserves
+ * `description`. An indented `description: X` line is the same as the bare
+ * line `X`, so the key never draws as text (§1.4.3, #3483). Only the
+ * lowercase colon form is a key; anything else is prose and is kept whole.
+ */
+export function descriptionBodyLine(trimmed: string): string {
+  const m = trimmed.match(/^description\s*:\s*(.+)$/);
+  return m ? m[1]! : trimmed;
+}
+
+/**
  * Pre-process a single description line:
  * - `- text` → `• text` (bullet)
  * - `http example.com` → `https://example.com` (bare URL normalization)

@@ -48,6 +48,7 @@ import { CYCLE_REGISTRY, withTagAliases } from '../utils/reserved-key-registry';
 import type { Writable } from '../utils/brand';
 import type { ParsedCycle, CycleNode, CycleEdge } from './types';
 import { normalizeLineSeparators } from '../utils/line-separators';
+import { descriptionBodyLine } from '../utils/description-helpers';
 
 // ── Edge pattern: `->`, `-label->` with optional target tail ──
 // Bare: `-> [Target] [meta]`
@@ -525,7 +526,7 @@ export function parseCycle(
         // Handle bullet points: `- item` → `• item`
         const descLine = trimmed.startsWith('- ')
           ? `• ${trimmed.substring(2)}`
-          : trimmed;
+          : descriptionBodyLine(trimmed);
         currentEdge.description.push(descLine);
         continue;
       }
@@ -534,7 +535,7 @@ export function parseCycle(
         // Description under a node
         const descLine = trimmed.startsWith('- ')
           ? `• ${trimmed.substring(2)}`
-          : trimmed;
+          : descriptionBodyLine(trimmed);
         currentNode.description.push(descLine);
         continue;
       }

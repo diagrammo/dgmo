@@ -19,6 +19,7 @@ import {
 import { PYRAMID_REGISTRY } from '../utils/reserved-key-registry';
 import type { ParsedPyramid, PyramidLayer } from './types';
 import { normalizeLineSeparators } from '../utils/line-separators';
+import { descriptionBodyLine } from '../utils/description-helpers';
 
 const MAX_LAYERS = 15;
 
@@ -186,7 +187,7 @@ export function parsePyramid(content: string): ParsedPyramid {
     }
     const descLine = trimmed.startsWith('- ')
       ? `• ${trimmed.substring(2)}`
-      : trimmed;
+      : descriptionBodyLine(trimmed);
     currentLayer.description.push(descLine);
   }
 

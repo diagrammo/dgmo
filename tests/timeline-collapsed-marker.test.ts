@@ -52,9 +52,9 @@ describe('timeline lane `collapsed` marker — parser', () => {
   });
 
   it('bare flag after metadata', () => {
-    const g = alpha(src('[Alpha] description: Core team, collapsed'));
+    const g = alpha(src('[Alpha] duration: 3d, collapsed'));
     expect(g.collapsed).toBe(true);
-    expect(g.metadata).toEqual({ description: 'Core team' });
+    expect(g.metadata).toEqual({ duration: '3d' });
   });
 
   it('the removed `collapsed: true` warns, folds nothing, and is not metadata (#3431)', () => {
@@ -176,11 +176,7 @@ describe('timeline lane `collapsed` marker — interactive render', () => {
 });
 
 describe('timeline lane `collapsed` marker — source round-trip', () => {
-  for (const header of [
-    '[Alpha]',
-    '[Alpha] blue',
-    '[Alpha] description: Core team',
-  ]) {
+  for (const header of ['[Alpha]', '[Alpha] blue', '[Alpha] duration: 3d']) {
     it(`adds and removes the marker on \`${header}\``, async () => {
       const original = src(header);
       const line = Number(

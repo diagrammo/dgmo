@@ -139,10 +139,10 @@ describe('splitNameAndMeta — as <alias> postfix', () => {
   });
 
   it('strips alias from name region, then parses metadata', () => {
-    const r = splitNameAndMeta('Alice as a description: Hi', SEQUENCE_REGISTRY);
+    const r = splitNameAndMeta('Alice as a role: Captain', SEQUENCE_REGISTRY);
     expect(r.name).toBe('Alice');
     expect(r.alias).toBe('a');
-    expect(r.meta).toEqual({ description: 'Hi' });
+    expect(r.meta).toEqual({ role: 'Captain' });
   });
 });
 

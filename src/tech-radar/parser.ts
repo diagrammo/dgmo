@@ -30,6 +30,7 @@ import type {
   BlipTrend,
 } from './types';
 import { normalizeLineSeparators } from '../utils/line-separators';
+import { descriptionBodyLine } from '../utils/description-helpers';
 
 type WritableQuadrant = Omit<Writable<TechRadarQuadrant>, 'blips'> & {
   blips: Writable<TechRadarBlip>[];
@@ -314,7 +315,7 @@ export function parseTechRadar(content: string): ParsedTechRadar {
 
       // --- Description lines: indented deeper than current blip ---
       if (currentBlip && indent > blipBaseIndent) {
-        currentBlip.description.push(trimmed);
+        currentBlip.description.push(descriptionBodyLine(trimmed));
         continue;
       }
 
@@ -389,7 +390,9 @@ export function parseTechRadar(content: string): ParsedTechRadar {
           name: segments[0]!.trim(),
           ring: effectiveRing,
           trend,
-          description: [],
+          // Same-line `description:` opens the body that indented lines
+          // continue (§1.4.3, #3483).
+          description: meta['description'] ? [meta['description']] : [],
           lineNumber,
           globalNumber: 0,
         };

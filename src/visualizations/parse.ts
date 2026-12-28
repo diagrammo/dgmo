@@ -54,6 +54,7 @@ import {
   peelTrailingCollapsedFlag,
   removedCollapsedWarning,
   splitNameAndMeta,
+  warnUnknownMetaKeys,
   removedSpellingWarning,
   removedSortSuggestion,
 } from '../utils/parsing';
@@ -782,6 +783,16 @@ function parseVisualizationFull(
               trailing,
               tlRegistry,
               timelineAliasMap
+            );
+            // A lane line has no name in its tail, so a key left there warns.
+            warnUnknownMetaKeys(
+              split.meta,
+              tlRegistry,
+              (msg, code) =>
+                result.diagnostics.push(
+                  makeDgmoError(lineNumber, msg, 'warning', code)
+                ),
+              split.name
             );
             if (split.color) {
               color =

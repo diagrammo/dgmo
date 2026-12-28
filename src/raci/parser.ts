@@ -83,6 +83,15 @@ const PHASE_RE = /^\[(.+?)\]\s*(.*)$/;
 const PHASE_PALETTE_COLOR_RE =
   /^(red|orange|yellow|green|blue|purple|teal|cyan|gray|black|white)\b/;
 const ROLE_ASSIGNMENT_RE = /^([^:]+):\s*(.*)$/;
+// A task line's same-line `description:` key and its value (§1.4.3, #3483).
+const TASK_DESCRIPTION_RE = /(?:^|\s)description\s*:\s*(.+)$/;
+
+/** Strip one pair of double quotes around a metadata value (§1.4.1). */
+function unquoteValue(v: string): string {
+  return v.length >= 2 && v.startsWith('"') && v.endsWith('"')
+    ? v.slice(1, -1)
+    : v;
+}
 
 /**
  * Decide whether `trimmed` is a role-assignment line and split it into
@@ -511,7 +520,12 @@ export function parseRaci(
     // Helper to start a fresh task. Called from each line-shape that
     // resolves to a task declaration.
     const startTask = (): void => {
-      const display = displayNameOf(trimmed);
+      // A task's one same-line key is `description:` (§1.4.3, #3483):
+      // the text before it is the name.
+      const descCut = trimmed.match(TASK_DESCRIPTION_RE);
+      const display = displayNameOf(
+        descCut ? trimmed.slice(0, descCut.index).trim() : trimmed
+      );
       if (!display) {
         errorAt(lineNumber, 'Task name is empty.');
         return;
@@ -521,7 +535,7 @@ export function parseRaci(
       const task: Writable<RaciTask> = {
         id: taskId,
         displayName: display,
-        description: '',
+        description: descCut ? unquoteValue(descCut[1]!.trim()) : '',
         roleAssignments: [],
         lineNumber,
         endLineNumber: lineNumber,
@@ -571,7 +585,10 @@ export function parseRaci(
       const task: Writable<RaciTask> = currentTask;
       // Resolve to (rawRole, markersBlob) for either the colon form
       // (`Bos: A R`) or the colon-less form (`Bos A R`, `Bos AR`).
-      const parsedAssign = parseRoleAssignmentLine(trimmed);
+      // An indented `description: X` is the bare description line `X`
+      // (§1.4.3, #3483), never a role named `description`.
+      const keyedDesc = trimmed.match(/^description\s*:\s*(.+)$/);
+      const parsedAssign = keyedDesc ? null : parseRoleAssignmentLine(trimmed);
       if (parsedAssign) {
         const { rawRole, markersBlob } = parsedAssign;
         const markers: RaciMarker[] = [];
@@ -634,9 +651,10 @@ export function parseRaci(
 
       // Description line — only valid BEFORE the first role assignment.
       if (!taskHasRoleAssignment) {
+        const line = keyedDesc ? unquoteValue(keyedDesc[1]!.trim()) : trimmed;
         task.description = task.description
-          ? task.description + '\n' + trimmed
-          : trimmed;
+          ? task.description + '\n' + line
+          : line;
         task.endLineNumber = lineNumber;
         continue;
       }

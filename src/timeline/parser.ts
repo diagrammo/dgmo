@@ -470,8 +470,13 @@ export function parseTimelineEventLine(
 
   const split = splitNameAndMeta(prefix.remainder, tlRegistry, aliasMap);
   diagnostics.push(...checkAliasSyntax(split.name, split.alias, lineNumber));
-  warnUnknownMetaKeys(split.meta, tlRegistry, (msg, code) =>
-    diagnostics.push(makeDgmoError(lineNumber, msg, 'warning', code))
+  // The name is scanned too, so an unknown key left in it warns (§1.4.1).
+  warnUnknownMetaKeys(
+    split.meta,
+    tlRegistry,
+    (msg, code) =>
+      diagnostics.push(makeDgmoError(lineNumber, msg, 'warning', code)),
+    split.name
   );
 
   const name = split.name;

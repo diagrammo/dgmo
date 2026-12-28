@@ -62,12 +62,10 @@ describe('sequence — bare `collapsed` flag (§1.8)', () => {
   });
 
   it('flag coexists with same-line metadata', () => {
-    const parsed = parseSequenceDgmo(
-      '[Backend] description: Core collapsed\n  API'
-    );
+    const parsed = parseSequenceDgmo('[Backend] role: Core collapsed\n  API');
     const g = parsed.groups[0]!;
     expect(g.collapsed).toBe(true);
-    expect(g.metadata?.['description']).toBe('Core');
+    expect(g.metadata?.['role']).toBe('Core');
   });
 
   it('a group named "Auth Collapsed" keeps its name and stays expanded', () => {

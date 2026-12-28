@@ -275,6 +275,8 @@ The "label region" is everything left after the parser strips off structural ter
 
 **Same-line metadata form is reserved for multi-key metadata.** Use `color: <name>` in the metadata region only when another key (`description:`, `span:`, `width:`, …) needs to accompany the color. When color is the only thing being set, use the trailing-token form.
 
+**`color` and `description` are the universal pair.** `description: X` means the same thing on every type that reserves it. On **key-led** types (infra, org, c4, sitemap, mindmap, journey-map) write the key; a bare indented line is a child or an error. On **prose-led** types (boxes-and-lines, cycle, kanban, pyramid, ring, tech-radar, raci) the bare indented body is the description, and `description: X`, same-line or indented, adds X to it. sequence, er, gantt, pert and timeline draw no description, so `description:` warns `W_UNKNOWN_METADATA_KEY` there. There is no universal `url:` or notes key (spec §1.4.3).
+
 ```
 Spring green                          // canonical — color is the only metadata
 Spring color: green, icon: ❄          // long form REQUIRED when other keys accompany color

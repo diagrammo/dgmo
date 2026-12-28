@@ -20,6 +20,7 @@ import { RING_REGISTRY } from '../utils/reserved-key-registry';
 import type { Writable } from '../utils/brand';
 import type { ParsedRing, RingLayer } from './types';
 import { normalizeLineSeparators } from '../utils/line-separators';
+import { descriptionBodyLine } from '../utils/description-helpers';
 
 const MAX_LAYERS = 15;
 
@@ -192,7 +193,7 @@ export function parseRing(content: string): ParsedRing {
     }
     const descLine = trimmed.startsWith('- ')
       ? `• ${trimmed.substring(2)}`
-      : trimmed;
+      : descriptionBodyLine(trimmed);
     currentLayer.description.push(descLine);
   }
 
