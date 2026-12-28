@@ -2337,7 +2337,7 @@ Design Review start: 2026-04-01
 ```
 
 A task line MUST have `duration:` or `start:` (or both) in its metadata.
-Duration units: `min`, `h`, `d`, `bd` (business days), `w`, `m`, `q`, `y`, `sp` (sprints)
+Duration units: `min`, `h`, `d`, `bd` (business days), `w`, `m`, `q`, `y`, `sprint` (sprints: `3sprint`; `s` is seconds, on timeline only)
 Span limit: a gantt covers at most 36525 days (100 years). A longer duration, offset, lag, sprint length or holiday range, holiday ranges longer than that together, or a schedule reaching past it, is an error (`E_GANTT_SPAN_TOO_LONG`) and the chart is not drawn.
 Uncertain: `duration: 10bd?` (trailing `?` on the value)
 Progress: `progress: 80` in metadata (integer 0–100)
@@ -2414,7 +2414,7 @@ divvy shares 1 2 3
 
 | Directive                       | Effect                                                                                                                                                                                                                                                                    |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `time-unit <unit>`              | Unit for bare-number durations (default `d`); accepts `min`, `h`, `d`, `bd`, `w`, `sp` (sprints)                                                                                                                                                                          |
+| `time-unit <unit>`              | Unit for bare-number durations (default `d`); accepts `min`, `h`, `d`, `bd`, `w`, `sprint` (sprints)                                                                                                                                                                      |
 | `default-confidence <level>`    | M-only heuristic: `high`, `medium`, `low`, or a custom `O/P` factor pair (e.g. `0.6/2.5`)                                                                                                                                                                                 |
 | `direction-lr` / `direction-tb` | Layout direction booleans (last one wins; default `LR`)                                                                                                                                                                                                                   |
 | `node-detail <compact\|full>`   | Visual density; `full` adds slack bars and σ-as-border-thickness                                                                                                                                                                                                          |
@@ -2429,7 +2429,7 @@ divvy shares 1 2 3
 | `sprint-start <YYYY-MM-DD>`     | Optional ISO date the starting sprint begins on                                                                                                                                                                                                                           |
 | `active-tag <GroupName>`        | Pre-expand a tag group + drive node fill                                                                                                                                                                                                                                  |
 
-Sprint mode activates automatically when `time-unit sp` is set, or explicitly when any `sprint-*` directive appears. ES/EF/LS/LF cells then render as `S5`, `S7`, etc.
+Sprint mode activates automatically when `time-unit sprint` is set, or explicitly when any `sprint-*` directive appears. ES/EF/LS/LF cells then render as `S5`, `S7`, etc.
 
 ### Activities
 

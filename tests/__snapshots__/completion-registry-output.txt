@@ -874,7 +874,7 @@ pert	no-legend	{"description":"Hide the legend"}
 pert	year	{"description":"Base year for bare month-day dates (e.g. `year 2026`); makes the diagram reproducible"}
 pert	date-order	{"description":"How numeric slash/dash dates read: mdy (US, default) or dmy (day-first)","values":["mdy","dmy"]}
 pert	no-current-year	{"description":"Treat a fully-bare date (no year anywhere) as an error instead of assuming the current year"}
-pert	time-unit	{"description":"Time unit for activity durations (sp = sprints)","values":["min","h","d","bd","w","m","q","y","sp"]}
+pert	time-unit	{"description":"Time unit for activity durations","values":["min","h","d","bd","w","m","q","y","sprint"]}
 pert	confidence	{"description":"Confidence factor for M-only durations","values":["high","medium","low"]}
 pert	direction-tb	{"description":"Switch to top-to-bottom layout"}
 pert	direction-lr	{"description":"Left-to-right layout (the default)"}

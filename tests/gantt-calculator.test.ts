@@ -574,16 +574,17 @@ Result 5d`;
     });
 
     it('auto-enables sprint mode when s unit used without options', () => {
-      const input = 'gantt\nstart-date 2026-01-05\nTask A 2sp\nTask B 1sp';
+      const input =
+        'gantt\nstart-date 2026-01-05\nTask A 2sprint\nTask B 1sprint';
       const result = calc(input);
-      // Default sprint-length 2w: 2sp = 28 days, 1sp = 14 days = 42 days total
+      // Default sprint-length 2w: 2sprint = 28 days, 1sprint = 14 days = 42 days total
       expect(result.sprints.length).toBeGreaterThan(0);
       expect(fmt(result.tasks[0].endDate)).toBe('2026-02-02'); // Jan 5 + 28 days
     });
 
-    it('resolves 0.5sp with sprint-length 2w to 7 days', () => {
+    it('resolves 0.5sprint with sprint-length 2w to 7 days', () => {
       const input =
-        'gantt\nstart-date 2026-01-05\nsprint-length 2w\nTask A 0.5sp';
+        'gantt\nstart-date 2026-01-05\nsprint-length 2w\nTask A 0.5sprint';
       const result = calc(input);
       expect(fmt(result.tasks[0].startDate)).toBe('2026-01-05');
       expect(fmt(result.tasks[0].endDate)).toBe('2026-01-12'); // Jan 5 + 7 days

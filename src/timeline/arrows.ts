@@ -18,7 +18,7 @@ import { measureIndent } from '../utils/parsing';
 import type { DgmoError } from '../diagnostics';
 import type { TimelineEvent } from './types';
 
-const DURATION = '\\d+(?:\\.\\d+)?(?:min|bd|sp|d|w|m|q|y|h|s)';
+const DURATION = '\\d+(?:\\.\\d+)?(?:min|bd|sprint|d|w|m|q|y|h|s)';
 // `->`, a lag `-3w->` or a lead `--2w->`: the forms gantt reads (§13.9). A
 // labelled `-text->` is left out, since a BCE year also starts with `-`.
 const ARROW_LINE_RE = new RegExp(`^(?:-{1,2}${DURATION})?->\\s*\\S`);

@@ -6,6 +6,7 @@ import {
   isWorkday,
   formatDateKey,
   parseDuration,
+  removedSprintSuffix,
   parseGanttDate,
   formatGanttDate,
 } from '../src/utils/duration';
@@ -343,7 +344,7 @@ describe('formatGanttDate — datetime support', () => {
 describe('sprint duration (s unit)', () => {
   const emptyHolidaySet = new Set<string>();
 
-  it('2sp with sprint-length 2w = 28 calendar days', () => {
+  it('2sprint with sprint-length 2w = 28 calendar days', () => {
     const start = makeDate(2026, 1, 5);
     const end = addGanttDuration(
       start,
@@ -356,7 +357,7 @@ describe('sprint duration (s unit)', () => {
     expect(fmt(end)).toBe('2026-02-02');
   });
 
-  it('0.5sp with sprint-length 2w = 7 calendar days', () => {
+  it('0.5sprint with sprint-length 2w = 7 calendar days', () => {
     const start = makeDate(2026, 1, 5);
     const end = addGanttDuration(
       start,
@@ -369,7 +370,7 @@ describe('sprint duration (s unit)', () => {
     expect(fmt(end)).toBe('2026-01-12');
   });
 
-  it('1.5sp with sprint-length 3w = 32 calendar days (rounding)', () => {
+  it('1.5sprint with sprint-length 3w = 32 calendar days (rounding)', () => {
     const start = makeDate(2026, 1, 5);
     const end = addGanttDuration(
       start,
@@ -395,20 +396,34 @@ describe('sprint duration (s unit)', () => {
     ).toThrow('sprintLength');
   });
 
-  it('parseDuration parses 2sp', () => {
-    expect(parseDuration('2sp')).toEqual({ amount: 2, unit: 's' });
+  it('parseDuration parses 2sprint', () => {
+    expect(parseDuration('2sprint')).toEqual({ amount: 2, unit: 's' });
   });
 
-  it('parseDuration parses 0.5sp', () => {
-    expect(parseDuration('0.5sp')).toEqual({ amount: 0.5, unit: 's' });
+  it('parseDuration parses 0.5sprint', () => {
+    expect(parseDuration('0.5sprint')).toEqual({ amount: 0.5, unit: 's' });
   });
 
-  it('parseDuration parses canonical sp as sprints (decision #48)', () => {
-    expect(parseDuration('3sp')).toEqual({ amount: 3, unit: 's' });
-    expect(parseDuration('0.5sp')).toEqual({ amount: 0.5, unit: 's' });
+  it('parseDuration parses canonical sprint as sprints (decision #118)', () => {
+    expect(parseDuration('3sprint')).toEqual({ amount: 3, unit: 's' });
+    expect(parseDuration('0.5sprint')).toEqual({ amount: 0.5, unit: 's' });
   });
 
-  it('2sp with sprint-length 10d = 20 calendar days', () => {
+  it('parseDuration rejects the removed s and sp sprint suffixes (#3492)', () => {
+    expect(parseDuration('3s')).toBeNull();
+    expect(parseDuration('3sp')).toBeNull();
+  });
+
+  it('removedSprintSuffix names the sprint spelling (#3492)', () => {
+    expect(removedSprintSuffix('3s')).toBe('3sprint');
+    expect(removedSprintSuffix('3sp')).toBe('3sprint');
+    expect(removedSprintSuffix('-2sp')).toBe('-2sprint');
+    expect(removedSprintSuffix('+1s?')).toBe('+1sprint?');
+    expect(removedSprintSuffix('3sprint')).toBeNull();
+    expect(removedSprintSuffix('3d')).toBeNull();
+  });
+
+  it('2sprint with sprint-length 10d = 20 calendar days', () => {
     const start = makeDate(2026, 1, 5);
     const end = addGanttDuration(
       start,

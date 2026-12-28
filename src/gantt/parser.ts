@@ -112,27 +112,29 @@ const WORKWEEK_RE = /^workweek\s+(.+)$/;
 // ── New-syntax regexes (v2: positional duration, arrow graph) ─
 
 /** Offset prefix at line start: `+4w Task...` or `+10bd [Group]` */
-const OFFSET_PREFIX_RE = /^\+(\d+(?:\.\d+)?(?:min|bd|sp|d|w|m|q|y|h))\s+(.*)/;
+const OFFSET_PREFIX_RE =
+  /^\+(\d+(?:\.\d+)?(?:min|bd|sprint|d|w|m|q|y|h))\s+(.*)/;
 
 /** Duration token (for right-to-left positional scan) */
-const DURATION_TOKEN_RE = /^(\d+(?:\.\d+)?)(min|bd|sp|d|w|m|q|y|h)(\?)?$/;
+const DURATION_TOKEN_RE = /^(\d+(?:\.\d+)?)(min|bd|sprint|d|w|m|q|y|h)(\?)?$/;
 
 /** Arrow with lag: `-3w-> Rest` */
-const LAG_ARROW_RE = /^-(\d+(?:\.\d+)?(?:min|bd|sp|d|w|m|q|y|h))->\s*(.*)/;
+const LAG_ARROW_RE = /^-(\d+(?:\.\d+)?(?:min|bd|sprint|d|w|m|q|y|h))->\s*(.*)/;
 
 /** Arrow with lead (negative lag): `--2w-> Rest` */
-const LEAD_ARROW_RE = /^--(\d+(?:\.\d+)?(?:min|bd|sp|d|w|m|q|y|h))->\s*(.*)/;
+const LEAD_ARROW_RE =
+  /^--(\d+(?:\.\d+)?(?:min|bd|sprint|d|w|m|q|y|h))->\s*(.*)/;
 
 /** Basic arrow: `-> Rest` */
 const BASIC_ARROW_RE = /^->\s*(.*)/;
 
 /** Era with offset: `era +4w -> +8w Label [color]` */
 const ERA_OFFSET_RE =
-  /^era\s+\+(\d+(?:\.\d+)?(?:min|bd|sp|d|w|m|q|y|h))\s*(?:->|–>)\s*\+(\d+(?:\.\d+)?(?:min|bd|sp|d|w|m|q|y|h))\s+(.+)$/;
+  /^era\s+\+(\d+(?:\.\d+)?(?:min|bd|sprint|d|w|m|q|y|h))\s*(?:->|–>)\s*\+(\d+(?:\.\d+)?(?:min|bd|sprint|d|w|m|q|y|h))\s+(.+)$/;
 
 /** Marker with offset: `marker +10w Label [color]` */
 const MARKER_OFFSET_RE =
-  /^marker\s+\+(\d+(?:\.\d+)?(?:min|bd|sp|d|w|m|q|y|h))\s+(.+)$/;
+  /^marker\s+\+(\d+(?:\.\d+)?(?:min|bd|sprint|d|w|m|q|y|h))\s+(.+)$/;
 
 // Valid weekday names
 const WEEKDAY_MAP: Record<string, Weekday> = {
@@ -402,7 +404,8 @@ function parseGanttRaw(content: string, palette?: PaletteColors): ParsedGantt {
   // or a task / `[Group]` name that the calculator resolves after scheduling,
   // so the band follows the task (§13.5, #2373). Returns false when the body
   // is not an era range, so the caller reports it.
-  const ERA_END_OFFSET_RE = /^\+\d+(?:\.\d+)?(?:min|bd|sp|d|w|m|q|y|h)(?=\s|$)/;
+  const ERA_END_OFFSET_RE =
+    /^\+\d+(?:\.\d+)?(?:min|bd|sprint|d|w|m|q|y|h)(?=\s|$)/;
   // A trailing lowercase color word, alone or after a label (§1.5).
   const eraColor = (
     text: string,
@@ -1272,7 +1275,7 @@ function parseGanttRaw(content: string, palette?: PaletteColors): ParsedGantt {
 
     // Capture groups 1-2 guaranteed by successful regex match. The removed
     // `start`/`sort` (#3430) claim a line only in their old shape, so a task
-    // named `Sort Plunder 1sp` or `Start Build 3d` stays a task.
+    // named `Sort Plunder 1sprint` or `Start Build 3d` stays a task.
     if (
       optNoColonMatch &&
       isKnownOption(optNoColonMatch[1]!) &&
@@ -1804,7 +1807,7 @@ function parseGanttRaw(content: string, palette?: PaletteColors): ParsedGantt {
     if (!duration && !explicitStart) {
       const tokens = name.split(/\s+/).filter(Boolean);
       for (let j = tokens.length - 1; j >= 0; j--) {
-        // The removed bare `5s` sprint duration (#3430) names `5sp`.
+        // A removed sprint duration, `5s` (#3430) or `5sp` (#3492), names `5sprint`.
         const sprint = removedSprintSuffix(tokens[j]!);
         if (sprint) {
           diagnostics.push(
@@ -1815,8 +1818,8 @@ function parseGanttRaw(content: string, palette?: PaletteColors): ParsedGantt {
         }
         const m = tokens[j]!.match(DURATION_TOKEN_RE);
         if (m) {
-          // `sp` is the sprint suffix; internally a sprint is unit `s`.
-          const unit = (m[2] === 'sp' ? 's' : m[2]) as DurationUnit;
+          // `sprint` is the sprint suffix; internally a sprint is unit `s`.
+          const unit = (m[2] === 'sprint' ? 's' : m[2]) as DurationUnit;
           duration = { amount: parseFloat(m[1]!), unit };
           uncertain = !!m[3];
           name = tokens.slice(0, j).join(' ');

@@ -171,9 +171,16 @@ const ROWS: readonly Row[] = [
   {
     chart: 'pert',
     removed: 'time-unit s',
-    says: "Did you mean 'time-unit sp'?",
-    canonical: 'time-unit sp',
-    body: 'Design 3sp\nBuild 2sp\nDesign -> Build',
+    says: "Did you mean 'time-unit sprint'?",
+    canonical: 'time-unit sprint',
+    body: 'Design 3sprint\nBuild 2sprint\nDesign -> Build',
+  },
+  {
+    chart: 'pert',
+    removed: 'time-unit sp',
+    says: "Did you mean 'time-unit sprint'?",
+    canonical: 'time-unit sprint',
+    body: 'Design 3sprint\nBuild 2sprint\nDesign -> Build',
   },
   {
     chart: 'sequence',

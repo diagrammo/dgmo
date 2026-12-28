@@ -1019,9 +1019,9 @@ describe('gantt parser', () => {
       ).toBe(true);
     });
 
-    it('rejects sprint-length 2sp (circular)', () => {
+    it('rejects sprint-length 2sprint (circular)', () => {
       const result = parseGantt(
-        'gantt\nsprint-length 2sp\nTask duration: 10d',
+        'gantt\nsprint-length 2sprint\nTask duration: 10d',
         palette
       );
       expect(
@@ -1134,8 +1134,8 @@ describe('gantt parser', () => {
       expect(result.options.sprintLength).toEqual({ amount: 2, unit: 'w' });
     });
 
-    it('parses 2sp as sprint duration', () => {
-      const result = parseGantt('gantt\nTask A duration: 2sp', palette);
+    it('parses 2sprint as sprint duration', () => {
+      const result = parseGantt('gantt\nTask A duration: 2sprint', palette);
       const task = result.nodes.find((n) => n.kind === 'task');
       expect(task).toBeDefined();
       if (task?.kind === 'task') {
@@ -1143,8 +1143,8 @@ describe('gantt parser', () => {
       }
     });
 
-    it('parses 0.5sp as fractional sprint duration', () => {
-      const result = parseGantt('gantt\nTask A duration: 0.5sp', palette);
+    it('parses 0.5sprint as fractional sprint duration', () => {
+      const result = parseGantt('gantt\nTask A duration: 0.5sprint', palette);
       const task = result.nodes.find((n) => n.kind === 'task');
       if (task?.kind === 'task') {
         expect(task.duration).toEqual({ amount: 0.5, unit: 's' });
@@ -1152,14 +1152,14 @@ describe('gantt parser', () => {
     });
 
     it('auto-enables sprint mode when s unit used without options', () => {
-      const result = parseGantt('gantt\nTask A duration: 2sp', palette);
+      const result = parseGantt('gantt\nTask A duration: 2sprint', palette);
       expect(result.options.sprintMode).toBe('auto');
       expect(result.options.sprintLength).toEqual({ amount: 2, unit: 'w' });
       expect(result.options.sprintNumber).toBe(1);
     });
 
-    it('parses canonical 3sp as 3 sprints (decision #48)', () => {
-      const result = parseGantt('gantt\nTask A duration: 3sp', palette);
+    it('parses canonical 3sprint as 3 sprints (decision #118)', () => {
+      const result = parseGantt('gantt\nTask A duration: 3sprint', palette);
       const task = result.nodes.find((n) => n.kind === 'task');
       expect(task).toBeDefined();
       if (task?.kind === 'task') {
@@ -1168,9 +1168,24 @@ describe('gantt parser', () => {
       expect(result.options.sprintMode).toBe('auto');
     });
 
-    it('parses positional sp duration in new syntax', () => {
+    it.each(['3s', '3sp'])(
+      'the removed positional %s names 3sprint (#3492)',
+      (token) => {
+        const result = parseGantt(
+          `gantt\nstart-date 2024-01-15\nDesign ${token}`,
+          palette
+        );
+        const w = result.diagnostics.find(
+          (d) => d.code === 'W_UNKNOWN_DIRECTIVE'
+        );
+        expect(w?.message).toContain("Did you mean '3sprint'?");
+        expect(result.options.sprintMode).toBeNull();
+      }
+    );
+
+    it('parses positional sprint duration in new syntax', () => {
       const result = parseGantt(
-        'gantt\nstart-date 2024-01-15\n\nDesign 2sp',
+        'gantt\nstart-date 2024-01-15\n\nDesign 2sprint',
         palette
       );
       expect(result.error).toBeNull();
@@ -1184,7 +1199,7 @@ describe('gantt parser', () => {
 
     it('parses start + duration with s unit', () => {
       const result = parseGantt(
-        'gantt\nTask A start: 2026-01-15, duration: 2sp',
+        'gantt\nTask A start: 2026-01-15, duration: 2sprint',
         palette
       );
       const task = result.nodes.find((n) => n.kind === 'task');
@@ -1201,8 +1216,8 @@ describe('gantt parser', () => {
         'sprint-number 5',
         'sprint-start 2026-01-05',
         'start-date 2026-03-01',
-        'Task A duration: 2sp',
-        'Task B duration: 1sp',
+        'Task A duration: 2sprint',
+        'Task B duration: 1sprint',
       ].join('\n');
       const result = parseGantt(input, palette);
       expect(result.options.sprintLength).toEqual({ amount: 3, unit: 'w' });
@@ -1213,7 +1228,7 @@ describe('gantt parser', () => {
 
     it('preserves s unit in AST as first-class unit', () => {
       const result = parseGantt(
-        'gantt\nsprint-length 2w\nDesign duration: 2sp\nBuild duration: 1sp',
+        'gantt\nsprint-length 2w\nDesign duration: 2sprint\nBuild duration: 1sprint',
         palette
       );
       const tasks = result.nodes.filter((n) => n.kind === 'task');

@@ -1035,8 +1035,8 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
       'no-legend': SHARED_DIRECTIVES.noLegend,
       ...DATE_DIRECTIVES,
       'time-unit': {
-        description: 'Time unit for activity durations (sp = sprints)',
-        values: ['min', 'h', 'd', 'bd', 'w', 'm', 'q', 'y', 'sp'],
+        description: 'Time unit for activity durations',
+        values: ['min', 'h', 'd', 'bd', 'w', 'm', 'q', 'y', 'sprint'],
       },
       confidence: {
         description: 'Confidence factor for M-only durations',

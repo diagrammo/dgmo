@@ -1777,3 +1777,28 @@ describe('option words are lowercase (§1.9, #3462)', () => {
     ).not.toBe(lower);
   });
 });
+
+describe('duration unit letters — one meaning each (§13.11, #3492, decision #118)', () => {
+  const diag = (src: string) =>
+    parseDgmo(src).diagnostics.map((d) => `${d.code ?? '?'} ${d.message}`);
+
+  it('`s` is seconds on timeline', () => {
+    const src = 'timeline\n2024-01-15 10:00:00 Boot duration: 45s';
+    expect(diag(src)).toEqual([]);
+  });
+
+  it.each(['gantt', 'pert'])('%s: `sprint` is the sprint unit', (chart) => {
+    const src = `${chart}\nstart-date 2026-01-05\nDesign 2sprint\nBuild 1sprint`;
+    expect(diag(src).filter((d) => d.includes('sprint'))).toEqual([]);
+  });
+
+  it.each([
+    ['gantt', '3s'],
+    ['gantt', '3sp'],
+    ['pert', '3s'],
+    ['pert', '3sp'],
+  ])('%s: the removed %s names 3sprint', (chart, token) => {
+    const src = `${chart}\nstart-date 2026-01-05\nDesign ${token}`;
+    expect(diag(src).some((d) => d.includes("'3sprint'"))).toBe(true);
+  });
+});

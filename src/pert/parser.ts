@@ -165,7 +165,7 @@ const NEAR_DIRECTIVE_HINTS: ReadonlyArray<{
   {
     stem: 'time',
     canonical: 'time-unit',
-    matches: /^(d|w|m|q|y|h|min|bd|sp|s)$/i,
+    matches: /^(d|w|m|q|y|h|min|bd|sprint)$/i,
   },
 ];
 
@@ -220,12 +220,12 @@ export function parseEdgeLabel(
   if (numRaw) {
     const amount = parseFloat(numRaw);
     if (amount !== 0) {
-      // `sp` is the sprint suffix; internally a sprint is unit `s`, so a
-      // typed bare `s` (removed, #3430) is rejected here.
+      // `sprint` is the sprint suffix; internally a sprint is unit `s`, so
+      // a typed `s` or `sp` (removed, #3430, #3492) is rejected here.
       const unitLow = unitRaw?.toLowerCase();
-      if (unitLow === 's') return null;
+      if (unitLow === 's' || unitLow === 'sp') return null;
       const unit = unitLow
-        ? ((unitLow === 'sp' ? 's' : unitLow) as Duration['unit'])
+        ? ((unitLow === 'sprint' ? 's' : unitLow) as Duration['unit'])
         : defaultUnit;
       // Whitelist valid units to surface typos instead of silently
       // accepting `A -SS+2x-> B`.
@@ -254,9 +254,9 @@ function isValidDurationUnit(u: string): u is Duration['unit'] {
 
 /**
  * Numeric-with-optional-unit token. The unit set matches `parseDuration()`
- * (h/min/d/bd/w/m/q/y/sp). A bare number falls back to `timeUnit`.
+ * (h/min/d/bd/w/m/q/y/sprint). A bare number falls back to `timeUnit`.
  */
-const ESTIMATE_TOKEN_RE = /^(\d+(?:\.\d+)?)(min|bd|sp|d|w|m|q|y|h)?$/;
+const ESTIMATE_TOKEN_RE = /^(\d+(?:\.\d+)?)(min|bd|sprint|d|w|m|q|y|h)?$/;
 
 /** Default options when nothing is declared. */
 /**
@@ -418,8 +418,12 @@ function tokenizeActivityLine(
 
   let firstNumIdx = -1;
   for (let i = 0; i < rawTokens.length; i++) {
-    // In-bounds by loop guard.
-    if (ESTIMATE_TOKEN_RE.test(rawTokens[i]!)) {
+    // In-bounds by loop guard. A removed sprint token (`3s`, `3sp`, #3492)
+    // starts the estimate too, so buildEstimate names its `sprint` spelling.
+    if (
+      ESTIMATE_TOKEN_RE.test(rawTokens[i]!) ||
+      removedSprintSuffix(rawTokens[i]!) !== null
+    ) {
       firstNumIdx = i;
       break;
     }
@@ -463,9 +467,10 @@ function parseEstimateToken(
   // In-bounds by regex match: group 1 is guaranteed present.
   const amount = parseFloat(m[1]!);
   if (!Number.isFinite(amount)) return null;
-  // `sp` is the sprint suffix; internally a sprint is unit `s`.
+  // `sprint` is the sprint suffix; internally a sprint is unit `s`.
   const unit =
-    ((m[2] === 'sp' ? 's' : m[2]) as DurationUnit | undefined) ?? defaultUnit;
+    ((m[2] === 'sprint' ? 's' : m[2]) as DurationUnit | undefined) ??
+    defaultUnit;
   if (unit === 's') {
     // Sprint units don't make sense for PERT (no calendar). Fall back
     // to the diagram time-unit for now and let the analyzer warn.
@@ -510,7 +515,7 @@ function buildEstimate(
   for (const t of tokens) {
     const dur = parseEstimateToken(t, defaultUnit);
     if (!dur) {
-      // The removed bare `5s` sprint duration (#3430) names `5sp`.
+      // A removed sprint duration, `5s` (#3430) or `5sp` (#3492), names `5sprint`.
       const sprint = removedSprintSuffix(t);
       diagnose(
         `Invalid duration token '${t}'.` +
@@ -1396,7 +1401,7 @@ export function parsePert(
     options.seed = deriveSeed(seedSource);
   }
 
-  // Sprint-mode detection (mirrors Gantt). `time-unit sp` → auto;
+  // Sprint-mode detection (mirrors Gantt). `time-unit sprint` → auto;
   // any explicit `sprint-*` directive → explicit (wins over auto).
   // Apply sensible defaults when sprint mode is active.
   const hasSprintOption =
@@ -1519,16 +1524,16 @@ function applyDirective(
     case 'no-current-year':
       return;
     case 'time-unit': {
-      // `sp` = sprints (decision #48) normalizes to the internal 's' unit.
-      // The removed bare `s` (#3430) gets a did-you-mean.
-      if (value === 's') {
+      // `sprint` (decision #118) normalizes to the internal 's' unit. The
+      // removed `s` (#3430) and `sp` (#3492) get a did-you-mean.
+      if (value === 's' || value === 'sp') {
         const d = removedSpellingWarning(`time-unit ${value}`, lineNumber, {
-          suggestion: 'time-unit sp',
+          suggestion: 'time-unit sprint',
         });
         warn(lineNumber, d.message, d.code);
         return;
       }
-      const normalized = value === 'sp' ? 's' : value;
+      const normalized = value === 'sprint' ? 's' : value;
       const valid: DurationUnit[] = [
         'min',
         'h',
@@ -1541,7 +1546,7 @@ function applyDirective(
         's',
       ];
       if (!(valid as string[]).includes(normalized)) {
-        const shown = valid.map((u) => (u === 's' ? 'sp' : u));
+        const shown = valid.map((u) => (u === 's' ? 'sprint' : u));
         error(
           lineNumber,
           `Unknown time-unit '${value}'. Expected one of ${shown.join(', ')}.`

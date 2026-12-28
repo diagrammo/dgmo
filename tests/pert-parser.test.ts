@@ -621,7 +621,7 @@ describe('pert parser — date anchoring', () => {
 describe('pert parser — sprint mode', () => {
   it('time-unit s auto-activates sprint mode with default sprint-length', () => {
     const r = parsePert(`pert
-time-unit sp
+time-unit sprint
 A 1 2 3
 B 1 1 1
 A
@@ -632,9 +632,9 @@ A
     expect(r.options.sprintNumber).toBe(1);
   });
 
-  it('canonical time-unit sp auto-activates sprint mode (decision #48)', () => {
+  it('canonical time-unit sprint auto-activates sprint mode (decision #118)', () => {
     const r = parsePert(`pert
-time-unit sp
+time-unit sprint
 A 1 2 3
 `);
     expect(r.options.timeUnit).toBe('s');
@@ -642,20 +642,41 @@ A 1 2 3
     expect(r.options.sprintLength).toEqual({ amount: 2, unit: 'w' });
   });
 
-  it('unknown time-unit error hints sp, not bare s', () => {
+  it('unknown time-unit error hints sprint, not s or sp', () => {
     const r = parsePert(`pert
 time-unit x
 A 1 2 3
 `);
     const e = r.diagnostics.find((d) => /Unknown time-unit/.test(d.message));
     expect(e).toBeDefined();
-    expect(e!.message).toContain('sp');
+    expect(e!.message).toContain(', sprint.');
+    expect(e!.message).not.toMatch(/\bsp\b/);
   });
 
-  it('sp estimate suffix parses; the removed s suffix does not', () => {
+  it('the removed time-unit sp names time-unit sprint (#3492)', () => {
+    const r = parsePert(`pert
+time-unit sp
+A 1 2 3
+`);
+    const w = r.diagnostics.find((d) => d.code === 'W_UNKNOWN_DIRECTIVE');
+    expect(w?.message).toContain("Did you mean 'time-unit sprint'?");
+    expect(r.options.timeUnit).not.toBe('s');
+  });
+
+  it('the removed 3sp estimate names 3sprint (#3492)', () => {
+    const r = parsePert(`pert
+A 3sp
+`);
+    expect(
+      r.diagnostics.some((d) => d.message.includes("Did you mean '3sprint'?"))
+    ).toBe(true);
+    expect(r.activities[0]?.duration).toBeNull();
+  });
+
+  it('sprint estimate suffix parses; the removed s suffix does not', () => {
     const sp = parsePert(`pert
 time-unit w
-A 3sp
+A 3sprint
 `);
     const s = parsePert(`pert
 time-unit w
@@ -666,12 +687,12 @@ A 3s
     expect(s.activities[0]?.duration).not.toEqual(sp.activities[0]?.duration);
   });
 
-  it('sp lag suffix on an edge parses; the removed s suffix does not', () => {
+  it('sprint lag suffix on an edge parses; the removed s and sp do not', () => {
     const sp = parsePert(`pert
 A 1 2 3
 B 1 2 3
 A
-  -FS+2sp-> B
+  -FS+2sprint-> B
 `);
     const s = parsePert(`pert
 A 1 2 3
@@ -682,11 +703,18 @@ A
     expect(sp.error).toBeNull();
     expect(sp.edges[0]?.lag).toBeDefined();
     expect(s.edges).not.toEqual(sp.edges);
+    const old = parsePert(`pert
+A 1 2 3
+B 1 2 3
+A
+  -FS+2sp-> B
+`);
+    expect(old.edges).not.toEqual(sp.edges);
   });
 
   it('explicit sprint-length triggers explicit mode and overrides default', () => {
     const r = parsePert(`pert
-time-unit sp
+time-unit sprint
 sprint-length 3w
 sprint-number 5
 A 1 2 3
@@ -698,7 +726,7 @@ A 1 2 3
 
   it('sprint-start is parsed as ISO date', () => {
     const r = parsePert(`pert
-time-unit sp
+time-unit sprint
 sprint-start 2026-06-01
 A 1 1 1
 `);

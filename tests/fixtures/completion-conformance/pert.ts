@@ -41,9 +41,8 @@ export const fixture: ConformanceFixture = {
   enumChecks: [
     {
       directive: 'time-unit',
-      // `sp` = sprints is the canonical unit (decision #48; bare `s` is the
-      // undocumented legacy alias, not offered).
-      values: ['min', 'h', 'd', 'bd', 'w', 'm', 'q', 'y', 'sp'],
+      // `sprint` is the sprint unit (decision #118); `s` and `sp` are removed.
+      values: ['min', 'h', 'd', 'bd', 'w', 'm', 'q', 'y', 'sprint'],
     },
     { directive: 'confidence', values: ['high', 'medium', 'low'] },
     { directive: 'node-detail', values: ['compact', 'full'] },

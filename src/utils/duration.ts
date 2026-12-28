@@ -320,24 +320,25 @@ export function addGanttDuration(
 }
 
 /**
- * Parse a duration string like "3bd" or "5d". `sp` is the sprint suffix
- * (§13.11); internally a sprint is unit `s`. The removed bare `5s` (#3430)
- * no longer parses — see {@link removedSprintSuffix}.
+ * Parse a duration string like "3bd" or "5d". `sprint` is the sprint suffix
+ * (§13.11, decision #118); internally a sprint is unit `s`. The removed `5s`
+ * and `5sp` (#3430, #3492) no longer parse — see {@link removedSprintSuffix}.
  */
 export function parseDuration(s: string): Duration | null {
-  const match = s.trim().match(/^(\d+(?:\.\d+)?)(min|bd|sp|d|w|m|q|y|h)$/);
+  const match = s.trim().match(/^(\d+(?:\.\d+)?)(min|bd|sprint|d|w|m|q|y|h)$/);
   if (!match) return null;
-  const unit = (match[2] === 'sp' ? 's' : match[2]) as DurationUnit;
+  const unit = (match[2] === 'sprint' ? 's' : match[2]) as DurationUnit;
   return { amount: parseFloat(match[1]!), unit };
 }
 
 /**
- * The `sp` spelling of a removed bare-`s` sprint duration (`5s` → `5sp`,
- * `-2s` → `-2sp`, `+1s` → `+1sp`, #3430), or null when the token is not one.
+ * The `sprint` spelling of a removed sprint duration, `s` (#3430) or `sp`
+ * (#3492): `5s` → `5sprint`, `-2sp` → `-2sprint`, `+1s` → `+1sprint`. Null
+ * when the token is not one. A letter has one meaning, and `s` is seconds.
  */
 export function removedSprintSuffix(token: string): string | null {
-  const m = /^([+-]{0,2}\d+(?:\.\d+)?)s(\?)?$/.exec(token.trim());
-  return m ? `${m[1]}sp${m[2] ?? ''}` : null;
+  const m = /^([+-]{0,2}\d+(?:\.\d+)?)sp?(\?)?$/.exec(token.trim());
+  return m ? `${m[1]}sprint${m[2] ?? ''}` : null;
 }
 
 /**

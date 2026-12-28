@@ -5,16 +5,16 @@ sprint-number 5
 sprint-start 2026-01-05
 
 [Scouts]
-  Recon Harbors 2sp
-  Map Defenses 1sp
-  Signal Routes 1.5sp
+  Recon Harbors 2sprint
+  Map Defenses 1sprint
+  Signal Routes 1.5sprint
 
 [Raiders]
-  Board Ships 3sp
-  Seize Cargo 2sp
-  Scuttle Hulls 0.5sp
+  Board Ships 3sprint
+  Seize Cargo 2sprint
+  Scuttle Hulls 0.5sprint
 
 [Spoils]
-  Sort Plunder 1sp
-  Divide Shares 0.5sp
+  Sort Plunder 1sprint
+  Divide Shares 0.5sprint
   Celebrate 0d

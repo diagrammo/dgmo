@@ -4932,7 +4932,7 @@ interface PertOptions {
     activeTag?: string;
     /**
      * Sprint mode (mirrors Gantt's surface). Activated automatically when
-     * `time-unit s` is set, or explicitly when any `sprint-*` directive
+     * `time-unit sprint` is set, or explicitly when any `sprint-*` directive
      * appears. Schedule cells render as `S<n>` instead of numeric offsets
      * or ISO dates.
      */
