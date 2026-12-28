@@ -19,6 +19,7 @@ import {
   OPTION_NOCOLON_RE,
   warnUnknownMetaKeys,
   removedSpellingWarning,
+  peelTrailingColorName,
 } from '../utils/parsing';
 import type { Writable } from '../utils/brand';
 import type {
@@ -48,6 +49,23 @@ const VALID_POSITIONS: readonly QuadrantPosition[] = [
   'bottom-right',
 ];
 
+/** `top-left Techniques [colour]`: the position, then the quadrant's name (§20). */
+const QUADRANT_HEADER_RE =
+  /^(top-left|top-right|bottom-left|bottom-right)\s+(\S.*)$/i;
+
+/**
+ * The line a removed `Techniques quadrant: top-left, color: purple` header
+ * becomes: `top-left Techniques purple` (#3474).
+ */
+function rewriteOldQuadrantHeader(line: string): string {
+  const m =
+    /^(.*?)\s*\bquadrant\s*:\s*([\w-]+)(?:\s*,\s*color\s*:\s*(\S+))?/i.exec(
+      line
+    );
+  if (!m) return '<position> Name';
+  return [m[2], m[1]!.trim() || 'Name', m[3]].filter(Boolean).join(' ');
+}
+
 const VALID_TRENDS: readonly BlipTrend[] = ['new', 'up', 'down', 'stable'];
 
 /** Clockwise order for global numbering: TL, TR, BR, BL. */
@@ -74,7 +92,7 @@ const KNOWN_BOOLEANS = new Set<string>([
 /** Every top-level tech-radar keyword, for a did-you-mean (#2503). */
 const RADAR_KEYWORDS: readonly string[] = [
   'rings',
-  'quadrant',
+  ...VALID_POSITIONS,
   ...KNOWN_OPTIONS,
   ...KNOWN_BOOLEANS,
 ];
@@ -233,64 +251,52 @@ export function parseTechRadar(content: string): ParsedTechRadar {
       }
     }
 
-    // --- Quadrant section header: `Name quadrant: position` (§1.4) ---
-    if (indent === 0 && /\bquadrant\s*:/.test(trimmed)) {
-      const split = splitNameAndMeta(
-        trimmed,
-        TECH_RADAR_REGISTRY,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        { peelAlias: false }
+    // --- Quadrant section header: `top-left Techniques [colour]` (§20) ---
+    // The position leads, as on a quadrant chart's label line (§1.8: a keyword
+    // from a closed list, then the user's name, then a colour word).
+    const quadrantHead = indent === 0 ? QUADRANT_HEADER_RE.exec(trimmed) : null;
+    if (quadrantHead) {
+      const position = quadrantHead[1]!.toLowerCase() as QuadrantPosition;
+      const { label: name, colorName } = peelTrailingColorName(
+        quadrantHead[2]!.trim(),
+        result.diagnostics,
+        lineNumber
       );
-      warnUnknownMetaKeys(
-        split.meta,
-        TECH_RADAR_REGISTRY,
-        (msg, code) => warn(lineNumber, msg, code),
-        split.name
-      );
-      const segments: string[] = [split.name];
-      const meta: Record<string, string> = split.meta;
-      const quadrantPos = meta['quadrant'];
-
-      if (quadrantPos) {
-        const position = quadrantPos.toLowerCase() as QuadrantPosition;
-        if (!VALID_POSITIONS.includes(position)) {
-          const hint = suggest(position, [...VALID_POSITIONS]);
-          let msg = `Invalid quadrant position "${quadrantPos}". Must be one of: ${VALID_POSITIONS.join(', ')}`;
-          if (hint) msg += `. ${hint}`;
-          result.diagnostics.push(makeDgmoError(lineNumber, msg));
-          continue;
-        }
-
-        const existing = result.quadrants.find((q) => q.position === position);
-        if (existing) {
-          result.diagnostics.push(
-            makeDgmoError(
-              lineNumber,
-              `Duplicate quadrant position "${position}" — already used by "${existing.name}"`
-            )
-          );
-          continue;
-        }
-
-        // In-bounds: split() always returns at least one element.
-        const name = segments[0]!.trim();
-        const color = meta['color'] ?? null;
-
-        currentQuadrant = {
-          name,
-          position,
-          color,
-          lineNumber,
-          blips: [],
-        };
-        result.quadrants.push(currentQuadrant);
-        currentBlip = null;
-        currentRing = null;
+      const existing = result.quadrants.find((q) => q.position === position);
+      if (existing) {
+        result.diagnostics.push(
+          makeDgmoError(
+            lineNumber,
+            `Duplicate quadrant position "${position}" — already used by "${existing.name}"`
+          )
+        );
         continue;
       }
+      currentQuadrant = {
+        name,
+        position,
+        color: colorName ?? null,
+        lineNumber,
+        blips: [],
+      };
+      result.quadrants.push(currentQuadrant);
+      currentBlip = null;
+      currentRing = null;
+      continue;
+    }
+
+    // --- The removed `Name quadrant: position` header (#3474) ---
+    if (indent === 0 && /\bquadrant\s*:/.test(trimmed)) {
+      result.diagnostics.push(
+        makeDgmoError(
+          lineNumber,
+          `The quadrant position leads the line now: write '${rewriteOldQuadrantHeader(trimmed)}' (per §20).`
+        )
+      );
+      currentQuadrant = null;
+      currentBlip = null;
+      currentRing = null;
+      continue;
     }
 
     // --- Inside a quadrant ---
@@ -426,7 +432,7 @@ export function parseTechRadar(content: string): ParsedTechRadar {
         result.diagnostics.push(
           unrecognizedLine(lineNumber, trimmed, {
             expected:
-              "A quadrant header is 'Name quadrant: <top-left|top-right|bottom-left|bottom-right>' (per §20).",
+              "A quadrant header is '<top-left|top-right|bottom-left|bottom-right> Name [colour]' (per §20).",
             suggestion:
               closestCandidate(trimmed.split(/\s+/)[0]!, RADAR_KEYWORDS) ??
               undefined,

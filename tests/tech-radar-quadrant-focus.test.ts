@@ -48,7 +48,7 @@ rings
   Assess
   Hold
 
-Techniques quadrant: top-right
+top-right Techniques
   CD ring: Adopt, trend: stable
   Micro Frontends ring: Trial, trend: up
   Contract Tests ring: Trial, trend: new
@@ -56,15 +56,15 @@ Techniques quadrant: top-right
   Pair Rotation ring: Trial
   Inner Source ring: Hold
 
-Tools quadrant: top-left
+top-left Tools
   Copilot ring: Trial, trend: new
   Webpack ring: Hold, trend: down
 
-Platforms quadrant: bottom-left
+bottom-left Platforms
   Kubernetes ring: Adopt
   Serverless ring: Trial
 
-Languages quadrant: bottom-right
+bottom-right Languages
   TypeScript ring: Adopt, trend: stable
   Rust ring: Assess, trend: new
 `;

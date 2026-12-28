@@ -40,7 +40,7 @@ export const RADAR_DX = {
     message: (p: { count?: number }) =>
       `This tech radar has ${p.count ?? 'too many'} blips; only the first ${MAX_RADAR_BLIPS} are drawn. Split it into several radars, one per area.`,
     hint: `Keep a tech radar to ${MAX_RADAR_BLIPS} blips or fewer: split it into several radars (one per area), or drop the items you are not deciding on.`,
-    example: `tech-radar Stack\n\nrings\n  Adopt\n  Trial\n  Assess\n  Hold\n\nTools quadrant: top-left\n  Vite ring: Adopt`,
+    example: `tech-radar Stack\n\nrings\n  Adopt\n  Trial\n  Assess\n  Hold\n\ntop-left Tools\n  Vite ring: Adopt`,
   },
   TOO_MANY_PER_RING: {
     code: 'E_RADAR_TOO_MANY_PER_RING',
@@ -50,7 +50,7 @@ export const RADAR_DX = {
     message: (p: { count?: number }) =>
       `This ring of this quadrant has ${p.count ?? 'too many'} blips; only the first ${MAX_RADAR_BLIPS_PER_RING} are drawn. Move some to another ring, or split the radar.`,
     hint: `Keep ${MAX_RADAR_BLIPS_PER_RING} blips or fewer in one ring of one quadrant: move some to a neighbouring ring, or split the radar.`,
-    example: `tech-radar Stack\n\nrings\n  Adopt\n  Trial\n  Assess\n  Hold\n\nTools quadrant: top-left\n  Vite ring: Adopt\n  Vitest ring: Trial`,
+    example: `tech-radar Stack\n\nrings\n  Adopt\n  Trial\n  Assess\n  Hold\n\ntop-left Tools\n  Vite ring: Adopt\n  Vitest ring: Trial`,
   },
 } satisfies Record<string, DiagnosticSpec>;
 

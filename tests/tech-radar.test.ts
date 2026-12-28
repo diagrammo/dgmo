@@ -42,20 +42,20 @@ rings
   Assess
   Hold
 
-Techniques quadrant: top-right
+top-right Techniques
   CD ring: Adopt, trend: stable
     Fully adopted across all services.
   Micro Frontends ring: Trial, trend: up
 
-Tools quadrant: top-left
+top-left Tools
   Copilot ring: Trial, trend: new
   Webpack ring: Hold, trend: down
 
-Platforms quadrant: bottom-left
+bottom-left Platforms
   Kubernetes ring: Adopt
   Serverless ring: Trial
 
-Languages quadrant: bottom-right
+bottom-right Languages
   TypeScript ring: Adopt, trend: stable
   Rust ring: Assess, trend: new
 `;
@@ -132,13 +132,13 @@ rings
   Adopt
   Trial
 
-Techniques quadrant: top-right
+top-right Techniques
   CD ring: Adopt
-Tools quadrant: top-left
+top-left Tools
   Vite ring: Trial
-Platforms quadrant: bottom-left
+bottom-left Platforms
   K8s ring: Adopt
-Languages quadrant: bottom-right
+bottom-right Languages
   TS ring: Adopt
 `;
     const result = parseTechRadar(radar);
@@ -189,13 +189,13 @@ describe('tech-radar parser — diagnostics', () => {
   it('emits error when rings block is missing', () => {
     const result = parseTechRadar(`tech-radar No Rings
 
-Techniques quadrant: top-right
+top-right Techniques
   CD ring: Adopt
-Tools quadrant: top-left
+top-left Tools
   Vite ring: Trial
-Platforms quadrant: bottom-left
+bottom-left Platforms
   K8s ring: Adopt
-Languages quadrant: bottom-right
+bottom-right Languages
   TS ring: Adopt
 `);
     expect(result.diagnostics.some((d) => d.message.includes('rings'))).toBe(
@@ -210,9 +210,9 @@ rings
   Adopt
   Trial
 
-Techniques quadrant: top-right
+top-right Techniques
   CD ring: Adopt
-Tools quadrant: top-left
+top-left Tools
   Vite ring: Trial
 `);
     expect(
@@ -226,13 +226,13 @@ Tools quadrant: top-left
 rings
   Adopt
 
-Techniques quadrant: top-right
+top-right Techniques
   CD ring: Adopt
-Tools quadrant: top-right
+top-right Tools
   Vite ring: Adopt
-Platforms quadrant: bottom-left
+bottom-left Platforms
   K8s ring: Adopt
-Languages quadrant: bottom-right
+bottom-right Languages
   TS ring: Adopt
 `);
     expect(
@@ -246,13 +246,13 @@ Languages quadrant: bottom-right
 rings
   Adopt
 
-Techniques quadrant: top-right
+top-right Techniques
   CD trend: new
-Tools quadrant: top-left
+top-left Tools
   Vite ring: Adopt
-Platforms quadrant: bottom-left
+bottom-left Platforms
   K8s ring: Adopt
-Languages quadrant: bottom-right
+bottom-right Languages
   TS ring: Adopt
 `);
     expect(
@@ -267,13 +267,13 @@ rings
   Adopt
   Trial
 
-Techniques quadrant: top-right
+top-right Techniques
   CD ring: Invented
-Tools quadrant: top-left
+top-left Tools
   Vite ring: Adopt
-Platforms quadrant: bottom-left
+bottom-left Platforms
   K8s ring: Adopt
-Languages quadrant: bottom-right
+bottom-right Languages
   TS ring: Adopt
 `);
     expect(
@@ -287,13 +287,13 @@ Languages quadrant: bottom-right
 rings
   Adopt
 
-Techniques quadrant: top-right
+top-right Techniques
   CD ring: Adopt, trend: sideways
-Tools quadrant: top-left
+top-left Tools
   Vite ring: Adopt
-Platforms quadrant: bottom-left
+bottom-left Platforms
   K8s ring: Adopt
-Languages quadrant: bottom-right
+bottom-right Languages
   TS ring: Adopt
 `);
     expect(
@@ -603,14 +603,14 @@ rings
   Hold
 
 // Quadrants below
-Techniques quadrant: top-right
+top-right Techniques
   // Some technique
   CD ring: Adopt
-Tools quadrant: top-left
+top-left Tools
   Vite ring: Adopt
-Platforms quadrant: bottom-left
+bottom-left Platforms
   K8s ring: Adopt
-Languages quadrant: bottom-right
+bottom-right Languages
   TS ring: Adopt
 `);
     expect(result.title).toBe('Commented');
@@ -628,13 +628,13 @@ rings
   Adopt
   Trial
 
-Techniques quadrant: top-right
+top-right Techniques
   CD ring: adopt
-Tools quadrant: top-left
+top-left Tools
   Vite ring: TRIAL
-Platforms quadrant: bottom-left
+bottom-left Platforms
   K8s ring: Adopt
-Languages quadrant: bottom-right
+bottom-right Languages
   TS ring: Trial
 `);
     expect(result.diagnostics).toHaveLength(0);
@@ -651,13 +651,13 @@ Languages quadrant: bottom-right
 rings
   Adopt
 
-Techniques quadrant: top-right, color: purple
+top-right Techniques purple
   CD ring: Adopt
-Tools quadrant: top-left
+top-left Tools
   Vite ring: Adopt
-Platforms quadrant: bottom-left
+bottom-left Platforms
   K8s ring: Adopt
-Languages quadrant: bottom-right
+bottom-right Languages
   TS ring: Adopt
 `);
     expect(result.diagnostics).toHaveLength(0);
@@ -673,13 +673,13 @@ Languages quadrant: bottom-right
 rings
   Adopt
 
-A quadrant: top-right
+top-right A
   X ring: Adopt
-B quadrant: top-left
+top-left B
   Y ring: Adopt
-C quadrant: bottom-left
+bottom-left C
   Z ring: Adopt
-D quadrant: bottom-right
+bottom-right D
   W ring: Adopt
 `);
     expect(result.title).toBe('');
@@ -701,19 +701,19 @@ rings
   Trial
   Hold
 
-A quadrant: top-right
+top-right A
   Adopt
     X
     Y
   Trial
     Z trend: up
-B quadrant: top-left
+top-left B
   Adopt
     W
-C quadrant: bottom-left
+bottom-left C
   Hold
     V
-D quadrant: bottom-right
+bottom-right D
   Trial
     U
 `);
@@ -737,18 +737,18 @@ rings
   Adopt
   Trial
 
-A quadrant: top-right
+top-right A
   Adopt
     Tool X
       First line of description.
       Second line.
-B quadrant: top-left
+top-left B
   Trial
     Tool Y
-C quadrant: bottom-left
+bottom-left C
   Adopt
     Tool Z
-D quadrant: bottom-right
+bottom-right D
   Trial
     Tool W
 `);
@@ -767,17 +767,17 @@ rings
   Adopt
   Trial
 
-A quadrant: top-right
+top-right A
   Adopt
     NewSyntax
   OldSyntax ring: Trial, trend: new
-B quadrant: top-left
+top-left B
   Adopt
     B1
-C quadrant: bottom-left
+bottom-left C
   Trial
     C1
-D quadrant: bottom-right
+bottom-right D
   Adopt
     D1
 `);
@@ -798,16 +798,16 @@ rings
   Adopt
   Trial
 
-A quadrant: top-right
+top-right A
   Adopt
     Blip ring: Trial
-B quadrant: top-left
+top-left B
   Adopt
     B1
-C quadrant: bottom-left
+bottom-left C
   Adopt
     C1
-D quadrant: bottom-right
+bottom-right D
   Adopt
     D1
 `);
@@ -824,18 +824,18 @@ rings
   Trial aka t
   Hold
 
-A quadrant: top-right
+top-right A
   a
     X
   t
     Y trend: up
-B quadrant: top-left
+top-left B
   a
     B1
-C quadrant: bottom-left
+bottom-left C
   Hold
     C1
-D quadrant: bottom-right
+bottom-right D
   a
     D1
 `);
@@ -861,17 +861,17 @@ rings
   Half Mast alias h
   Anchored aka x
 
-A quadrant: top-right
+top-right A
   X ring: f
   Y ring: h
   Z ring: x
-B quadrant: top-left
+top-left B
   f
     B1
-C quadrant: bottom-left
+bottom-left C
   Half Mast
     C1
-D quadrant: bottom-right
+bottom-right D
   x
     D1
 `);
@@ -898,15 +898,15 @@ rings
   Adopt alias a
   Trial
 
-A quadrant: top-right
+top-right A
   X ring: a, trend: new
-B quadrant: top-left
+top-left B
   Trial
     B1
-C quadrant: bottom-left
+bottom-left C
   Trial
     C1
-D quadrant: bottom-right
+bottom-right D
   Trial
     D1
 `);
@@ -914,5 +914,60 @@ D quadrant: bottom-right
     const a = result.quadrants.find((q) => q.position === 'top-right')!;
     expect(a.blips[0].ring).toBe('Adopt');
     expect(a.blips[0].trend).toBe('new');
+  });
+});
+
+// A quadrant header leads with its position, as on a quadrant chart (#3474).
+describe('tech-radar parser — quadrant header form (#3474)', () => {
+  const radar = (header: string) =>
+    parseTechRadar(`tech-radar R
+
+rings
+  Adopt
+
+${header}
+  CD ring: Adopt
+top-left Tools
+  Vite ring: Adopt
+bottom-left Platforms
+  K8s ring: Adopt
+bottom-right Languages
+  TS ring: Adopt
+`);
+
+  it('reads `top-right Techniques` as the named quadrant', () => {
+    const r = radar('top-right Techniques');
+    expect(r.diagnostics).toEqual([]);
+    const q = r.quadrants.find((x) => x.position === 'top-right')!;
+    expect(q.name).toBe('Techniques');
+    expect(q.color).toBeNull();
+  });
+
+  it('peels a trailing colour word, and keeps a many-word name', () => {
+    const r = radar('top-right Languages & Frameworks teal');
+    expect(r.diagnostics).toEqual([]);
+    const q = r.quadrants.find((x) => x.position === 'top-right')!;
+    expect(q.name).toBe('Languages & Frameworks');
+    expect(q.color).toBe('teal');
+  });
+
+  it('warns on a colour written wrong and keeps it in the name', () => {
+    const r = radar('top-right Techniques crimson');
+    expect(r.diagnostics.map((d) => d.code)).toContain('W_INVALID_COLOR');
+  });
+
+  it('errors on the removed `Name quadrant: position` form, naming the rewrite', () => {
+    const r = radar('Techniques quadrant: top-right, color: purple');
+    const msgs = r.diagnostics.map((d) => d.message);
+    expect(msgs).toContainEqual(
+      expect.stringContaining("write 'top-right Techniques purple'")
+    );
+    expect(r.quadrants).toHaveLength(3);
+  });
+
+  it('suggests the position for a misspelled one', () => {
+    const r = radar('top-rihgt Techniques');
+    const d = r.diagnostics.find((x) => x.line === 6);
+    expect(d?.message).toMatch(/top-right/);
   });
 });

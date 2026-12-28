@@ -55,8 +55,7 @@ export const METADATA_KEYS = new Set([
   'top-left',
   'bottom-right',
   'bottom-left',
-  // Tech-radar pipe metadata
-  'quadrant',
+  // Tech-radar blip metadata
   'ring',
   'trend',
   // Map (§24B) reserved metadata keys

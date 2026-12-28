@@ -273,7 +273,7 @@ The "label region" is everything left after the parser strips off structural ter
 
 **Where the rule applies**: tag values, kanban columns (`[Done] green`), venn items (`Swordsmanship as sw red`), quadrant position labels (`top-right Promote green`), gantt / timeline eras and markers, data-chart series + rows, sankey nodes + link lines, cycle / pyramid / ring / RACI / boxes-and-lines node labels.
 
-**Same-line metadata form is reserved for multi-key metadata.** Use `color: <name>` in the metadata region only when another key (`description:`, `span:`, `width:`, `quadrant:`, …) needs to accompany the color. When color is the only thing being set, use the trailing-token form.
+**Same-line metadata form is reserved for multi-key metadata.** Use `color: <name>` in the metadata region only when another key (`description:`, `span:`, `width:`, …) needs to accompany the color. When color is the only thing being set, use the trailing-token form.
 
 ```
 Spring green                          // canonical — color is the only metadata
@@ -4827,12 +4827,12 @@ rings
   Assess
   Hold
 
-Techniques quadrant: top-right
+top-right Techniques
   Continuous Deployment ring: Adopt, trend: stable
     Fully adopted across all services.
   Micro Frontends ring: Trial, trend: up
 
-Tools quadrant: top-left
+top-left Tools
   Vite ring: Adopt, trend: up
   Webpack ring: Hold, trend: down
 ```
@@ -4845,15 +4845,15 @@ Aliases supported: `Adopt as a` — then blips can use `ring: a`. (Universal ali
 
 ### Quadrants
 
-Exactly 4 required. Each is a top-level header with same-line metadata:
+Exactly 4 required. Each is a top-level header that leads with its position, then the quadrant's name, as on a `quadrant` chart's label line:
 
 ```
-Name quadrant: position
+position Name [color]
 ```
 
 **Positions:** `top-left`, `top-right`, `bottom-left`, `bottom-right` — each used exactly once.
 
-Optional color override: `Tools quadrant: top-left, color: purple`
+Optional color override, a trailing color word: `top-left Tools purple`. The old `Tools quadrant: top-left` form is an error that names the rewrite.
 
 Default colors: top-left=blue, top-right=green, bottom-left=red, bottom-right=orange.
 
@@ -5770,7 +5770,7 @@ bands                     // optional
   [<closing edge>]        //   last line, number only: sets the scale end
 actual <number>
 target <number>
-[Measure [color]]         // optional rows — the bullet chart
+[Measure] [color]         // optional rows — the bullet chart
 actual <number>
 target <number>
 bands                     // optional, per measure
@@ -5857,7 +5857,7 @@ target 100
 
 ### Several measures (bullet chart)
 
-A `[Measure]` header starts a row, and any header switches the chart to multi-measure mode. Each section holds `actual`, `target` and `bands`; a top-level `bands` and `target` apply to rows without their own. On the bar face each row shows the name, the bar with fill and banded track, `/ <target>`, and the readout `84% · OK`; each row names the bands still ahead of its actual. Each row has its own scale unless `shared-scale` is set. `thermometer` and `gauge` put the measures side by side, wrapping after 4. A color on a header (`[New customers green]`) sets that row's fill. Rows draw in source order. Errors: a measure with no `actual`, no `target` (and no top-level `target`), or a duplicate name.
+A `[Measure]` header starts a row, and any header switches the chart to multi-measure mode. Each section holds `actual`, `target` and `bands`; a top-level `bands` and `target` apply to rows without their own. On the bar face each row shows the name, the bar with fill and banded track, `/ <target>`, and the readout `84% · OK`; each row names the bands still ahead of its actual. Each row has its own scale unless `shared-scale` is set. `thermometer` and `gauge` put the measures side by side, wrapping after 4. A color word after the header's `]` (`[New customers] green`) sets that row's fill; a color inside the brackets is part of the name. Rows draw in source order. Errors: a measure with no `actual`, no `target` (and no top-level `target`), or a duplicate name.
 
 ```dgmo
 goal Q3 targets
@@ -5879,7 +5879,7 @@ bands
   30 OK
   40 Good
 
-[New customers green]
+[New customers] green
 actual 1450
 target 1300
 ```

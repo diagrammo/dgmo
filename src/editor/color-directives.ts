@@ -73,6 +73,16 @@ export const COLOR_DIRECTIVES: ReadonlyMap<
       ['bottom-left', { max: 1 }],
     ]),
   ],
+  [
+    // A tech-radar quadrant header leads with its position too (#3474).
+    'tech-radar',
+    new Map([
+      ['top-right', { max: 1 }],
+      ['top-left', { max: 1 }],
+      ['bottom-right', { max: 1 }],
+      ['bottom-left', { max: 1 }],
+    ]),
+  ],
 ]);
 
 /** The rule for a directive on a chart type, or null when it takes no color. */

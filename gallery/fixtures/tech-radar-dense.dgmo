@@ -6,7 +6,7 @@ rings
   Assess
   Hold
 
-Techniques quadrant: top-right
+top-right Techniques
   CI/CD ring: Adopt, trend: stable
   IaC ring: Adopt, trend: stable
   Microservices ring: Adopt, trend: stable
@@ -21,7 +21,7 @@ Techniques quadrant: top-right
   Server Components ring: Trial, trend: new
   Zero Trust ring: Adopt, trend: stable
 
-Tools quadrant: top-left
+top-left Tools
   GitHub Copilot ring: Trial, trend: new
   Vite ring: Adopt, trend: up
   Playwright ring: Adopt, trend: stable
@@ -36,7 +36,7 @@ Tools quadrant: top-left
   Tailscale ring: Trial, trend: up
   Bruno ring: Assess, trend: new
 
-Platforms quadrant: bottom-left
+bottom-left Platforms
   Kubernetes ring: Adopt, trend: stable
   Cloudflare Workers ring: Trial, trend: up
   AWS Lambda ring: Hold, trend: down
@@ -52,7 +52,7 @@ Platforms quadrant: bottom-left
   Azure AKS ring: Trial, trend: up
   Hetzner ring: Assess, trend: new
 
-Languages & Frameworks quadrant: bottom-right
+bottom-right Languages & Frameworks
   TypeScript ring: Adopt, trend: stable
   Rust ring: Assess, trend: new
   React ring: Adopt, trend: stable

@@ -7,7 +7,7 @@ rings
   Assess
   Hold
 
-Techniques quadrant: top-right
+top-right Techniques
   Trunk-Based Development ring: Adopt, trend: stable
   Infrastructure as Code ring: Adopt, trend: stable
   Continuous Delivery ring: Adopt, trend: stable
@@ -24,7 +24,7 @@ Techniques quadrant: top-right
   Long-Lived Branches ring: Hold, trend: stable
   Manual Release Checklists ring: Hold, trend: stable
 
-Tools quadrant: top-left
+top-left Tools
   GitHub Actions ring: Adopt, trend: stable
   Playwright ring: Adopt, trend: stable
   Vite ring: Adopt, trend: stable
@@ -41,7 +41,7 @@ Tools quadrant: top-left
   Jenkins ring: Hold, trend: stable
   Webpack ring: Hold, trend: stable
 
-Platforms quadrant: bottom-left
+bottom-left Platforms
   Kubernetes ring: Adopt, trend: stable
   Cloudflare Workers ring: Adopt, trend: stable
   PostgreSQL ring: Adopt, trend: stable
@@ -58,7 +58,7 @@ Platforms quadrant: bottom-left
   Self-Hosted Kafka ring: Hold, trend: stable
   Bare-Metal CI ring: Hold, trend: stable
 
-Languages & Frameworks quadrant: bottom-right
+bottom-right Languages & Frameworks
   TypeScript ring: Adopt, trend: stable
   React ring: Adopt, trend: stable
   Go ring: Adopt, trend: stable

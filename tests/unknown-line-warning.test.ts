@@ -183,11 +183,11 @@ describe('state', () => {
 describe('tech-radar', () => {
   it('adds a did-you-mean to an unrecognized keyword line', () => {
     const w = typoWarnings(
-      'tech-radar\nrings\n  Adopt\nring Adopt\nquadrent Tools\n'
+      'tech-radar\nrings\n  Adopt\nring Adopt\ntop-lft Tools\n'
     );
     expect(w.map((d) => d.line)).toEqual([4, 5]);
     expect(w[0]!.message).toContain("Did you mean 'rings'?");
-    expect(w[1]!.message).toContain("Did you mean 'quadrant'?");
+    expect(w[1]!.message).toContain("Did you mean 'top-left'?");
   });
 
   it('warns at a misspelled rings line, not only with the global error', () => {

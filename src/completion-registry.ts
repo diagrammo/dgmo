@@ -1176,7 +1176,8 @@ export const COMPLETION_REGISTRY = new Map<string, DirectiveSpec>([
     'tech-radar',
     // Spec §20 documents one directive: `no-blip-legend` (the listing is
     // default-on everywhere per decision #48). `rings` is a structural block keyword;
-    // quadrant/ring/trend/color are pipe metadata that live in PIPE_METADATA.
+    // ring/trend are blip metadata that live in PIPE_METADATA; the quadrant
+    // positions lead a header line, as on a quadrant chart (#3474).
     withGlobals({
       'no-legend': SHARED_DIRECTIVES.noLegend,
       'no-blip-legend': {
@@ -1755,7 +1756,11 @@ export const STRUCTURAL_KEYWORDS = new Map<string, string[]>([
   // poi, region line or edge (§24B.15). The app gates each by indent.
   ['map', ['poi', 'route', 'note', 'tag']],
   ['raci', ['roles']],
-  ['tech-radar', ['rings']],
+  // A quadrant header leads with its position (#3474): `top-left Tools`.
+  [
+    'tech-radar',
+    ['rings', 'top-left', 'top-right', 'bottom-left', 'bottom-right'],
+  ],
   [
     'wireframe',
     [
@@ -1958,7 +1963,7 @@ export interface PipeKeySpec {
  * Charts with richer line types declare additional contexts:
  *   - raci: `role`, `phase`, `assignment`
  *   - ring / pyramid: `layer`
- *   - tech-radar: `quadrant`, `blip`
+ *   - tech-radar: `blip`
  *   - journey-map: `step`
  *
  * IMPORTANT: NEVER add 'sequence' here. The `|` character in sequence
@@ -2173,18 +2178,11 @@ export const PIPE_METADATA = new Map<string, PipeContextMap>([
     },
   ],
   [
-    // Tech-radar pipe metadata (spec §20). Two contexts:
-    //   - quadrant: top-level quadrant headers (`Tools | quadrant: top-left, color: blue`)
-    //   - blip: indented blip lines (`  Vite | ring: Adopt, trend: up`)
+    // Tech-radar same-line metadata (spec §20). One context: the indented
+    // blip line (`  Vite ring: Adopt, trend: up`). A quadrant header
+    // (`top-left Tools blue`) carries no metadata keys (#3474).
     'tech-radar',
     {
-      quadrant: {
-        quadrant: {
-          description: 'Quadrant position',
-          values: ['top-left', 'top-right', 'bottom-left', 'bottom-right'],
-        },
-        color: { description: 'Override quadrant color' },
-      },
       blip: {
         ring: { description: 'Ring assignment (must match a declared ring)' },
         trend: {

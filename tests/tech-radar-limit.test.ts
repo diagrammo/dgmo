@@ -30,7 +30,7 @@ const RINGS = ['Adopt', 'Trial', 'Assess', 'Hold'];
 function radar(perQuadrant: number, ringsUsed = 4): string {
   const out = ['tech-radar Test', '', 'rings', ...RINGS.map((r) => `  ${r}`)];
   POSITIONS.forEach((pos, q) => {
-    out.push('', `Q${q} quadrant: ${pos}`);
+    out.push('', `${pos} Q${q}`);
     for (let i = 0; i < perQuadrant; i++)
       out.push(`  B${q}_${i} ring: ${RINGS[i % ringsUsed]}`);
   });

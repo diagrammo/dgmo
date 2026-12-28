@@ -246,7 +246,6 @@ export const MINDMAP_REGISTRY: ReservedKeyRegistry = staticRegistry([
 export const TECH_RADAR_REGISTRY: ReservedKeyRegistry = staticRegistry([
   'color',
   'description',
-  'quadrant',
   'ring',
   'trend',
 ]);

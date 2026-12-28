@@ -1097,7 +1097,7 @@ bands
   30 OK
   40 Good
 
-[New customers green]
+[New customers] green
 actual 1450
 target 1300`;
 
@@ -1123,6 +1123,20 @@ target 1300`;
   it('a header colour sets that row', () => {
     expect(parseGoal(src, nordLight).measures[2]!.color).toBe(
       resolveColor('green', nordLight)
+    );
+  });
+
+  it('a colour inside the brackets is part of the name (#3474)', () => {
+    const r = parseGoal('goal T\n[New customers green]\nactual 1\ntarget 2');
+    expect(r.measures[0]!.name).toBe('New customers green');
+    expect(r.measures[0]!.color).toBeUndefined();
+  });
+
+  it('other text after the header warns and is ignored (#3474)', () => {
+    const r = parseGoal('goal T\n[Sales] Green\nactual 1\ntarget 2');
+    expect(r.measures[0]!.name).toBe('Sales');
+    expect(r.diagnostics.map((d) => d.message)).toContainEqual(
+      expect.stringContaining('"Green" after [Sales] ignored')
     );
   });
 

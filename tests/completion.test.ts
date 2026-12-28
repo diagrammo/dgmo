@@ -683,18 +683,11 @@ describe('PIPE_METADATA', () => {
     expect(PIPE_METADATA.has('sequence')).toBe(false);
   });
 
-  it('has tech-radar entry with quadrant + blip contexts', () => {
+  it('has tech-radar entry with a blip context only', () => {
     const tr = PIPE_METADATA.get('tech-radar');
     expect(tr).toBeDefined();
-    // Quadrant headers: quadrant + color
-    expect(tr!.quadrant.quadrant).toBeDefined();
-    expect(tr!.quadrant.quadrant.values).toEqual([
-      'top-left',
-      'top-right',
-      'bottom-left',
-      'bottom-right',
-    ]);
-    expect(tr!.quadrant.color).toBeDefined();
+    // A quadrant header takes no metadata keys: `top-left Tools blue` (#3474).
+    expect(tr!.quadrant).toBeUndefined();
     // Blips: ring + trend
     expect(tr!.blip.ring).toBeDefined();
     expect(tr!.blip.trend).toBeDefined();
@@ -713,16 +706,14 @@ describe('COMPLETION_REGISTRY — tech-radar', () => {
     // Per spec §20, the only chart-specific directive is `no-blip-legend`
     // (the listing is default-on per decision #48; legacy `show-blip-legend`
     // is a parse-accepted no-op, not offered in completion). `rings` is a
-    // structural keyword; quadrant/ring/trend/color are pipe metadata that
-    // live in PIPE_METADATA.
+    // structural keyword; ring/trend are blip metadata that live in
+    // PIPE_METADATA.
     expect(spec!.directives).toHaveProperty('no-blip-legend');
     expect(spec!.directives).not.toHaveProperty('show-blip-legend');
     expect(spec!.directives).not.toHaveProperty('theme');
 
     const pipe = PIPE_METADATA.get('tech-radar');
     expect(pipe).toBeDefined();
-    expect(pipe!.quadrant).toHaveProperty('quadrant');
-    expect(pipe!.quadrant).toHaveProperty('color');
     expect(pipe!.blip).toHaveProperty('ring');
     expect(pipe!.blip).toHaveProperty('trend');
   });
@@ -848,13 +839,13 @@ describe('round-trip integrity (AC11) — newly-completed tokens parse clean', (
       'rings',
       '  Adopt',
       '  Trial',
-      'Techniques quadrant: top-right',
+      'top-right Techniques',
       '  CI/CD ring: Adopt, trend: stable',
-      'Tools quadrant: top-left',
+      'top-left Tools',
       '  Vite ring: Trial, trend: up',
-      'Platforms quadrant: bottom-left',
+      'bottom-left Platforms',
       '  K8s ring: Adopt, trend: stable',
-      'Languages quadrant: bottom-right',
+      'bottom-right Languages',
       '  Rust ring: Trial, trend: up',
     ].join('\n');
     expect(errorsOf(doc)).toEqual([]);

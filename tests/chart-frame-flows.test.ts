@@ -48,9 +48,8 @@ describe('chart frame, flows family (#1827)', () => {
         ?.subtitle
     ).toBe('S');
     expect(
-      parseTechRadar(
-        'tech-radar T\nrings\n  Adopt\nsubtitle S\nQ quadrant: top-left\n'
-      ).frame?.subtitle
+      parseTechRadar('tech-radar T\nrings\n  Adopt\nsubtitle S\ntop-left Q\n')
+        .frame?.subtitle
     ).toBe('S');
     const g = parseGantt('gantt T\nA 3d\nfootnote By\nB 2d\n');
     expect(g.frame?.footnote?.lines).toEqual(['By']);

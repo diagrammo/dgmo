@@ -11,7 +11,7 @@
 //     12000                         //   a last bare number closes the scale
 //   actual <number>
 //   target <number>
-//   [Measure color]                 // optional rows — the bullet chart (#1851)
+//   [Measure] color                 // optional rows — the bullet chart (#1851)
 //   actual / target / bands         //   per-measure lines
 //   note <text>                     // optional free-text caption/description
 //   [no-percent] [no-value] [fill-*] [no-title] [no-auto-color] [no-notes]
@@ -25,7 +25,7 @@ import { emit, makeDgmoError, makeFail } from '../diagnostics';
 import { unrecognizedLine } from '../language-rule-diagnostics';
 import { GOAL_DX, GOAL_MAX_CELLS, GOAL_MAX_MEASURES } from './limits';
 import type { Writable } from '../utils/brand';
-import { resolveColor } from '../colors';
+import { peelGroupColor, resolveColor } from '../colors';
 import {
   parseChartFrameLine,
   takeFootnoteBlock,
@@ -293,14 +293,23 @@ function parseGoalRaw(content: string, palette?: PaletteColors): ParsedGoal {
     }
 
     // ── `[Measure]` header ──
-    const header = trimmed.match(/^\[(.+)\]$/);
+    // The colour word follows the bracket (§1.8, #3474): `[New customers] green`.
+    const header = trimmed.match(/^\[([^\]]+)\](?:\s+(.*))?$/);
     if (header) {
-      const { label, color } = extractColor(
-        header[1]!.trim(),
-        palette,
+      const label = header[1]!.trim();
+      const peel = peelGroupColor(
+        header[2] ?? '',
+        lineNum,
         result.diagnostics,
-        lineNum
+        palette
       );
+      const color = peel.color;
+      if (peel.rest) {
+        warn(
+          lineNum,
+          `"${peel.rest}" after [${label}] ignored — a measure header takes only a colour word.`
+        );
+      }
       const draft = newDraft(label, lineNum);
       if (color !== undefined) draft.color = color;
       const key = label.toLowerCase();

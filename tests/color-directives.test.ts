@@ -25,6 +25,7 @@ import { parseJourneyMap } from '../src/journey-map/parser';
 import { parseMap } from '../src/map/parser';
 import { parseCalendar } from '../src/calendar/parser';
 import { parseVisualization } from '../src/d3';
+import { parseTechRadar } from '../src/tech-radar/parser';
 
 /** What a parser reports for one directive line: its colors and its label. */
 interface Peeled {
@@ -185,6 +186,26 @@ for (const pos of [
       const q = parseVisualization(`quadrant Bets\n${line}\nThing 3 4\n`);
       const cell = q.quadrantLabels?.[key];
       return { colors: truthy(cell?.color), label: cell?.text ?? null };
+    },
+  };
+}
+
+/** A tech-radar quadrant header has the quadrant chart's shape (#3474). */
+for (const pos of [
+  'top-right',
+  'top-left',
+  'bottom-right',
+  'bottom-left',
+] as const) {
+  FIXTURES[`tech-radar:${pos}`] = {
+    colored: { line: `${pos} Tools green`, colors: 1, label: 'Tools' },
+    bare: { line: `${pos} green`, label: 'green' },
+    plain: { line: `${pos} Tools`, label: 'Tools' },
+    read: (line) => {
+      const q = parseTechRadar(
+        `tech-radar R\nrings\n  Adopt\n\n${line}\n  Vite ring: Adopt\n`
+      ).quadrants.find((x) => x.position === pos);
+      return { colors: truthy(q?.color), label: q?.name ?? null };
     },
   };
 }

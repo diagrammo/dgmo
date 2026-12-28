@@ -1563,6 +1563,30 @@ describe('reused header words — one grammar per keyword (#3460, decision #101)
   });
 });
 
+// ── §1.8 section headers (#3474, decision #108) ── A user-named section is a
+// `[Name]` bracket, its colour word after the `]`. A section from a closed
+// list leads with the keyword: swot `strengths`, swimlane `lane`, and the
+// quadrant position on both quadrant charts, `top-left Tools blue`.
+describe('section headers — bracket for a name, keyword for a closed list (§1.8, #3474)', () => {
+  const RADAR = (header: string) =>
+    `tech-radar R\nrings\n  Adopt\n\n${header}\n  CD ring: Adopt\ntop-left B\n  V ring: Adopt\nbottom-left C\n  K ring: Adopt\nbottom-right D\n  T ring: Adopt`;
+  it.each([
+    ['quadrant T\ntop-right Promote green\n\nA 0.2 0.8'],
+    [RADAR('top-right Techniques green')],
+    ['goal T\n[New customers] green\nactual 1\ntarget 2'],
+  ])('the position-first or bracket form in %j is clean', (src) => {
+    expect(parseDgmo(src).diagnostics).toEqual([]);
+  });
+  it('the removed `Name quadrant: position` header errors, naming the rewrite', () => {
+    const ds = parseDgmo(
+      RADAR('Techniques quadrant: top-right, color: green')
+    ).diagnostics;
+    expect(ds.map((d) => d.message)).toContainEqual(
+      expect.stringContaining("'top-right Techniques green'")
+    );
+  });
+});
+
 // ── §1.9 option words are lowercase (#3462, decision #102) ── A header option
 // matches only as written in the registry. A capitalised or upper-case
 // spelling is not the option: the type reads it as any other line (a node, a

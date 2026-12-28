@@ -216,16 +216,16 @@ rings
   Assess
   Hold
 
-Techniques | quadrant: top-right
+top-right Techniques
   CD | ring: Adopt, trend: stable
 
-Tools | quadrant: top-left
+top-left Tools
   Vite | ring: Trial, trend: new
 
-Platforms | quadrant: bottom-left
+bottom-left Platforms
   K8s | ring: Adopt
 
-Languages | quadrant: bottom-right
+bottom-right Languages
   TypeScript | ring: Adopt`,
 
   cycle: `cycle PDCA
