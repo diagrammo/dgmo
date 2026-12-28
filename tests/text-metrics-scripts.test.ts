@@ -149,6 +149,11 @@ const SAMPLES: readonly {
     script: 'Devanagari',
     text: 'नमस्ते',
     band: 0.35,
+    // DEVANAGARI_W is the WIDEST real face on purpose (#3577), as with Arabic:
+    // the 0.553 em per base glyph this replaced was measured on macOS
+    // (2026-08-09), so the model may run well over a face that draws narrower. Charging narrower than drawn is held at `band`, and
+    // separately at zero by the #3577 block below.
+    over: 0.75,
     beatsFlat: false,
   },
   {
@@ -198,6 +203,25 @@ const SAMPLES: readonly {
     beatsFlat: false,
   },
 ];
+
+describe('Devanagari is never charged much narrower than it draws (#3577)', () => {
+  // Drawn advances, bold at 90px through resvg on Linux (Inter plus the host's
+  // fallback face), measured 2026-12-28: pure-function floors, so they hold on
+  // any machine. A word cloud packs words by measureText, and a word drawn wider
+  // than it measured is painted over its neighbour.
+  const DRAWN_AT_90: readonly [string, number][] = [
+    ['आरेख', 233],
+    ['सहयोग', 243],
+    ['कीमत', 200],
+  ];
+  for (const [word, drawn] of DRAWN_AT_90) {
+    it(`measures ${word} at least 0.92 of its drawn ${drawn}px`, () => {
+      expect(measureText(word, 90, { bold: true })).toBeGreaterThanOrEqual(
+        0.92 * drawn
+      );
+    });
+  }
+});
 
 describe('Arabic is never charged narrower than it draws (#1687)', () => {
   const TITLE = 'إصلاح اتجاه النص في صفحة الملف الشخصي';

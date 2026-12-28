@@ -1,6 +1,5 @@
 wordcloud Words From the Customer Interviews, Seven Markets
 // stress: unicode — CJK, Hangul, Arabic and Hebrew (RTL), Devanagari, Thai and emoji terms mixed with Latin, weights from 90 down to 4
-// known: diagrammo/diagrammo#3577
 
 Collaboration 90
 共有 84

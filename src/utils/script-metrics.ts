@@ -70,6 +70,27 @@ type ScriptWidth = readonly [number, number, number];
 const ARABIC_W = 0.66;
 
 /**
+ * Devanagari, per base glyph. The WIDEST real face rather than a mean, as with
+ * Arabic above: a word that measures wide only wraps a line early, one that
+ * measures narrow is drawn over its neighbour (#3577, a word cloud's `आरेख`
+ * painted across the end of `Collaboration`).
+ *
+ * Re-measured 2026-12-28 through resvg on Linux (Inter plus this host's system
+ * fallback), bold, font-size 90, the advance taken as `ink(s + s) − ink(s)`.
+ * Advance per base glyph (combining marks charged nothing): `आरेख` 0.867,
+ * `कीमत` 0.736, `सहयोग` 0.672, `नमस्ते` 0.609, `टेम्पलेट` 0.581 em. The 0.553
+ * this replaced was taken on macOS and drew up to 36% narrow here (an
+ * independent vowel such as `आ`, or a consonant with a vowel sign, is far wider
+ * than a bare consonant). At 0.80 every word above measures at least as wide
+ * as it draws bar `आरेख`, the widest per glyph, which measures 216 of its 234
+ * (92%). It errs wide elsewhere (`टेम्पलेट` measures 360 of 261), which costs a
+ * little early wrapping and never an overprint. A host
+ * whose fallback face draws a word still wider is a finding to report, not a
+ * reason to raise this number again.
+ */
+const DEVANAGARI_W = 0.8;
+
+/**
  * Per-script advance, as a fraction of font size. Ordered by codepoint so the
  * scan below can stop early; kept coarse on purpose, one entry per Unicode
  * block, because this replaces a single flat guess rather than shaping text.
@@ -85,7 +106,7 @@ const SCRIPT_W: readonly ScriptWidth[] = [
   [0x0600, 0x06ff, ARABIC_W], // Arabic
   [0x0750, 0x077f, ARABIC_W], // Arabic Supplement
   [0x08a0, 0x08ff, ARABIC_W], // Arabic Extended-A
-  [0x0900, 0x097f, 0.553], // Devanagari
+  [0x0900, 0x097f, DEVANAGARI_W], // Devanagari
   [0x0e00, 0x0e7f, 0.589], // Thai
   [0x1100, 0x11ff, 1.0], // Hangul, conjoining letters
   [0x1f00, 0x1fff, 0.559], // Greek Extended
@@ -97,7 +118,7 @@ const SCRIPT_W: readonly ScriptWidth[] = [
   [0x3400, 0x4dbf, 1.0], // CJK Unified Ideographs Extension A
   [0x4e00, 0x9fff, 1.0], // CJK Unified Ideographs
   [0xa640, 0xa69f, 0.604], // Cyrillic Extended-B
-  [0xa8e0, 0xa8ff, 0.553], // Devanagari Extended
+  [0xa8e0, 0xa8ff, DEVANAGARI_W], // Devanagari Extended
   [0xa960, 0xa97f, 1.0], // Hangul, extended letters A
   [0xac00, 0xd7ff, 1.0], // Hangul syllables, and extended letters B
   [0xf900, 0xfaff, 1.0], // CJK Compatibility Ideographs
