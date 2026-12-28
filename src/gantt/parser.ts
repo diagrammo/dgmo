@@ -7,6 +7,7 @@ import {
   takeFootnoteBlock,
 } from '../utils/chart-frame-parse';
 import { withPaletteLifted } from '../palettes/directive';
+import { resolveColor } from '../colors';
 import { emit, formatDgmoError, makeDgmoError } from '../diagnostics';
 import {
   chainedArrows,
@@ -1425,6 +1426,8 @@ function parseGanttRaw(content: string, palette?: PaletteColors): ParsedGantt {
           afterBrackets = barePeel.rest;
         }
         let metadata: Record<string, string> = {};
+        // A trailing colour word colours the group (§1.8, #3470).
+        let groupColor: string | null = null;
         if (afterBrackets) {
           const groupRegistry = withTagAliases(
             GANTT_REGISTRY,
@@ -1448,6 +1451,8 @@ function parseGanttRaw(content: string, palette?: PaletteColors): ParsedGantt {
             split.name
           );
           metadata = split.meta;
+          if (split.color !== undefined)
+            groupColor = resolveColor(split.color, palette);
         }
         // The removed `[Group] collapsed: true` metadata (#3430; the bare
         // trailing flag peeled above is the one spelling): warn and drop it.
@@ -1481,7 +1486,7 @@ function parseGanttRaw(content: string, palette?: PaletteColors): ParsedGantt {
         nameAliasMap.noteCanonical(groupName);
         const group: Writable<GanttGroup> = {
           name: groupName,
-          color: null,
+          color: groupColor,
           metadata,
           ...(lineOffset && { offset: lineOffset }),
           ...(collapsed && { collapsed: true }),

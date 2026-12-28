@@ -127,6 +127,8 @@ export interface C4LayoutBoundary {
   /** A `[Group]` boundary's own tag metadata, so the renderer can tint the
    *  frame (#585). Absent on element and deployment boundaries. */
   readonly metadata?: Readonly<Record<string, string>>;
+  /** A `[Group]` boundary's colour word, resolved (§1.8, #3470). */
+  readonly color?: string;
 }
 
 export interface C4LayoutResult {
@@ -1157,6 +1159,7 @@ interface BoundedLayoutInput {
       name: string;
       lineNumber: number;
       metadata?: Readonly<Record<string, string>>;
+      color?: string;
     }
   >;
 }
@@ -1284,6 +1287,7 @@ function assembleBoundedLayout(input: BoundedLayoutInput): C4LayoutResult {
         lineNumber: number;
         members: Writable<C4LayoutNode>[];
         metadata?: Readonly<Record<string, string>>;
+        color?: string;
       }
     >();
     for (const [elName, grp] of elementToGroup) {
@@ -1294,11 +1298,15 @@ function assembleBoundedLayout(input: BoundedLayoutInput): C4LayoutResult {
           lineNumber: grp.lineNumber,
           members: [],
           ...(grp.metadata && { metadata: grp.metadata }),
+          ...(grp.color !== undefined && { color: grp.color }),
         });
       }
       seenGroups.get(grp.name)!.members.push(node);
     }
-    for (const [groupName, { lineNumber, members, metadata }] of seenGroups) {
+    for (const [
+      groupName,
+      { lineNumber, members, metadata, color },
+    ] of seenGroups) {
       if (members.length === 0) continue;
       const gBounds = new Bounds();
       for (const m of members) {
@@ -1310,6 +1318,7 @@ function assembleBoundedLayout(input: BoundedLayoutInput): C4LayoutResult {
         lineNumber,
         ...gBounds.padded(GROUP_BOUNDARY_PAD),
         ...(metadata && { metadata }),
+        ...(color !== undefined && { color }),
       });
     }
   }
@@ -1470,6 +1479,7 @@ export function layoutC4Containers(
       name: string;
       lineNumber: number;
       metadata?: Readonly<Record<string, string>>;
+      color?: string;
     }
   >();
   for (const group of system.groups) {
@@ -1479,6 +1489,7 @@ export function layoutC4Containers(
           name: group.name,
           lineNumber: group.lineNumber,
           ...(group.metadata && { metadata: group.metadata }),
+          ...(group.color !== undefined && { color: group.color }),
         });
       }
     }
@@ -1799,6 +1810,7 @@ export function layoutC4Components(
       name: string;
       lineNumber: number;
       metadata?: Readonly<Record<string, string>>;
+      color?: string;
     }
   >();
   for (const group of targetContainer.groups) {
@@ -1808,6 +1820,7 @@ export function layoutC4Components(
           name: group.name,
           lineNumber: group.lineNumber,
           ...(group.metadata && { metadata: group.metadata }),
+          ...(group.color !== undefined && { color: group.color }),
         });
       }
     }

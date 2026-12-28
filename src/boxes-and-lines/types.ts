@@ -28,6 +28,8 @@ export interface BLGroup {
   readonly children: readonly string[];
   readonly lineNumber: number;
   readonly metadata: Readonly<Record<string, string>>;
+  /** The trailing colour word, resolved (§1.8, #3470); a tag value wins. */
+  readonly color?: string;
   /** Source `collapsed` fold marker on the `[Group]` header line (#1741). */
   readonly collapsed?: boolean;
   readonly parentGroup?: string;

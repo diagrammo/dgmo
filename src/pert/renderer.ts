@@ -1432,11 +1432,12 @@ function renderGroups(
     const memberCritical = groupHasCritical(grp.id);
     // Container resolution — a group colors only on a value its author wrote,
     // which is also why pert's default-tag injection already skips groups.
-    const grpTagColor = resolveGroupTagColor(
-      resolvedGroup?.group.tags,
-      resolved.tagGroups,
-      activeTagGroup
-    );
+    const grpTagColor =
+      resolveGroupTagColor(
+        resolvedGroup?.group.tags,
+        resolved.tagGroups,
+        activeTagGroup
+      ) ?? resolvedGroup?.group.color;
     const containerFill = grpTagColor
       ? groupFill(palette, isDark, grpTagColor)
       : neutralContainerFill;

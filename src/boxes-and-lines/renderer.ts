@@ -785,8 +785,10 @@ export function renderBoxesAndLines(
   // `BLLayoutGroup` carries geometry only, so the authored metadata is looked
   // up by label rather than threaded through layout (#585).
   const groupMetaByLabel = new Map<string, Readonly<Record<string, string>>>();
+  const groupColorByLabel = new Map<string, string>();
   for (const group of parsed.groups) {
     groupMetaByLabel.set(group.label, group.metadata);
+    if (group.color) groupColorByLabel.set(group.label, group.color);
     for (const child of group.children) {
       if (groupLabels.has(child)) hasSubGroups.add(group.label);
     }
@@ -796,11 +798,12 @@ export function renderBoxesAndLines(
     // The frame's own tag value (§2 of the visual-conventions doc). Container
     // resolution, so an untagged group stays neutral instead of inheriting the
     // tag group's default value.
-    const groupTagColor = resolveGroupTagColor(
-      groupMetaByLabel.get(group.label),
-      parsed.tagGroups,
-      activeGroup
-    );
+    const groupTagColor =
+      resolveGroupTagColor(
+        groupMetaByLabel.get(group.label),
+        parsed.tagGroups,
+        activeGroup
+      ) ?? groupColorByLabel.get(group.label);
     const gGround = groupReceded(group.label) ? story : null;
     const gx = group.x - group.width / 2;
     // Only extend top for groups that contain sub-groups (dagre under-pads these)

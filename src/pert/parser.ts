@@ -70,6 +70,7 @@ import {
 import type { Writable } from '../utils/brand';
 import type { Duration, DurationUnit } from '../gantt/types';
 import type { PaletteColors } from '../palettes';
+import { peelGroupColor } from '../colors';
 import type {
   EdgeType,
   ParsedPert,
@@ -887,6 +888,14 @@ export function parsePert(
         bareCollapsed = true;
         tail = barePeel.rest;
       }
+      // A colour word opens the tail (§1.8, #3470): `[outfit] blue c: Bosun`.
+      const colorPeel = peelGroupColor(
+        tail,
+        lineNumber,
+        diagnostics,
+        parseOpts.palette
+      );
+      tail = colorPeel.rest;
       // Parse the tail as §1.4 metadata. tail is `k: v, k: v` shape.
       const meta = tail ? parsePipeMetadata(tail, metaAliasMap) : {};
       if (meta['collapsed'] !== undefined) {
@@ -904,6 +913,7 @@ export function parsePert(
         activityIds: [],
         collapsed: bareCollapsed,
         lineNumber,
+        ...(colorPeel.color !== undefined && { color: colorPeel.color }),
         ...(Object.keys(tags).length > 0 && { tags }),
       });
       groupStack.push({ groupId: id, indent });

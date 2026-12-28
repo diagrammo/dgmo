@@ -930,7 +930,6 @@ const KNOWN_NONCONFORMING: Record<RuleConstruct, readonly string[]> = {
     'wordcloud',
   ],
   'invalid-color': [
-    'block',
     'body',
     'c4',
     'calendar',
@@ -998,7 +997,7 @@ const KNOWN_NONCONFORMING: Record<RuleConstruct, readonly string[]> = {
  * the change that adds a construct (#3427 and #3433 raised it by their own
  * lists).
  */
-const KNOWN_NONCONFORMING_CEILING = 56;
+const KNOWN_NONCONFORMING_CEILING = 55;
 
 const CONSTRUCTS = Object.keys(LANGUAGE_RULE) as RuleConstruct[];
 
@@ -1375,6 +1374,34 @@ const FILL_FAMILY_EXEMPT: Record<string, string> = {
 };
 const FILL_SOLID_ONLY = new Set(['function', 'sankey']);
 const FILL_TOKENS = ['fill-tint', 'fill-solid', 'fill-outline'] as const;
+
+describe('group colour word — one slot on every [Group] line (§1.8, #3470)', () => {
+  /** One `[Deck 1] <word>` group around the site's member. */
+  const colorProbe = (id: string, word: string): string | null =>
+    groupNestProbe(fixture(id), id, 1)?.replace(
+      '[Deck 1]',
+      `[Deck 1] ${word}`
+    ) ?? null;
+
+  it.each(Object.keys(GROUP_NEST_SITES))(
+    '%s: `[Group] blue` adds no diagnostic',
+    (id) => {
+      const plain = groupNestProbe(fixture(id), id, 1);
+      const probed = colorProbe(id, 'blue');
+      expect(probed, 'the site text is not in the fixture').not.toBeNull();
+      expect(added(plain!, probed!)).toEqual([]);
+    }
+  );
+
+  it.each(Object.keys(GROUP_NEST_SITES))(
+    '%s: `[Group] crimson` adds exactly W_INVALID_COLOR',
+    (id) => {
+      const plain = groupNestProbe(fixture(id), id, 1);
+      const probed = colorProbe(id, 'crimson');
+      expect(added(plain!, probed!)).toEqual(['warning:W_INVALID_COLOR']);
+    }
+  );
+});
 
 describe('fill family — honoured, or exempt and warned (§1.9)', () => {
   const W = 'warning:W_UNKNOWN_DIRECTIVE';

@@ -28,6 +28,7 @@ import {
 } from '../language-rule-diagnostics';
 import { TAG_DECLARED_AFTER_CONTENT_MESSAGE } from '../diagnostics';
 import type { PaletteColors } from '../palettes/types';
+import { peelGroupColor } from '../colors';
 import { extractPaletteDirective } from '../palettes/directive';
 import {
   DIRECTIVE_AFTER_CONTENT_DX,
@@ -265,6 +266,8 @@ export interface SequenceGroup {
   readonly depth: number;
   /** Pipe-delimited tag metadata (e.g. `[Backend | t: Product]`) */
   readonly metadata?: Readonly<Record<string, string>>;
+  /** The trailing colour word, resolved (§1.8, #3470); a tag value wins. */
+  readonly color?: string;
   /** Whether this group is collapsed by default */
   readonly collapsed?: boolean;
 }
@@ -1187,6 +1190,15 @@ export function parseSequenceDgmo(
         afterBracket = barePeel.rest;
       }
 
+      // A colour word opens the tail (§1.8, #3470): `[Auth] blue t: Core`.
+      const colorPeel = peelGroupColor(
+        afterBracket,
+        lineNumber,
+        result.diagnostics,
+        palette
+      );
+      afterBracket = colorPeel.rest;
+
       // §1.4 same-line metadata on group header
       if (afterBracket) {
         const groupRegistry = withTagAliases(
@@ -1249,6 +1261,7 @@ export function parseSequenceDgmo(
         depth,
         ...(parentGroup ? { parent: parentGroup.name } : {}),
         ...(groupMeta ? { metadata: groupMeta } : {}),
+        ...(colorPeel.color !== undefined ? { color: colorPeel.color } : {}),
         ...(isCollapsed ? { collapsed: true } : {}),
       };
       result.groups.push(group);

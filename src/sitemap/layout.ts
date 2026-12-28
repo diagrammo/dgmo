@@ -13,7 +13,11 @@ import { tagAttrKey } from '../utils/tag-groups';
 import type { Writable } from '../utils/brand';
 import type { ParsedSitemap, SitemapNode } from './types';
 import type { TagGroup } from '../utils/tag-groups';
-import { resolveTagColor, injectDefaultTagMetadata } from '../utils/tag-groups';
+import {
+  resolveTagColor,
+  injectDefaultTagMetadata,
+  UNTAGGED_TAG_COLOR,
+} from '../utils/tag-groups';
 import {
   LEGEND_PILL_FONT_SIZE,
   LEGEND_ENTRY_FONT_SIZE,
@@ -277,13 +281,17 @@ function resolveNodeColor(
   tagGroups: readonly TagGroup[],
   activeGroupName: string | null
 ): string | undefined {
-  if (node.color) return node.color;
-  return resolveTagColor(
+  // On a container the active tag group's value wins over the colour word
+  // (§1.8); on a page the colour word wins.
+  if (node.color && !node.isContainer) return node.color;
+  const tagColor = resolveTagColor(
     node.metadata,
     [...tagGroups],
     activeGroupName,
     node.isContainer
   );
+  if (tagColor && tagColor !== UNTAGGED_TAG_COLOR) return tagColor;
+  return node.color ?? tagColor;
 }
 
 // ============================================================

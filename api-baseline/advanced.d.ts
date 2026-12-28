@@ -1661,6 +1661,8 @@ interface SequenceGroup {
     readonly depth: number;
     /** Pipe-delimited tag metadata (e.g. `[Backend | t: Product]`) */
     readonly metadata?: Readonly<Record<string, string>>;
+    /** The trailing colour word, resolved (§1.8, #3470); a tag value wins. */
+    readonly color?: string;
     /** Whether this group is collapsed by default */
     readonly collapsed?: boolean;
 }
@@ -2532,6 +2534,8 @@ interface C4Group {
      * group's `defaultValue`.
      */
     readonly metadata?: Readonly<Record<string, string>>;
+    /** The colour word after `]`, resolved (§1.8, #3470); a tag value wins. */
+    readonly color?: string;
     readonly lineNumber: number;
 }
 interface C4Element {
@@ -2647,6 +2651,8 @@ interface C4LayoutBoundary {
     /** A `[Group]` boundary's own tag metadata, so the renderer can tint the
      *  frame (#585). Absent on element and deployment boundaries. */
     readonly metadata?: Readonly<Record<string, string>>;
+    /** A `[Group]` boundary's colour word, resolved (§1.8, #3470). */
+    readonly color?: string;
 }
 interface C4LayoutResult {
     readonly nodes: readonly C4LayoutNode[];
@@ -2743,6 +2749,8 @@ interface BLGroup {
     readonly children: readonly string[];
     readonly lineNumber: number;
     readonly metadata: Readonly<Record<string, string>>;
+    /** The trailing colour word, resolved (§1.8, #3470); a tag value wins. */
+    readonly color?: string;
     /** Source `collapsed` fold marker on the `[Group]` header line (#1741). */
     readonly collapsed?: boolean;
     readonly parentGroup?: string;
@@ -4287,6 +4295,9 @@ interface InfraGroup {
     readonly collapsed?: boolean;
     /** Pipe metadata on the group header, cascaded to children. */
     readonly metadata?: Readonly<Record<string, string>>;
+    /** The colour word after `]`, as a name resolved at render (§1.8, #3470).
+     *  The active tag group's value wins over it. */
+    readonly color?: string;
     readonly lineNumber: number;
 }
 interface InfraTagValue {
@@ -4493,6 +4504,8 @@ interface InfraLayoutGroup {
     /** The group's own tag metadata, carried through so the renderer can tint
      *  the frame without reaching back into the parse result (#585). */
     readonly metadata?: Readonly<Record<string, string>>;
+    /** The colour word on the `[Group]` line, as a name (§1.8, #3470). */
+    readonly color?: string;
     readonly lineNumber: number;
 }
 interface InfraLayoutResult {
@@ -5014,6 +5027,8 @@ interface PertGroup {
     readonly collapsed: boolean;
     /** Source line of the `[group-name]` header (1-based). */
     readonly lineNumber: number;
+    /** The trailing colour word, resolved (§1.8, #3470); a tag value wins. */
+    readonly color?: string;
     /**
      * Resolved tag-group metadata for the cluster header — same shape as
      * `PertActivity.tags`. Currently informational; default-tag injection
@@ -6180,6 +6195,8 @@ interface JourneyMapPhase {
     readonly lineNumber: number;
     /** Source `collapsed` marker on the `[Phase]` header line (#1741). */
     readonly collapsed?: boolean;
+    /** The colour word after `]`, resolved (§1.8, #3470). */
+    readonly color?: string;
 }
 interface JourneyMapPersona {
     readonly name: string;
@@ -7965,6 +7982,8 @@ interface BlockNode {
     /** Authored `collapsed` flag — container starts folded (collapse-bar). */
     collapsed: boolean;
     readonly metadata: Record<string, string>;
+    /** The colour word after `]`, resolved (§1.8, #3470); a tag value wins. */
+    readonly color?: string;
     readonly lineNumber: number;
     /** Present iff this block is a container (has an indented sub-grid). */
     grid?: BlockGrid;

@@ -81,6 +81,9 @@ export interface InfraGroup {
   readonly collapsed?: boolean;
   /** Pipe metadata on the group header, cascaded to children. */
   readonly metadata?: Readonly<Record<string, string>>;
+  /** The colour word after `]`, as a name resolved at render (§1.8, #3470).
+   *  The active tag group's value wins over it. */
+  readonly color?: string;
   readonly lineNumber: number;
 }
 

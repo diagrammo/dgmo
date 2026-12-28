@@ -15,6 +15,7 @@
 
 import type { DgmoError } from '../diagnostics';
 import type { PaletteColors } from '../palettes';
+import { peelGroupColor } from '../colors';
 import { withPaletteLifted } from '../palettes/directive';
 import {
   formatDgmoError,
@@ -326,7 +327,8 @@ function parseBlockRaw(content: string, palette?: PaletteColors): ParsedBlock {
           aliasMap,
           () => ++nodeCounter,
           pushWarning,
-          pushDiagError
+          pushDiagError,
+          palette
         );
         idx++;
         // A lone block followed by an indented body is a CONTAINER — or, when
@@ -491,7 +493,8 @@ function parseRow(
   aliasMap: Map<string, string>,
   nextId: () => number,
   pushWarning: (line: number, message: string, code?: string) => void,
-  pushDiagError: (diag: DgmoError) => void
+  pushDiagError: (diag: DgmoError) => void,
+  palette?: PaletteColors
 ): BlockCell[] {
   const cells: BlockCell[] = [];
   let i = 0;
@@ -536,6 +539,18 @@ function parseRow(
         i = e;
       }
 
+      // A colour word opens the tail (§1.8, #3470): `[Auth] blue, span: 2`.
+      const head = /^([^\s,:]+)(?=\s|,|$)\s*,?/.exec(tail);
+      let color: string | undefined;
+      if (head) {
+        const colorDiags: DgmoError[] = [];
+        const peel = peelGroupColor(head[1]!, lineNumber, colorDiags, palette);
+        if (peel.colorName !== undefined || colorDiags.length > 0) {
+          color = peel.color;
+          colorDiags.forEach(pushDiagError);
+          tail = tail.slice(head[0].length).trim();
+        }
+      }
       const { meta, span, rows, collapsed, removedCollapsed } = parseBlockTail(
         tail,
         aliasMap
@@ -552,6 +567,7 @@ function parseRow(
         col: 0,
         collapsed,
         metadata: meta,
+        ...(color !== undefined && { color }),
         lineNumber,
       };
       cells.push(node);

@@ -15,7 +15,11 @@ import { hierarchy, tree } from 'd3-hierarchy';
 import type { ParsedOrg, OrgNode } from './parser';
 import type { Writable } from '../utils/brand';
 import type { TagGroup, TagTreatment } from '../utils/tag-groups';
-import { resolveTagColor, injectDefaultTagMetadata } from '../utils/tag-groups';
+import {
+  resolveTagColor,
+  injectDefaultTagMetadata,
+  UNTAGGED_TAG_COLOR,
+} from '../utils/tag-groups';
 import { legendSuppressed } from '../utils/parsing';
 import {
   LEGEND_PILL_FONT_SIZE,
@@ -222,14 +226,17 @@ function resolveNodeColor(
   tagGroups: readonly TagGroup[],
   activeGroupName: string | null
 ): string | undefined {
-  // Explicit inline (color) always wins — handled before tag resolution
-  if (node.color) return node.color;
-  return resolveTagColor(
+  // A person's explicit colour wins over tags. On a container the active
+  // tag group's value wins over its colour word (§1.8).
+  if (node.color && !node.isContainer) return node.color;
+  const tagColor = resolveTagColor(
     node.metadata,
     [...tagGroups],
     activeGroupName,
     node.isContainer
   );
+  if (tagColor && tagColor !== UNTAGGED_TAG_COLOR) return tagColor;
+  return node.color ?? tagColor;
 }
 
 // ============================================================

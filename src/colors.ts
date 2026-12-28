@@ -362,6 +362,40 @@ export function resolveColorWithDiagnostic(
   return undefined;
 }
 
+/**
+ * The colour word that may open a `[Group]` line's tail (§1.8, #3470):
+ * `blue` in `[Backend] blue`, `[Backend] blue collapsed` or
+ * `[Backend] blue t: Core`. Call it after the trailing `collapsed` flag is
+ * peeled. A recognized lowercase name is resolved (hex) and removed from the
+ * tail. A colour written wrong (`crimson`, `#ff0000`) warns W_INVALID_COLOR
+ * and is removed too, so the line still reads as a group. Any other first
+ * word, and a `key:` token, stays in `rest` for the caller.
+ */
+export function peelGroupColor(
+  tail: string,
+  line: number,
+  diagnostics: DgmoError[],
+  palette?: { colors: Record<string, string> }
+): { color?: string; colorName?: string; rest: string } {
+  const m = /^(\S+)(?:\s+([\s\S]*))?$/.exec(tail.trim());
+  if (!m || m[1]!.includes(':')) return { rest: tail.trim() };
+  const token = m[1]!;
+  const rest = (m[2] ?? '').trim();
+  if (isRecognizedColorName(token) && token === token.toLowerCase()) {
+    const color = resolveColor(token, palette) ?? undefined;
+    return { ...(color !== undefined && { color }), colorName: token, rest };
+  }
+  // Case is the escape hatch (§1.5), as in the name-region peel.
+  const colourShaped =
+    /^(#|rgba?\(|hsla?\()/i.test(token) || token === token.toLowerCase();
+  if (!colourShaped || !isInvalidColorToken(token))
+    return { rest: tail.trim() };
+  diagnostics.push(
+    invalidColor(line, token, { nearest: nearestNamedColor(token) })
+  );
+  return { rest };
+}
+
 /** @deprecated Use getSeriesColors(palette) from '@/lib/palettes' instead. */
 export const seriesColors = [
   nord.nord10, // blue

@@ -1984,6 +1984,8 @@ interface CollapsedGroupBox {
   depth: number;
   participantIds: readonly string[];
   metadata?: Record<string, string>;
+  /** The group's colour word, resolved (§1.8); a tag value wins. */
+  color?: string;
   /** How far the box reaches above and below an ordinary participant box. */
   padTop: number;
   padBottom: number;
@@ -4546,6 +4548,7 @@ function layoutSequencePass(
       depth: group.depth,
       participantIds: group.participantIds,
       ...(group.metadata !== undefined && { metadata: group.metadata }),
+      ...(group.color !== undefined && { color: group.color }),
       padTop,
       padBottom,
       height,
@@ -6032,11 +6035,13 @@ export function renderSequenceDiagram(
   const participantTagColor = (id: string): string | undefined => {
     const direct = getTagColor(tagMap?.participants.get(id));
     if (direct) return direct;
-    if (!collapsedGroupBoxes.has(id) || !tagKey) return undefined;
     const meta = collapsedGroupBoxes.get(id);
-    return meta?.metadata
-      ? getTagColor(ownValue(meta.metadata, tagKey))
-      : undefined;
+    if (!meta) return undefined;
+    const tagged =
+      tagKey && meta.metadata
+        ? getTagColor(ownValue(meta.metadata, tagKey))
+        : undefined;
+    return tagged ?? meta.color;
   };
 
   // Render group boxes (behind participant shapes), outermost first — see
@@ -6050,7 +6055,7 @@ export function renderSequenceDiagram(
     // the tinted participant shapes inside them. Promoting to 25% would make
     // the wrapper compete with its contents.
     const groupTagValue = tagKey && ownValue(group.metadata, tagKey);
-    const groupTagColor = getTagColor(groupTagValue);
+    const groupTagColor = getTagColor(groupTagValue) ?? group.color;
     const fillColor = groupTagColor
       ? mix(groupTagColor, themeBaseBg(palette, isDark), isDark ? 15 : 20)
       : isDark

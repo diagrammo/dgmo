@@ -32,6 +32,8 @@ export interface BlockNode {
   /** Authored `collapsed` flag — container starts folded (collapse-bar). */
   collapsed: boolean;
   readonly metadata: Record<string, string>;
+  /** The colour word after `]`, resolved (§1.8, #3470); a tag value wins. */
+  readonly color?: string;
   readonly lineNumber: number;
   /** Present iff this block is a container (has an indented sub-grid). */
   grid?: BlockGrid;

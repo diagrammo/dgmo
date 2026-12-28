@@ -18,6 +18,7 @@ import {
   resolveActiveTagGroup,
   resolveTagColor,
   tagAttrKey,
+  UNTAGGED_TAG_COLOR,
 } from '../utils/tag-groups';
 import { layoutInlineHeader } from '../utils/inline-header';
 import { renderIntegratedLegend } from '../utils/legend-integration';
@@ -300,8 +301,14 @@ interface DrawCtx {
 type GSel = d3Selection.Selection<SVGGElement, unknown, null, undefined>;
 
 function colorOf(node: BlockNode | undefined, ctx: DrawCtx): string | null {
-  if (!node || !ctx.activeGroup) return null;
-  return resolveTagColor(node.metadata, ctx.tagGroups, ctx.activeGroup) ?? null;
+  if (!node) return null;
+  // The active tag group's value wins; the colour word applies when the
+  // block carries none (§1.8).
+  const tagColor = ctx.activeGroup
+    ? resolveTagColor(node.metadata, ctx.tagGroups, ctx.activeGroup)
+    : undefined;
+  if (tagColor && tagColor !== UNTAGGED_TAG_COLOR) return tagColor;
+  return node.color ?? tagColor ?? null;
 }
 
 /**

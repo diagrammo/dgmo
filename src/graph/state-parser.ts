@@ -1,4 +1,4 @@
-import { resolveColorWithDiagnostic } from '../colors';
+import { peelGroupColor } from '../colors';
 import { withPaletteLifted } from '../palettes/directive';
 import type { DgmoError } from '../diagnostics';
 import type { PaletteColors } from '../palettes';
@@ -90,7 +90,7 @@ export const FINAL_PSEUDOSTATE_ID = 'pseudostate:[*]:final';
 // the literal `collapsed` keyword when present (case-sensitive lowercase);
 // group 4 is the removed form's raw value (absent for the bare flag).
 const GROUP_BRACKET_RE =
-  /^\[([^\]]+)\](?:\s+(red|orange|yellow|green|blue|purple|teal|cyan|gray|black|white))?(?:,?\s+(collapsed)(?::\s*(\S+))?)?\s*$/;
+  /^\[([^\]]+)\](?:\s+(?!collapsed(?:\s|:|$))([^\s,:]+))?(?:,?\s+(collapsed)(?::\s*(\S+))?)?\s*$/;
 
 interface ArrowInfo {
   label?: string;
@@ -490,7 +490,25 @@ function parseStateRaw(content: string, palette?: PaletteColors): ParsedGraph {
     const groupPeeled = trimmed.startsWith('[')
       ? peelStateMeta(trimmed, lineNumber)
       : { text: trimmed, meta: {} as Record<string, string> };
-    const groupMatch = groupPeeled.text.match(GROUP_BRACKET_RE);
+    let groupMatch = groupPeeled.text.match(GROUP_BRACKET_RE);
+    // The word after `]` must be a colour, written right or wrong (§1.8,
+    // #3470); any other word keeps the line out of the group branch.
+    let groupColor: string | undefined;
+    if (groupMatch?.[2] !== undefined) {
+      const colorDiags: DgmoError[] = [];
+      const peel = peelGroupColor(
+        groupMatch[2],
+        lineNumber,
+        colorDiags,
+        palette
+      );
+      if (peel.colorName !== undefined || colorDiags.length > 0) {
+        groupColor = peel.color;
+        result.diagnostics.push(...colorDiags);
+      } else {
+        groupMatch = null;
+      }
+    }
     // Regex capture group 1 is mandatory in GROUP_BRACKET_RE.
     if (groupMatch && groupMatch[1]!.trim() !== '*') {
       const groupLabel = groupMatch[1]!.trim();
@@ -507,15 +525,6 @@ function parseStateRaw(content: string, palette?: PaletteColors): ParsedGraph {
         );
         continue;
       }
-      const groupColorName = groupMatch[2]?.trim();
-      const groupColor = groupColorName
-        ? resolveColorWithDiagnostic(
-            groupColorName,
-            lineNumber,
-            result.diagnostics,
-            palette
-          )
-        : undefined;
 
       // Bare `collapsed` flag (group 3 present, no value). The removed
       // `collapsed: <val>` (#3430) warns and folds nothing.

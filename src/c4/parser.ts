@@ -13,6 +13,7 @@ import {
 } from '../diagnostics';
 import { TAG_DECLARED_AFTER_CONTENT_MESSAGE } from '../diagnostics';
 import type { DgmoError } from '../diagnostics';
+import { peelGroupColor } from '../colors';
 import {
   duplicateName,
   chainedArrows,
@@ -710,14 +711,33 @@ function parseC4Raw(content: string, palette?: PaletteColors): ParsedC4 {
     }
 
     // ── Group boundaries: [Group Name] ──────────────────────
-    const containerMatch = trimmed.match(CONTAINER_RE);
+    // A colour word may open the tail (§1.8, #3470): `[Backend] blue s: Red`.
+    // Written right or wrong it is peeled, so the line stays a group.
+    let groupLine = trimmed;
+    let groupColor: string | undefined;
+    {
+      const head =
+        /^(\[[^\]]+\])\s+(?!collapsed(?:\s|:|$))([^\s:]+)(?=\s|$)(.*)$/.exec(
+          trimmed
+        );
+      if (head) {
+        const colorDiags: DgmoError[] = [];
+        const peel = peelGroupColor(head[2]!, lineNumber, colorDiags, palette);
+        if (peel.colorName !== undefined || colorDiags.length > 0) {
+          groupColor = peel.color;
+          result.diagnostics.push(...colorDiags);
+          groupLine = `${head[1]}${head[3]}`;
+        }
+      }
+    }
+    const containerMatch = groupLine.match(CONTAINER_RE);
     // A boundary with a metadata tail is the same construct; it is matched
     // separately so a non-metadata tail keeps falling through to the
     // unrecognized-line error exactly as before (#585).
     let containerMeta: Record<string, string> = {};
     let metaMatch: RegExpMatchArray | null = null;
     if (!containerMatch) {
-      metaMatch = trimmed.match(CONTAINER_META_RE);
+      metaMatch = groupLine.match(CONTAINER_META_RE);
       if (metaMatch) {
         containerMeta = parseC4MetaTail(metaMatch[2]!, metaAliasMap);
         if (Object.keys(containerMeta).length === 0) metaMatch = null;
@@ -746,6 +766,7 @@ function parseC4Raw(content: string, palette?: PaletteColors): ParsedC4 {
           name: groupName,
           children: [],
           ...(groupCollapsed && { collapsed: true }),
+          ...(groupColor !== undefined && { color: groupColor }),
           ...(Object.keys(containerMeta).length > 0 && {
             metadata: containerMeta,
           }),

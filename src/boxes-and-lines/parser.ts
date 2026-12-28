@@ -64,6 +64,7 @@ import {
 } from '../utils/emphasis';
 import { tryCollectNote, resolveNotes, type DiagramNote } from '../utils/notes';
 import type { PaletteColors } from '../palettes';
+import { peelGroupColor } from '../colors';
 import {
   parseChartFrameLine,
   takeFootnoteBlock,
@@ -779,7 +780,14 @@ export function parseBoxesAndLines(
       // `collapsed: true` metadata (#3430) warns and is dropped, so it
       // neither cascades to members nor draws as a value.
       const groupPeel = peelTrailingCollapsedFlag(groupMatch[2] ?? '');
-      const groupMeta = parseTailMeta(groupPeel.rest, metaAliasMap, (d) =>
+      // A colour word opens the tail (§1.8, #3470): `[Core] blue collapsed`.
+      const colorPeel = peelGroupColor(
+        groupPeel.rest,
+        lineNum,
+        result.diagnostics,
+        palette
+      );
+      const groupMeta = parseTailMeta(colorPeel.rest, metaAliasMap, (d) =>
         pushWarning(lineNum, d.message, d.code)
       ).metadata;
       const groupCollapsed = groupPeel.collapsed;
@@ -796,6 +804,7 @@ export function parseBoxesAndLines(
         children: [],
         lineNumber: lineNum,
         metadata: groupMeta,
+        ...(colorPeel.color !== undefined && { color: colorPeel.color }),
         ...(groupCollapsed && { collapsed: true }),
         ...(parentGs ? { parentGroup: parentGs.group.label } : {}),
       };

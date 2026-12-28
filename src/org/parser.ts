@@ -1,5 +1,6 @@
 import type { PaletteColors } from '../palettes';
 import { withPaletteLifted } from '../palettes/directive';
+import { peelGroupColor } from '../colors';
 import { AliasRegistry } from '../utils/alias-registry';
 import type { DgmoError } from '../diagnostics';
 import { TAG_DECLARED_AFTER_CONTENT_MESSAGE } from '../diagnostics';
@@ -183,7 +184,10 @@ export function resolveOrgHighlight(
 // narrow: nothing else may follow the bracket, so no other trailing text
 // becomes legal on a container line. A person line peels the same bare flag
 // in `parseNodeLabel` (#3431).
-const CONTAINER_RE = /^\[([^\]]+)\](?:\s+collapsed:\s*(\S+)|\s+(collapsed))?$/;
+// `[Team]`, then an optional colour word (§1.8, #3470), then the bare
+// `collapsed` flag or the removed `collapsed: <v>` form.
+const CONTAINER_RE =
+  /^\[([^\]]+)\](?:\s+(?!collapsed(?:\s|:|$))([^\s:]+))?(?:\s+collapsed:\s*(\S+)|\s+(collapsed))?$/;
 const METADATA_RE = /^([^:]+):\s*(.+)$/;
 
 /** Known org chart options (key-value). */
@@ -518,7 +522,25 @@ function parseOrgRaw(content: string, palette?: PaletteColors): ParsedOrg {
     const indent = measureIndent(line);
 
     // Check for container syntax: [Team Name]
-    const containerMatch = trimmed.match(CONTAINER_RE);
+    let containerMatch = trimmed.match(CONTAINER_RE);
+    // The word after `]` must be a colour (§1.8, #3470), written right or
+    // wrong; any other word keeps the line a person, as before.
+    let containerColor: { color?: string } = {};
+    if (containerMatch?.[2] !== undefined) {
+      const colorDiags: DgmoError[] = [];
+      const peel = peelGroupColor(
+        containerMatch[2],
+        lineNumber,
+        colorDiags,
+        palette
+      );
+      if (peel.colorName !== undefined || colorDiags.length > 0) {
+        containerColor = peel;
+        result.diagnostics.push(...colorDiags);
+      } else {
+        containerMatch = null;
+      }
+    }
 
     // Check for indented metadata syntax: `key: value` with key at start.
     // A line like `Alice Park role: Senior` is a NODE with same-line
@@ -574,18 +596,21 @@ function parseOrgRaw(content: string, palette?: PaletteColors): ParsedOrg {
       const node: Writable<OrgNode> = {
         id: containerId,
         label,
-        // The bare `collapsed` flag (capture 3, §7.4.1).
+        // The bare `collapsed` flag (capture 4, §7.4.1).
         metadata: {},
-        ...(containerMatch[3] !== undefined && { collapsed: true }),
+        ...(containerColor.color !== undefined && {
+          color: containerColor.color,
+        }),
+        ...(containerMatch[4] !== undefined && { collapsed: true }),
         children: [],
         parentId: null,
         isContainer: true,
         lineNumber,
       };
 
-      if (containerMatch[2] !== undefined) {
+      if (containerMatch[3] !== undefined) {
         result.diagnostics.push(
-          removedCollapsedWarning(containerMatch[2], lineNumber)
+          removedCollapsedWarning(containerMatch[3], lineNumber)
         );
       }
       attachNode(node, indent, indentStack, result);

@@ -1517,11 +1517,13 @@ export function renderC4Containers(
     for (const gb of layout.groupBoundaries) {
       // A boundary that answers the active tag group tints to the canonical
       // 10% recipe; anything else keeps the neutral wash above.
-      const gbTagColor = resolveGroupTagColor(
-        gb.metadata,
-        parsed.tagGroups,
-        activeTagGroup ?? null
-      );
+      // The `[Group]` colour word applies when no tag value does (§1.8).
+      const gbTagColor =
+        resolveGroupTagColor(
+          gb.metadata,
+          parsed.tagGroups,
+          activeTagGroup ?? null
+        ) ?? gb.color;
       const groupFillColor = gbTagColor
         ? groupFill(palette, isDark, gbTagColor)
         : neutralFill;

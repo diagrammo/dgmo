@@ -26,6 +26,8 @@ export interface JourneyMapPhase {
   readonly lineNumber: number;
   /** Source `collapsed` marker on the `[Phase]` header line (#1741). */
   readonly collapsed?: boolean;
+  /** The colour word after `]`, resolved (§1.8, #3470). */
+  readonly color?: string;
 }
 
 export interface JourneyMapPersona {

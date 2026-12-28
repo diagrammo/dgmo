@@ -9,6 +9,7 @@
 import { tagAttrKey, peelTagTreatments } from '../utils/tag-groups';
 import { treatmentRules } from '../utils/tag-treatments';
 import { withPaletteLifted } from '../palettes/directive';
+import type { DgmoError } from '../diagnostics';
 import {
   emit,
   formatDgmoError,
@@ -43,7 +44,7 @@ import {
   removedSpellingWarning,
   removedCollapsedWarning,
 } from '../utils/parsing';
-import { isRecognizedColorName } from '../colors';
+import { isRecognizedColorName, peelGroupColor } from '../colors';
 import { normalizeName, displayName } from '../utils/name-normalize';
 import {
   autoTagColorCycle,
@@ -99,9 +100,11 @@ const DEPRECATED_FANOUT_RE = /\bx(\d+)\s*$/;
 // spelling; case-sensitive lowercase, colon-less so the removed
 // `collapsed: true` falls through to the metadata tail and warns), and
 // optional metadata (legacy `| ...` or same-line `key: value` per §1.4).
-// Capture order: 1=label, 2=alias, 3=bare collapsed flag, 4=metadata tail.
+// A colour word may follow the alias (§1.8, #3470); the use site confirms it.
+// Capture order: 1=label, 2=alias, 3=colour word, 4=bare collapsed flag,
+// 5=metadata tail.
 const GROUP_RE =
-  /^\[([^\]]+)\]\s*(?:as\s+([a-z][A-Za-z0-9_]{0,11})\s*)?(?:(collapsed)(?!\s*:)\s*)?((?:\|.*)|(?:[a-zA-Z_]\w*\s*:.*))?$/;
+  /^\[([^\]]+)\]\s*(?:as\s+([a-z][A-Za-z0-9_]{0,11})\s*)?(?:(?!collapsed(?:\s|:|$))([^\s:|]+)(?=\s|$)\s*)?(?:(collapsed)(?!\s*:)\s*)?((?:\|.*)|(?:[a-zA-Z_]\w*\s*:.*))?$/;
 
 // Tag value: `Name` or `Name color` (trailing-token color form). Color is
 // extracted via the shared `extractColor` helper at use-site (see
@@ -730,7 +733,19 @@ function parseInfraRaw(content: string): ParsedInfra {
       }
 
       // [Group Name] [as <alias>] [| t: Engineering] — TD-18 native `as` postfix
-      const groupMatch = trimmed.match(GROUP_RE);
+      let groupMatch = trimmed.match(GROUP_RE);
+      // The word after `]` must be a colour, written right or wrong (§1.8).
+      let groupColorName: string | undefined;
+      if (groupMatch?.[3] !== undefined) {
+        const colorDiags: DgmoError[] = [];
+        const peel = peelGroupColor(groupMatch[3], lineNumber, colorDiags);
+        if (peel.colorName !== undefined || colorDiags.length > 0) {
+          groupColorName = peel.colorName;
+          result.diagnostics.push(...colorDiags);
+        } else {
+          groupMatch = null;
+        }
+      }
       if (groupMatch) {
         finishCurrentNode();
         finishCurrentTagGroup();
@@ -740,10 +755,10 @@ function parseInfraRaw(content: string): ParsedInfra {
         const gId = groupId(gLabel);
         if (groupAlias) nameAliasMap.declare(groupAlias, gId, lineNumber);
         nameAliasMap.noteCanonical(gId, lineNumber);
-        // Canonical bare `collapsed` trailing flag (capture 3).
-        const groupCollapsed = groupMatch[3] !== undefined;
-        const groupMeta = groupMatch[4]
-          ? extractPipeMetadata(groupMatch[4]).tags
+        // Canonical bare `collapsed` trailing flag (capture 4).
+        const groupCollapsed = groupMatch[4] !== undefined;
+        const groupMeta = groupMatch[5]
+          ? extractPipeMetadata(groupMatch[5]).tags
           : undefined;
         if (groupMeta) {
           // The removed same-line `collapsed: true` (#3430): warn and drop it
@@ -765,6 +780,7 @@ function parseInfraRaw(content: string): ParsedInfra {
           id: gId,
           label: gLabel,
           ...(hasMeta && { metadata: groupMeta }),
+          ...(groupColorName !== undefined && { color: groupColorName }),
           ...(groupCollapsed && { collapsed: true }),
           lineNumber,
         };

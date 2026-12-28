@@ -183,6 +183,8 @@ export interface PertGroup {
   readonly collapsed: boolean;
   /** Source line of the `[group-name]` header (1-based). */
   readonly lineNumber: number;
+  /** The trailing colour word, resolved (§1.8, #3470); a tag value wins. */
+  readonly color?: string;
   /**
    * Resolved tag-group metadata for the cluster header — same shape as
    * `PertActivity.tags`. Currently informational; default-tag injection

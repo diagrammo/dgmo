@@ -1,5 +1,5 @@
 import type { PaletteColors } from '../palettes';
-import { resolveColorWithDiagnostic } from '../colors';
+import { peelGroupColor, resolveColorWithDiagnostic } from '../colors';
 import {
   emit,
   formatDgmoError,
@@ -347,6 +347,13 @@ export function parseJourneyMap(
         collapsed = true;
         tail = barePeel.rest.trim();
       }
+      const colorPeel = peelGroupColor(
+        tail,
+        lineNumber,
+        result.diagnostics,
+        palette
+      );
+      tail = colorPeel.rest;
       if (tail) {
         const split = splitNameAndMeta(
           `_ ${tail}`,
@@ -366,7 +373,7 @@ export function parseJourneyMap(
         if (split.name !== '_' || Object.keys(meta).length > 0) {
           warn(
             lineNumber,
-            `Unexpected text after phase header "[${phaseMatch[1]!.trim()}]" — only \`collapsed\` may follow it.`
+            `Unexpected text after phase header "[${phaseMatch[1]!.trim()}]" — only a colour word and \`collapsed\` may follow it.`
           );
         }
       }
@@ -379,6 +386,7 @@ export function parseJourneyMap(
         steps: [],
         lineNumber,
         ...(collapsed && { collapsed: true }),
+        ...(colorPeel.color !== undefined && { color: colorPeel.color }),
       };
       result.phases.push(currentPhase);
       continue;

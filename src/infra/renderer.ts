@@ -1338,10 +1338,12 @@ function renderGroups(
 
     // §4.6 of the spec has promised "group coloring via tags" since before
     // this renderer honoured it (#585).
+    // The colour word on the `[Group]` line applies when no tag value does.
     const tagColor =
-      activeGroup && tagGroups
+      (activeGroup && tagGroups
         ? resolveGroupTagFill(group.metadata, activeGroup, tagGroups, palette)
-        : null;
+        : null) ??
+      (group.color !== undefined ? resolveColor(group.color, palette) : null);
     const frameFill = groupReceded
       ? story.ground.groundFill
       : groupFill(palette, isDark, tagColor ?? undefined);

@@ -768,7 +768,7 @@ describe('parseSitemap', () => {
 describe('sitemap node colors (#2500)', () => {
   it('parses the guide example: root page, group and child colors', () => {
     const result = parseSitemap(
-      'sitemap\nHome blue\n  [Admin Section red]\n    Dashboard green\n  About'
+      'sitemap\nHome blue\n  [Admin Section] red\n    Dashboard green\n  About'
     );
     expect(result.diagnostics).toEqual([]);
     expect(result.options).not.toHaveProperty('home');
@@ -788,8 +788,8 @@ describe('sitemap node colors (#2500)', () => {
     expect(home.children[1].label).toBe('About');
   });
 
-  it('peels a group color before its alias', () => {
-    const result = parseSitemap('sitemap\nHome\n  [Admin as adm red]');
+  it('reads a group colour after the bracket, alias inside it', () => {
+    const result = parseSitemap('sitemap\nHome\n  [Admin as adm] red');
     const group = result.roots[0].children[0];
     expect(group.label).toBe('Admin');
     expect(group.color).toMatch(/^#/);

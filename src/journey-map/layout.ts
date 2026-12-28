@@ -483,9 +483,10 @@ function layoutOnce(
           ? scoredSteps.reduce((sum, s) => sum + s.score!, 0) /
             scoredSteps.length
           : 3;
+      // A colour word on the `[Phase]` line wins over the score colour (§1.8).
       const headerColor = shapeFill(
         palette,
-        scoreToColor(avgScore, palette),
+        phase.color ?? scoreToColor(avgScore, palette),
         isDark,
         { mode: fillModeFromOptions(parsed.options) }
       );

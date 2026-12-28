@@ -349,7 +349,12 @@ tag Change as ch
 ```
 
 - Bracket-enclosed name
-- Optional trailing-token color (kanban columns, scatter categories, era/marker labels)
+- **A colour word after `]` colours the group, on every chart type** with
+  `[Group]` lines. Order: `[Group] blue t: X collapsed` — colour, metadata,
+  then the flag. A tag value wins while its tag group is active; the colour
+  word applies otherwise and never enters the legend. A wrong colour
+  (`[Group] crimson`) warns `W_INVALID_COLOR` and the line stays a group.
+  Inside the brackets is name text: `[Admin red]` is named "Admin red"
 - Optional same-line metadata (outside brackets)
 - Indented content below belongs to the group
 - **A tag value on the group line colors the group's own frame**, and cascades

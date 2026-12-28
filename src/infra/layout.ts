@@ -78,6 +78,8 @@ export interface InfraLayoutGroup {
   /** The group's own tag metadata, carried through so the renderer can tint
    *  the frame without reaching back into the parse result (#585). */
   readonly metadata?: Readonly<Record<string, string>>;
+  /** The colour word on the `[Group]` line, as a name (§1.8, #3470). */
+  readonly color?: string;
   readonly lineNumber: number;
 }
 
@@ -824,6 +826,7 @@ export function layoutInfra(
           height: NODE_HEADER_HEIGHT + NODE_PAD_BOTTOM,
           ...(group.instances !== undefined && { instances: group.instances }),
           ...(group.metadata && { metadata: group.metadata }),
+          ...(group.color !== undefined && { color: group.color }),
           lineNumber: group.lineNumber,
         };
       }
@@ -850,6 +853,7 @@ export function layoutInfra(
         height: maxY - minY + GROUP_PADDING * 2 + GROUP_HEADER_HEIGHT,
         ...(group.instances !== undefined && { instances: group.instances }),
         ...(group.metadata && { metadata: group.metadata }),
+        ...(group.color !== undefined && { color: group.color }),
         lineNumber: group.lineNumber,
       };
     }

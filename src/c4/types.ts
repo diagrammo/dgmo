@@ -50,6 +50,8 @@ export interface C4Group {
    * group's `defaultValue`.
    */
   readonly metadata?: Readonly<Record<string, string>>;
+  /** The colour word after `]`, resolved (§1.8, #3470); a tag value wins. */
+  readonly color?: string;
   readonly lineNumber: number;
 }
 

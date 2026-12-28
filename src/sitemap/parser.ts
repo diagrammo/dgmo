@@ -61,7 +61,11 @@ import {
   removedCollapsedWarning,
 } from '../utils/parsing';
 import type { SitemapNode, ParsedSitemap } from './types';
-import { RECOGNIZED_COLOR_NAMES, resolveColorWithDiagnostic } from '../colors';
+import {
+  peelGroupColor,
+  RECOGNIZED_COLOR_NAMES,
+  resolveColorWithDiagnostic,
+} from '../colors';
 import { tryStripDescriptionKeyword } from '../utils/description-helpers';
 
 // ============================================================
@@ -514,16 +518,9 @@ function parseSitemapRaw(
 
     if (containerMatch) {
       // TD-18: peel optional `as <alias>` from container label.
-      // Capture group 1 present by regex shape.
-      // §1.5 cut order: a trailing colour (`[Admin red]`) peels first,
-      // then `as <alias>`.
-      const colorPeel = extractColor(
-        containerMatch[1]!.trim(),
-        palette,
-        result.diagnostics,
-        lineNumber
-      );
-      const rawLabel = colorPeel.label.trim();
+      // Capture group 1 present by regex shape. The colour word goes after
+      // the bracket (`[Admin] red`, §1.8, #3470); inside it, it is name text.
+      const rawLabel = containerMatch[1]!.trim();
       const asPeel = peelAsAlias(rawLabel);
       const label = peelQuotedName(asPeel.head);
 
@@ -550,6 +547,14 @@ function parseSitemapRaw(
         collapsedFlag = true;
         tail = tail.replace(/(?:^|\s)collapsed$/i, '').trim();
       }
+      // A colour word opens the tail (§1.8, #3470): `[Shop] blue collapsed`.
+      const colorPeel = peelGroupColor(
+        tail,
+        lineNumber,
+        result.diagnostics,
+        palette
+      );
+      tail = colorPeel.rest;
       const containerMetadata: Record<string, string> = {};
       if (tail.length > 0) {
         Object.assign(
