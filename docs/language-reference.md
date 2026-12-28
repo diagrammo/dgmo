@@ -6861,6 +6861,8 @@ J. Moreau  j: FR, type: individual
   2. `NN% -> Name` adds an owner link to an entity declared elsewhere: a cross-holding inside the tree, or an outside owner's stake. The name may come later in the file.
   3. `key: value`, when the key is `type` or a tag group or alias, is metadata.
   4. Any other line is free description (§34.6 simple markdown). Do not use square brackets.
+- **The stake** is one number then `%` (`60%`, `33.3%`, `.5%`, `+60%`; a space before `%` is allowed), above 0 and at most 100. A line of any other shape (`1,000% Name`) is a description line.
+- **No colour slot**: a colour word ending an entity line stays in its name, and `color:` or a same-line `description:` warns `W_UNKNOWN_METADATA_KEY`. Colour comes from a tag group.
 - **`type:`** picks the shape: `corporation` (the default, a rounded rectangle), `partnership` (a triangle), `individual` (an oval) or `trust` (a rectangle with a double outline).
 - **Each box** shows the name in bold, then "jurisdiction · type" (the value of the first tag group; a triangle drops the type), then the first description line in italics.
 - **Lines**: every line carries its stake in a pill on its last vertical piece, next to the owned entity, with an arrowhead into it. When an entity has several owners, their lines enter left to right in the order of the owners. Each owner has one trunk and one horizontal run; runs that overlap sit at different heights. No line passes through a box.
