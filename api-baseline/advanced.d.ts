@@ -1,12 +1,12 @@
 import { D as DgmoError, C as ChartFrame, T as TagGroup, g as TagTreatment, h as TagEntry } from './tag-groups-BJ6k1xpS.js';
 export { b as DgmoFix, c as DgmoSeverity, i as autoTagColorCycle, f as formatDgmoError, m as makeDgmoError, r as resolveActiveTagGroup, j as resolveTagColor, k as resolveTagValue, t as tagAttrKey, l as takeFootnoteBlock } from './tag-groups-BJ6k1xpS.js';
-import { d as RenderForExportOptions, b as MapData, P as ParsedMap, e as ResolvedMap, f as MapNote, g as MapLayoutLegend, h as GeoExtent } from './export-context-DQNGuML2.js';
+import { N as NumberFormatSpec, d as RenderForExportOptions, b as MapData, P as ParsedMap, e as ResolvedMap, f as MapNote, g as MapLayoutLegend, h as GeoExtent } from './export-context-DTttIic-.js';
 import { MapDataSource } from './block.js';
-export { A as AirportData, B as BoundaryTopology, G as Gazetteer, a as GazetteerEntry, i as MapDirectives, j as MapEdge, k as MapPoi, l as MapRegion, m as MapRoute, n as PoiPos, o as ProjectionFamily, R as RegionName, c as RegionNames, p as ResolvedEdge, q as ResolvedPoi, r as ResolvedRegion, s as ResolvedRoute } from './export-context-DQNGuML2.js';
+export { A as AirportData, B as BoundaryTopology, G as Gazetteer, a as GazetteerEntry, i as MapDirectives, j as MapEdge, k as MapPoi, l as MapRegion, m as MapRoute, n as PoiPos, o as ProjectionFamily, R as RegionName, c as RegionNames, p as ResolvedEdge, q as ResolvedPoi, r as ResolvedRegion, s as ResolvedRoute } from './export-context-DTttIic-.js';
 import { P as PaletteConfig, c as PaletteColors, C as CompactViewState } from './chart-types-Vrk6ViOV.js';
 export { a as ChartTypeId, b as ChartTypeMeta, D as DecodedDiagramUrl, E as EncodeDiagramUrlOptions, e as EncodeDiagramUrlResult, d as chartTypes, f as decodeDiagramUrl, h as decodeViewState, i as encodeDiagramUrl, j as encodeViewState, k as getAvailablePalettes, g as getPalette, l as isValidHex, m as registerPalette } from './chart-types-Vrk6ViOV.js';
 import { InkPoint } from './index.js';
-export { C as CHART_TYPE_DESCRIPTIONS, M as MapCompletionOptions, d as MapLocationMatch, e as MapPlaceCompletion, f as MapRegionCompletion, R as RenderCategory, T as Theme, l as chartTypeParsers, g as completeMapPlaces, h as completeMapRegions, m as getAllChartTypes, n as getRenderCategory, o as isExtendedChartType, q as knownChartTypeIds, p as palettes, k as parseDgmo, s as searchMapLocations, t as themes, k as validate } from './themes-CXx_y0ks.js';
+export { C as CHART_TYPE_DESCRIPTIONS, M as MapCompletionOptions, d as MapLocationMatch, e as MapPlaceCompletion, f as MapRegionCompletion, R as RenderCategory, T as Theme, l as chartTypeParsers, g as completeMapPlaces, h as completeMapRegions, m as getAllChartTypes, n as getRenderCategory, o as isExtendedChartType, q as knownChartTypeIds, p as palettes, k as parseDgmo, s as searchMapLocations, t as themes, k as validate } from './themes-TihWz5Gf.js';
 import { E as EmphasisDirective, P as ParsedOrg, F as FillMode, R as RaciMarker, a as ParsedRaci, b as RaciVariant, c as RaciTask } from './chart-meta-BFBHv3c0.js';
 export { A as ALL_CHART_TYPES, I as ImportSource, O as OrgNode, d as RaciPhase, e as RaciRoleAssignment, f as ReadFileFn, g as ResolveImportsResult, h as contrastText, i as findOrgNodeIdByName, j as getSeriesColors, k as hexToHSL, l as hexToHSLString, m as hslToHex, n as mix, p as parseDgmoChartType, o as parseFirstLine, q as parseOrg, r as parseRaci, s as resolveOrgImports, t as shade, u as shapeFill, v as tint } from './chart-meta-BFBHv3c0.js';
 import { Selection } from 'd3-selection';
@@ -141,20 +141,6 @@ interface AxisSpec {
     lineNumber?: number;
 }
 type AxisSpecs = Partial<Record<AxisName, AxisSpec>>;
-
-interface NumberFormatSpec {
-    kind?: 'currency' | 'percent' | 'compact' | 'pattern';
-    /** ISO 4217 code for `format currency`. */
-    currency?: string;
-    /** Fixed decimal places, when the author gave a count. */
-    decimals?: number;
-    /** The d3-format string of `format "…"`. */
-    pattern?: string;
-    /** What the numbers count: `unit ms`. A word unit goes on the value-axis title (#2088), a symbol after every number. */
-    unit?: string;
-    /** BCP 47 tag for separators and currency placement. Default `en-US`. */
-    locale?: string;
-}
 
 type TimelineSort = 'time' | 'group' | 'tag';
 interface TimelineEvent {
@@ -358,6 +344,8 @@ interface ParsedArc extends ParsedVizBase {
     noName?: boolean;
     noValue?: boolean;
     noPercent?: boolean;
+    /** `format`, `unit`, `locale` for the chord totals and hover (§16.1.4, #3495). */
+    numberFormat?: NumberFormatSpec;
     /** `layout arc|chord` override (#26). `chord` re-renders the same edges as a
      *  circular chord; absent ⇒ the `arc` linear preset. */
     layout?: 'arc' | 'chord';
@@ -7028,6 +7016,8 @@ interface ParsedGoal {
     readonly multi: boolean;
     /** One entry for a single goal; one per `[Measure]` otherwise. */
     readonly measures: readonly GoalMeasure[];
+    /** `format` / `unit` / `locale` for every value printed (§16.1.4, #3495). */
+    readonly numberFormat?: NumberFormatSpec;
     readonly options: GoalOptions;
     readonly diagnostics: readonly DgmoError[];
     readonly error: string | null;
@@ -7102,6 +7092,9 @@ interface ParsedCalendar {
     readonly type: 'calendar';
     /** `subtitle`, `source`, `footnote`, `byline` (#1827). */
     readonly frame?: ChartFrame;
+    /** `format` and `locale` for every amount printed (§16.1.4, #3495). The
+     *  calendar's own `unit` stays on its number groups. */
+    readonly numberFormat?: NumberFormatSpec;
     readonly title?: string;
     readonly titleLineNumber?: number;
     /** `year YYYY`, when written. */
@@ -7810,6 +7803,8 @@ interface ParsedTreemap {
     readonly tagGroups: TagGroup[];
     /** §1.11 emphasis: `highlight <Name>[, <Name>…]` names nodes (#1829). */
     readonly emphasis?: EmphasisDirective;
+    /** `format` / `unit` / `locale` for the cell values (§16.1.4, #3495). */
+    readonly numberFormat?: NumberFormatSpec;
     /** True when any `heat:` value or a `heat` directive was declared. */
     readonly hasHeat: boolean;
     /** Raw `active-tag` directive value (§24C.6) — source-level pre-selection of
