@@ -1010,7 +1010,7 @@ so they warn `W_DATE_RANGE_WORD`. `..` is for number ranges (`0..100`).
 **Rarely type a year.** A bare month-day resolves via: (1) an explicit year on
 the date → (2) a `year 20XX` directive → (3) a sibling dated row (timeline/
 event-line carry forward + roll across New Year; gantt/pert anchor to the first
-full date, usually `start`) → (4) the current render year (only if the chart has
+full date, usually `start-date`) → (4) the current render year (only if the chart has
 no full date at all; emits a soft `year 20XX` hint). Calendar reads a bare
 month-day in its span instead (`year`, `from`, or the month header above it).
 
@@ -1021,6 +1021,26 @@ month-day in its span instead (`year`, `from`, or the month header above it).
 | `year 2026`       | base year for bare month-days                           |
 | `date-order dmy`  | numeric slash/dash dates read day-first (default `mdy`) |
 | `no-current-year` | a fully-bare chart errors instead of assuming this year |
+
+**Date anchors — the word says what the date is.** Each chart that needs a
+fixed point in time has its own word for it. Never borrow one chart's word on
+another: it warns or errors there and does nothing.
+
+| Chart                | Anchor line                    | The date is                                   |
+| -------------------- | ------------------------------ | --------------------------------------------- |
+| gantt                | `start-date <date>`            | the schedule's first day (bare `start` warns) |
+| pert                 | `start-date` **or** `end-date` | the first day, or the deadline; never both    |
+| countdown            | `target <date>`                | the instant counted down to                   |
+| countdown            | `since <date>` (+ `every`)     | the origin of a recurring cadence             |
+| countdown            | `tz <IANA>`                    | not a date: the zone its times are read in    |
+| calendar             | `year YYYY` / `from a [-> b]`  | the span of days drawn                        |
+| timeline, event-line | none                           | each row carries its own date                 |
+| family               | none                           | `b:` / `d:` years on each person              |
+| clock                | none                           | each row is its zone (`London`, `UTC-7`)      |
+
+`year` has two jobs only on calendar: the base year **and** the span. With
+`from` also set, `from` is the span and `year` stays the base year
+(`year 2026` + `from 07-01` draws Jul 1, 2026 → Jun 30, 2027).
 
 **TIPS (AI authoring):**
 

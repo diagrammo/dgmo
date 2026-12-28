@@ -40,6 +40,7 @@ import {
   MAX_GROUP_DEPTH,
   type RuleConstruct,
 } from '../src/language-rule-diagnostics';
+import { parseCalendar, dayToIso } from '../src/calendar/parser';
 
 // `__dirname`: the suite runs under jsdom, where import.meta.url is http://.
 const FIXTURE_DIR = join(__dirname, 'fixtures/conformance');
@@ -1822,5 +1823,108 @@ describe('duration unit letters — one meaning each (§13.11, #3492, decision #
   ])('%s: the removed %s names 3sprint', (chart, token) => {
     const src = `${chart}\nstart-date 2026-01-05\nDesign ${token}`;
     expect(diag(src).some((d) => d.includes("'3sprint'"))).toBe(true);
+  });
+});
+
+describe('date anchors — each word names what the date is (§2B.4, #3494, decision #120)', () => {
+  const diag = (src: string) =>
+    parseDgmo(src).diagnostics.map((d) => `${d.code ?? '?'} ${d.message}`);
+  const span = (src: string) => {
+    const p = parseCalendar(src);
+    return [dayToIso(p.start), dayToIso(p.end)];
+  };
+
+  it.each([
+    ['gantt', 'gantt\nstart-date 2026-01-05\nDesign 5d'],
+    ['pert, forward', 'pert\nstart-date 2026-01-05\nDesign 5d'],
+    ['pert, backward', 'pert\nend-date 2026-03-01\nDesign 5d'],
+    ['countdown, one-shot', 'countdown Launch\ntarget 2027-01-15'],
+    ['countdown, recurring', 'countdown Standup\nsince 2026-01-05\nevery week'],
+    [
+      'countdown, zone pin',
+      'countdown Launch\ntarget 2027-01-15 09:00\ntz America/Denver',
+    ],
+    [
+      'timeline, dates on rows',
+      'timeline\n2026-01-05 Kickoff\n2026-03-03 Launch',
+    ],
+    ['event-line, dates on rows', 'event-line\n2026-01-05 v1\n2026-03-03 v2'],
+    ['family, years on people', 'family\nJohn b: 1950, d: 2020'],
+    ['clock, zone on the row', 'clock\nUTC-7 as Denver\nLondon'],
+  ])('%s: the anchor reads clean', (_name, src) => {
+    expect(diag(src)).toEqual([]);
+  });
+
+  it('pert takes one anchor: start-date or end-date, not both', () => {
+    const src = 'pert\nstart-date 2026-01-05\nend-date 2026-03-01\nDesign 5d';
+    expect(diag(src).some((d) => d.includes('not both'))).toBe(true);
+  });
+
+  it('countdown takes target or since, not both', () => {
+    const src = 'countdown\ntarget 2027-01-05\nsince 2026-01-05';
+    expect(diag(src).some((d) => d.includes('not both'))).toBe(true);
+  });
+
+  it('gantt `start` is removed and names start-date (decision #69)', () => {
+    const src = 'gantt\nstart 2026-01-05\nDesign 5d';
+    expect(diag(src)).toEqual([
+      `W_UNKNOWN_DIRECTIVE "start 2026-01-05" is not a keyword here. Did you mean 'start-date 2026-01-05'?`,
+    ]);
+  });
+
+  it('pert `start` names start-date', () => {
+    const src = 'pert\nstart 2026-01-05\nDesign 5d';
+    expect(diag(src).some((d) => d.includes("'start-date'"))).toBe(true);
+  });
+
+  it('calendar `year` is the span and the base year', () => {
+    const src = 'calendar\nyear 2026\n07-04 Trip';
+    expect(span(src)).toEqual(['2026-01-01', '2026-12-31']);
+    expect(parseCalendar(src).events.map((e) => dayToIso(e.start))).toEqual([
+      '2026-07-04',
+    ]);
+  });
+
+  it('calendar `from` sets the span; `year` stays the base year', () => {
+    expect(span('calendar\nfrom 2026-07-01\n03-10 Review')).toEqual([
+      '2026-07-01',
+      '2027-06-30',
+    ]);
+    // `year` reads the yearless `from`; the span is from, not the year.
+    expect(span('calendar\nyear 2026\nfrom 07-01\n03-10 Review')).toEqual([
+      '2026-07-01',
+      '2027-06-30',
+    ]);
+    expect(
+      span('calendar\nfrom 2026-01-01 -> 2026-03-31\n01-05 Kickoff')
+    ).toEqual(['2026-01-01', '2026-03-31']);
+  });
+
+  it('`year` is the base year on the other date charts', () => {
+    expect(diag('timeline\nyear 2026\nJan 5 Kickoff\nMar 3 Launch')).toEqual(
+      []
+    );
+  });
+
+  it.each([
+    ['timeline', 'timeline\nstart-date 2026-01-05\n2026-02-01 X'],
+    ['event-line', 'event-line\nstart-date 2026-01-05\n2026-02-01 X'],
+    ['calendar', 'calendar\nstart-date 2026-01-05\n2026-02-01 X'],
+    ['countdown', 'countdown\nstart-date 2026-01-05\ntarget 2027-01-05'],
+    ['family', 'family\nstart-date 1900\nJohn b: 1950'],
+  ])('%s: a borrowed `start-date` is reported, not read', (_name, src) => {
+    expect(diag(src).some((d) => d.startsWith('W_UNKNOWN_DIRECTIVE'))).toBe(
+      true
+    );
+  });
+
+  it('calendar: a borrowed `since` is reported, not read', () => {
+    expect(diag('calendar\nsince 2026-01-05\n2026-02-01 X').length).toBe(1);
+  });
+
+  it('clock: a borrowed `tz` names the row form', () => {
+    expect(diag('clock\ntz America/Denver\nLondon')).toEqual([
+      `W_UNKNOWN_DIRECTIVE "tz America/Denver" is not a keyword here. A clock row is its zone: write 'America/Denver' on its own line.`,
+    ]);
   });
 });

@@ -57,6 +57,10 @@ const DIRECTIVES = new Set([
   // Removed spelling of `workweek` (#3430): kept here so the line gets a
   // did-you-mean instead of reading as a zone entry.
   'days',
+  // Countdown's zone pin (§36.2), not a clock word: each clock row names its
+  // own zone. Here so `tz America/Denver` gets a fix, not a skipped row
+  // (§2B.4 anchor table, #3494).
+  'tz',
   'no-sun',
   'time-24',
   'no-title',
@@ -283,6 +287,15 @@ function parseClockRaw(content: string, palette?: PaletteColors): ParsedClock {
           result.diagnostics.push(
             removedSpellingWarning(trimmed, lineNum, {
               suggestion: `workweek ${rest}`.trim(),
+            })
+          );
+          break;
+        case 'tz':
+          result.diagnostics.push(
+            removedSpellingWarning(trimmed, lineNum, {
+              detail: rest
+                ? `A clock row is its zone: write '${rest}' on its own line.`
+                : 'A clock row is its zone: write the city, IANA zone or UTC offset on its own line.',
             })
           );
           break;
