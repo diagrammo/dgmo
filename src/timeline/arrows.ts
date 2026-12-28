@@ -16,6 +16,7 @@ import { calculateSchedule } from '../gantt/calculator';
 import { pickRelativeUnit, type RelativeUnit } from '../gantt/relative-axis';
 import { measureIndent } from '../utils/parsing';
 import type { DgmoError } from '../diagnostics';
+import { makeDgmoError } from '../diagnostics';
 import type { TimelineEvent } from './types';
 
 const DURATION = '\\d+(?:\\.\\d+)?(?:min|bd|sprint|d|w|m|q|y|h|s)';
@@ -25,6 +26,42 @@ const ARROW_LINE_RE = new RegExp(`^(?:-{1,2}${DURATION})?->\\s*\\S`);
 const DATED_ROOT_DURATION_RE =
   /\bduration:\s*(\d+(?:\.\d+)?)(min|bd|d|w|m|q|y|h)\b/i;
 const MS_PER_DAY = 86_400_000;
+
+// A seconds or sprint duration: a lag `-5s->` / lead `--2sprint->`, or the
+// duration token that ends a line (before any `key: value`).
+const LAG_UNIT_RE = /^(\s*)(-{1,2})(\d+(?:\.\d+)?)(s|sprint)->/;
+const TAIL_UNIT_RE =
+  /(\s)(\d+(?:\.\d+)?)(s|sprint)(\??)(?=(?:\s+[\w-]+:\s.*)?$)/;
+
+/**
+ * Seconds and sprints on an arrow line (§2B.7, #3493). Gantt schedules an
+ * arrow line, from minutes up and with no seconds, and a timeline has no
+ * sprints, so the token has no effect: a lag drops, a length reads `0d`.
+ */
+function timelineUnits(rawLine: string): { line: string; warning?: string } {
+  const why = (amount: string, unit: string): string =>
+    unit === 's'
+      ? `'${amount}s' is seconds, which an arrow line does not schedule: it counts from minutes up. Write '1min' or more, or give a dated event \`duration: ${amount}s\`.`
+      : `'${amount}sprint': a timeline has no sprints (they are gantt and pert units). Write the length in weeks, like '${parseFloat(amount) * 2}w'.`;
+  const lag = LAG_UNIT_RE.exec(rawLine);
+  if (lag) {
+    return {
+      line: rawLine.replace(LAG_UNIT_RE, `$1->`),
+      warning: why(lag[3]!, lag[4]!),
+    };
+  }
+  const tail = TAIL_UNIT_RE.exec(rawLine);
+  if (tail) {
+    return {
+      line: rawLine.replace(
+        TAIL_UNIT_RE,
+        (_m, sp: string, _a, _u, q: string) => `${sp}0d${q}`
+      ),
+      warning: why(tail[2]!, tail[3]!),
+    };
+  }
+  return { line: rawLine };
+}
 
 /** True for an indented line that is a gantt dependency arrow. */
 export function isArrowLine(rawLine: string): boolean {
@@ -119,6 +156,9 @@ export class ArrowChart {
     this.copied.add(index + 1);
   }
 
+  /** Warnings on a timeline's own units that gantt would misread. */
+  private readonly unitWarnings: DgmoError[] = [];
+
   /** An arrow line, or an undated root line, read as a gantt task. */
   task(
     index: number,
@@ -126,7 +166,11 @@ export class ArrowChart {
     group: string | null,
     meta: Record<string, string>
   ): void {
-    this.ganttLines[index] = rawLine;
+    const { line, warning } = timelineUnits(rawLine);
+    if (warning) {
+      this.unitWarnings.push(makeDgmoError(index + 1, warning, 'warning'));
+    }
+    this.ganttLines[index] = line;
     this.placed.set(index + 1, { group, meta });
   }
 
@@ -213,7 +257,10 @@ export class ArrowChart {
       : null;
     return {
       events,
-      diagnostics: schedule.diagnostics.filter((d) => !this.copied.has(d.line)),
+      diagnostics: [
+        ...this.unitWarnings,
+        ...schedule.diagnostics.filter((d) => !this.copied.has(d.line)),
+      ],
       unit,
     };
   }

@@ -9,6 +9,7 @@ import type {
   Offset,
   Weekday,
 } from '../gantt/types';
+import type { DiagnosticSpec } from '../diagnostics';
 
 // ── Weekday constants ─────────────────────────────────────
 
@@ -340,6 +341,92 @@ export function removedSprintSuffix(token: string): string | null {
   const m = /^([+-]{0,2}\d+(?:\.\d+)?)sp?(\?)?$/.exec(token.trim());
   return m ? `${m[1]}sprint${m[2] ?? ''}` : null;
 }
+
+// ── One duration grammar (§2B.7, #3493) ─────────────────────
+
+/** The units gantt and pert schedule with, and timeline's arrow lines. */
+export const SCHEDULE_DURATION_UNITS: readonly string[] = [
+  'min',
+  'h',
+  'd',
+  'bd',
+  'w',
+  'm',
+  'q',
+  'y',
+  'sprint',
+];
+
+/** The units of a timeline: seconds in place of sprints. */
+export const TIMELINE_DURATION_UNITS: readonly string[] = [
+  's',
+  'min',
+  'h',
+  'd',
+  'bd',
+  'w',
+  'm',
+  'q',
+  'y',
+];
+
+/** A unit written as a word, and the unit it is. */
+const UNIT_WORDS: Readonly<Record<string, string>> = {
+  second: 's',
+  seconds: 's',
+  sec: 's',
+  secs: 's',
+  minute: 'min',
+  minutes: 'min',
+  mins: 'min',
+  hour: 'h',
+  hours: 'h',
+  hr: 'h',
+  hrs: 'h',
+  day: 'd',
+  days: 'd',
+  week: 'w',
+  weeks: 'w',
+  wk: 'w',
+  wks: 'w',
+  month: 'm',
+  months: 'm',
+  quarter: 'q',
+  quarters: 'q',
+  year: 'y',
+  years: 'y',
+  yr: 'y',
+  yrs: 'y',
+  sprint: 'sprint',
+  sprints: 'sprint',
+};
+
+/**
+ * `3 days` → `3d`: the token a duration written in words stands for, when
+ * its unit is one of `units`. Null when `amount word` is not a duration.
+ * Only countdown's cadence (`every 2 weeks`, §36.3) is written in words.
+ */
+export function durationWordsFix(
+  amount: string,
+  word: string,
+  units: readonly string[]
+): string | null {
+  const m = /^(\d+(?:\.\d+)?)$/.exec(amount);
+  const unit = UNIT_WORDS[word.toLowerCase()];
+  if (!m || !unit || !units.includes(unit)) return null;
+  return `${m[1]}${unit}`;
+}
+
+export const DURATION_WORDS_DX: DiagnosticSpec = {
+  code: 'E_DURATION_WORDS',
+  severity: 'error',
+  chartType: null,
+  title: 'Duration written in words',
+  message: (p: { words?: string; fix?: string }) =>
+    `'${String(p.words ?? '3 days')}' is a duration written in words. Write it as a number and a unit: '${String(p.fix ?? '3d')}'.`,
+  hint: 'A duration is a number then a unit, with no space: 45s, 30min, 2h, 3d, 8bd, 2w, 1.5m, 1q, 1y, 2sprint (§2B.7). Only countdown writes its cadence in words: every 2 weeks.',
+  example: 'gantt\nDesign 3 days\n',
+};
 
 /**
  * Parse an offset string like "5bd", "-3bd", or "0d".

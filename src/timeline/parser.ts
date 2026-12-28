@@ -16,14 +16,42 @@ import {
   type DateToken,
   type ResolveOutcome,
 } from '../utils/date';
+import {
+  addBusinessDays,
+  DURATION_WORDS_DX,
+  durationWordsFix,
+  parseDuration,
+  TIMELINE_DURATION_UNITS,
+} from '../utils/duration';
 import type { TimelineEvent } from './types';
 import type { RelativeUnit } from '../gantt/relative-axis';
 import { parseRelativeDate, relativeLabel } from './relative';
 
-// ── Duration units supported by timeline (subset of gantt) ───
-type TimelineDurationUnit = 'd' | 'w' | 'm' | 'y' | 'h' | 'min' | 's';
+// ── Duration units of a timeline (§2B.7, #3493) ──────────────
+// Gantt's units with seconds in place of sprints: TIMELINE_DURATION_UNITS.
+type TimelineDurationUnit =
+  'd' | 'bd' | 'w' | 'm' | 'q' | 'y' | 'h' | 'min' | 's';
 
-const TIMELINE_DURATION_RE = /^(\d+(?:\.\d{1,2})?)(min|[dwmyhs])(\?)?$/;
+/** `45s`, `2w`, `8bd`: a timeline duration, read with gantt's parser. */
+function parseTimelineDuration(
+  token: string
+): { amount: number; unit: TimelineDurationUnit } | null {
+  const sec = /^(\d+(?:\.\d+)?)s$/.exec(token);
+  if (sec) return { amount: parseFloat(sec[1]!), unit: 's' };
+  const d = parseDuration(token);
+  // Internally a sprint is unit `s`; a timeline has no sprints.
+  if (!d || d.unit === 's' || token.endsWith('sprint')) return null;
+  return { amount: d.amount, unit: d.unit as TimelineDurationUnit };
+}
+
+/** Why a `duration:` value is not a timeline duration, with its fix. */
+function durationProblem(token: string): string {
+  const sprint = /^(\d+(?:\.\d+)?)sprints?$/.exec(token);
+  if (sprint) {
+    return `Invalid duration '${token}'. A timeline has no sprints (they are gantt and pert units): write the length in weeks, like '${parseFloat(sprint[1]!) * 2}w'.`;
+  }
+  return `Invalid duration '${token}'. Expected a number and a unit, like "45s", "30min", "2h", "30d", "8bd", "2w", "1.5m", "1q", "1y".`;
+}
 
 const ARROW_RE = /^\s*(?:->|–>)\s*/;
 
@@ -259,9 +287,30 @@ export function addDurationToDate(
     case 'd':
       date.setDate(date.getDate() + Math.round(amount));
       break;
+    case 'bd': {
+      // Monday to Friday: a timeline has no workweek or holidays.
+      const end = addBusinessDays(
+        date,
+        amount,
+        ['mon', 'tue', 'wed', 'thu', 'fri'],
+        new Set()
+      );
+      date.setTime(end.getTime());
+      break;
+    }
     case 'w':
       date.setDate(date.getDate() + Math.round(amount * 7));
       break;
+    case 'q': {
+      const months = amount * 3;
+      const wholeMonths = Math.floor(months);
+      const fractionalDays = Math.round((months - wholeMonths) * 30);
+      date.setMonth(date.getMonth() + wholeMonths);
+      if (fractionalDays > 0) {
+        date.setDate(date.getDate() + fractionalDays);
+      }
+      break;
+    }
     case 'm': {
       const wholeMonths = Math.floor(amount);
       const fractionalDays = Math.round((amount - wholeMonths) * 30);
@@ -501,19 +550,20 @@ export function parseTimelineEventLine(
     const uncertainMatch = durStr.match(/^(.+)\?$/);
     const cleanDur = uncertainMatch ? uncertainMatch[1]! : durStr;
     if (uncertainMatch) uncertain = true;
-    const durMatch = cleanDur.match(TIMELINE_DURATION_RE);
-    if (durMatch) {
-      duration = {
-        amount: parseFloat(durMatch[1]!),
-        unit: durMatch[2]! as TimelineDurationUnit,
-      };
-    } else {
+    duration = parseTimelineDuration(cleanDur.trim());
+    const words = /^(\S+)\s+(\S+)$/.exec(cleanDur.trim());
+    const fix = words
+      ? durationWordsFix(words[1]!, words[2]!, TIMELINE_DURATION_UNITS)
+      : null;
+    if (!duration && fix) {
+      // `duration: 3 days` (§2B.7): an error naming `3d`, and the value applies.
+      duration = parseTimelineDuration(fix);
       diagnostics.push(
-        makeDgmoError(
-          lineNumber,
-          `Invalid duration '${durStr}'. Expected format like "30d", "2w", "1.5m", "1y", "2h", "30min", "45s".`,
-          'warning'
-        )
+        emit(DURATION_WORDS_DX, lineNumber, { words: cleanDur.trim(), fix })
+      );
+    } else if (!duration) {
+      diagnostics.push(
+        makeDgmoError(lineNumber, durationProblem(cleanDur.trim()), 'warning')
       );
     }
     delete metadata['duration'];

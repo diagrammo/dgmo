@@ -60,6 +60,9 @@ import {
   parseOffsetPrefix,
   parseDuration,
   removedSprintSuffix,
+  DURATION_WORDS_DX,
+  durationWordsFix,
+  SCHEDULE_DURATION_UNITS,
 } from '../utils/duration';
 import {
   DATE_RANGE_WORD_DX,
@@ -357,6 +360,24 @@ function parseGanttRaw(content: string, palette?: PaletteColors): ParsedGantt {
 
   const warn = (line: number, message: string, code?: string): void => {
     diagnostics.push(makeDgmoError(line, message, 'warning', code));
+  };
+
+  /**
+   * A `duration:` value. In words (`2 weeks`, §2B.7) it is E_DURATION_WORDS
+   * naming `2w`, and the value applies.
+   */
+  const durationKey = (value: string, line: number): Duration | null => {
+    const d = parseDuration(value);
+    if (d) return d;
+    const words = /^(\S+)\s+(\S+)$/.exec(value.trim());
+    const fix = words
+      ? durationWordsFix(words[1]!, words[2]!, SCHEDULE_DURATION_UNITS)
+      : null;
+    if (!fix) return null;
+    diagnostics.push(
+      emit(DURATION_WORDS_DX, line, { words: value.trim(), fix })
+    );
+    return parseDuration(fix);
   };
 
   /** Red squiggly but parsing continues — line is wrong, rest of chart is fine */
@@ -1151,7 +1172,7 @@ function parseGanttRaw(content: string, palette?: PaletteColors): ParsedGantt {
           const uncertainMatch = rawDur.match(/^(.+)\?$/);
           const durStr = uncertainMatch ? uncertainMatch[1]! : rawDur;
           if (uncertainMatch) uncertain = true;
-          duration = parseDuration(durStr);
+          duration = durationKey(durStr, lineNumber);
           if (!duration) {
             softError(
               lineNumber,
@@ -1778,7 +1799,7 @@ function parseGanttRaw(content: string, palette?: PaletteColors): ParsedGantt {
       const uncertainMatch = durStr.match(/^(.+)\?$/);
       const cleanDur = uncertainMatch ? uncertainMatch[1]! : durStr;
       if (uncertainMatch) uncertain = true;
-      duration = parseDuration(cleanDur);
+      duration = durationKey(cleanDur, ln);
       if (!duration) {
         softError(
           ln,
@@ -1824,6 +1845,23 @@ function parseGanttRaw(content: string, palette?: PaletteColors): ParsedGantt {
           uncertain = !!m[3];
           name = tokens.slice(0, j).join(' ');
           break;
+        }
+      }
+      // `Design 3 days` (§2B.7, #3493): words are not a duration. An error
+      // naming `3d`, and the value applies so the chart still schedules.
+      if (!duration && tokens.length >= 3) {
+        const words = tokens.slice(-2);
+        const fix = durationWordsFix(
+          words[0]!,
+          words[1]!,
+          SCHEDULE_DURATION_UNITS
+        );
+        if (fix) {
+          diagnostics.push(
+            emit(DURATION_WORDS_DX, ln, { words: words.join(' '), fix })
+          );
+          duration = parseDuration(fix);
+          name = tokens.slice(0, -2).join(' ');
         }
       }
     }

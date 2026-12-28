@@ -422,7 +422,7 @@ type ParsedVisualization = ParsedSlope | ParsedArc | ParsedTimeline | ParsedWord
 
 declare function parseVisualization(content: string, palette?: PaletteColors): ParsedVisualization;
 
-type TimelineDurationUnit = 'd' | 'w' | 'm' | 'y' | 'h' | 'min' | 's';
+type TimelineDurationUnit = 'd' | 'bd' | 'w' | 'm' | 'q' | 'y' | 'h' | 'min' | 's';
 declare function addDurationToDate(startDate: string, amount: number, unit: TimelineDurationUnit): string;
 declare function parseTimelineDate(s: string): number;
 

@@ -775,7 +775,8 @@ export type RuleConstruct =
   | 'title-directive'
   | 'nested-group'
   | 'group-too-deep'
-  | 'date-range-word';
+  | 'date-range-word'
+  | 'duration-words';
 
 /** The rule: one outcome per construct, on every chart type (spec §26.9). */
 export const LANGUAGE_RULE: Readonly<
@@ -840,4 +841,7 @@ export const LANGUAGE_RULE: Readonly<
   // §2B.1 (#3491): `to` or `..` where a date range's `->` goes, on every
   // type that reads a date range. The second date would land in the name.
   'date-range-word': { code: 'W_DATE_RANGE_WORD', severity: 'warning' },
+  // §2B.7 (#3493): a duration written in words (`3 days`) where a duration
+  // token goes, on every type that reads one. Countdown's cadence is words.
+  'duration-words': { code: 'E_DURATION_WORDS', severity: 'error' },
 };

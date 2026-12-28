@@ -170,6 +170,17 @@ const DATE_RANGE_WORD_SITES: Record<string, EdgeSite> = {
   gantt: [null, 'holidays\n  1718-07-04 to 1718-07-09 Fair'],
 };
 
+/**
+ * A duration written in words (#3493, §2B.7) on each type that reads a
+ * duration token: appended to the fixture. Timeline's is a dated event's
+ * `duration:`. Countdown's cadence is the one duration in words.
+ */
+const DURATION_WORDS_SITES: Record<string, EdgeSite> = {
+  gantt: [null, 'Careening 3 days'],
+  timeline: [null, '1718-02 Careening duration: 3 days'],
+  pert: [null, 'scrape hull 3 days'],
+};
+
 const FLAT_ARROW_SITES: Record<string, EdgeSite> = {
   sitemap: [null, 'Home -> Checkout'],
   pert: [null, 'recruit crew -> sail to atoll'],
@@ -647,6 +658,8 @@ const PROBES: Record<
   'group-too-deep': (s, id) => groupNestProbe(s, id, MAX_GROUP_DEPTH + 1),
   // `a to b` where `a -> b` goes (DATE_RANGE_WORD_SITES).
   'date-range-word': (s, id) => edgeProbe(s, DATE_RANGE_WORD_SITES[id]),
+  // `3 days` where a duration token goes (DURATION_WORDS_SITES).
+  'duration-words': (s, id) => edgeProbe(s, DURATION_WORDS_SITES[id]),
 };
 
 const BARE_LINE_IS_ELEMENT =
@@ -849,6 +862,14 @@ const NOT_APPLICABLE: Record<RuleConstruct, Record<string, string>> = {
       'the type reads no date range (§2B.1)',
     ])
   ),
+  'duration-words': Object.fromEntries(
+    IDS.filter((id) => !(id in DURATION_WORDS_SITES)).map((id) => [
+      id,
+      id === 'countdown'
+        ? 'the cadence is the one duration in words: every 2 weeks (§2B.7)'
+        : 'the type reads no duration token (§2B.7)',
+    ])
+  ),
   'flat-arrow': Object.fromEntries(
     IDS.filter((id) => !(id in FLAT_ARROW_SITES)).map((id) => [
       id,
@@ -1002,6 +1023,7 @@ const KNOWN_NONCONFORMING: Record<RuleConstruct, readonly string[]> = {
   'chained-arrows': [],
   // #3491: every type that reads a date range warns on `to` / `..`.
   'date-range-word': [],
+  'duration-words': [],
   // #3444: every edge type warns with W_EDGE_METADATA.
   'edge-metadata': [],
   // #3447: gantt, timeline and PERT emit invalidDependency.

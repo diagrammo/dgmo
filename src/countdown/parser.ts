@@ -590,6 +590,16 @@ function emitFreeProseError(
       suggestion = 'every week';
       continue;
     }
+    // `every 2w` (§2B.7, #3493): a cadence is the one duration in words.
+    const unit = /^(\d+)(d|w|m)$/.exec(tok);
+    if (unit) {
+      const word = { d: 'days', w: 'weeks', m: 'months' }[
+        unit[2] as 'd' | 'w' | 'm'
+      ];
+      problems.push(`"${tok}": a cadence is written in words`);
+      suggestion = `every ${unit[1]} ${word}`;
+      continue;
+    }
     if (monthIndex(tok) !== null && toks[i + 1] && /^\d/.test(toks[i + 1]!)) {
       problems.push(`"${tok} ${toks[i + 1]}": a date belongs on the anchor`);
       suggestion = 'every year';

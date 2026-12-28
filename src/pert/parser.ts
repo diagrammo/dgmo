@@ -29,7 +29,13 @@ import {
   readEdgeMetadata,
   undeclaredTarget,
 } from '../language-rule-diagnostics';
-import { parseDuration, removedSprintSuffix } from '../utils/duration';
+import {
+  DURATION_WORDS_DX,
+  durationWordsFix,
+  parseDuration,
+  removedSprintSuffix,
+  SCHEDULE_DURATION_UNITS,
+} from '../utils/duration';
 import {
   isNowWord,
   parseDateToken,
@@ -493,14 +499,29 @@ function parseEstimateToken(
 function buildEstimate(
   tokens: string[],
   defaultUnit: DurationUnit,
-  diagnose: (msg: string) => void
+  diagnose: (msg: string) => void,
+  onWords?: (words: string, fix: string) => void
 ): DurationEstimate | null {
   if (tokens.length === 0) return null;
   if (tokens.length === 2) {
+    // `scrape hull 3 days` (§2B.7, #3493): words are not a duration. An
+    // error naming `3d`, and the value applies.
+    const fix = durationWordsFix(
+      tokens[0]!,
+      tokens[1]!,
+      SCHEDULE_DURATION_UNITS
+    );
+    if (fix && onWords) {
+      onWords(tokens.join(' '), fix);
+      return buildEstimate([fix], defaultUnit, diagnose);
+    }
     // In-bounds by length check above: tokens[0] and tokens[1] are guaranteed present.
+    const mid = (parseFloat(tokens[0]!) + parseFloat(tokens[1]!)) / 2;
     diagnose(
-      `Expected 1 (M) or 3 (O M P) durations; got 2 (${tokens.join(' ')}). ` +
-        `Did you mean '${tokens[0]!} ${(parseFloat(tokens[0]!) + parseFloat(tokens[1]!)) / 2} ${tokens[1]!}'?`
+      `Expected 1 (M) or 3 (O M P) durations; got 2 (${tokens.join(' ')}).` +
+        (Number.isNaN(mid)
+          ? ''
+          : ` Did you mean '${tokens[0]!} ${mid} ${tokens[1]!}'?`)
     );
     return null;
   }
@@ -1321,7 +1342,11 @@ export function parsePert(
     const estimate = buildEstimate(
       decl.durationTokens,
       options.timeUnit,
-      (msg) => error(decl.lineNumber, msg)
+      (msg) => error(decl.lineNumber, msg),
+      (words, fix) =>
+        diagnostics.push(
+          emit(DURATION_WORDS_DX, decl.lineNumber, { words, fix })
+        )
     );
     const meta = decl.pipeMetadata
       ? parsePipeMetadata(decl.pipeMetadata, metaAliasMap)

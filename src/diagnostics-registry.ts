@@ -45,6 +45,7 @@ import {
 } from './utils/now-marker';
 import { AXIS_FORMAT_DX } from './utils/axis-format';
 import { DATE_RANGE_WORD_DX } from './utils/date';
+import { DURATION_WORDS_DX } from './utils/duration';
 import { RACI_DIAGNOSTICS } from './raci/diagnostics';
 import { SWOT_DIAGNOSTICS } from './swot/diagnostics';
 import { PESTLE_DIAGNOSTICS } from './pestle/diagnostics';
@@ -305,6 +306,7 @@ export const UNIVERSAL_DIAGNOSTICS: DiagnosticSpec[] = [
 
   // ── `to` / `..` where a date range's `->` goes (#3491) ──
   DATE_RANGE_WORD_DX,
+  DURATION_WORDS_DX,
 
   // ── Heatmap colour scale (#1837) ──
   HEATMAP_SCALE_DX,

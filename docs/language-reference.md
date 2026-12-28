@@ -2337,7 +2337,7 @@ Design Review start: 2026-04-01
 ```
 
 A task line MUST have `duration:` or `start:` (or both) in its metadata.
-Duration units: `min`, `h`, `d`, `bd` (business days), `w`, `m`, `q`, `y`, `sprint` (sprints: `3sprint`; `s` is seconds, on timeline only)
+Duration units: `min`, `h`, `d`, `bd` (business days), `w`, `m`, `q`, `y`, `sprint` (sprints: `3sprint`; `s` is seconds, on timeline only). A duration is a number then a unit with no space: `Design 3 days` is the error `E_DURATION_WORDS`, write `Design 3d`.
 Span limit: a gantt covers at most 36525 days (100 years). A longer duration, offset, lag, sprint length or holiday range, holiday ranges longer than that together, or a schedule reaching past it, is an error (`E_GANTT_SPAN_TOO_LONG`) and the chart is not drawn.
 Uncertain: `duration: 10bd?` (trailing `?` on the value)
 Progress: `progress: 80` in metadata (integer 0–100)
@@ -3003,7 +3003,7 @@ Event type is determined by positional structure:
 - single date + `duration:` → duration event
 
 Date formats: `YYYY`, `YYYY-MM`, `YYYY-MM-DD`, `YYYY-MM-DD HH:MM`, `YYYY-MM-DD HH:MM:SS`, plus `YYYY BCE`/`BC`/`CE`/`AD`
-Duration units: `s`, `min`, `h`, `d`, `w`, `m`, `y`
+Duration units: `s`, `min`, `h`, `d`, `bd` (Mon–Fri), `w`, `m`, `q`, `y`, any number of decimals (`1.125w`). A timeline has no sprints. `duration: 3 days` is the error `E_DURATION_WORDS`: write `3d`.
 
 **Relative events** (no real dates — gantt's arrow line, §13.9 in the spec). An undated name line with a trailing duration is the first event; an indented `-> Next 4w` starts `Next` when its parent ends. Lag `-3w->` and lead `--2w->` work as in gantt. The axis counts `Week 1`, `Week 2`… (`Month N` / `Quarter N` for a long span), and an era or marker can name an event:
 
@@ -3017,6 +3017,7 @@ Kickoff 1w
     -> Launch 0d
 ```
 
+- An arrow line's length counts from minutes up: `5s` and `2sprint` are warnings and the length becomes `0d`.
 - A trailing `1w` on an undated line is a length **only in a chart that has an arrow line**. With no arrows an undated line is no event, and a dated line's trailing `30d` stays part of its name (use `duration:`).
 - Date the first event to anchor to real dates: `2026-06-01 Kickoff duration: 1w`, then the arrow lines unchanged. Undated targets take their dates from the schedule.
 - A chart with no dated start drops a dated event, era, marker or `now-marker` with a warning. A cycle or an arrow to an unknown event is a warning, as in gantt.
