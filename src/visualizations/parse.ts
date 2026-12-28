@@ -59,6 +59,7 @@ import {
   warnUnknownMetaKeys,
   removedSpellingWarning,
   removedSortSuggestion,
+  colorAfterValuesHint,
 } from '../utils/parsing';
 import { AliasRegistry } from '../utils/alias-registry';
 import type {
@@ -1698,10 +1699,15 @@ function parseVisualizationFull(
         }
 
         if (values.length === 0) {
-          unreadable(lineNumber, line, {
-            expected:
-              "Expected a data row ('Label value value', one number per period) or a known option.",
-          });
+          // `North 40 50 red`: the colour goes before the values (#3497).
+          unreadable(
+            lineNumber,
+            line,
+            colorAfterValuesHint(line) ?? {
+              expected:
+                "Expected a data row ('Label value value', one number per period) or a known option.",
+            }
+          );
           continue;
         }
 

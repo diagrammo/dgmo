@@ -376,6 +376,7 @@ import {
   symbolBeforeValues,
   parseSeriesNames,
   peelAsAlias,
+  colorAfterValuesHint,
 } from './utils/parsing';
 import { parseDataRowValues, surplusValueDiagnostic } from './chart';
 import {
@@ -1547,11 +1548,20 @@ function parseExtendedChartFull(
       result.diagnostics.push(notOverlay);
       continue;
     }
-    const unread = unrecognizedLine(lineNumber, trimmed, {
-      expected:
-        numberSymbolHint(trimmed.split(/\s+/).pop() ?? '') ??
-        "Expected a data row ('Label value', space-separated) or a known option.",
-    });
+    // `North 1500 red` on the types whose rows take a colour (#3497).
+    const lateColor =
+      result.type === 'funnel' || result.type === 'scatter'
+        ? colorAfterValuesHint(trimmed)
+        : null;
+    const unread = unrecognizedLine(
+      lineNumber,
+      trimmed,
+      lateColor ?? {
+        expected:
+          numberSymbolHint(trimmed.split(/\s+/).pop() ?? '') ??
+          "Expected a data row ('Label value', space-separated) or a known option.",
+      }
+    );
     result.diagnostics.push(unread);
     result.error ??= formatDgmoError(unread);
   }

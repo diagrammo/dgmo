@@ -499,6 +499,38 @@ export function symbolBeforeValues(line: string): string | null {
   return i >= 1 ? numberSymbolHint(tokens[i]!) : null;
 }
 
+/**
+ * A data row with its colour after the values (`North 1500 red`) is not read:
+ * the colour goes before them (§1.5, decision #123). Returns the row rewritten
+ * in that order (`North red 1500`) for the fix hint, or null. Only the 11
+ * lowercase colour names count, and the label keeps at least one token.
+ */
+function colorAfterValues(line: string): string | null {
+  const tokens = line.trim().split(/\s+/);
+  const color = tokens[tokens.length - 1]!;
+  if (
+    tokens.length < 3 ||
+    !(RECOGNIZED_COLOR_NAMES as readonly string[]).includes(color)
+  )
+    return null;
+  let i = tokens.length - 2;
+  while (i >= 1 && isNumberToken(tokens[i]!)) i--;
+  if (i === tokens.length - 2) return null;
+  return [...tokens.slice(0, i + 1), color, ...tokens.slice(i + 1, -1)].join(
+    ' '
+  );
+}
+
+/** The `unrecognizedLine` options for a row `colorAfterValues` matched. */
+export function colorAfterValuesHint(
+  line: string
+): { expected: string; suggestion: string } | null {
+  const fixed = colorAfterValues(line);
+  return fixed
+    ? { expected: "A row's colour goes before its values.", suggestion: fixed }
+    : null;
+}
+
 const CURRENCY_SYMBOL_CODES: Readonly<Record<string, string>> = {
   $: 'USD',
   '€': 'EUR',

@@ -318,6 +318,7 @@ const CHANNEL_NAME: Record<string, string> = {
   radar: 'radar axis values',
 };
 import {
+  colorAfterValuesHint,
   detectBadChartTypeDeclaration,
   extractColor,
   fillModeFromToken,
@@ -1254,10 +1255,16 @@ function parseChartRaw(content: string, palette?: PaletteColors): ParsedChart {
       result.diagnostics.push(notOverlay);
       continue;
     }
-    const unread = unrecognizedLine(lineNumber, trimmed, {
-      keywords: [...KNOWN_OPTIONS, ...KNOWN_BOOLEANS],
-      expected: numberSymbolHint(trimmed.split(/\s+/).pop() ?? '') ?? undefined,
-    });
+    // `North 1500 red`: the colour goes before the values (#3497).
+    const unread = unrecognizedLine(
+      lineNumber,
+      trimmed,
+      colorAfterValuesHint(trimmed) ?? {
+        keywords: [...KNOWN_OPTIONS, ...KNOWN_BOOLEANS],
+        expected:
+          numberSymbolHint(trimmed.split(/\s+/).pop() ?? '') ?? undefined,
+      }
+    );
     result.diagnostics.push(unread);
     result.error ??= formatDgmoError(unread);
   }

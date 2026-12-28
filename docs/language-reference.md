@@ -289,7 +289,8 @@ Two narrow exceptions accept same-line-metadata-only color: **edges** on cycle a
 
 - **No typo diagnostics**: `Done grren` is a 2-word label with no color, no warning.
 - **Case-sensitivity is the escape hatch**: `Red`, `Yellow`, `Green` stay as labels.
-- **Edge color** is read on cycle and boxes-and-lines edges only (see _What an edge carries_). Sankey links DO accept a trailing color word after the numeric value.
+- **Edge color** is read on cycle and boxes-and-lines edges only (see _What an edge carries_). Sankey and arc links take a color word before the value (`A -> B red 3500`).
+- **Data rows take the color before the values**: `North red 1500`, `Q1 green 3 4`. A color after them (`North 1500 red`) is `E_UNRECOGNIZED_LINE`, and the row is not drawn.
 - **11-name palette is a frozen public contract**: adding a 12th color is itself a breaking change.
 
 #### 1.5.1 Treatments on tag values — `bold`, `faded`, `struck`, `dashed`
@@ -3401,7 +3402,7 @@ different cluster headers is two spots, on either chart.
 ```
 Label 100
 Label 100 200 300
-Label color 100        // trailing color before numeric values
+Label color 100        // trailing color before numeric values (never after: `Label 100 color` is an error)
 Q1 400 700 300 500
 ```
 

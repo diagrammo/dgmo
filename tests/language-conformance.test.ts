@@ -1304,6 +1304,19 @@ describe('language rule — registry', () => {
     }
   );
 
+  // #3497 (decision #123, §1.5, §16): a data row's colour goes before its
+  // values. The colour after them is the error, with the row rewritten.
+  it.each(['bar', 'pie', 'line', 'funnel'])(
+    '%s: row-color-order — the colour goes before the values',
+    (id) => {
+      const base = fixture(id).replace(/\s*$/, '');
+      expect(added(base, `${base}\nProbe Row red 30\n`)).toEqual([]);
+      expect(added(base, `${base}\nProbe Row 30 red\n`)).toEqual([
+        'error:E_UNRECOGNIZED_LINE',
+      ]);
+    }
+  );
+
   it.each([
     ['class', '\n3rd Party\n  + id: int\n'],
     ['er', '\n3rd Party\n  id int\n'],
