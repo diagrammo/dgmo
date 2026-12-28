@@ -12,7 +12,9 @@ import {
   chainedArrows,
   invalidDependency,
   flatArrow,
+  groupTooDeep,
   isChainedArrowLine,
+  MAX_GROUP_DEPTH,
   unrecognizedLine,
 } from '../language-rule-diagnostics';
 import { GANTT_DX, GANTT_MAX_SPAN_DAYS, GANTT_MAX_TASKS } from './limits';
@@ -1460,6 +1462,20 @@ function parseGanttRaw(content: string, palette?: PaletteColors): ParsedGantt {
         // bracket contents carry no other token decisions, and the metadata
         // tail was split off above, so this is the late point for the peel.
         const groupName = peelQuotedName(groupPeeled.head);
+        // §1.8 (#3468): groups nest at most MAX_GROUP_DEPTH deep. A deeper
+        // one is not opened; its tasks join the group above.
+        const outer = currentGroupPath();
+        if (outer.length >= MAX_GROUP_DEPTH) {
+          diagnostics.push(
+            groupTooDeep(
+              lineNumber,
+              groupName,
+              outer.length + 1,
+              outer[outer.length - 1]!
+            )
+          );
+          continue;
+        }
         if (groupPeeled.alias)
           nameAliasMap.declare(groupPeeled.alias, groupName);
         nameAliasMap.noteCanonical(groupName);

@@ -656,6 +656,87 @@ export function invalidDependency(
   });
 }
 
+/**
+ * How deep a `[Group]` nests on the chart types whose groups nest (#3468,
+ * spec §1.8, decision #105): a top-level group is depth 1, so four levels of
+ * bracket draw and a fifth is refused.
+ */
+export const MAX_GROUP_DEPTH = 4;
+
+/**
+ * The chart types whose `[Group]` holds another `[Group]` (§1.8). Every other
+ * type that reads `[Group]` refuses a nested one with
+ * W_GROUP_NESTING_UNSUPPORTED.
+ */
+export const GROUPS_NEST: readonly string[] = [
+  'boxes-and-lines',
+  'gantt',
+  'org',
+  'sequence',
+  'sitemap',
+];
+
+const GROUP_TOO_DEEP_WARNING_DX: DiagnosticSpec = {
+  code: 'W_GROUP_TOO_DEEP',
+  severity: 'warning',
+  chartType: null,
+  title: 'Group nested too deep',
+  message: (p) =>
+    `"[${text(p.name, 'G5')}]" is nested ${text(p.depth, '5')} groups deep. Groups nest at most ${String(MAX_GROUP_DEPTH)} deep, so it is not drawn and its contents join "[${text(p.parent, 'G4')}]".`,
+  hint: `Move the inner group up a level. Groups nest at most ${String(MAX_GROUP_DEPTH)} deep on every chart type whose groups nest (section 1.8 of the language reference).`,
+  example:
+    'boxes-and-lines\n[G1]\n  [G2]\n    [G3]\n      [G4]\n        [G5]\n          Api',
+};
+
+const GROUP_NESTING_UNSUPPORTED_WARNING_DX: DiagnosticSpec = {
+  code: 'W_GROUP_NESTING_UNSUPPORTED',
+  severity: 'warning',
+  chartType: null,
+  title: 'Groups do not nest on this chart type',
+  message: (p) =>
+    `"[${text(p.name, 'Inner')}]" is inside "[${text(p.parent, 'Outer')}]", but ${text(p.what, 'state groups')} do not nest, so it is not drawn and its contents join "[${text(p.parent, 'Outer')}]".`,
+  hint: 'Move the inner group to indent 0, or delete its line. Section 1.8 of the language reference lists the chart types whose groups nest.',
+  example: 'state\n[Outer]\n  [Inner]\n    Sailing',
+};
+
+/**
+ * The one diagnostic for a `[Group]` past MAX_GROUP_DEPTH, on every chart
+ * type whose groups nest (#3468, §1.8). The group is not opened; its contents
+ * join `parent`, the deepest group still open. `depth` counts the refused
+ * group itself (5 for a fifth level).
+ */
+export function groupTooDeep(
+  lineNumber: number,
+  name: string,
+  depth: number,
+  parent: string
+): DgmoError {
+  return emit(GROUP_TOO_DEEP_WARNING_DX, lineNumber, {
+    name,
+    depth: String(depth),
+    parent,
+  });
+}
+
+/**
+ * The one diagnostic for a `[Group]` inside another, on a chart type whose
+ * groups do not nest (#3468, §1.8): state, pert, event-line, kanban and
+ * infra. The inner group is not opened; its contents join `parent`. `what`
+ * is the type's word for its groups ("kanban columns", "event-line eras").
+ */
+export function groupNestingUnsupported(
+  lineNumber: number,
+  name: string,
+  parent: string,
+  what: string
+): DgmoError {
+  return emit(GROUP_NESTING_UNSUPPORTED_WARNING_DX, lineNumber, {
+    name,
+    parent,
+    what,
+  });
+}
+
 /** The specs above, for the diagnostic registry. */
 export const LANGUAGE_RULE_DIAGNOSTICS: DiagnosticSpec[] = [
   UNRECOGNIZED_LINE_ERROR_DX,
@@ -669,6 +750,8 @@ export const LANGUAGE_RULE_DIAGNOSTICS: DiagnosticSpec[] = [
   CHAINED_ARROWS_ERROR_DX,
   EDGE_METADATA_WARNING_DX,
   INVALID_DEPENDENCY_ERROR_DX,
+  GROUP_TOO_DEEP_WARNING_DX,
+  GROUP_NESTING_UNSUPPORTED_WARNING_DX,
 ];
 
 /** The constructs the rule covers. */
@@ -689,7 +772,9 @@ export type RuleConstruct =
   | 'chained-arrows'
   | 'edge-metadata'
   | 'dependency-label'
-  | 'title-directive';
+  | 'title-directive'
+  | 'nested-group'
+  | 'group-too-deep';
 
 /** The rule: one outcome per construct, on every chart type (spec §26.9). */
 export const LANGUAGE_RULE: Readonly<
@@ -746,4 +831,9 @@ export const LANGUAGE_RULE: Readonly<
   // §1.1 (#3450): the chart title is line 1. A `title` line in the header is
   // lifted out with one error on every chart type (liftUnknownOptions).
   'title-directive': { code: 'E_TITLE_DIRECTIVE', severity: 'error' },
+  // §1.8 (#3468): a `[Group]` inside another on a type whose groups do not
+  // nest. The types in GROUPS_NEST are checked to add nothing.
+  'nested-group': { code: 'W_GROUP_NESTING_UNSUPPORTED', severity: 'warning' },
+  // §1.8 (#3468): a fifth level of `[Group]` on a type whose groups nest.
+  'group-too-deep': { code: 'W_GROUP_TOO_DEEP', severity: 'warning' },
 };

@@ -12,8 +12,8 @@ const FIXTURE = readFileSync(
 );
 
 const depthWarning = (src: string): boolean =>
-  parseBoxesAndLines(src).diagnostics.some((d) =>
-    d.message.includes('maximum depth')
+  parseBoxesAndLines(src).diagnostics.some(
+    (d) => d.code === 'W_GROUP_TOO_DEEP'
   );
 
 interface Box {

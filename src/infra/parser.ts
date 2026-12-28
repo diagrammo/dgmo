@@ -22,6 +22,7 @@ import {
   chainedArrows,
   edgeMetadataWarnings,
   flatArrow,
+  groupNestingUnsupported,
   isChainedArrowLine,
   unrecognizedLine,
 } from '../language-rule-diagnostics';
@@ -872,6 +873,28 @@ function parseInfraRaw(content: string): ParsedInfra {
       warn(
         lineNumber,
         `Invalid tag value '${trimmed}' in tag group '${currentTagGroup.name}' — a value is a bare word with an optional trailing color (e.g. 'Production red'); no ':' or '|'.`
+      );
+      continue;
+    }
+
+    // §1.8 (#3468): infra groups do not nest. An indented `[Group]` inside a
+    // group is not opened; the components under it stay in the group it sits
+    // in.
+    if (
+      currentGroup &&
+      indent > 0 &&
+      !(currentNode && indent > baseIndent) &&
+      GROUP_RE.test(trimmed)
+    ) {
+      finishCurrentNode();
+      finishCurrentTagGroup();
+      result.diagnostics.push(
+        groupNestingUnsupported(
+          lineNumber,
+          trimmed.slice(1, trimmed.indexOf(']')).trim(),
+          currentGroup.label,
+          'infra groups'
+        )
       );
       continue;
     }

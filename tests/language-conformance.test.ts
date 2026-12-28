@@ -35,7 +35,9 @@ import { parseDgmo } from '../src/dgmo-router';
 import { parseChart } from '../src/chart';
 import { listDiagnosticCodes } from '../src/diagnostics-registry';
 import {
+  GROUPS_NEST,
   LANGUAGE_RULE,
+  MAX_GROUP_DEPTH,
   type RuleConstruct,
 } from '../src/language-rule-diagnostics';
 
@@ -509,6 +511,51 @@ const LATE_OPTION_PROBE: Record<string, string> = {
   treemap: 'no-legend',
 };
 
+/**
+ * Where each grouping type's fixture gets a stack of nested `[Group]` lines
+ * (#3468, §1.8): the fixture text the stack goes in front of (null: the end
+ * of the file), the indent of the outermost group, and the member lines of
+ * the innermost one (each a name the fixture already connects, so the member
+ * draws no warning of its own). On a type in GROUPS_NEST the stack nests; on
+ * the others a group inside a group warns once, with
+ * W_GROUP_NESTING_UNSUPPORTED.
+ */
+const GROUP_NEST_SITES: Record<
+  string,
+  { before: string | null; indent: number; member: string[] }
+> = {
+  // Groups do not nest.
+  state: {
+    before: null,
+    indent: 0,
+    member: ['Moored', '  -cast off-> Sailing'],
+  },
+  pert: { before: null, indent: 0, member: ['scrub the decks 1 2 3'] },
+  'event-line': { before: null, indent: 0, member: ['2022-03 Pricing change'] },
+  kanban: { before: null, indent: 0, member: ['Patch the sails'] },
+  infra: { before: null, indent: 0, member: ['Flagship'] },
+  // Groups nest, MAX_GROUP_DEPTH deep.
+  'boxes-and-lines': { before: null, indent: 0, member: ['Lookout'] },
+  gantt: { before: null, indent: 0, member: ['Paint the Hull 3bd'] },
+  org: { before: null, indent: 2, member: ['Powder Monkey'] },
+  sequence: { before: 'User -Claim', indent: 0, member: ['ClaimAPI'] },
+  sitemap: { before: null, indent: 0, member: ['Lookout'] },
+};
+
+/** `depth` nested groups around one member, at GROUP_NEST_SITES[id]. */
+function groupNestProbe(s: string, id: string, depth: number): string | null {
+  const site = GROUP_NEST_SITES[id];
+  if (!site) return null;
+  const pad = (n: number) => ' '.repeat(site.indent + 2 * n);
+  const block = [
+    ...Array.from({ length: depth }, (_, k) => `${pad(k)}[Deck ${k + 1}]`),
+    ...site.member.map((m) => `${pad(depth)}${m}`),
+  ].join('\n');
+  if (site.before === null) return `${s.trimEnd()}\n${block}\n`;
+  if (!s.includes(site.before)) return null;
+  return s.replace(site.before, `${block}\n\n${site.before}`);
+}
+
 // ── Probes ── each returns the probed source, or null when the fixture has no
 // site for it (the type must then be listed in NOT_APPLICABLE).
 const PROBES: Record<
@@ -583,12 +630,18 @@ const PROBES: Record<
     l.splice(1, 0, 'title Fleet Report');
     return l.join('\n');
   },
+  // A group inside a group, on a type whose groups do not nest (§1.8).
+  'nested-group': (s, id) => groupNestProbe(s, id, 2),
+  // One group past MAX_GROUP_DEPTH, on a type whose groups nest (§1.8).
+  'group-too-deep': (s, id) => groupNestProbe(s, id, MAX_GROUP_DEPTH + 1),
 };
 
 const BARE_LINE_IS_ELEMENT =
   'a bare line is a legal element on this type, so no line is unrecognized';
 const NO_ARROW = 'the fixture has no arrow to misspell';
 const NO_ELEMENTS = 'the type has no element line to carry it';
+const NO_NESTING_GROUPS =
+  'no `[Group]` that holds members, or its `[...]` means something else (#3468 scope)';
 const NO_TAGS =
   'the type takes no tag group (language reference, the tag-group rule)';
 
@@ -815,6 +868,26 @@ const NOT_APPLICABLE: Record<RuleConstruct, Record<string, string>> = {
     ])
   ),
   'title-directive': {},
+  // §1.8 (#3468): the types whose `[...]` is not a group (or that have none)
+  // are out of scope; a type whose groups nest checks the cap instead.
+  'nested-group': Object.fromEntries(
+    IDS.filter(
+      (id) => !(id in GROUP_NEST_SITES) || GROUPS_NEST.includes(id)
+    ).map((id) => [
+      id,
+      GROUPS_NEST.includes(id)
+        ? 'groups nest on this type; group-too-deep checks the cap (§1.8)'
+        : NO_NESTING_GROUPS,
+    ])
+  ),
+  'group-too-deep': Object.fromEntries(
+    IDS.filter((id) => !GROUPS_NEST.includes(id)).map((id) => [
+      id,
+      id in GROUP_NEST_SITES
+        ? 'groups do not nest on this type; nested-group checks it (§1.8)'
+        : NO_NESTING_GROUPS,
+    ])
+  ),
   // §1.8 (#3431): only the types that fold carry the marker.
   'collapsed-colon': Object.fromEntries(
     IDS.filter((id) => !(id in COLLAPSED_SITES)).map((id) => [
@@ -915,6 +988,9 @@ const KNOWN_NONCONFORMING: Record<RuleConstruct, readonly string[]> = {
   'dependency-label': [],
   // #3450: every type errors, through liftUnknownOptions (src/unknown-option.ts).
   'title-directive': [],
+  // #3468: every grouping type warns on a nested or too-deep group.
+  'nested-group': [],
+  'group-too-deep': [],
 };
 
 /**
@@ -1050,6 +1126,20 @@ describe('language rule — registry', () => {
       expect(added(base, probed!)).toEqual([]);
     }
   );
+
+  it.each([...GROUPS_NEST])(
+    '%s: groups nest MAX_GROUP_DEPTH deep, with no diagnostic (§1.8)',
+    (id) => {
+      const base = fixture(id);
+      const probed = groupNestProbe(base, id, MAX_GROUP_DEPTH);
+      expect(probed, 'the site text is not in the fixture').not.toBeNull();
+      expect(added(base, probed!)).toEqual([]);
+    }
+  );
+
+  it('GROUPS_NEST and GROUP_NEST_SITES agree (§1.8)', () => {
+    for (const id of GROUPS_NEST) expect(GROUP_NEST_SITES[id]).toBeDefined();
+  });
 
   it.each([...UNDECLARED_TARGET_CREATES])(
     '%s: an arrow to an undeclared name creates it, with no diagnostic (§1.7)',

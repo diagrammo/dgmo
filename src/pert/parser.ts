@@ -24,6 +24,7 @@ import {
   invalidDependency,
   duplicateName,
   flatArrow,
+  groupNestingUnsupported,
   isChainedArrowLine,
   readEdgeMetadata,
   undeclaredTarget,
@@ -858,6 +859,24 @@ export function parsePert(
       // §2.2 — `["Outfit | Ship"]` quotes are delimiters, peeled before
       // the id is normalized so declaration and reference agree.
       const name = peelQuotedName(groupMatch[1]!.trim());
+      // §1.8 (#3468): PERT groups do not nest. An inner `[group]` is not
+      // opened; its activities stay members of the group it sits in.
+      const openId = currentGroupId();
+      if (openId !== undefined) {
+        const parent = groups.find((g) => g.id === openId);
+        diagnostics.push(
+          groupNestingUnsupported(
+            lineNumber,
+            name,
+            parent?.name ?? '',
+            'PERT groups'
+          )
+        );
+        currentSourceName = null;
+        currentSourceIndent = -1;
+        currentSourceSite = null;
+        continue;
+      }
       let tail = (groupMatch[2] ?? '').trim();
       // Canonical bare `collapsed` trailing flag (§1.8, decision #48) —
       // peeled from the tail before the metadata parse. Case-sensitive

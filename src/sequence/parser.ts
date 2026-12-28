@@ -19,7 +19,9 @@ import type { Brand, Writable } from '../utils/brand';
 import type { DgmoError } from '../diagnostics';
 import {
   chainedArrows,
+  groupTooDeep,
   isChainedArrowLine,
+  MAX_GROUP_DEPTH,
   readEdgeMetadata,
   unrecognizedLine,
   unsupportedArrow,
@@ -259,7 +261,7 @@ export interface SequenceGroup {
   readonly lineNumber: number;
   /** Name of the enclosing group, when this one is indented inside another. */
   readonly parent?: string;
-  /** 0 for a top-level group, 1 for one nested inside it. Capped at MAX_GROUP_DEPTH - 1. */
+  /** 0 for a top-level group, 1 for one nested inside it. Capped at MAX_GROUP_DEPTH - 1 (§1.8). */
   readonly depth: number;
   /** Pipe-delimited tag metadata (e.g. `[Backend | t: Product]`) */
   readonly metadata?: Readonly<Record<string, string>>;
@@ -363,13 +365,6 @@ const COLORED_PARTICIPANT_PATTERN =
 
 // Group heading pattern — "[Backend]", "[Backend] | t: Product"
 // Group 1: name (no ] or | inside brackets), Group 2: color in parens, Group 3: after-bracket text
-/**
- * How many levels of `[Group]` a sequence diagram nests (§3.3). Two: a group
- * and one group inside it. Past that the picture stops paying for itself —
- * each level costs another label band above the participant row, and the
- * frames converge on the columns they wrap.
- */
-const MAX_GROUP_DEPTH = 2;
 
 const GROUP_HEADING_PATTERN = /^\[([^\]|]+?)(?:\(([^)]+)\))?\]\s*(.*)$/;
 // Fallback: allows anything inside brackets (used to detect pipe-inside-brackets error)
@@ -1232,13 +1227,16 @@ export function parseSequenceDgmo(
       const depth = groupStack.length;
 
       if (depth >= MAX_GROUP_DEPTH) {
-        // The too-deep group is refused rather than dropped on the floor: it
-        // never opens, so its participants file into the group above it. Same
-        // recovery sketch uses for a `[Box]` past its own bound (decision #58).
-        pushError(
-          lineNumber,
-          `Group '${groupName}' is nested ${String(depth + 1)} levels deep — participant groups nest to depth ${String(MAX_GROUP_DEPTH)}; its participants join the group above it`,
-          SEQUENCE_DIAGNOSTIC_CODES.GROUP_DEPTH
+        // §1.8 (#3468): the too-deep group is refused rather than dropped on
+        // the floor: it never opens, so its participants file into the group
+        // above it.
+        result.diagnostics.push(
+          groupTooDeep(
+            lineNumber,
+            groupName,
+            depth + 1,
+            activeGroup()?.name ?? ''
+          )
         );
         continue;
       }

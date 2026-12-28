@@ -5,7 +5,6 @@
 import type { DiagnosticMessageParams, DiagnosticSpec } from '../diagnostics';
 
 export const SEQUENCE_DIAGNOSTIC_CODES = {
-  GROUP_DEPTH: 'E_SEQ_GROUP_DEPTH',
   ELSE_WITHOUT_IF: 'E_SEQ_ELSE_WITHOUT_IF',
   ELSE_IF_AFTER_ELSE: 'E_SEQ_ELSE_IF_AFTER_ELSE',
   PARALLEL_NO_LABEL: 'W_SEQ_PARALLEL_NO_LABEL',
@@ -35,16 +34,6 @@ export function positionOutOfRangeMessage(p: DiagnosticMessageParams): string {
 }
 
 export const SEQUENCE_DIAGNOSTICS: DiagnosticSpec[] = [
-  {
-    code: SEQUENCE_DIAGNOSTIC_CODES.GROUP_DEPTH,
-    severity: 'error',
-    chartType: 'sequence',
-    title: 'Group nested too deep',
-    message: (p) =>
-      `Group "${String(p.label ?? '?')}" is nested ${String(p.depth ?? '?')} levels deep — participant groups nest to depth ${String(p.max ?? '?')}; its participants join the group above it`,
-    hint: 'Move the inner [Group] up a level — two levels of bracket is the bound.',
-    example: 'sequence\n[Monolith]\n  [Linux]\n    [Container]\n      App',
-  },
   {
     code: SEQUENCE_DIAGNOSTIC_CODES.ELSE_WITHOUT_IF,
     severity: 'error',

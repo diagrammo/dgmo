@@ -187,33 +187,37 @@ describe('Sequence participant groups — one level of nesting (§2.3)', () => {
     expect(parsed.groups[0]?.participantIds).toEqual(['API', 'DB']);
   });
 
-  it('refuses a third level and files its participants into the group above', () => {
+  it('nests four levels, and refuses a fifth into the group above (§1.8)', () => {
     const parsed = parseSequenceDgmo(
       [
         'sequence',
-        '[Data centre]',
-        '  [Monolith]',
-        '    [Linux]',
-        '      App',
-        '    Camera',
+        '[Region]',
+        '  [Data centre]',
+        '    [Rack]',
+        '      [Monolith]',
+        '        [Linux]',
+        '          App',
+        '        Camera',
         'App -ping-> Camera',
       ].join('\n')
     );
 
-    const depthError = parsed.diagnostics.find(
-      (d) => d.code === 'E_SEQ_GROUP_DEPTH'
+    expect(groupNamed(parsed, 'Monolith')?.depth).toBe(3);
+    const tooDeep = parsed.diagnostics.find(
+      (d) => d.code === 'W_GROUP_TOO_DEEP'
     );
-    expect(depthError?.line).toBe(4);
-    expect(depthError?.message).toContain('Linux');
+    expect(tooDeep?.severity).toBe('warning');
+    expect(tooDeep?.line).toBe(6);
+    expect(tooDeep?.message).toContain('Linux');
 
     // The refused group never opens, so App joins [Monolith] rather than
-    // vanishing — same recovery sketch uses for a too-deep [Box].
+    // vanishing.
     expect(groupNamed(parsed, 'Linux')).toBeUndefined();
     expect(groupNamed(parsed, 'Monolith')?.participantIds).toEqual([
       'App',
       'Camera',
     ]);
-    expect(groupNamed(parsed, 'Data centre')?.participantIds).toEqual([
+    expect(groupNamed(parsed, 'Region')?.participantIds).toEqual([
       'App',
       'Camera',
     ]);

@@ -23,6 +23,7 @@ import {
 import { TAG_DECLARED_AFTER_CONTENT_MESSAGE } from '../diagnostics';
 import type { DgmoError } from '../diagnostics';
 import { EVENT_LINE_DX, EVENT_LINE_MAX_EVENTS } from './diagnostics';
+import { groupNestingUnsupported } from '../language-rule-diagnostics';
 import type { Writable } from '../utils/brand';
 import {
   parseChartFrameLine,
@@ -337,6 +338,19 @@ function parseEventLineRaw(
       currentTagGroup = null;
       currentEvent = null;
       const name = eraMatch[1]!.trim();
+      // §1.8 (#3468): eras do not nest. An inner `[Era]` is not opened; its
+      // events stay members of the era it sits in.
+      if (currentEra !== null && indent > eraIndent) {
+        result.diagnostics.push(
+          groupNestingUnsupported(
+            lineNumber,
+            name,
+            currentEra,
+            'event-line eras'
+          )
+        );
+        continue;
+      }
       let rest = (eraMatch[2] ?? '').trim();
       let collapsed = false;
       // The removed `collapsed: true|false` metadata (#3430) — consumed

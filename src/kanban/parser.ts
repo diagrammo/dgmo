@@ -47,7 +47,11 @@ import {
   takeFootnoteBlock,
 } from '../utils/chart-frame-parse';
 import type { DgmoError } from '../diagnostics';
-import { unrecognizedLine } from '../language-rule-diagnostics';
+import {
+  groupNestingUnsupported,
+  unrecognizedLine,
+} from '../language-rule-diagnostics';
+import { RECOGNIZED_COLOR_NAMES } from '../color-names';
 import type {
   ParsedKanban,
   KanbanColumn,
@@ -476,6 +480,36 @@ export function parseKanban(
       currentCard.details.push(trimmed);
       currentCard.endLineNumber = lineNumber;
       continue;
+    }
+
+    // §1.8 (#3468): columns do not nest. An indented `[Name]` whose tail is
+    // what a column line carries (nothing, a colour, `collapsed`, metadata)
+    // is a column header written inside a column: it is not opened, and the
+    // cards under it stay in the column it sits in. `[Bug] Fix login` keeps
+    // its words and is a card.
+    if (indent > 0) {
+      const nested = trimmed.match(COLUMN_RE);
+      const tail = nested ? (nested[2] ?? '').trim() : '';
+      if (
+        nested &&
+        (tail === '' ||
+          tail === 'collapsed' ||
+          /^[\w-]+:\s/.test(tail) ||
+          (RECOGNIZED_COLOR_NAMES as readonly string[]).includes(
+            tail.split(/\s+/)[0]!
+          ))
+      ) {
+        result.diagnostics.push(
+          groupNestingUnsupported(
+            lineNumber,
+            peelQuotedName(nested[1]!.trim()),
+            currentColumn.name,
+            'kanban columns'
+          )
+        );
+        currentCard = null;
+        continue;
+      }
     }
 
     // Card line: indented under a [Column]

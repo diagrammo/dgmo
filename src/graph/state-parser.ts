@@ -10,6 +10,7 @@ import {
   nameMergedMessage,
 } from '../diagnostics';
 import {
+  groupNestingUnsupported,
   readEdgeMetadata,
   unrecognizedLine,
 } from '../language-rule-diagnostics';
@@ -493,6 +494,19 @@ function parseStateRaw(content: string, palette?: PaletteColors): ParsedGraph {
     // Regex capture group 1 is mandatory in GROUP_BRACKET_RE.
     if (groupMatch && groupMatch[1]!.trim() !== '*') {
       const groupLabel = groupMatch[1]!.trim();
+      // §1.8 (#3468): state groups do not nest. An inner `[Group]` is not
+      // opened; its states stay members of the group it sits in.
+      if (currentGroup && indent > groupIndent) {
+        result.diagnostics.push(
+          groupNestingUnsupported(
+            lineNumber,
+            groupLabel,
+            currentGroup.label,
+            'state groups'
+          )
+        );
+        continue;
+      }
       const groupColorName = groupMatch[2]?.trim();
       const groupColor = groupColorName
         ? resolveColorWithDiagnostic(

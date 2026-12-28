@@ -358,6 +358,12 @@ tag Change as ch
   group never picks up the tag group's first-value default (an untagged group
   stays neutral grey), and a value the tag group does not recognize leaves it
   neutral rather than painting a fallback shade.
+- **Nesting is one rule.** Groups nest **4 deep** on boxes-and-lines, gantt,
+  org (containers), sequence and sitemap; a fifth level warns
+  `W_GROUP_TOO_DEEP` and its members join the group above. Groups do **not**
+  nest on state, pert, event-line (eras), kanban (columns) and infra: an
+  indented `[Inner]` warns `W_GROUP_NESTING_UNSUPPORTED` and its members join
+  the outer group.
 
 ### 1.8 Boolean Options
 
@@ -1103,7 +1109,7 @@ Names that previously inferred to a removed type — `AuthService`, `WebApp`, `C
 ```
 
 - Metadata goes outside brackets: `[Backend] t: Eng`
-- **Groups nest one level deep.** Indent a `[Group]` under another and its members one level deeper again; dedenting rejoins the outer group, so `FanScreen` below belongs to `Monolith`, not to `Linux`. A third level is refused with `E_SEQ_GROUP_DEPTH` and its participants join the group above.
+- **Groups nest four deep.** Indent a `[Group]` under another and its members one level deeper again; dedenting rejoins the outer group, so `FanScreen` below belongs to `Monolith`, not to `Linux`. A fifth level warns `W_GROUP_TOO_DEEP` and its participants join the group above.
 
 ```
 [Monolith]
@@ -1409,7 +1415,7 @@ tag Team as t
 ```
 
 - Optional `as <alias>` postfix and same-line metadata.
-- **No nesting.** A group cannot contain another `[...]` group; only indented components.
+- **No nesting.** A group cannot contain another `[...]` group; only indented components. An indented `[Inner]` warns `W_GROUP_NESTING_UNSUPPORTED` and its components join the outer group.
 - **Collapse:** a bare `collapsed` trailing flag on the group line (`[Backend] collapsed`, §1.8) starts the group collapsed — it renders as a single node showing the worst child health.
 - Group properties (indented under the bracket line, colon-keyed like node properties):
   - `instances: N` or `instances: N-M` — capacity multiplier on children (auto-scaling).
@@ -2745,7 +2751,7 @@ Web -calls-> API -reads-> DB
   indented nodes...
 ```
 
-Nested groups (max depth 4; a fifth level is refused with a warning):
+Nested groups (max depth 4; a fifth level warns `W_GROUP_TOO_DEEP` and its members join the group above):
 
 ```
 [AWS]

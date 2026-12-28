@@ -295,7 +295,7 @@ describe('boxes-and-lines parser', () => {
         'boxes-and-lines\n[A]\n  [B]\n    [C]\n      [D]\n        [E]\n          X'
       );
       expect(
-        result.diagnostics.some((d) => d.message.includes('maximum depth'))
+        result.diagnostics.some((d) => d.code === 'W_GROUP_TOO_DEEP')
       ).toBe(true);
     });
   });

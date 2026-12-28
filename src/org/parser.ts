@@ -12,7 +12,11 @@ import {
   emit,
   DIRECTIVE_AFTER_CONTENT_DX,
 } from '../diagnostics';
-import { unclosedBracket } from '../language-rule-diagnostics';
+import {
+  groupTooDeep,
+  MAX_GROUP_DEPTH,
+  unclosedBracket,
+} from '../language-rule-diagnostics';
 import { ORG_REGISTRY, withTagAliases } from '../utils/reserved-key-registry';
 import { peelTagTreatments } from '../utils/tag-groups';
 import type { TagGroup } from '../utils/tag-groups';
@@ -543,6 +547,24 @@ function parseOrgRaw(content: string, palette?: PaletteColors): ParsedOrg {
       const asPeel = peelAsAlias(rawLabel);
       // §2.2 quotes are delimiters, not label text.
       const label = peelQuotedName(asPeel.head);
+
+      // §1.8 (#3468): containers nest at most MAX_GROUP_DEPTH deep. A deeper
+      // one is not opened; what is indented under it joins the container
+      // above.
+      const outer = indentStack
+        .filter((e) => e.indent < indent && e.node.isContainer)
+        .map((e) => e.node);
+      if (outer.length >= MAX_GROUP_DEPTH) {
+        result.diagnostics.push(
+          groupTooDeep(
+            lineNumber,
+            label,
+            outer.length + 1,
+            outer[outer.length - 1]!.label
+          )
+        );
+        continue;
+      }
 
       containerCounter++;
       const containerId = `container-${containerCounter}`;

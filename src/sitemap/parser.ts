@@ -22,7 +22,9 @@ import {
   chainedArrows,
   duplicateName,
   flatArrow,
+  groupTooDeep,
   isChainedArrowLine,
+  MAX_GROUP_DEPTH,
   readEdgeMetadata,
   undeclaredTarget,
 } from '../language-rule-diagnostics';
@@ -562,6 +564,24 @@ function parseSitemapRaw(
         result.diagnostics,
         lineNumber
       );
+
+      // §1.8 (#3468): containers nest at most MAX_GROUP_DEPTH deep. A deeper
+      // one is not opened; what is indented under it joins the container
+      // above.
+      const outer = indentStack
+        .filter((e) => e.indent < indent && e.node.isContainer)
+        .map((e) => e.node);
+      if (outer.length >= MAX_GROUP_DEPTH) {
+        result.diagnostics.push(
+          groupTooDeep(
+            lineNumber,
+            label,
+            outer.length + 1,
+            outer[outer.length - 1]!.label
+          )
+        );
+        continue;
+      }
 
       containerCounter++;
       const containerId = `container-${containerCounter}`;

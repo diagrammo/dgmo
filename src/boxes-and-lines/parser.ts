@@ -13,6 +13,8 @@ import { TAG_DECLARED_AFTER_CONTENT_MESSAGE } from '../diagnostics';
 import { BL_PIPE_IN_NAME_DX } from './diagnostics';
 import type { DgmoError } from '../diagnostics';
 import {
+  groupTooDeep,
+  MAX_GROUP_DEPTH,
   readEdgeMetadata,
   unknownMetadataKey,
 } from '../language-rule-diagnostics';
@@ -68,9 +70,6 @@ import {
 } from '../utils/chart-frame-parse';
 import { normalizeLineSeparators } from '../utils/line-separators';
 import { hasOwnKey } from '../utils/own-key';
-
-// Deep enough for account → VPC → subnet → service (#1840).
-const MAX_GROUP_DEPTH = 4;
 
 /** Tag treatments boxes-and-lines draws on a node (#2965): all four. The
  *  edges keep their own styles, so a treatment never touches a line. */
@@ -762,11 +761,14 @@ export function parseBoxesAndLines(
       // Check nesting depth
       const currentDepth = groupStack.length + 1;
       if (currentDepth > MAX_GROUP_DEPTH) {
+        // §1.8 (#3468): the shared cap — deep enough for account → VPC →
+        // subnet → service (#1840). Its members join the group above.
         result.diagnostics.push(
-          makeDgmoError(
+          groupTooDeep(
             lineNum,
-            `Group nesting exceeds maximum depth of ${MAX_GROUP_DEPTH}`,
-            'warning'
+            label,
+            currentDepth,
+            groupStack[groupStack.length - 1]!.group.label
           )
         );
         continue;
