@@ -678,7 +678,7 @@ function parseInfraRaw(content: string): ParsedInfra {
 
       // direction-lr / direction-tb — bare booleans (§1.9, last one wins;
       // direction-lr restates the LR default)
-      const dirBool = trimmed.match(/^direction-(lr|tb)$/i);
+      const dirBool = trimmed.match(/^direction-(lr|tb)$/);
       if (dirBool) {
         result.direction = dirBool[1]!.toUpperCase() as 'LR' | 'TB';
         continue;
@@ -1564,7 +1564,7 @@ export function extractSymbols(docText: string): DiagramSymbols {
         const firstLine = parseFirstLine(line);
         if (firstLine) continue; // chart type line
         if (
-          /^(?:direction-tb|direction-lr|animate|no-animate|slo-|default-)/i.test(
+          /^(?:direction-tb|direction-lr|animate|no-animate|slo-|default-)/.test(
             line
           )
         )

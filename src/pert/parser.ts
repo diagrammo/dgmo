@@ -597,9 +597,7 @@ export interface ParsePertOptions {
  */
 function prescanPertYear(lines: string[], order: DateOrder): number | null {
   for (const raw of lines) {
-    const m = raw
-      .trim()
-      .match(/^(?:start-date|end-date|sprint-start)\s+(.+)$/i);
+    const m = raw.trim().match(/^(?:start-date|end-date|sprint-start)\s+(.+)$/);
     if (!m) continue;
     const res = parseDateToken(m[1]!.trim(), { dateOrder: order });
     if (res?.token.year != null && !res.token.isNow)
@@ -641,11 +639,11 @@ export function parsePert(
   let noCurrentYear = false;
   for (const raw of lines) {
     const t = raw.trim();
-    const dm = t.match(/^date-order\s+(mdy|dmy)$/i);
+    const dm = t.match(/^date-order\s+(mdy|dmy)$/);
     if (dm) dateOrder = dm[1]!.toLowerCase() as DateOrder;
-    const ym = t.match(/^year\s+(\d{1,4})$/i);
+    const ym = t.match(/^year\s+(\d{1,4})$/);
     if (ym) directiveYear = parseInt(ym[1]!, 10);
-    if (t.toLowerCase() === 'no-current-year') noCurrentYear = true;
+    if (t === 'no-current-year') noCurrentYear = true;
   }
   const currentYear = parseInt(today.slice(0, 4), 10);
   const baseYear = directiveYear ?? prescanPertYear(lines, dateOrder);
@@ -1034,10 +1032,7 @@ export function parsePert(
     // ── Diagram-level directives (bare keyword + optional value).
     {
       const firstSpace = trimmed.indexOf(' ');
-      const head =
-        firstSpace === -1
-          ? trimmed.toLowerCase()
-          : trimmed.slice(0, firstSpace).toLowerCase();
+      const head = firstSpace === -1 ? trimmed : trimmed.slice(0, firstSpace);
       if (DIRECTIVE_KEYS.has(head)) {
         const value =
           firstSpace === -1 ? '' : trimmed.slice(firstSpace + 1).trim();
@@ -1087,7 +1082,7 @@ export function parsePert(
     {
       const firstSpace = trimmed.indexOf(' ');
       if (firstSpace > 0) {
-        const head = trimmed.slice(0, firstSpace).toLowerCase();
+        const head = trimmed.slice(0, firstSpace);
         const value = trimmed.slice(firstSpace + 1).trim();
         const hint = NEAR_DIRECTIVE_HINTS.find((h) => h.stem === head);
         if (hint?.matches.test(value)) {

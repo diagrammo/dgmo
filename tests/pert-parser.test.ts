@@ -581,13 +581,9 @@ describe('pert parser — date anchoring', () => {
     expect(parsed.options.anchor).toBeNull();
   });
 
-  it('matches case-insensitively (Start-Date / START-DATE)', () => {
+  it('matches lowercase only (Start-Date is not the option)', () => {
     const parsed = parsePert(`pert\nStart-Date 2026-06-01\nA 1 2 3\n`);
-    expect(parsed.error).toBeNull();
-    expect(parsed.options.anchor).toEqual({
-      kind: 'forward',
-      date: '2026-06-01',
-    });
+    expect(parsed.options.anchor).toBeNull();
   });
 
   it('warns W_PERT_BD_WITH_ANCHOR for `time-unit bd` + anchor', () => {

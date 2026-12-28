@@ -261,7 +261,7 @@ function parseCountdownRaw(
     }
 
     const [keyword, ...restTokens] = trimmed.split(/\s+/);
-    const key = keyword!.toLowerCase();
+    const key = keyword!;
     const rest = restTokens.join(' ').trim();
     // Any top-level line closes an open note block.
     if (key !== 'note') inNote = false;

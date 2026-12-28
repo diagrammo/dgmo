@@ -244,23 +244,23 @@ function parseBlockRaw(content: string, palette?: PaletteColors): ParsedBlock {
       // Header directives (indent 0). A top-level `columns N` applies to the
       // outer grid but may sit before the tag block, so it's a header line.
       if (measureIndent(line) === 0) {
-        const headerCols = trimmed.match(/^columns\s+(\d+)\s*$/i);
+        const headerCols = trimmed.match(/^columns\s+(\d+)\s*$/);
         if (headerCols) {
           topCols = parseInt(headerCols[1]!, 10);
           continue;
         }
-        if (/^no-legend\s*$/i.test(trimmed)) {
+        if (/^no-legend\s*$/.test(trimmed)) {
           options.noLegend = true;
           continue;
         }
         // `active-tag <Group>|none` (§1.3): which tag group colours the cells.
-        const activeTag = trimmed.match(/^active-tag\s+(.+)$/i);
+        const activeTag = trimmed.match(/^active-tag\s+(.+)$/);
         if (activeTag) {
           options.activeTag = activeTag[1]!.trim();
           activeTagLine = lineNumber;
           continue;
         }
-        if (/^legend-inline\s*$/i.test(trimmed)) {
+        if (/^legend-inline\s*$/.test(trimmed)) {
           options.legendInline = true;
           continue;
         }
@@ -312,7 +312,7 @@ function parseBlockRaw(content: string, palette?: PaletteColors): ParsedBlock {
         continue;
       }
 
-      const colsMatch = ln.trimmed.match(/^columns\s+(\d+)\s*$/i);
+      const colsMatch = ln.trimmed.match(/^columns\s+(\d+)\s*$/);
       if (colsMatch) {
         grid.cols = parseInt(colsMatch[1]!, 10);
         idx++;

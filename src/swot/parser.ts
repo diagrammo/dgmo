@@ -299,34 +299,34 @@ function parseSwotRaw(content: string, palette?: PaletteColors): ParsedSwot {
         continue;
       }
 
-      if (BOOLEAN_OPTIONS.has(keyword) && !rest) {
-        options[keyword] = 'on';
+      if (BOOLEAN_OPTIONS.has(word) && !rest) {
+        options[word] = 'on';
         continue;
       }
       // §1.9 fill family (#3452): last one wins.
-      if (!rest && FILL_FAMILY_TOKENS.has(keyword)) {
-        tryParseSharedOption(keyword, options);
+      if (!rest && FILL_FAMILY_TOKENS.has(word)) {
+        tryParseSharedOption(word, options);
         continue;
       }
-      if (VALUE_OPTIONS.has(keyword) && rest) {
-        options[keyword] = rest;
-        if (keyword === 'active-tag') activeTagLine = lineNumber;
+      if (VALUE_OPTIONS.has(word) && rest) {
+        options[word] = rest;
+        if (word === 'active-tag') activeTagLine = lineNumber;
         continue;
       }
       if (rejectAxisOnEndLabels(trimmed, lineNumber, diagnostics)) continue;
-      if (keyword === 'x-labels' || keyword === 'y-labels') {
+      if (word === 'x-labels' || word === 'y-labels') {
         const parts = rest
           .split(',')
           .map((s) => s.trim())
           .filter(Boolean);
         if (parts.length === 2) {
           const pair: [string, string] = [parts[0]!, parts[1]!];
-          if (keyword === 'x-labels') result.xLabels = pair;
+          if (word === 'x-labels') result.xLabels = pair;
           else result.yLabels = pair;
         } else {
           warn(
             lineNumber,
-            `'${keyword}' takes two labels, like '${keyword} A, B'. Using the defaults.`
+            `'${word}' takes two labels, like '${word} A, B'. Using the defaults.`
           );
         }
         continue;

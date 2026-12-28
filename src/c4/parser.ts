@@ -112,7 +112,7 @@ const C4_LABELED_BIDI_SYNC_RE = /^<-(.+?)->\s*(.+)$/;
 const C4_LABELED_BIDI_ASYNC_RE = /^<~(.+?)~>\s*(.+)$/;
 
 /** Matches section headers: `containers`, `components`, `deployment` (bare keyword) */
-const SECTION_HEADER_RE = /^(containers|components|deployment)\s*$/i;
+const SECTION_HEADER_RE = /^(containers|components|deployment)\s*$/;
 
 /** Matches `container X` references inside deployment nodes */
 const CONTAINER_REF_RE = /^container\s+(.+)$/i;
@@ -544,8 +544,8 @@ function parseC4Raw(content: string, palette?: PaletteColors): ParsedC4 {
         continue;
       }
       // Bare boolean options
-      if (KNOWN_C4_BOOLEANS.has(trimmed.toLowerCase())) {
-        const boolKey = trimmed.toLowerCase();
+      if (KNOWN_C4_BOOLEANS.has(trimmed)) {
+        const boolKey = trimmed;
         // The direction booleans are a mutually-exclusive pair (§1.9,
         // last one wins) — clear the sibling so only the latest survives.
         if (boolKey === 'direction-lr' || boolKey === 'direction-tb') {

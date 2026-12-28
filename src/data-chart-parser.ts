@@ -1160,7 +1160,7 @@ function parseExtendedChartFull(
         !isNaN(parseFloat(normalizeNumericToken(lastTok) ?? lastTok));
       const isBareKeywordOption =
         spaceIdx < 0 &&
-        /^(fill|fill-tint|fill-solid|fill-outline|no-name|no-value|no-percent|no-title)$/i.test(
+        /^(fill|fill-tint|fill-solid|fill-outline|no-name|no-value|no-percent|no-title)$/.test(
           trimmed
         );
       // `layout` (an arc directive, reported as unknown here) and the §1.11 emphasis family (`highlight A`,
@@ -1168,8 +1168,7 @@ function parseExtendedChartFull(
       // valued-option handler below instead of becoming phantom nodes. The
       // sankey bare-label branch runs BEFORE the option chain, so every
       // one-word-plus-argument directive needs a seat here.
-      const leadToken =
-        spaceIdx >= 0 ? trimmed.substring(0, spaceIdx).toLowerCase() : '';
+      const leadToken = spaceIdx >= 0 ? trimmed.substring(0, spaceIdx) : '';
       const isValuedDirective =
         spaceIdx >= 0 && (leadToken === 'layout' || isEmphasisToken(leadToken));
       if (!hasNumericSuffix && !isBareKeywordOption && !isValuedDirective) {
@@ -1196,9 +1195,7 @@ function parseExtendedChartFull(
 
     // Extract first token to check for known options
     const spaceIdx = trimmed.indexOf(' ');
-    const firstToken = (
-      spaceIdx >= 0 ? trimmed.substring(0, spaceIdx) : trimmed
-    ).toLowerCase();
+    const firstToken = spaceIdx >= 0 ? trimmed.substring(0, spaceIdx) : trimmed;
 
     // Known option with a value
     if (KNOWN_EXTENDED_OPTIONS.has(firstToken) && spaceIdx >= 0) {

@@ -41,9 +41,9 @@ import { BODY_DX } from './diagnostics';
 import { getFigure, resolvePartKey } from './catalog';
 import type { BodyOptions, BodyPart, BodyView, ParsedBody } from './types';
 
-const FORM_RE = /^(muscle|skin|skeletal)$/i;
-const SEX_RE = /^(male|female)$/i;
-const VIEW_RE = /^(front|back)$/i;
+const FORM_RE = /^(muscle|skin|skeletal)$/;
+const SEX_RE = /^(male|female)$/;
+const VIEW_RE = /^(front|back)$/;
 /** A part line: a catalog name (letters/hyphens) + optional trailing metadata. */
 const PART_RE = /^([a-zA-Z][\w-]*)\s*(.*)$/;
 /** One `key: value` metadata pair (comma-separated on the trailing region). */
@@ -149,16 +149,16 @@ function parseBodyRaw(content: string, palette?: PaletteColors): ParsedBody {
         currentTagGroup = null;
         continue;
       }
-      if (/^no-legend$/i.test(trimmed)) {
+      if (/^no-legend$/.test(trimmed)) {
         options.noLegend = true;
         continue;
       }
-      if (/^no-title$/i.test(trimmed)) {
+      if (/^no-title$/.test(trimmed)) {
         options.noTitle = true;
         continue;
       }
       // `active-tag <Group>|none` (§1.3): which tag group colours the parts.
-      const activeTag = trimmed.match(/^active-tag\s+(.+)$/i);
+      const activeTag = trimmed.match(/^active-tag\s+(.+)$/);
       if (activeTag) {
         options.activeTag = activeTag[1]!.trim();
         activeTagLine = lineNumber;

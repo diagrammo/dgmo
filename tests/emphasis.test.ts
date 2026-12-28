@@ -70,7 +70,8 @@ describe('emphasis directive parsing', () => {
 
   it('recognizes its own tokens for parser escape hatches', () => {
     expect(isEmphasisToken('highlight')).toBe(true);
-    expect(isEmphasisToken('DIM')).toBe(true);
+    expect(isEmphasisToken('dim')).toBe(true);
+    expect(isEmphasisToken('DIM')).toBe(false);
     expect(isEmphasisToken('layout')).toBe(false);
   });
 });

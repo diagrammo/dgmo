@@ -415,7 +415,7 @@ function parseSitemapRaw(
     ) {
       // Bare booleans: direction-lr / direction-tb (§1.9, last one wins;
       // direction-tb restates the TB default)
-      const dirBool = trimmed.match(/^direction-(lr|tb)$/i);
+      const dirBool = trimmed.match(/^direction-(lr|tb)$/);
       if (dirBool) {
         result.direction = dirBool[1]!.toUpperCase() as 'LR' | 'TB';
         continue;

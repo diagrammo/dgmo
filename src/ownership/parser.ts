@@ -348,9 +348,7 @@ function parseOwnershipRaw(
         continue;
       }
       const space = trimmed.search(/\s/);
-      const keyword = (
-        space < 0 ? trimmed : trimmed.slice(0, space)
-      ).toLowerCase();
+      const keyword = space < 0 ? trimmed : trimmed.slice(0, space);
       const rest = space < 0 ? '' : trimmed.slice(space + 1).trim();
       if (BOOLEAN_OPTIONS.has(keyword) && !rest) {
         // The fill family is mutually exclusive (§1.9): the last one wins.

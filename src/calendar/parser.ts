@@ -325,7 +325,7 @@ function parseCalendarRaw(content: string): ParsedCalendar {
       if (currentHeat) {
         const [word, ...restParts] = trimmed.split(/\s+/);
         const rest = restParts.join(' ');
-        const key = word!.toLowerCase();
+        const key = word!;
         if (key === 'unit' && rest) currentHeat.unit = rest;
         else if (key === 'max' && NUMBER_RE.test(rest) && Number(rest) > 0)
           currentHeat.max = Number(rest);
@@ -382,7 +382,7 @@ function parseCalendarRaw(content: string): ParsedCalendar {
 
     const words = trimmed.split(/\s+/);
     const word = words[0]!;
-    const keyword = word.toLowerCase();
+    const keyword = word;
     const rest = trimmed.slice(word.length).trim();
 
     const header = MONTH_HEADER_RE.exec(trimmed);

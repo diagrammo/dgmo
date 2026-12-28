@@ -102,7 +102,7 @@ const COMMENT_RE = /^\/\//;
 // dedicated ISO regexes, so they accept slash / month-name / bare-year forms.
 
 /** Workweek override: `workweek sun-thu` */
-const WORKWEEK_RE = /^workweek\s+(.+)$/i;
+const WORKWEEK_RE = /^workweek\s+(.+)$/;
 
 // ── New-syntax regexes (v2: positional duration, arrow graph) ─
 
@@ -123,11 +123,11 @@ const BASIC_ARROW_RE = /^->\s*(.*)/;
 
 /** Era with offset: `era +4w -> +8w Label [color]` */
 const ERA_OFFSET_RE =
-  /^era\s+\+(\d+(?:\.\d+)?(?:min|bd|sp|d|w|m|q|y|h))\s*(?:->|–>)\s*\+(\d+(?:\.\d+)?(?:min|bd|sp|d|w|m|q|y|h))\s+(.+)$/i;
+  /^era\s+\+(\d+(?:\.\d+)?(?:min|bd|sp|d|w|m|q|y|h))\s*(?:->|–>)\s*\+(\d+(?:\.\d+)?(?:min|bd|sp|d|w|m|q|y|h))\s+(.+)$/;
 
 /** Marker with offset: `marker +10w Label [color]` */
 const MARKER_OFFSET_RE =
-  /^marker\s+\+(\d+(?:\.\d+)?(?:min|bd|sp|d|w|m|q|y|h))\s+(.+)$/i;
+  /^marker\s+\+(\d+(?:\.\d+)?(?:min|bd|sp|d|w|m|q|y|h))\s+(.+)$/;
 
 // Valid weekday names
 const WEEKDAY_MAP: Record<string, Weekday> = {
@@ -176,7 +176,7 @@ function prescanGanttYear(lines: string[], order: DateOrder): number | null {
     let cand = raw.trim();
     if (!cand) continue;
     cand = cand.replace(
-      /^(?:start|marker|holiday|era|sprint-start|now-marker)\s+/i,
+      /^(?:start|marker|holiday|era|sprint-start|now-marker)\s+/,
       ''
     );
     cand = cand.replace(/^(?:->|–>)\s*/, '');
@@ -218,11 +218,11 @@ function parseGanttRaw(content: string, palette?: PaletteColors): ParsedGantt {
   let sprintLengthLine = 0;
   for (const raw of lines) {
     const t = raw.trim();
-    const dm = t.match(/^date-order\s+(mdy|dmy)$/i);
+    const dm = t.match(/^date-order\s+(mdy|dmy)$/);
     if (dm) dateOrder = dm[1]!.toLowerCase() as DateOrder;
-    const ym = t.match(/^year\s+(\d{1,4})$/i);
+    const ym = t.match(/^year\s+(\d{1,4})$/);
     if (ym) directiveYear = parseInt(ym[1]!, 10);
-    if (t.toLowerCase() === 'no-current-year') noCurrentYear = true;
+    if (t === 'no-current-year') noCurrentYear = true;
   }
   // Prescan-anchor: bare month-days derive their year from the directive, else
   // the first explicit-year date found anywhere (usually `start`). Gantt is
@@ -1011,18 +1011,17 @@ function parseGanttRaw(content: string, palette?: PaletteColors): ParsedGantt {
     // ── Universal date directives (§ BL-121, pre-scanned above) ──
     // Consumed here so they don't fall through to the unknown-option warning.
     if (
-      /^date-order\s+(mdy|dmy)$/i.test(line) ||
-      /^year\s+\d{1,4}$/i.test(line) ||
-      line.toLowerCase() === 'no-current-year'
+      /^date-order\s+(mdy|dmy)$/.test(line) ||
+      /^year\s+\d{1,4}$/.test(line) ||
+      line === 'no-current-year'
     ) {
-      result.options.optionLineNumbers[line.split(/\s+/)[0]!.toLowerCase()] =
-        lineNumber;
+      result.options.optionLineNumbers[line.split(/\s+/)[0]!] = lineNumber;
       continue;
     }
 
     // ── Header options ────────────────────────────────────
 
-    if (line.toLowerCase() === 'holiday' || line.toLowerCase() === 'holidays') {
+    if (line === 'holiday' || line === 'holidays') {
       inHolidaysBlock = true;
       holidaysBlockIndent = indent;
       result.options.holidaysLineNumber = lineNumber;
@@ -1030,7 +1029,7 @@ function parseGanttRaw(content: string, palette?: PaletteColors): ParsedGantt {
     }
 
     // Single-line holiday: `holiday 2024-12-25 Christmas` (liberal date input).
-    const holidayInlinePrefix = line.match(/^holiday\s+(.+)$/i);
+    const holidayInlinePrefix = line.match(/^holiday\s+(.+)$/);
     if (holidayInlinePrefix) {
       const ld = leadingDate(holidayInlinePrefix[1]!);
       if (ld?.grain === 3 && ld.rest.trim()) {
@@ -1082,14 +1081,14 @@ function parseGanttRaw(content: string, palette?: PaletteColors): ParsedGantt {
     }
 
     // Era block: bare `era` keyword starts a block
-    if (line.toLowerCase() === 'era') {
+    if (line === 'era') {
       inEraBlock = true;
       eraBlockIndent = indent;
       continue;
     }
 
     // Era (inline, liberal date input)
-    const eraInlinePrefix = line.match(/^era\s+(.+)$/i);
+    const eraInlinePrefix = line.match(/^era\s+(.+)$/);
     if (eraInlinePrefix) {
       if (!pushEra(eraInlinePrefix[1]!, lineNumber)) {
         softError(lineNumber, eraUsage(line));
@@ -1098,14 +1097,14 @@ function parseGanttRaw(content: string, palette?: PaletteColors): ParsedGantt {
     }
 
     // Marker block: bare `marker` keyword starts a block
-    if (line.toLowerCase() === 'marker') {
+    if (line === 'marker') {
       inMarkerBlock = true;
       markerBlockIndent = indent;
       continue;
     }
 
     // Marker (inline, liberal date input)
-    const markerInlinePrefix = line.match(/^marker\s+(.+)$/i);
+    const markerInlinePrefix = line.match(/^marker\s+(.+)$/);
     if (markerInlinePrefix) {
       if (pushMarker(markerInlinePrefix[1]!, lineNumber)) continue;
     }
@@ -1204,11 +1203,11 @@ function parseGanttRaw(content: string, palette?: PaletteColors): ParsedGantt {
 
     // Options — space-separated: `start 2024-04-01`, `title My Plan`
     // Boolean options: bare keyword = on, `no-X` = off
-    const optNoColonMatch = line.match(/^([a-z][a-z0-9-]*)\s+(.+)$/i);
-    const bareKeyword = line.match(/^([a-z][a-z0-9-]*)$/i);
+    const optNoColonMatch = line.match(/^([a-z][a-z0-9-]*)\s+(.+)$/);
+    const bareKeyword = line.match(/^([a-z][a-z0-9-]*)$/);
 
     // Bare `now-marker` has no value: an error naming `now-marker now`.
-    if (bareKeyword?.[1]!.toLowerCase() === NOW_MARKER_KEYWORD) {
+    if (bareKeyword?.[1] === NOW_MARKER_KEYWORD) {
       result.options.optionLineNumbers[NOW_MARKER_KEYWORD] = lineNumber;
       parseNowMarker('', lineNumber, diagnostics);
       continue;
@@ -1216,8 +1215,8 @@ function parseGanttRaw(content: string, palette?: PaletteColors): ParsedGantt {
 
     // Bare boolean keywords
     // Capture group 1 guaranteed by successful regex match.
-    if (bareKeyword && KNOWN_BOOLEANS.has(bareKeyword[1]!.toLowerCase())) {
-      const key = bareKeyword[1]!.toLowerCase();
+    if (bareKeyword && KNOWN_BOOLEANS.has(bareKeyword[1]!)) {
+      const key = bareKeyword[1]!;
       result.options.optionLineNumbers[key] = lineNumber;
       switch (key) {
         case 'critical-path':
@@ -1247,8 +1246,8 @@ function parseGanttRaw(content: string, palette?: PaletteColors): ParsedGantt {
 
     // Negated booleans: `no-dependencies`, `no-critical-path`
     // Capture group 1 guaranteed by successful regex match.
-    if (bareKeyword?.[1]!.toLowerCase().startsWith('no-')) {
-      const base = bareKeyword[1]!.toLowerCase().substring(3);
+    if (bareKeyword?.[1]!.startsWith('no-')) {
+      const base = bareKeyword[1]!.substring(3);
       if (KNOWN_BOOLEANS.has(base)) {
         result.options.optionLineNumbers[base] = lineNumber;
         switch (base) {
@@ -1268,10 +1267,10 @@ function parseGanttRaw(content: string, palette?: PaletteColors): ParsedGantt {
     // named `Sort Plunder 1sp` or `Start Build 3d` stays a task.
     if (
       optNoColonMatch &&
-      isKnownOption(optNoColonMatch[1]!.toLowerCase()) &&
+      isKnownOption(optNoColonMatch[1]!) &&
       !isTaskNamedLikeRemovedOption(optNoColonMatch[1]!, optNoColonMatch[2]!)
     ) {
-      const key = optNoColonMatch[1]!.toLowerCase();
+      const key = optNoColonMatch[1]!;
       const value = optNoColonMatch[2]!.trim();
       result.options.optionLineNumbers[key] = lineNumber;
 
@@ -2034,7 +2033,7 @@ const KNOWN_BOOLEANS = GANTT_KNOWN_BOOLEANS;
 
 /** A `start`/`sort` line whose value is not the removed form's (#3430). */
 function isTaskNamedLikeRemovedOption(key: string, value: string): boolean {
-  const k = key.toLowerCase();
+  const k = key;
   if (k === 'sort') return !/^tag\b/i.test(value.trim());
   if (k === 'start') return !/^\d{4}-\d{2}/.test(value.trim());
   return false;

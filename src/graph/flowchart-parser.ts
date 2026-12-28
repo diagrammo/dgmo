@@ -596,7 +596,7 @@ function parseFlowchartRaw(
     if (!contentStarted) {
       // Direction: booleans `direction-lr`/`direction-tb` (§1.9, last one
       // wins). The removed key+value `direction LR` gets a did-you-mean.
-      const dirMatch = trimmed.match(/^direction-(lr|tb)$/i);
+      const dirMatch = trimmed.match(/^direction-(lr|tb)$/);
       if (dirMatch) {
         result.direction = dirMatch[1]!.toUpperCase() as 'LR' | 'TB';
         continue;
@@ -608,15 +608,14 @@ function parseFlowchartRaw(
       }
 
       // Bare boolean: fill family (§1.9, last one wins)
-      if (FILL_FAMILY_TOKENS.has(trimmed.toLowerCase())) {
+      if (FILL_FAMILY_TOKENS.has(trimmed)) {
         for (const t of FILL_FAMILY_TOKENS) delete options[t];
-        if (trimmed.toLowerCase() !== 'fill-tint')
-          options[trimmed.toLowerCase()] = 'on';
+        if (trimmed !== 'fill-tint') options[trimmed] = 'on';
         continue;
       }
 
       // Removed: no-color
-      if (/^no-color$/i.test(trimmed)) {
+      if (/^no-color$/.test(trimmed)) {
         result.diagnostics.push(
           makeDgmoError(lineNumber, '"no-color" has been removed.', 'warning')
         );

@@ -836,9 +836,7 @@ function parseChartRaw(content: string, palette?: PaletteColors): ParsedChart {
 
     // Extract first token to check for known options
     const spaceIdx = trimmed.indexOf(' ');
-    const firstToken = (
-      spaceIdx >= 0 ? trimmed.substring(0, spaceIdx) : trimmed
-    ).toLowerCase();
+    const firstToken = spaceIdx >= 0 ? trimmed.substring(0, spaceIdx) : trimmed;
 
     // Bare boolean options (e.g. orientation-horizontal)
     if (KNOWN_BOOLEANS.has(firstToken) && spaceIdx < 0) {

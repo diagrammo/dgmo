@@ -1460,7 +1460,7 @@ export function parseSequenceDgmo(
 
     // Parse space-separated options (no colon): `no-activations`, `solid-fill`, `active-tag Priority`
     {
-      const optLower = trimmed.toLowerCase();
+      const optLower = trimmed;
       // Negated boolean: `no-activations` → options.activations = 'off'
       if (optLower.startsWith('no-')) {
         const base = optLower.substring(3);

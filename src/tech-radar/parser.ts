@@ -168,7 +168,7 @@ export function parseTechRadar(content: string): ParsedTechRadar {
     }
 
     // --- Rings block ---
-    if (indent === 0 && trimmed.toLowerCase() === 'rings') {
+    if (indent === 0 && trimmed === 'rings') {
       if (result.rings.length > 0) {
         warn(
           lineNumber,
@@ -209,20 +209,20 @@ export function parseTechRadar(content: string): ParsedTechRadar {
       const optMatch = trimmed.match(OPTION_NOCOLON_RE);
       if (optMatch) {
         // Capture groups [1] and [2] guaranteed by OPTION_NOCOLON_RE shape.
-        const key = optMatch[1]!.toLowerCase();
+        const key = optMatch[1]!;
         if (KNOWN_OPTIONS.has(key)) {
           result.options[key] = optMatch[2]!.trim();
           currentBlip = null;
           continue;
         }
       }
-      if (KNOWN_BOOLEANS.has(trimmed.toLowerCase())) {
-        result.options[trimmed.toLowerCase()] = 'on';
+      if (KNOWN_BOOLEANS.has(trimmed)) {
+        result.options[trimmed] = 'on';
         currentBlip = null;
         continue;
       }
       // The removed `show-blip-legend` asked for the default (#3430).
-      if (trimmed.toLowerCase() === 'show-blip-legend') {
+      if (trimmed === 'show-blip-legend') {
         result.diagnostics.push(
           removedSpellingWarning(trimmed, lineNumber, {
             detail: 'The blip listing shows by default, so delete the line.',

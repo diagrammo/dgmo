@@ -291,11 +291,11 @@ describe('parseKanban', () => {
       expect(result.tagGroups[0].defaultValue).toBe('Low');
     });
 
-    it('is case-insensitive', () => {
+    it('is lowercase-only (§1.9)', () => {
       const result = parseKanban(
         'kanban\nTag Priority\n  High red\n\n[To Do]\n  Task 1'
       );
-      expect(result.tagGroups[0].name).toBe('Priority');
+      expect(result.tagGroups).toHaveLength(0);
     });
 
     it('does not emit deprecation warning for tag syntax', () => {

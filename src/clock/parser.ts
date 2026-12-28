@@ -249,7 +249,7 @@ function parseClockRaw(content: string, palette?: PaletteColors): ParsedClock {
       continue;
 
     const tokens = trimmed.split(/\s+/);
-    const key = tokens[0]!.toLowerCase();
+    const key = tokens[0]!;
     const rest = tokens.slice(1).join(' ').trim();
 
     // ── Board-level directive? (first token is an option keyword) ──

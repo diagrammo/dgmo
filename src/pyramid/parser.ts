@@ -118,7 +118,7 @@ export function parsePyramid(content: string): ParsedPyramid {
     }
 
     // ── Bare directive: inverted ──
-    if (indent === 0 && trimmed.toLowerCase() === 'inverted') {
+    if (indent === 0 && trimmed === 'inverted') {
       result.inverted = true;
       continue;
     }

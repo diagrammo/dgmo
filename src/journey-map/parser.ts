@@ -178,7 +178,7 @@ export function parseJourneyMap(
 
     // Persona keyword
     if (!contentStarted && !currentTagGroup && indent === 0) {
-      const personaMatch = trimmed.match(/^persona\s+(.+)$/i);
+      const personaMatch = trimmed.match(/^persona\s+(.+)$/);
       if (personaMatch) {
         // Capture group 1 present by regex shape.
         const afterKeyword = personaMatch[1]!.trim();
@@ -230,7 +230,7 @@ export function parseJourneyMap(
         inPersona = true;
         continue;
       }
-      if (/^persona\s*$/i.test(trimmed)) {
+      if (/^persona\s*$/.test(trimmed)) {
         return fail(lineNumber, 'persona requires a name');
       }
     }
@@ -308,18 +308,15 @@ export function parseJourneyMap(
       const optMatch = trimmed.match(OPTION_NOCOLON_RE);
       if (optMatch && !PHASE_RE.test(trimmed)) {
         // Capture groups 1 and 2 present by regex shape.
-        const key = optMatch[1]!.trim().toLowerCase();
+        const key = optMatch[1]!.trim();
         if (KNOWN_OPTIONS.has(key)) {
           options[key] = optMatch[2]!.trim();
           if (key === 'active-tag') activeTagOptionLine = lineNumber;
           continue;
         }
       }
-      if (
-        KNOWN_BOOLEANS.has(trimmed.toLowerCase()) &&
-        !PHASE_RE.test(trimmed)
-      ) {
-        options[trimmed.toLowerCase()] = 'on';
+      if (KNOWN_BOOLEANS.has(trimmed) && !PHASE_RE.test(trimmed)) {
+        options[trimmed] = 'on';
         continue;
       }
     }
@@ -392,8 +389,7 @@ export function parseJourneyMap(
       // Check if this looks like a step (contains pipe or is a bare step name)
       if (
         trimmed.includes('|') ||
-        (!KNOWN_OPTIONS.has(trimmed.toLowerCase()) &&
-          !KNOWN_BOOLEANS.has(trimmed.toLowerCase()))
+        (!KNOWN_OPTIONS.has(trimmed) && !KNOWN_BOOLEANS.has(trimmed))
       ) {
         contentStarted = true;
       }

@@ -299,17 +299,14 @@ export function parseKanban(
           continue;
         }
       }
-      const removedMsg = ownValue(REMOVED_BOOLEANS, trimmed.toLowerCase());
+      const removedMsg = ownValue(REMOVED_BOOLEANS, trimmed);
       if (removedMsg && !contentStarted && !COLUMN_RE.test(trimmed)) {
         warn(lineNumber, removedMsg);
         continue;
       }
-      if (
-        KNOWN_BOOLEANS.has(trimmed.toLowerCase()) &&
-        !COLUMN_RE.test(trimmed)
-      ) {
-        late(trimmed.toLowerCase());
-        options[trimmed.toLowerCase()] = 'on';
+      if (KNOWN_BOOLEANS.has(trimmed) && !COLUMN_RE.test(trimmed)) {
+        late(trimmed);
+        options[trimmed] = 'on';
         continue;
       }
     }

@@ -217,9 +217,7 @@ function parseLiveLinkRaw(content: string): ParsedLiveLink {
     // editor, and treating the whole line as one long directive name produces a
     // baffling message about a directive nobody typed.
     const spaceIdx = trimmed.search(/\s/);
-    const key = (
-      spaceIdx === -1 ? trimmed : trimmed.slice(0, spaceIdx)
-    ).toLowerCase();
+    const key = spaceIdx === -1 ? trimmed : trimmed.slice(0, spaceIdx);
     const value = spaceIdx === -1 ? '' : trimmed.slice(spaceIdx + 1).trim();
 
     if (key === 'url') {

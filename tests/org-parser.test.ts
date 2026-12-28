@@ -447,12 +447,12 @@ describe('parseOrg', () => {
       expect(result.tagGroups[0].defaultValue).toBe('CO');
     });
 
-    it('is case-insensitive (Tag, TAG)', () => {
+    it('is lowercase-only (Tag, TAG are not tag blocks)', () => {
       const r1 = parseOrg('Tag Location\n  NY blue\n\nJane');
-      expect(r1.tagGroups[0].name).toBe('Location');
+      expect(r1.tagGroups).toHaveLength(0);
 
       const r2 = parseOrg('TAG Location\n  NY blue\n\nJane');
-      expect(r2.tagGroups[0].name).toBe('Location');
+      expect(r2.tagGroups).toHaveLength(0);
     });
 
     it('does not emit deprecation warning for tag syntax', () => {
@@ -482,7 +482,7 @@ describe('parseOrg', () => {
 
     it('looksLikeOrg recognizes tag syntax', () => {
       expect(looksLikeOrg('tag Rank\n  Captain red\n\nJane')).toBe(true);
-      expect(looksLikeOrg('Tag Rank\n  Captain red\n\nJane')).toBe(true);
+      expect(looksLikeOrg('Tag Rank\n  Captain red\n\nJane')).toBe(false);
       // ## is no longer recognized
       expect(looksLikeOrg('## Rank\n  Captain red\n\nJane')).toBe(false);
       // Non-tag content

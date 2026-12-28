@@ -467,8 +467,8 @@ function parseOrgRaw(content: string, palette?: PaletteColors): ParsedOrg {
         }
       }
       // Bare boolean option (single keyword, no value)
-      if (KNOWN_BOOLEANS.has(trimmed.toLowerCase())) {
-        const boolKey = trimmed.toLowerCase();
+      if (KNOWN_BOOLEANS.has(trimmed)) {
+        const boolKey = trimmed;
         late(boolKey);
         // The direction booleans are a mutually-exclusive pair (§1.9,
         // last one wins) — clear the sibling so only the latest survives.

@@ -466,17 +466,15 @@ function parseSwimlaneRaw(
     if (indent === 0) currentTagGroup = null;
 
     // `solid-fill` bare directive (full-saturation node fills).
-    if (indent === 0 && FILL_FAMILY_TOKENS.has(trimmed.toLowerCase())) {
+    if (indent === 0 && FILL_FAMILY_TOKENS.has(trimmed)) {
       for (const t of FILL_FAMILY_TOKENS) delete options[t];
-      if (trimmed.toLowerCase() !== 'fill-tint')
-        options[trimmed.toLowerCase()] = 'on';
+      if (trimmed !== 'fill-tint') options[trimmed] = 'on';
       continue;
     }
 
     // `active-tag <Group>` (§1.3): export.ts reads it from options. It was
     // never parsed, so the line fell through as a bare header (#3420).
-    const activeTag =
-      indent === 0 ? /^active-tag\s+(.+)$/i.exec(trimmed) : null;
+    const activeTag = indent === 0 ? /^active-tag\s+(.+)$/.exec(trimmed) : null;
     if (activeTag) {
       options['active-tag'] = activeTag[1]!.trim();
       activeTagLine = lineNum;
@@ -486,7 +484,7 @@ function parseSwimlaneRaw(
     // Layout direction — booleans `direction-lr` / `direction-tb` (§1.9,
     // last one wins). The removed key+value `direction LR` gets a
     // did-you-mean (#3430).
-    const dirBool = indent === 0 ? trimmed.match(/^direction-(lr|tb)$/i) : null;
+    const dirBool = indent === 0 ? trimmed.match(/^direction-(lr|tb)$/) : null;
     if (dirBool) {
       direction = dirBool[1]!.toUpperCase() as SwimDirection;
       options['direction'] = direction;
@@ -972,10 +970,13 @@ function parseSwimlaneRaw(
     const indent = measureIndent(raw);
 
     // `direction` (key+value or boolean) / `tag` were consumed in pass 1.
-    if (indent === 0 && /^direction(?:\s+|-(?:lr|tb)$)/i.test(trimmed))
+    if (
+      indent === 0 &&
+      (/^direction\s+/i.test(trimmed) || /^direction-(?:lr|tb)$/.test(trimmed))
+    )
       continue;
-    if (indent === 0 && FILL_FAMILY_TOKENS.has(trimmed.toLowerCase())) continue;
-    if (indent === 0 && /^active-tag\s+/i.test(trimmed)) continue;
+    if (indent === 0 && FILL_FAMILY_TOKENS.has(trimmed)) continue;
+    if (indent === 0 && /^active-tag\s+/.test(trimmed)) continue;
     if (matchTagBlockHeading(trimmed) && indent === 0) {
       inTagBlock = true;
       continue;

@@ -361,7 +361,7 @@ export function parseRaci(
       //     Bos
       // Mirrors the kanban-tag-block / `series:` precedents. Both
       // this and the inline `roles Cap, QM, Bos` form are accepted.
-      if (trimmed.toLowerCase() === 'roles') {
+      if (trimmed === 'roles') {
         rolesExplicit = true;
         let j = i + 1;
         for (; j < lines.length; j++) {
@@ -407,7 +407,7 @@ export function parseRaci(
         continue;
       }
 
-      const lower = trimmed.toLowerCase();
+      const lower = trimmed;
       const removedMsg = ownValue(REMOVED_BOOLEANS, lower);
       if (removedMsg) {
         warn(lineNumber, removedMsg);
@@ -422,7 +422,7 @@ export function parseRaci(
       const optMatch = trimmed.match(OPTION_NOCOLON_RE);
       if (optMatch) {
         // Capture groups [1] and [2] guaranteed by OPTION_NOCOLON_RE shape.
-        const key = optMatch[1]!.trim().toLowerCase();
+        const key = optMatch[1]!.trim();
         const inertMsg = ownValue(INERT_OPTIONS, key);
         if (inertMsg) {
           warn(lineNumber, inertMsg);

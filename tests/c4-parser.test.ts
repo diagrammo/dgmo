@@ -599,13 +599,13 @@ describe('parseC4', () => {
       expect(result.tagGroups[0].defaultValue).toBe('Platform');
     });
 
-    it('is case-insensitive', () => {
+    it('is lowercase-only (§1.9)', () => {
       const result = parseC4(
         ['c4', 'Tag Team', '  Platform blue', '', 'Alice is a person'].join(
           '\n'
         )
       );
-      expect(result.tagGroups[0].name).toBe('Team');
+      expect(result.tagGroups).toHaveLength(0);
     });
 
     it('does not emit deprecation warning for tag syntax', () => {

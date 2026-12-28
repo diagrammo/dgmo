@@ -72,7 +72,7 @@ export const EMPHASIS_TOKENS = Object.freeze(['highlight', 'dim'] as const);
  * `layout arc|chord` already needs.
  */
 export function isEmphasisToken(token: string): boolean {
-  return (EMPHASIS_TOKENS as readonly string[]).includes(token.toLowerCase());
+  return (EMPHASIS_TOKENS as readonly string[]).includes(token);
 }
 
 /**
@@ -90,9 +90,9 @@ export function parseEmphasisDirective(
   line: string,
   lineNumber: number
 ): EmphasisDirective | null {
-  const m = line.trim().match(/^(highlight|dim)\s+(.+)$/i);
+  const m = line.trim().match(/^(highlight|dim)\s+(.+)$/);
   if (!m) return null;
-  const kind = m[1]!.toLowerCase() as 'highlight' | 'dim';
+  const kind = m[1]! as 'highlight' | 'dim';
   const raw = m[2]!.trim();
   if (!raw) return null;
 

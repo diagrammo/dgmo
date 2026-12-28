@@ -45,17 +45,17 @@ describe('parseFlowchart', () => {
       expect(result.options['fill-solid']).toBe('on');
     });
 
-    it('parses fill-solid case-insensitively', () => {
+    it('does not parse fill-solid case-insensitively (§1.9)', () => {
       expect(
         parseFlowchart('flowchart\nFill-Solid\n(Start) -> (End)').options[
           'fill-solid'
         ]
-      ).toBe('on');
+      ).toBeUndefined();
       expect(
         parseFlowchart('flowchart\nFILL-SOLID\n(Start) -> (End)').options[
           'fill-solid'
         ]
-      ).toBe('on');
+      ).toBeUndefined();
     });
 
     it('defaults to undefined when keyword absent', () => {

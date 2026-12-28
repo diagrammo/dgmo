@@ -121,7 +121,7 @@ export function extractColor(
 }
 
 /** Matches `option value` header lines (space-separated, no colon). */
-export const OPTION_NOCOLON_RE = /^([a-z][a-z0-9-]*)\s+(.+)$/i;
+export const OPTION_NOCOLON_RE = /^([a-z][a-z0-9-]*)\s+(.+)$/;
 
 /**
  * Cross-chart-type bare-boolean directives recognized in every chart parser.
@@ -185,7 +185,7 @@ export const FILL_FAMILY_TOKENS: ReadonlySet<string> = new Set([
  * assign unconditionally (`'tint'` ⇒ set `fillMode` back to `undefined`).
  */
 export function fillModeFromToken(token: string): FillMode | 'tint' | null {
-  switch (token.trim().toLowerCase()) {
+  switch (token.trim()) {
     case 'fill-solid':
       return 'solid';
     case 'fill-outline':
@@ -211,11 +211,12 @@ export function fillModeFromOptions(
 }
 
 /**
- * If `token` (after trim, case-insensitive) matches a registered cross-cutting
- * boolean directive, returns its canonical key. Otherwise returns null.
+ * If `token` (after trim) matches a registered cross-cutting boolean
+ * directive, returns its key. Otherwise returns null. Case-sensitive: option
+ * words are lowercase (§1.9), so `No-title` is content, not the option.
  */
 export function recognizeGlobalBoolean(token: string): string | null {
-  const t = token.trim().toLowerCase();
+  const t = token.trim();
   return GLOBAL_BOOLEANS.has(t) ? t : null;
 }
 
@@ -369,9 +370,8 @@ export function prescanOptions(
 
     // Extract first token
     const spaceIdx = effective.indexOf(' ');
-    const firstToken = (
-      spaceIdx === -1 ? effective : effective.substring(0, spaceIdx)
-    ).toLowerCase();
+    const firstToken =
+      spaceIdx === -1 ? effective : effective.substring(0, spaceIdx);
 
     // Check for bare boolean (presence = on)
     if (spaceIdx === -1 && knownBooleans.has(firstToken)) {

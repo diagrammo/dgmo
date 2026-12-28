@@ -48,13 +48,13 @@ describe('parseState', () => {
       expect(result.options['fill-solid']).toBe('on');
     });
 
-    it('parses fill-solid case-insensitively', () => {
-      expect(parseState('Fill-Solid\n[*] -> Idle').options['fill-solid']).toBe(
-        'on'
-      );
-      expect(parseState('FILL-SOLID\n[*] -> Idle').options['fill-solid']).toBe(
-        'on'
-      );
+    it('does not parse fill-solid case-insensitively (§1.9)', () => {
+      expect(
+        parseState('Fill-Solid\n[*] -> Idle').options['fill-solid']
+      ).toBeUndefined();
+      expect(
+        parseState('FILL-SOLID\n[*] -> Idle').options['fill-solid']
+      ).toBeUndefined();
     });
 
     it('defaults to undefined when keyword absent', () => {

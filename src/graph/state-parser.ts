@@ -532,7 +532,7 @@ function parseStateRaw(content: string, palette?: PaletteColors): ParsedGraph {
     if (!contentStarted) {
       // Bare booleans: direction-lr / direction-tb (§1.9, last one wins;
       // direction-lr restates the LR default)
-      const dirBool = trimmed.match(/^direction-(lr|tb)$/i);
+      const dirBool = trimmed.match(/^direction-(lr|tb)$/);
       if (dirBool) {
         result.direction = dirBool[1]!.toUpperCase() as 'LR' | 'TB';
         continue;
@@ -544,14 +544,13 @@ function parseStateRaw(content: string, palette?: PaletteColors): ParsedGraph {
       }
 
       // Bare boolean: fill family (§1.9, last one wins)
-      if (FILL_FAMILY_TOKENS.has(trimmed.toLowerCase())) {
+      if (FILL_FAMILY_TOKENS.has(trimmed)) {
         for (const t of FILL_FAMILY_TOKENS) delete options[t];
-        if (trimmed.toLowerCase() !== 'fill-tint')
-          options[trimmed.toLowerCase()] = 'on';
+        if (trimmed !== 'fill-tint') options[trimmed] = 'on';
         continue;
       }
 
-      if (/^no-color$/i.test(trimmed)) {
+      if (/^no-color$/.test(trimmed)) {
         result.diagnostics.push(
           makeDgmoError(lineNumber, '"no-color" has been removed.', 'warning')
         );

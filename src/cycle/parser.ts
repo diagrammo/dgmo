@@ -282,7 +282,7 @@ export function parseCycle(
       continue;
     }
 
-    if (indent === 0 && trimmed.toLowerCase() === 'no-descriptions') {
+    if (indent === 0 && trimmed === 'no-descriptions') {
       warn(
         lineNum,
         '"no-descriptions" has been removed — delete description lines from your source instead.'
@@ -291,13 +291,13 @@ export function parseCycle(
     }
 
     // ── Bare keyword: circle-nodes ──
-    if (indent === 0 && trimmed.toLowerCase() === 'circle-nodes') {
+    if (indent === 0 && trimmed === 'circle-nodes') {
       options['circle-nodes'] = 'true';
       continue;
     }
 
     // ── Bare keyword: autonumber (step numbers on the nodes) ──
-    if (indent === 0 && trimmed.toLowerCase() === 'autonumber') {
+    if (indent === 0 && trimmed === 'autonumber') {
       options['autonumber'] = 'on';
       continue;
     }

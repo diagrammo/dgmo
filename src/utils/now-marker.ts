@@ -35,7 +35,7 @@ import { now as currentMs } from './now';
 export const NOW_MARKER_KEYWORD = 'now-marker';
 
 /** `now-marker` with or without a value; group 1 is everything after it. */
-export const NOW_MARKER_LINE_RE = /^now-marker(?:\s+(.*))?$/i;
+export const NOW_MARKER_LINE_RE = /^now-marker(?:\s+(.*))?$/;
 
 /** What the value of a `now-marker` line names. */
 export type NowMarkerValue =

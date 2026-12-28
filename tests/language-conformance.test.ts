@@ -1406,3 +1406,111 @@ describe('reused header words — one grammar per keyword (#3460, decision #101)
     expect(ds[0]!.message).toContain(fix);
   });
 });
+
+// ── §1.9 option words are lowercase (#3462, decision #102) ── A header option
+// matches only as written in the registry. A capitalised or upper-case
+// spelling is not the option: the type reads it as any other line (a node, a
+// row, an unknown line), so a node can be named `Hide` or `Direction-lr`.
+// Each pair plants the option at line 1 of the type's fixture three ways and
+// asserts the capitalised and upper-case parses differ from the lowercase one
+// — equal parses mean the parser folded the case. A pair whose lowercase
+// option does not change the fixture's model is skipped.
+describe('option words are lowercase (§1.9, #3462)', () => {
+  // Registry entries that are body words, not header options: a shape,
+  // element or section keyword names a thing the author draws, and these
+  // chart types read it in any case on purpose (§19, §39, §40, §46).
+  const BODY_WORDS: Record<string, readonly string[]> = {
+    whiteboard: [
+      'note',
+      'image',
+      'rectangle',
+      'ellipse',
+      'arrow',
+      'ink',
+      'text',
+      'router',
+      'switch',
+      'firewall',
+      'server',
+      'access-point',
+      'cloud',
+      'globe',
+      'lock',
+      'user',
+      'users',
+      'laptop',
+      'mobile',
+      'storage',
+    ],
+    wireframe: [
+      'chart',
+      'nav',
+      'tabs',
+      'table',
+      'image',
+      'modal',
+      'skeleton',
+      'alert',
+      'progress',
+    ],
+    swot: ['strengths', 'weaknesses', 'opportunities', 'threats'],
+    pestle: [
+      'political',
+      'economic',
+      'social',
+      'technological',
+      'legal',
+      'environmental',
+      'ethical',
+      'demographic',
+    ],
+  };
+  const ser = (v: unknown): string => {
+    const seen = new WeakSet<object>();
+    return JSON.stringify(v, (_k, x: unknown) => {
+      if (x instanceof Map) return ['Map', [...x.entries()]];
+      if (x instanceof Set) return ['Set', [...x]];
+      if (typeof x === 'function') return 'fn';
+      if (x && typeof x === 'object') {
+        if (seen.has(x)) return 'cycle';
+        seen.add(x);
+      }
+      return x;
+    });
+  };
+  const cases = CHART_TYPE_REGISTRY.filter((d) =>
+    existsSync(join(FIXTURE_DIR, `${d.id}.dgmo`))
+  ).flatMap((d) => {
+    const toks = new Set<string>();
+    for (const [t, s] of Object.entries(
+      COMPLETION_REGISTRY.get(d.id)?.directives ?? {}
+    ))
+      toks.add(s.values?.length ? `${t} ${s.values[0]}` : t);
+    for (const e of DIRECTIVES_REGISTRY)
+      if ((e.chartTypes as readonly string[] | undefined)?.includes(d.id))
+        toks.add(e.token);
+    // A token with no lowercase letter (event-line's `TBD`) has no other case.
+    return [...toks]
+      .filter((t) => /[a-z]/.test(t))
+      .filter((t) => !BODY_WORDS[d.id]?.includes(t))
+      .map((t) => [`${d.id}: ${t}`, d, t] as const);
+  });
+  it.each(cases)('%s', (_name, d, token) => {
+    const base = fixture(d.id).split('\n');
+    const parse = (line: string): string => {
+      const l = [...base];
+      l.splice(1, 0, line);
+      return ser(d.parse(l.join('\n')));
+    };
+    const lower = parse(token);
+    // An option that leaves this fixture's model as it was (a default, or a
+    // flag the parser reads elsewhere) cannot show a fold: nothing to check.
+    if (lower === parse('// probe')) return;
+    const capital = token[0]!.toUpperCase() + token.slice(1);
+    expect(parse(capital), `${capital} read as the option`).not.toBe(lower);
+    expect(
+      parse(token.toUpperCase()),
+      'upper case read as the option'
+    ).not.toBe(lower);
+  });
+});

@@ -124,15 +124,15 @@ const FAMILY_DIRECTIVES: readonly string[] = [
 function matchFamilyOption(
   line: string
 ): { key: string; value: string } | null {
-  const h = line.match(/^highlight\s+(.+)$/i);
+  const h = line.match(/^highlight\s+(.+)$/);
   if (h) return { key: 'highlight', value: h[1]!.trim() };
-  if (/^generations$/i.test(line)) return { key: 'generations', value: 'true' };
+  if (/^generations$/.test(line)) return { key: 'generations', value: 'true' };
   // Pick which tag group colours the cards. Written by the app when a legend
   // pill is clicked, so export and share links draw the same group.
-  const at = line.match(/^active-tag\s+(.+)$/i);
+  const at = line.match(/^active-tag\s+(.+)$/);
   if (at) return { key: 'active-tag', value: at[1]!.trim() };
   // Turn off the deceased dagger (†) marker.
-  if (/^no-daggers$/i.test(line)) return { key: 'no-daggers', value: 'true' };
+  if (/^no-daggers$/.test(line)) return { key: 'no-daggers', value: 'true' };
   return null;
 }
 

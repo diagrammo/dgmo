@@ -301,11 +301,11 @@ function parseBracketRaw(
     currentTagGroup = null;
 
     if (indent === 0) currentSide = null;
-    const lower = trimmed.toLowerCase();
+    const lower = trimmed;
 
     // ── `rounds` — inline `rounds A, B, C`, or bare header of an indented,
     //     colorable block (`rounds` then indented `Name [color]` lines). ──
-    const roundsM = trimmed.match(/^rounds\b(.*)$/i);
+    const roundsM = trimmed.match(/^rounds\b(.*)$/);
     if (roundsM) {
       const rest = roundsM[1]!.trim();
       if (rest) {
@@ -371,8 +371,8 @@ function parseBracketRaw(
     const sideM = trimmed.match(/^\[(.+?)\](.*)$/);
     if (sideM) {
       const label = sideM[1]!.trim();
-      if (MODE_FLAGS.has(label.toLowerCase())) {
-        const lk = label.toLowerCase();
+      if (MODE_FLAGS.has(label)) {
+        const lk = label;
         if (lk === 'seeded') result.seeded = true;
         else result.mode = lk as BracketMode;
         continue;

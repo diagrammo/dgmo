@@ -368,6 +368,7 @@ no-option-name       // off
 
 - Bare keyword = on; `no-` prefix = off
 - Must appear before diagram content (an option after content still applies, with a warning; `palette`, `subtitle`, `footnote` and `size` may go anywhere)
+- **Option words are lowercase, on every chart type.** `Direction-lr`, `DIRECTION-LR`, `No-legend` or `Hide` is not the option: the line is read like any other, so it becomes a node, a row or an unknown line. So an org chart can hold a person named `Hide`. The chart-type word on line 1 matches in any case.
 
 **A bad line gets one outcome on every chart type** (spec §26.9). An unrecognized line, an unsupported arrow (`A => B`) and an unclosed `[` are **errors**, so the chart does not draw. A misspelt option or metadata key, and a colour outside the 11 names are **warnings**, so the chart draws without them. An option after content is a **warning** too, but it is still applied. A misspelt option in the header (`no-legnd`) is ignored with one warning on every chart type, naming the nearest option. A misspelt metadata key (`Gate descripton: x`) gets one warning naming the nearest key. A `word:` near no key stays in the name with the same warning; quote the name to keep a colon in it. Some chart types still report the other mistakes differently until they are converted.
 
@@ -690,7 +691,7 @@ highlight Barrel Aging
 - On those, matching ignores case and extra spaces. A name that matches nothing is ignored; when no name matches, nothing recedes.
 - On a stacked or grouped bar, a segment stays lit when its category OR its series is named. On a `scatter`, a point stays lit when its name OR its category is named.
 - On a `treemap`, a block that `depth` collapses stays lit when a named node is inside it.
-- The keyword is lowercase on the data charts and `treemap`, so a category named `Highlight Reel` (capitalised) stays data. On `sankey` it matches in any case, so a node cannot be named `Highlight …`.
+- The keyword is lowercase on every chart type, so a category or node named `Highlight Reel` (capitalised) stays data.
 - `dim <Name>` (recede only the named elements) exists on `sankey` alone. It fades them in place at reduced opacity and keeps their colour.
 - **Per export, without editing the file:** `dgmo chart.dgmo --highlight EMEA`, a docs code block's `highlight="EMEA"` attribute, or the AI tools' render `highlight` parameter. Each names the elements and replaces the file's own `highlight` lines (indented ones too) rather than adding to them, and `none` clears them.
 - Other chart types do not take `highlight` yet: the line warns `highlight is not supported on <type> yet` and draws nothing.

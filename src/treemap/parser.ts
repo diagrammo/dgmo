@@ -374,7 +374,7 @@ function handleDirective(
   lineNumber: number,
   layoutLines: LayoutLines
 ): boolean {
-  const depthMatch = trimmed.match(/^depth\s+(-?\d+)\s*$/i);
+  const depthMatch = trimmed.match(/^depth\s+(-?\d+)\s*$/);
   if (depthMatch) {
     const n = parseInt(depthMatch[1]!, 10);
     if (n >= 1) options.maxDepth = n;
@@ -385,7 +385,7 @@ function handleDirective(
   // `other-below` (small-leaf rollup into an "Other" bucket) was removed.
   // Still recognize the line so it doesn't fall through to node parsing (which
   // would render a junk "other-below" cell), but ignore it with a hint.
-  if (/^other-below\b/i.test(trimmed)) {
+  if (/^other-below\b/.test(trimmed)) {
     pushWarning(
       lineNumber,
       '"other-below" is no longer supported — remove this line'
@@ -394,7 +394,7 @@ function handleDirective(
   }
 
   // heat <Label> [low] [high] — names + (optionally) colors the value ramp.
-  const heatMatch = trimmed.match(/^heat\s+(.+)$/i);
+  const heatMatch = trimmed.match(/^heat\s+(.+)$/);
   if (heatMatch) {
     const { label, low, high } = peelRampColors(heatMatch[1]!.trim());
     options.heatLabel = label || 'Value';
@@ -409,7 +409,7 @@ function handleDirective(
   // active-tag <GroupName | HeatLabel | none> — source-level pre-selection of
   // the resting color dimension (§24C.6, decision #48; same semantics as map
   // §24B.4). Validated post-parse once every tag group is known.
-  const activeTagMatch = trimmed.match(/^active-tag\s+(.+)$/i);
+  const activeTagMatch = trimmed.match(/^active-tag\s+(.+)$/);
   if (activeTagMatch) {
     result.activeTag = activeTagMatch[1]!.trim();
     result.activeTagLineNumber = lineNumber;
@@ -417,13 +417,13 @@ function handleDirective(
   }
 
   // The removed plural `no-values` (#3430) names `no-value` (decision #48).
-  if (/^no-values\s*$/i.test(trimmed)) {
+  if (/^no-values\s*$/.test(trimmed)) {
     result.diagnostics.push(
       removedSpellingWarning(trimmed, lineNumber, { suggestion: 'no-value' })
     );
     return true;
   }
-  const noMatch = trimmed.match(/^no-(value|percent|headers|legend)\s*$/i);
+  const noMatch = trimmed.match(/^no-(value|percent|headers|legend)\s*$/);
   if (noMatch) {
     const key = noMatch[1]!.toLowerCase();
     if (key === 'value') options.noValues = true;
@@ -433,7 +433,7 @@ function handleDirective(
     return true;
   }
 
-  if (/^legend-inline\s*$/i.test(trimmed)) {
+  if (/^legend-inline\s*$/.test(trimmed)) {
     options.legendInline = true;
     return true;
   }
@@ -448,7 +448,7 @@ function handleDirective(
 
   // `sunburst` — concentric rings. A bare flag on its own (NOT an opt-out, so
   // it is deliberately kept out of the `no-(...)` group above).
-  if (/^sunburst\s*$/i.test(trimmed)) {
+  if (/^sunburst\s*$/.test(trimmed)) {
     options.sunburst = true;
     layoutLines.sunburst ??= lineNumber;
     return true;
@@ -457,14 +457,14 @@ function handleDirective(
   // `radial` was the sunburst flag's old name (renamed pre-1.0, #1857). It is
   // consumed here so it never becomes a node named "radial", and reported as
   // an error naming `sunburst` after the loop. No alias: it does not draw rings.
-  if (/^radial\s*$/i.test(trimmed)) {
+  if (/^radial\s*$/.test(trimmed)) {
     layoutLines.radial ??= lineNumber;
     return true;
   }
 
   // `icicle` — the same hierarchy as bands, root on the left. A bare flag, the
   // same idiom as `sunburst`; the two are exclusive (checked after the loop).
-  if (/^icicle\s*$/i.test(trimmed)) {
+  if (/^icicle\s*$/.test(trimmed)) {
     options.icicle = true;
     layoutLines.icicle ??= lineNumber;
     return true;

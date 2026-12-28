@@ -306,7 +306,7 @@ function parseVisualizationFull(
   let tlNoCurrentYear = false;
   let tlDirectiveYear: number | null = null;
   for (const raw of lines) {
-    const t = raw.trim().toLowerCase();
+    const t = raw.trim();
     if (t === 'no-current-year') tlNoCurrentYear = true;
     else if (t === 'date-order dmy') tlDateOrder = 'dmy';
     else if (t === 'date-order mdy') tlDateOrder = 'mdy';
@@ -672,7 +672,7 @@ function parseVisualizationFull(
 
     // Timeline tag group heading: `tag Name [alias X]`
     if (result.type === 'timeline' && indent === 0) {
-      if (isTlDateDirective(line.toLowerCase())) {
+      if (isTlDateDirective(line)) {
         continue; // BL-121 date directive — consumed in the pre-scan above
       }
       const tagBlockMatch = matchTagBlockHeading(line);
@@ -1011,14 +1011,14 @@ function parseVisualizationFull(
       }
 
       // Bare `era` keyword starts a block
-      if (line.toLowerCase() === 'era') {
+      if (line === 'era') {
         inTimelineEraBlock = true;
         timelineEraBlockIndent = indent;
         continue;
       }
 
       // Bare `marker` keyword starts a block
-      if (line.toLowerCase() === 'marker') {
+      if (line === 'marker') {
         inTimelineMarkerBlock = true;
         timelineMarkerBlockIndent = indent;
         continue;
@@ -1027,20 +1027,20 @@ function parseVisualizationFull(
       // Timeline era lines, inline (\u00a71.5 trailing-token, \u00a7 BL-121 liberal date):
       //   `era <start> -> <end> Label`        \u2014 no color
       //   `era <start> -> <end> Label color`  \u2014 trailing-token color
-      const eraInline = line.match(/^era\s+(.+)$/i);
+      const eraInline = line.match(/^era\s+(.+)$/);
       if (eraInline && tlEra(eraInline[1]!, lineNumber)) continue;
 
       // Timeline marker lines, inline (§1.5 trailing-token, § BL-121 liberal date):
       //   `marker <date> Label`        — no color
       //   `marker <date> Label color`  — trailing-token color
-      const markerInline = line.match(/^marker\s+(.+)$/i);
+      const markerInline = line.match(/^marker\s+(.+)$/);
       if (markerInline && tlMarker(markerInline[1]!, lineNumber)) continue;
     }
 
     // Timeline sort directive: `sort time | group`. The removed
     // `sort tag:X` (#3430) names `lane-by X`.
     if (result.type === 'timeline') {
-      const sortMatch = line.match(/^sort\s+(time|group|tag\b.*)$/i);
+      const sortMatch = line.match(/^sort\s+(time|group|tag\b.*)$/);
       if (sortMatch) {
         const kind = sortMatch[1]!.toLowerCase();
         if (kind === 'time') result.timelineSort = 'time';
@@ -1060,7 +1060,7 @@ function parseVisualizationFull(
     //   swimlanes        — force lane backgrounds
     //   active-tag <X>   — authored active tag group / `none` / value-ramp label
     if (result.type === 'timeline') {
-      const lower = line.toLowerCase();
+      const lower = line;
       if (lower === 'no-scale') {
         result.timelineScale = false;
         continue;
@@ -1071,13 +1071,13 @@ function parseVisualizationFull(
       }
       // `lane-by <group>`: the swimlane-axis directive (view-state).
       // `swimlane` is a chart type, hence the `lane-by` keyword.
-      const laneByMatch = line.match(/^lane-by\s+(.+)$/i);
+      const laneByMatch = line.match(/^lane-by\s+(.+)$/);
       if (laneByMatch) {
         result.timelineSort = 'tag';
         result.timelineDefaultSwimlaneTG = laneByMatch[1]!.trim();
         continue;
       }
-      const activeTagMatch = line.match(/^active-tag\s+(.+)$/i);
+      const activeTagMatch = line.match(/^active-tag\s+(.+)$/);
       if (activeTagMatch) {
         result.timelineActiveTag = activeTagMatch[1]!.trim();
         timelineActiveTagLine = lineNumber;
@@ -1151,7 +1151,7 @@ function parseVisualizationFull(
       if (
         tlArrow &&
         !line.startsWith('[') &&
-        !/^(era|marker|now-marker|tag|sort|active-tag|swimlanes|no-scale|no-legend|lane-by|fill-tint|fill-solid|fill-outline)\b/i.test(
+        !/^(era|marker|now-marker|tag|sort|active-tag|swimlanes|no-scale|no-legend|lane-by|fill-tint|fill-solid|fill-outline)\b/.test(
           line
         )
       ) {
@@ -1168,7 +1168,7 @@ function parseVisualizationFull(
       // tokens are cross-chart bare keywords — let them fall through to the
       // shared bare-keyword block below (same carve-out venn makes).
       if (
-        !/^(era|marker|now-marker|tag|sort|active-tag|swimlanes|no-scale|no-legend|lane-by|fill-tint|fill-solid|fill-outline)\b/i.test(
+        !/^(era|marker|now-marker|tag|sort|active-tag|swimlanes|no-scale|no-legend|lane-by|fill-tint|fill-solid|fill-outline)\b/.test(
           line
         ) &&
         !line.startsWith('[')
@@ -1215,12 +1215,12 @@ function parseVisualizationFull(
       // a 4th set name (the bare-keyword block at line ~1132 runs AFTER
       // type-specific parsing).
       if (
-        /^(fill-tint|fill-solid|fill-outline|no-name|no-value|no-percent|no-title)$/i.test(
+        /^(fill-tint|fill-solid|fill-outline|no-name|no-value|no-percent|no-title)$/.test(
           line
         )
       ) {
         // Fall through to the bare-keyword block below.
-      } else if (/^proportional$/i.test(line)) {
+      } else if (/^proportional$/.test(line)) {
         result.proportional = true;
         continue;
       } else if (/\+/.test(vennBody)) {
@@ -1286,7 +1286,7 @@ function parseVisualizationFull(
       // via the `as` keyword. Only attempt set parsing if the line wasn't a
       // bare-keyword option (handled above).
       if (
-        !/^(fill-tint|fill-solid|fill-outline|no-name|no-value|no-percent|no-title)$/i.test(
+        !/^(fill-tint|fill-solid|fill-outline|no-name|no-value|no-percent|no-title)$/.test(
           line
         )
       ) {
@@ -1337,7 +1337,7 @@ function parseVisualizationFull(
       if (rejectAxisOnEndLabels(line, lineNumber, result.diagnostics)) continue;
       if (rejectOldAxisLine(line, lineNumber, result.diagnostics)) continue;
       // x-labels Low, High  — or indented multi-line (#3460)
-      const xAxisMatch = line.match(/^x-labels(?:\s+(.*))?$/i);
+      const xAxisMatch = line.match(/^x-labels(?:\s+(.*))?$/);
       if (xAxisMatch) {
         // Capture group 1 guaranteed by the regex match.
         const val = (xAxisMatch[1] ?? '').trim();
@@ -1358,7 +1358,7 @@ function parseVisualizationFull(
       }
 
       // y-labels Low, High  — or indented multi-line
-      const yAxisMatch = line.match(/^y-labels(?:\s+(.*))?$/i);
+      const yAxisMatch = line.match(/^y-labels(?:\s+(.*))?$/);
       if (yAxisMatch) {
         // Capture group 1 guaranteed by the regex match.
         const val = (yAxisMatch[1] ?? '').trim();
@@ -1448,7 +1448,7 @@ function parseVisualizationFull(
     // ── Space-separated options (no colon) ──────────────────
     const spaceIdx = line.indexOf(' ');
     if (spaceIdx >= 0) {
-      const firstToken = line.substring(0, spaceIdx).toLowerCase();
+      const firstToken = line.substring(0, spaceIdx);
       const restValue = line.substring(spaceIdx + 1).trim();
 
       if (
@@ -1531,7 +1531,7 @@ function parseVisualizationFull(
 
     // ── Bare-keyword no-* flags (show-everything default) ──────
     {
-      const bareToken = line.toLowerCase();
+      const bareToken = line;
       if (bareToken === 'no-name') {
         result.noName = true;
         continue;
@@ -1589,7 +1589,7 @@ function parseVisualizationFull(
       // Period directive: `period Label1 Label2` or bare `period` (block open)
       // Only accept before data rows start (F4: prevent keyword shadowing labels)
       if (result.data.length === 0) {
-        const periodMatch = line.match(/^period\b(.*)$/i);
+        const periodMatch = line.match(/^period\b(.*)$/);
         if (periodMatch) {
           if (result.periods.length > 0 && !inSlopePeriodBlock) {
             // F5: warn on duplicate period directives
@@ -1755,7 +1755,7 @@ function parseVisualizationFull(
 
     if (colonIndex !== -1) {
       const rawKey = line.substring(0, colonIndex).trim();
-      const key = rawKey.toLowerCase();
+      const key = rawKey;
 
       // Check for color annotation in raw key: "Label(color)"
       const colorMatch = rawKey.match(/^(.+?)\(([^)]+)\)\s*$/);

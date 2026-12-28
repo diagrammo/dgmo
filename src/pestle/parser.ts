@@ -381,17 +381,17 @@ function parsePestleRaw(
         continue;
       }
 
-      if (BOOLEAN_OPTIONS.has(keyword) && !rest) {
-        options[keyword] = 'on';
+      if (BOOLEAN_OPTIONS.has(word) && !rest) {
+        options[word] = 'on';
         continue;
       }
       // §1.9 fill family (#3452): last one wins.
-      if (!rest && FILL_FAMILY_TOKENS.has(keyword)) {
-        tryParseSharedOption(keyword, options);
+      if (!rest && FILL_FAMILY_TOKENS.has(word)) {
+        tryParseSharedOption(word, options);
         continue;
       }
-      if (VALUE_OPTIONS.has(keyword) && rest) {
-        options[keyword] = rest;
+      if (VALUE_OPTIONS.has(word) && rest) {
+        options[word] = rest;
         continue;
       }
 

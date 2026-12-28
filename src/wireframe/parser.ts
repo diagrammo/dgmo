@@ -814,11 +814,9 @@ export function parseWireframe(content: string): ParsedWireframe {
 
       const optMatch = trimmed.match(OPTION_NOCOLON_RE);
       // In-bounds: OPTION_NOCOLON_RE has 2 capture groups; first is required by match.
-      // Store under the canonical lowercased key, as every other parser does —
-      // `Palette Nord` used to land in options['Palette'] and every lookup by
-      // the canonical name missed it (#251).
+      // An option word matches only in lowercase (§1.9, #3462).
       if (optMatch) {
-        const key = optMatch[1]!.toLowerCase();
+        const key = optMatch[1]!;
         const inertMsg = ownValue(INERT_OPTIONS, key);
         if (inertMsg) {
           pushWarning(lineNumber, inertMsg);
@@ -859,7 +857,7 @@ export function parseWireframe(content: string): ParsedWireframe {
         // this branch tested the RAW key, so it only ever matched an author
         // who had already written it lowercase (#251).
         // In-bounds: OPTION_NOCOLON_RE has 2 capture groups; first is required by match.
-        const key = optMatch[1]!.toLowerCase();
+        const key = optMatch[1]!;
         const inertMsg = ownValue(INERT_OPTIONS, key);
         if (inertMsg) {
           pushWarning(lineNumber, inertMsg);

@@ -674,27 +674,23 @@ describe('wireframe parser', () => {
   });
 });
 
-describe('wireframe parser — header options are read canonically (#251)', () => {
-  it('lowercases the key, so a capitalised option is still recognised', () => {
+describe('wireframe parser — option words are lowercase only (§1.9, #3462)', () => {
+  it('does not read a capitalised option as the option', () => {
     const result = parseWireframe(
       ['wireframe Login', 'Active-Tag Priority'].join('\n')
     );
-    // Read raw, `Active-Tag` missed the inert-option table and the line
-    // became an element labelled "Active-Tag Priority".
     expect(
       result.diagnostics.some((d) => d.message.includes('does nothing'))
-    ).toBe(true);
+    ).toBe(false);
     expect(result.options['Active-Tag']).toBeUndefined();
   });
 
-  it('recognises a capitalised option written after content starts', () => {
-    // The content-phase branch tested the RAW key against its own hardcoded
-    // list, so it only matched an author who had already written it lowercase.
+  it('does not read a capitalised option written after content starts', () => {
     const result = parseWireframe(
       ['wireframe Login', '# Header', 'Active-Tag Priority'].join('\n')
     );
     expect(
       result.diagnostics.some((d) => d.message.includes('does nothing'))
-    ).toBe(true);
+    ).toBe(false);
   });
 });

@@ -397,7 +397,7 @@ function parseMindmapRaw(
           continue;
         }
       }
-      const lower = trimmed.toLowerCase();
+      const lower = trimmed;
       if (lower === 'no-descriptions') {
         pushWarning(
           lineNumber,

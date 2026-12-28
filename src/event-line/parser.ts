@@ -81,7 +81,7 @@ const NON_ISO_DATE_RE = /^\d{1,4}[/.]\d/;
 /** `TBD` date line-prefix (case-insensitive) — a future, unscheduled event. */
 const TBD_RE = /^TBD\b/i;
 /** `side above` / `side below` / `side alternate` — card placement. */
-const SIDE_RE = /^side\s+(above|below|alternate)\b/i;
+const SIDE_RE = /^side\s+(above|below|alternate)\b/;
 /** Era run delimiter `[Name]` (§28.6a) with optional trailing `collapsed`/color. */
 const ERA_RE = /^\[([^\]]+)\]\s*(.*)$/;
 /** The removed `collapsed: true|false` era metadata (#3430). */
@@ -90,7 +90,7 @@ const ERA_COLLAPSED_RE = /\bcollapsed:\s*(true|false)\b/i;
 const SECTION_SEAM_RE = /^section\b/i;
 /** The removed key+value `direction <X>` (#3430). The booleans
  *  (`direction-lr`/`direction-tb`, §1.9) are handled inline before it. */
-const DIRECTION_RE = /^direction\s+(\w+)/i;
+const DIRECTION_RE = /^direction\s+(\w+)/;
 
 export function parseEventLine(
   content: string,
@@ -150,7 +150,7 @@ function parseEventLineRaw(
   let noCurrentYear = false;
   let directiveYear: number | null = null;
   for (const raw of lines) {
-    const t = raw.trim().toLowerCase();
+    const t = raw.trim();
     if (t === 'no-current-year') noCurrentYear = true;
     else if (t === 'date-order dmy') dateOrder = 'dmy';
     else if (t === 'date-order mdy') dateOrder = 'mdy';
@@ -387,10 +387,10 @@ function parseEventLineRaw(
     // ── Top-level (indent 0) directives and reserved seams. ──
     if (indent === 0) {
       currentTagGroup = null;
-      if (isDateDirective(trimmed.toLowerCase())) {
+      if (isDateDirective(trimmed)) {
         continue; // consumed in the BL-121 pre-scan above
       }
-      if (trimmed.toLowerCase() === 'no-scale') {
+      if (trimmed === 'no-scale') {
         options.scale = false;
         continue;
       }
@@ -399,22 +399,22 @@ function parseEventLineRaw(
         options.side = sideMatch[1]!.toLowerCase() as EventLineOptions['side'];
         continue;
       }
-      if (trimmed.toLowerCase() === 'no-box') {
+      if (trimmed === 'no-box') {
         options.noBox = true;
         continue;
       }
-      if (trimmed.toLowerCase() === 'no-legend') {
+      if (trimmed === 'no-legend') {
         options.noLegend = true;
         continue;
       }
       // `active-tag <Group>|none` (§1.3): which tag group colours the events.
-      const activeTag = trimmed.match(/^active-tag\s+(.+)$/i);
+      const activeTag = trimmed.match(/^active-tag\s+(.+)$/);
       if (activeTag) {
         options.activeTag = activeTag[1]!.trim();
         activeTagLine = lineNumber;
         continue;
       }
-      if (trimmed.toLowerCase() === 'legend-inline') {
+      if (trimmed === 'legend-inline') {
         options.legendInline = true;
         continue;
       }
@@ -441,8 +441,8 @@ function parseEventLineRaw(
       // §1.9 booleans: `direction-lr` restates the horizontal default (the
       // only supported mode — accepted no-op); `direction-tb` is the reserved
       // vertical seam and gets the unsupported diagnostic.
-      if (/^direction-lr$/i.test(trimmed)) continue;
-      if (/^direction-tb$/i.test(trimmed)) {
+      if (/^direction-lr$/.test(trimmed)) continue;
+      if (/^direction-tb$/.test(trimmed)) {
         result.diagnostics.push(
           emit(EVENT_LINE_DX.UNSUPPORTED, lineNumber, {
             reason:

@@ -360,7 +360,7 @@ export function finalizeAutoTagColors(
 // ── Regexes ─────────────────────────────────────────────────
 
 /** Canonical syntax: line starting with `tag` keyword (no colon). */
-export const TAG_BLOCK_NOCOLON_RE = /^tag\s+/i;
+export const TAG_BLOCK_NOCOLON_RE = /^tag\s+/;
 
 // ── Alias Inference ─────────────────────────────────────────
 
@@ -398,7 +398,7 @@ export function isTagBlockHeading(trimmed: string): boolean {
 export function parseTagDeclaration(line: string): TagBlockMatch | null {
   if (!TAG_BLOCK_NOCOLON_RE.test(line)) return null;
 
-  const afterTag = line.replace(/^tag\s+/i, '');
+  const afterTag = line.replace(/^tag\s+/, '');
   if (!afterTag.trim()) return null;
 
   const tokens = tokenizeQuoteAware(afterTag);

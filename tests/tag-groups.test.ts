@@ -65,8 +65,9 @@ describe('stripDefaultModifier', () => {
 describe('isTagBlockHeading', () => {
   it('returns true for tag syntax (no colon)', () => {
     expect(isTagBlockHeading('tag Location')).toBe(true);
-    expect(isTagBlockHeading('Tag Location loc')).toBe(true);
-    expect(isTagBlockHeading('TAG Rank blue')).toBe(true);
+    // Option words are lowercase (§1.9, #3462): `Tag …` is content.
+    expect(isTagBlockHeading('Tag Location loc')).toBe(false);
+    expect(isTagBlockHeading('TAG Rank blue')).toBe(false);
   });
 
   it('returns false for tag: syntax (deprecated)', () => {
@@ -98,19 +99,13 @@ describe('matchTagBlockHeading', () => {
     });
   });
 
-  it('parses canonical `as` form (Tag mixed-case)', () => {
-    const result = matchTagBlockHeading('Tag Rank as r');
-    expect(result).toEqual({
-      name: 'Rank',
-      alias: 'r',
-      colorHint: undefined,
-      inlineValues: undefined,
-    });
+  it('does not read a capitalised `Tag` as the keyword (#3462)', () => {
+    expect(matchTagBlockHeading('Tag Rank as r')).toBeNull();
   });
 
   it('does not infer a trailing bare token as an alias (Tag Rank r)', () => {
     // `as` is the only alias form; a bare trailing token is part of the name.
-    const result = matchTagBlockHeading('Tag Rank r');
+    const result = matchTagBlockHeading('tag Rank r');
     expect(result?.name).toBe('Rank r');
     expect(result?.alias).toBeUndefined();
   });
@@ -137,8 +132,8 @@ describe('matchTagBlockHeading', () => {
 describe('TAG_BLOCK_NOCOLON_RE', () => {
   it('matches tag keyword with space', () => {
     expect(TAG_BLOCK_NOCOLON_RE.test('tag Priority')).toBe(true);
-    expect(TAG_BLOCK_NOCOLON_RE.test('Tag Priority')).toBe(true);
-    expect(TAG_BLOCK_NOCOLON_RE.test('TAG Priority')).toBe(true);
+    expect(TAG_BLOCK_NOCOLON_RE.test('Tag Priority')).toBe(false);
+    expect(TAG_BLOCK_NOCOLON_RE.test('TAG Priority')).toBe(false);
   });
   it('does not match tag: (with colon)', () => {
     expect(TAG_BLOCK_NOCOLON_RE.test('tag: Priority')).toBe(false);

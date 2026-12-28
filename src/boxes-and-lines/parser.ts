@@ -353,7 +353,7 @@ export function parseBoxesAndLines(
       // Layout direction — booleans `direction-lr` / `direction-tb` (§1.9,
       // last one wins). The removed key+value `direction LR` gets a
       // did-you-mean (#3430).
-      const dirMatch = trimmed.match(/^direction-(TB|LR)$/i);
+      const dirMatch = trimmed.match(/^direction-(tb|lr)$/);
       if (dirMatch) {
         // Regex capture group present after successful match.
         result.direction = dirMatch[1]!.toUpperCase() as 'LR' | 'TB';
@@ -421,7 +421,7 @@ export function parseBoxesAndLines(
       }
 
       // hide directive: `hide team:Backend, team:Frontend`
-      const hideMatch = trimmed.match(/^hide\s+(.+)/i);
+      const hideMatch = trimmed.match(/^hide\s+(.+)/);
       if (hideMatch && !trimmed.match(/^hide\s*\|/)) {
         // Regex capture group present after successful match.
         const pairs = hideMatch[1]!.split(',');
@@ -448,7 +448,7 @@ export function parseBoxesAndLines(
       // active-tag). Explicit regex branches: a bare flag and a
       // `key value` form won't both match the active-tag OPTION codepath.
       if (!contentStarted) {
-        const metricMatch = trimmed.match(/^heat\s+(.+)$/i);
+        const metricMatch = trimmed.match(/^heat\s+(.+)$/);
         if (metricMatch) {
           // Regex capture group present after successful match.
           const { label, low, high } = peelRampColors(metricMatch[1]!.trim());
@@ -459,11 +459,11 @@ export function parseBoxesAndLines(
         }
         // Values render by default (decision #48): `no-value` suppresses.
         // The removed `show-values` asked for the default (#3430).
-        if (/^no-value$/i.test(trimmed)) {
+        if (/^no-value$/.test(trimmed)) {
           result.showValues = false;
           continue;
         }
-        if (/^show-values$/i.test(trimmed)) {
+        if (/^show-values$/.test(trimmed)) {
           result.diagnostics.push(
             removedSpellingWarning(trimmed, lineNum, {
               detail: 'Values show by default, so delete the line.',
@@ -676,7 +676,7 @@ export function parseBoxesAndLines(
         result.diagnostics.push(removedDir);
         continue;
       }
-      const groupDir = inGroup ? trimmed.match(/^direction-(TB|LR)$/i) : null;
+      const groupDir = inGroup ? trimmed.match(/^direction-(tb|lr)$/) : null;
       if (gs && groupDir) {
         contentStarted = true;
         currentTagGroup = null;

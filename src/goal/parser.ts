@@ -270,7 +270,7 @@ function parseGoalRaw(content: string, palette?: PaletteColors): ParsedGoal {
     }
 
     // ── `bands` block ──
-    if (/^bands$/i.test(trimmed) && measureIndent(raw) === 0) {
+    if (/^bands$/.test(trimmed) && measureIndent(raw) === 0) {
       const { block, next } = readBands(i);
       i = next;
       if (current.bands) {
@@ -313,7 +313,7 @@ function parseGoalRaw(content: string, palette?: PaletteColors): ParsedGoal {
       continue;
     }
 
-    const lower = trimmed.toLowerCase();
+    const lower = trimmed;
 
     // ── Bare-flag mode directives ──
     if (lower === 'thermometer' || lower === 'gauge') {
