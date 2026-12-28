@@ -38,21 +38,18 @@ import {
   parseFirstLine,
   tryParseSharedOption,
   fillModeFromOptions,
-  normalizeNumericToken,
+  numberSymbolHint,
+  parseNumberToken,
   removedSpellingWarning,
 } from '../utils/parsing';
 import type { GoalBand, GoalMeasure, GoalOptions, ParsedGoal } from './types';
 
 /**
- * Parse a numeric value token, honoring `,` and `_` grouping separators.
- * A token carrying separators must normalize cleanly — `parseFloat('1,5')`
- * would otherwise silently yield `1`.
+ * Parse a numeric value token: the shared number token (decision #122), so
+ * `+3`, `−3` and `1,000` read and `12%`, `$5`, `1.5k` do not.
  */
 function parseGoalNumber(token: string): number | null {
-  const normalized = normalizeNumericToken(token);
-  if (normalized === null && /[,_]/.test(token)) return null;
-  const n = parseFloat(normalized ?? token);
-  return Number.isFinite(n) ? n : null;
+  return parseNumberToken(token);
 }
 
 /** One `bands` line as written: a value or a percent of target. */
@@ -105,7 +102,7 @@ const DEFAULT_BANDS: readonly { pct: number; color: string }[] = [
   { pct: 0.8, color: 'green' },
 ];
 
-const BAND_LINE_RE = /^(-?[\d.,_]+)(%?)(?:\s+(.*))?$/;
+const BAND_LINE_RE = /^([+\-−]?[\d.,_]+)(%?)(?:\s+(.*))?$/;
 
 export function parseGoal(
   content: string,
@@ -397,7 +394,12 @@ function parseGoalRaw(content: string, palette?: PaletteColors): ParsedGoal {
       }
       const value = parseGoalNumber(kv[2]!.trim());
       if (value === null) {
-        softError(lineNum, `"${key}" needs a number (got "${kv[2]!.trim()}").`);
+        const hint = numberSymbolHint(kv[2]!.trim());
+        softError(
+          lineNum,
+          `"${key}" needs a number (got "${kv[2]!.trim()}").` +
+            (hint ? ` ${hint}` : '')
+        );
         continue;
       }
       if (key === 'actual') {

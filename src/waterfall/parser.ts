@@ -35,7 +35,8 @@ import { parseNumberFormatLine } from '../utils/number-format';
 import {
   extractColor,
   FILL_FAMILY_TOKENS,
-  normalizeNumericToken,
+  numberSymbolHint,
+  parseNumberToken,
   parseFirstLine,
   removedSpellingWarning,
   tryParseSharedOption,
@@ -61,16 +62,14 @@ const OPTION_WORDS = [
   'palette',
 ];
 
-/** A signed number: `340`, `+340`, `-180`, `−180` (true minus), `12.5`, `1,200`, `1_200` (§16 Rule A). */
-const NUMBER_RE = /^([+\-−])?(\d[\d,_]*(?:\.\d*)?|\.\d+)$/;
-
-/** Match a signed number, digit grouping folded out of group 2; null if malformed. */
-function matchNumber(token: string): [string | undefined, string] | null {
-  const m = NUMBER_RE.exec(token);
-  if (!m) return null;
-  const digits = normalizeNumericToken(m[2]!) ?? m[2]!;
-  if (/[,_]/.test(digits)) return null; // malformed grouping (`1,00`)
-  return [m[1], digits];
+/**
+ * A number: `340`, `+340`, `-180`, `−180` (true minus), `12.5`, `1,200`,
+ * `1_200` — the shared number token (§16 Rule A, decision #122). `signed`
+ * says whether the token carried a sign, which a total may not.
+ */
+function matchNumber(token: string): { value: number; signed: boolean } | null {
+  const value = parseNumberToken(token);
+  return value === null ? null : { value, signed: /^[+\-−]/.test(token) };
 }
 
 /** Running totals are sums of decimals; round off the float noise. */
@@ -192,6 +191,7 @@ function parseWaterfallRaw(content: string): ParsedWaterfall {
     if (!isTotal && !numToken) {
       const diag = unrecognizedLine(lineNumber, trimmed, {
         expected:
+          numberSymbolHint(body[body.length - 1] ?? '') ??
           "Expected a step ('Label 120' or 'Label -45'), a total ('Label total'), or a known option.",
         keywords: OPTION_WORDS,
       });
@@ -205,9 +205,8 @@ function parseWaterfallRaw(content: string): ParsedWaterfall {
       diagnostics,
       lineNumber
     );
-    const signed = numMatch?.[0];
-    const magnitude = numMatch ? Number(numMatch[1]) : 0;
-    const value = signed === '-' || signed === '−' ? -magnitude : magnitude;
+    const signed = numMatch?.signed ?? false;
+    const value = numMatch?.value ?? 0;
     const first = rowsSeen === 0;
     rowsSeen++;
 

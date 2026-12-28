@@ -51,7 +51,8 @@ import {
   removedDirectionWarning,
   removedSpellingWarning,
   removedCollapsedWarning,
-  normalizeNumericToken,
+  numberSymbolHint,
+  parseNumberToken,
 } from '../utils/parsing';
 import {
   BOXES_AND_LINES_REGISTRY,
@@ -1321,12 +1322,17 @@ function parseNodeLine(
   let value: number | undefined;
   if (metadata['heat'] !== undefined) {
     const raw = metadata['heat'];
-    const num = Number(normalizeNumericToken(raw) ?? raw);
-    if (Number.isFinite(num)) {
+    const num = parseNumberToken(raw);
+    if (num !== null) {
       value = num;
     } else {
       diagnostics.push(
-        makeDgmoError(lineNum, `heat must be a number (got "${raw}")`, 'error')
+        makeDgmoError(
+          lineNum,
+          `heat must be a number (got "${raw}")` +
+            (numberSymbolHint(raw) ? `. ${numberSymbolHint(raw)}` : ''),
+          'error'
+        )
       );
     }
     delete metadata['heat'];

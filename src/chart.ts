@@ -323,7 +323,9 @@ import {
   fillModeFromToken,
   GLOBAL_BOOLEANS,
   measureIndent,
-  normalizeNumericToken,
+  isNumberToken,
+  numberSymbolHint,
+  parseNumberToken,
   parseFirstLine,
   parseSeriesNames,
 } from './utils/parsing';
@@ -1254,6 +1256,7 @@ function parseChartRaw(content: string, palette?: PaletteColors): ParsedChart {
     }
     const unread = unrecognizedLine(lineNumber, trimmed, {
       keywords: [...KNOWN_OPTIONS, ...KNOWN_BOOLEANS],
+      expected: numberSymbolHint(trimmed.split(/\s+/).pop() ?? '') ?? undefined,
     });
     result.diagnostics.push(unread);
     result.error ??= formatDgmoError(unread);
@@ -1616,7 +1619,11 @@ function parseChartRaw(content: string, palette?: PaletteColors): ParsedChart {
       if (dp.width === undefined && actualCount !== expectedCount) {
         warn(
           dp.lineNumber,
-          `Data point "${dp.label}" has ${actualCount} value(s), but ${expectedCount} series defined. Each row must have ${expectedCount} values.`
+          `Data point "${dp.label}" has ${actualCount} value(s), but ${expectedCount} series defined. Each row must have ${expectedCount} values.` +
+            (actualCount < expectedCount &&
+            numberSymbolHint(dp.label.split(/\s+/).pop() ?? '')
+              ? ` ${numberSymbolHint(dp.label.split(/\s+/).pop() ?? '')}`
+              : '')
         );
       }
     }
@@ -2263,9 +2270,8 @@ function parseWidthRow(
   const num = (tok: string): { v: number; pct: boolean } | null => {
     const pct = tok.endsWith('%');
     const body = pct ? tok.slice(0, -1) : tok;
-    const norm = normalizeNumericToken(body) ?? body;
-    const v = parseFloat(norm);
-    return isNaN(v) || !isFinite(Number(norm)) ? null : { v, pct };
+    const v = parseNumberToken(body);
+    return v === null ? null : { v, pct };
   };
   let start = tokens.length;
   while (start > minIndex && num(tokens[start - 1]!)) start--;
@@ -2739,18 +2745,16 @@ function trailingNumerics(tokens: string[], minIndex: number): number[] {
   for (let idx = tokens.length - 1; idx >= minIndex; idx--) {
     // In-bounds by the loop guard.
     const tok = tokens[idx]!;
-    const normTok = normalizeNumericToken(tok) ?? tok;
-    const num = parseFloat(normTok);
-    if (isNaN(num) || !isFinite(Number(normTok))) break;
+    const num = parseNumberToken(tok);
+    if (num === null) break;
     values.unshift(num);
   }
   return values;
 }
 
-/** True when `tok` reads as a data value (`5`, `1_000`, `-2.5`). */
+/** True when `tok` reads as a data value (`5`, `1_000`, `-2.5`, `−2.5`). */
 function isNumericToken(tok: string): boolean {
-  const norm = normalizeNumericToken(tok) ?? tok;
-  return !isNaN(parseFloat(norm)) && isFinite(Number(norm));
+  return isNumberToken(tok);
 }
 
 /**

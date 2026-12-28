@@ -457,6 +457,86 @@ export function normalizeNumericToken(token: string): string | null {
 }
 
 /**
+ * The one number token of a data value (§16 Rule A, decision #122): an
+ * optional sign — `+`, `-` or the true minus `−` (U+2212) — then digits with
+ * optional `,`/`_` grouping, a decimal part and an exponent. No `%`, currency
+ * symbol or `k`/`M`/`B` suffix: those are what `format` prints (§16.1.4).
+ */
+const NUMBER_TOKEN_RE =
+  /^([+\-−])?((?:\d[\d,_]*(?:\.\d*)?|\.\d+))((?:e[+-]?\d+)?)$/i;
+
+/**
+ * Read one number token (see `NUMBER_TOKEN_RE`). Returns null for anything
+ * else, including malformed grouping (`1,00`), so `parseFloat`'s silent
+ * prefix read (`12%` → 12) never happens.
+ */
+export function parseNumberToken(token: string): number | null {
+  const m = NUMBER_TOKEN_RE.exec(token);
+  if (!m) return null;
+  const grouped = /[,_]/.test(m[2]!);
+  if (grouped && m[3]) return null;
+  const digits = grouped ? normalizeNumericToken(m[2]!) : m[2]!;
+  if (digits === null) return null;
+  const n = Number(digits + m[3]!);
+  if (!Number.isFinite(n)) return null;
+  return m[1] === '-' || m[1] === '−' ? -n : n;
+}
+
+/** True when `token` is one number token (`parseNumberToken`). */
+export function isNumberToken(token: string): boolean {
+  return parseNumberToken(token) !== null;
+}
+
+/**
+ * The fix hint for a symbol-shaped value (`12%`, `$5`, `1.5k`) sitting just
+ * left of a row's trailing numbers, or null. Call it only on a row that came
+ * up short of values, where that token can only be a mistyped value.
+ */
+export function symbolBeforeValues(line: string): string | null {
+  const tokens = line.trim().split(/\s+/);
+  let i = tokens.length - 1;
+  while (i >= 0 && isNumberToken(tokens[i]!)) i--;
+  return i >= 1 ? numberSymbolHint(tokens[i]!) : null;
+}
+
+const CURRENCY_SYMBOL_CODES: Readonly<Record<string, string>> = {
+  $: 'USD',
+  '€': 'EUR',
+  '£': 'GBP',
+  '¥': 'JPY',
+};
+const MAGNITUDE_SUFFIXES: Readonly<Record<string, number>> = {
+  k: 1e3,
+  K: 1e3,
+  M: 1e6,
+  B: 1e9,
+};
+
+/**
+ * The fix for a number written with a symbol a data value does not take
+ * (decision #122): `12%`, `$5`, `1.5k`. Returns a sentence naming the plain
+ * number and the `format` line that prints it, or null when `token` is not
+ * such a number.
+ */
+export function numberSymbolHint(token: string): string | null {
+  const pct = /^(.+)%$/.exec(token);
+  if (pct && isNumberToken(pct[1]!))
+    return `A value is a plain number: write '${pct[1]}' and add the line 'format percent'.`;
+  const cur = /^([+\-−]?)([$€£¥])(.+)$/.exec(token);
+  if (cur && isNumberToken(cur[1]! + cur[3]!))
+    return `A value is a plain number: write '${cur[1]}${cur[3]}' and add the line 'format currency ${CURRENCY_SYMBOL_CODES[cur[2]!]!}'.`;
+  const mag = /^(.+?)([kKMB])$/.exec(token);
+  if (mag) {
+    const n = parseNumberToken(mag[1]!);
+    if (n !== null) {
+      const full = Math.round(n * MAGNITUDE_SUFFIXES[mag[2]!]! * 1e6) / 1e6;
+      return `A value is a plain number: write '${full}' and add the line 'format compact' to print it short.`;
+    }
+  }
+  return null;
+}
+
+/**
  * Strip surrounding quotes (`"` or `'`) from a token.
  * Returns the unquoted content, or the original string if not quoted.
  */

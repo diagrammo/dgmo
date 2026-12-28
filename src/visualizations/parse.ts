@@ -44,7 +44,9 @@ import {
   extractColor,
   fillModeFromToken,
   measureIndent,
-  normalizeNumericToken,
+  numberSymbolHint,
+  parseNumberToken,
+  symbolBeforeValues,
   parseFirstLine,
   parseMetadataRegion,
   cutUnionMetadata,
@@ -898,7 +900,7 @@ function parseVisualizationFull(
       // named `C 8 red` in silence (#3445). It is the error, as on sankey.
       // `(?!\s)` after the arrow: without it a long space run there is O(n²).
       const late = line.match(
-        /^(.+?)(?<!\s)\s*->\s*(?!\s)(.+?)(?<!\s)\s+(-?[\d,_]+(?:\.[\d]+)?)\s+(red|orange|yellow|green|blue|purple|teal|cyan|gray|black|white)$/
+        /^(.+?)(?<!\s)\s*->\s*(?!\s)(.+?)(?<!\s)\s+([+\-−]?[\d,_]+(?:\.[\d]+)?)\s+(red|orange|yellow|green|blue|purple|teal|cyan|gray|black|white)$/
       );
       if (late) {
         const [, src, tgt, weight, color] = late;
@@ -909,7 +911,7 @@ function parseVisualizationFull(
         continue;
       }
       const linkMatch = line.match(
-        /^(.+?)(?<!\s)\s*->\s*(.+?)(?:(?<!\s)\s+(red|orange|yellow|green|blue|purple|teal|cyan|gray|black|white))?(?:(?<!\s)\s+(-?[\d,_]+(?:\.[\d]+)?))?$/
+        /^(.+?)(?<!\s)\s*->\s*(.+?)(?:(?<!\s)\s+(red|orange|yellow|green|blue|purple|teal|cyan|gray|black|white))?(?:(?<!\s)\s+([+\-−]?[\d,_]+(?:\.[\d]+)?))?$/
       );
       if (linkMatch) {
         // Capture groups 1 and 2 are guaranteed by the regex match.
@@ -924,6 +926,15 @@ function parseVisualizationFull(
           );
           continue;
         }
+        const weightSymbol = linkMatch[4]
+          ? null
+          : numberSymbolHint(target.split(/\s+/).pop() ?? '');
+        if (weightSymbol) {
+          result.diagnostics.push(
+            unrecognizedLine(lineNumber, line, { expected: weightSymbol })
+          );
+          continue;
+        }
         const linkColor = linkMatch[3]
           ? (resolveColorWithDiagnostic(
               linkMatch[3].trim(),
@@ -933,7 +944,7 @@ function parseVisualizationFull(
             ) ?? null)
           : null;
         const arcValue = linkMatch[4]
-          ? parseFloat(normalizeNumericToken(linkMatch[4]) ?? linkMatch[4])
+          ? (parseNumberToken(linkMatch[4]) ?? NaN)
           : 1;
         // A link's ribbon weight encodes magnitude — negative has no visual.
         if (arcValue < 0) {
@@ -1214,7 +1225,7 @@ function parseVisualizationFull(
         const rawSize = meta['size'];
         if (rawSize !== undefined) {
           const isOverlap = /\+/.test(vennBody);
-          const num = Number(normalizeNumericToken(rawSize) ?? rawSize);
+          const num = parseNumberToken(rawSize) ?? NaN;
           if (Number.isFinite(num) && (isOverlap ? num >= 0 : num > 0)) {
             vennSize = num;
           } else {
@@ -1431,7 +1442,7 @@ function parseVisualizationFull(
 
       // Data points: Label x, y  OR  Label x y
       const pointMatch = line.match(
-        /^(.+?)(?<!\s)\s+(-?[0-9][0-9,_]*(?:\.[0-9]+)?)(\s*,\s*|\s+)(-?[0-9][0-9,_]*(?:\.[0-9]+)?)\s*$/
+        /^(.+?)(?<!\s)\s+([+\-−]?[0-9][0-9,_]*(?:\.[0-9]+)?)(\s*,\s*|\s+)([+\-−]?[0-9][0-9,_]*(?:\.[0-9]+)?)\s*$/
       );
       if (pointMatch) {
         // Capture groups 1-4 guaranteed by the regex match.
@@ -1444,12 +1455,8 @@ function parseVisualizationFull(
           lowerLabel !== 'bottom-left' &&
           lowerLabel !== 'bottom-right'
         ) {
-          const x = parseFloat(
-            normalizeNumericToken(pointMatch[2]!) ?? pointMatch[2]!
-          );
-          const y = parseFloat(
-            normalizeNumericToken(pointMatch[4]!) ?? pointMatch[4]!
-          );
+          const x = parseNumberToken(pointMatch[2]!) ?? NaN;
+          const y = parseNumberToken(pointMatch[4]!) ?? NaN;
           result.quadrantPoints.push({
             label,
             x,
@@ -1681,9 +1688,8 @@ function parseVisualizationFull(
         while (rightIdx >= 0 && values.length < P) {
           // In-bounds by while condition (rightIdx >= 0 && < tokens.length).
           const tok = tokens[rightIdx]!;
-          const raw = normalizeNumericToken(tok) ?? tok;
-          const num = parseFloat(raw);
-          if (!isNaN(num) && /^-?\d/.test(raw)) {
+          const num = parseNumberToken(tok);
+          if (num !== null) {
             values.unshift(num);
             rightIdx--;
           } else {
@@ -1702,7 +1708,10 @@ function parseVisualizationFull(
         if (values.length < P) {
           warn(
             lineNumber,
-            `Data row has ${values.length} numeric value(s) but ${P} period(s) are defined — expected ${P} values`
+            `Data row has ${values.length} numeric value(s) but ${P} period(s) are defined — expected ${P} values` +
+              (numberSymbolHint(tokens[rightIdx] ?? '')
+                ? `. ${numberSymbolHint(tokens[rightIdx] ?? '')}`
+                : '')
           );
           continue;
         }
@@ -1858,9 +1867,7 @@ function parseVisualizationFull(
         const lastSpace = line.lastIndexOf(' ');
         const rawWeight = lastSpace >= 0 ? line.substring(lastSpace + 1) : '';
         const maybeWeight =
-          lastSpace >= 0
-            ? parseFloat(normalizeNumericToken(rawWeight) ?? rawWeight)
-            : NaN;
+          lastSpace >= 0 ? (parseNumberToken(rawWeight) ?? NaN) : NaN;
         if (lastSpace >= 0 && !isNaN(maybeWeight) && maybeWeight > 0) {
           // `Label color weight`: a trailing colour before the number, as
           // in data rows (§15) — never empties the word.
@@ -1899,7 +1906,10 @@ function parseVisualizationFull(
     // Skip on first line — chart type suggestion is handled post-loop
     if (firstLineParsed) {
       unreadable(lineNumber, line, {
-        expected: 'Expected a known option or a data line for this chart type.',
+        expected:
+          symbolBeforeValues(line) ??
+          numberSymbolHint(line.split(/\s+/).pop() ?? '') ??
+          'Expected a known option or a data line for this chart type.',
       });
     }
   }

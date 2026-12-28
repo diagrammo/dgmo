@@ -48,7 +48,8 @@ import {
   splitNameAndMeta,
   warnUnknownMetaKeys,
   fillModeFromToken,
-  normalizeNumericToken,
+  numberSymbolHint,
+  parseNumberToken,
   removedSpellingWarning,
 } from '../utils/parsing';
 import {
@@ -63,12 +64,13 @@ import type {
 } from './types';
 
 /**
- * A bare numeric token: optional sign, digits with `,`/`_` grouping separators
- * and `.` as the decimal point. Grouping is validated by
- * `normalizeNumericToken`; this regex only decides what looks number-like
- * enough to peel off the end of a node line.
+ * A number-like token at the end of a node line: optional sign (`+`, `-`,
+ * `−`), digits with `,`/`_` grouping and `.` as the decimal point, and the
+ * symbols a value does not take (`$5`, `12%`, `1.5k`) so they can be named.
+ * `parseNumberToken` decides what is a number; this regex only decides what
+ * to peel off the end of a node line.
  */
-const VALUE_TOKEN_RE = /^(.+?)(?<!\s)\s+(-?\d[\d_,.]*)$/;
+const VALUE_TOKEN_RE = /^(.+?)(?<!\s)\s+([+\-−]?[$€£¥]?\d[\d_,.]*[%kKMB]?)$/;
 
 /** True when `s` is wrapped in a matching pair of single or double quotes. */
 function isFullyQuoted(s: string): boolean {
@@ -575,8 +577,8 @@ function parseNodeLine(
   let heat: number | undefined;
   if ('heat' in metadata) {
     const rawHeat = metadata['heat'];
-    const h = parseFloat(normalizeNumericToken(rawHeat) ?? rawHeat);
-    if (Number.isFinite(h)) heat = h;
+    const h = parseNumberToken(rawHeat);
+    if (h !== null) heat = h;
     delete metadata['heat'];
   }
 
@@ -597,14 +599,10 @@ function parseNodeLine(
     if (vm) {
       const labelPart = vm[1]!.trim();
       const token = vm[2]!;
-      const normalized = normalizeNumericToken(token);
-      // A token carrying grouping separators is only a number if it normalizes
-      // cleanly — `parseFloat('1,24,000')` would silently yield `1`.
-      const hasSeparators = /[,_]/.test(token);
-      const parsed =
-        hasSeparators && normalized === null
-          ? NaN
-          : parseFloat(normalized ?? token);
+      // Only one number token is a value — `parseFloat('1,24,000')` or
+      // `parseFloat('12%')` would silently yield a prefix.
+      const parsed = parseNumberToken(token) ?? NaN;
+      const numberLike = /[,_]/.test(token) || numberSymbolHint(token) !== null;
       const peeled = isFullyQuoted(labelPart)
         ? stripQuotes(labelPart)
         : labelPart;
@@ -612,7 +610,7 @@ function parseNodeLine(
         value = parsed;
         label = peeled;
         unpeeledLabel = `${peeled} ${token}`;
-      } else if (hasSeparators) {
+      } else if (numberLike) {
         // Number-like but malformed — peel it anyway so the diagnostic can name
         // the label and the offending token separately.
         label = peeled;

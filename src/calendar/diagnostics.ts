@@ -8,6 +8,7 @@
 // `{}`.
 
 import type { DiagnosticSpec } from '../diagnostics';
+import { numberSymbolHint } from '../utils/parsing';
 
 export const CALENDAR_DX = {
   BAD_ENTRY: {
@@ -43,8 +44,11 @@ export const CALENDAR_DX = {
     severity: 'error',
     chartType: 'calendar',
     title: 'Value is not a number',
-    message: (p) =>
-      `'${(p.value as string) ?? 'value'}' is not a number of zero or more.`,
+    message: (p) => {
+      const value = (p.value as string) ?? 'value';
+      const symbol = numberSymbolHint(value);
+      return `'${value}' is not a number of zero or more.${symbol ? ` ${symbol}` : ''}`;
+    },
     hint: 'A number group takes a count or an amount: 0, 3, 5.2.',
     example: `calendar Runs\n\n2026-03-10 -3`,
   },

@@ -21,7 +21,7 @@ export const DOT_DX = {
     chartType: 'dot',
     title: 'Row has the wrong number of values',
     message: (p) =>
-      `'${(p.label as string) ?? 'This row'}' has ${(p.count as number) ?? 0} value(s) but the chart has ${(p.expected as number) ?? 1}, so the row is not drawn.`,
+      `'${(p.label as string) ?? 'This row'}' has ${(p.count as number) ?? 0} value(s) but the chart has ${(p.expected as number) ?? 1}, so the row is not drawn.${p.symbol ? ` ${p.symbol as string}` : ''}`,
     hint: 'Give every row one value per `series` name, or add a `series` line naming each column.',
     example: `dot Engagement score\nseries 2020, 2025\n\nEngineering 71 78\nSales 64`,
   },

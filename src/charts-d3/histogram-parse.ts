@@ -9,7 +9,7 @@
 
 import type { DgmoError, DiagnosticSpec } from '../diagnostics';
 import { emit } from '../diagnostics';
-import { normalizeNumericToken } from '../utils/parsing';
+import { numberSymbolHint, parseNumberToken } from '../utils/parsing';
 import { MAX_HISTOGRAM_BINS } from '../stats/binning';
 
 export const HISTOGRAM_DX = {
@@ -19,7 +19,10 @@ export const HISTOGRAM_DX = {
     chartType: 'histogram',
     title: 'Histogram value is not a number',
     message: (p: { token?: string }) =>
-      `'${p.token ?? 'value'}' is not a number. A histogram row holds only numbers; the word is left out.`,
+      `'${p.token ?? 'value'}' is not a number. A histogram row holds only numbers; the word is left out.` +
+      (p.token && numberSymbolHint(p.token)
+        ? ` ${numberSymbolHint(p.token)}`
+        : ''),
     hint: 'Write the values as bare numbers, separated by spaces or commas: 12 15.5 17. A histogram takes no labels.',
     example: 'histogram Delivery time\n12 15.5 late 17',
   },
@@ -167,15 +170,12 @@ export interface HistogramState {
 
 const NUM = String.raw`(?:\d[\d,_]*(?:\.\d+)?|\.\d+)`;
 const RANGE_RE = new RegExp(
-  String.raw`^(-?${NUM})[-–](-?${NUM}),?\s+(${NUM})$`
+  String.raw`^([+\-−]?${NUM})[-–]([+\-−]?${NUM}),?\s+(${NUM})$`
 );
 
-/** A number as DGMO writes one: `1,000`, `1_000`, `-2.5`. Null otherwise. */
+/** A number as DGMO writes one: `1,000`, `1_000`, `-2.5`, `+3`, `−3`. Null otherwise. */
 export function readNumber(tok: string): number | null {
-  const norm = normalizeNumericToken(tok) ?? tok;
-  if (!/^-?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(norm)) return null;
-  const v = Number(norm);
-  return Number.isFinite(v) ? v : null;
+  return parseNumberToken(tok);
 }
 
 /**
@@ -187,7 +187,7 @@ export function rowTokens(line: string): string[] {
   for (const raw of line.split(/\s+/)) {
     const tok = raw.replace(/,+$/, '').replace(/^,+/, '');
     if (!tok) continue;
-    if (/^-?\d{1,3}(?:,\d{3})+(?:\.\d+)?$/.test(tok)) out.push(tok);
+    if (/^[+\-−]?\d{1,3}(?:,\d{3})+(?:\.\d+)?$/.test(tok)) out.push(tok);
     else out.push(...tok.split(',').filter(Boolean));
   }
   return out;

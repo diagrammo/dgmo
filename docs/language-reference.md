@@ -3136,6 +3136,14 @@ Revenue 1000           ✅  canonical
 Revenue 1,000          ⚠️  tolerated — parses as 1000; prefer 1000 or 1_000
 ```
 
+**One number token on every chart.** A value may start with `+`, `-` or `−` (the true minus): `Change +3` and `Change −3` read on every chart type. A value never carries a symbol — `%`, `$ € £ ¥`, or a `k`/`M`/`B` suffix. Write the plain number and say how it prints with `format` (§16.1.4): `Share 12` plus `format percent`, `Revenue 5` plus `format currency USD`, `Users 1500` plus `format compact`. A symbol in the value slot is an error that names that fix. In a label it is label text (`Top 10% 5` is the label `Top 10%`). Percent fields (goal bands, gantt `progress`, infra `split`) keep their `%`.
+
+```
+Revenue 5              ✅  with `format currency USD` it prints $5
+Revenue $5             ❌  write '5' and add the line 'format currency USD'
+Users 1.5k             ❌  write '1500' and add the line 'format compact'
+```
+
 **Rule B — list-of-labelled-items directives (e.g. `series`, `columns`) prefer the indented one-per-line form.** Short one-line forms are tolerated for ≤3 items with no colour annotations or spaces.
 
 ```
@@ -5927,7 +5935,7 @@ target 1300
 
 ### Values & color
 
-Values accept digit grouping, `1,000` or `1_000` (§16 Rule A); `format`, `unit` and `locale` set how they print (§16.1.4). Color precedence: (1) an explicit trailing color token on the title line (`goal Marathon Fund ($) green`, §1.5), or on a `[Measure]` header, always wins for the fill; (2) otherwise the color of the band the `actual` is in — the authored `bands`, or with none the hidden default `< 50%` red, `50–80%` orange, `≥ 80%` green (no ribbon), which needs a `target`; (3) `no-auto-color` disables the status color and falls back to the palette series color. The fill is a 25% tint of the resolved color; `fill-solid` opts into full saturation; `fill-outline` hollows the meter (color on the rim, advancement reads from the outlined extent).
+Values accept digit grouping, `1,000` or `1_000`, and a sign, `+3` or `−3` (§16 Rule A); `format`, `unit` and `locale` set how they print (§16.1.4). `actual 12%` and `actual 1.5k` are errors: write `actual 12` with `format percent`, or `actual 1500`. Color precedence: (1) an explicit trailing color token on the title line (`goal Marathon Fund ($) green`, §1.5), or on a `[Measure]` header, always wins for the fill; (2) otherwise the color of the band the `actual` is in — the authored `bands`, or with none the hidden default `< 50%` red, `50–80%` orange, `≥ 80%` green (no ribbon), which needs a `target`; (3) `no-auto-color` disables the status color and falls back to the palette series color. The fill is a 25% tint of the resolved color; `fill-solid` opts into full saturation; `fill-outline` hollows the meter (color on the rim, advancement reads from the outlined extent).
 
 ### Semantics
 

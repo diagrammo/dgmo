@@ -10,7 +10,7 @@
 
 import type { DgmoError, DiagnosticSpec } from '../diagnostics';
 import { emit } from '../diagnostics';
-import { normalizeNumericToken } from '../utils/parsing';
+import { numberSymbolHint, parseNumberToken } from '../utils/parsing';
 
 /** Below this many values a box is drawn, with a warning. */
 export const BOXPLOT_MIN_VALUES = 5;
@@ -29,7 +29,10 @@ export const BOXPLOT_DX = {
     chartType: 'boxplot',
     title: 'Box plot value is not a number',
     message: (p: { token?: string }) =>
-      `'${p.token ?? 'value'}' is not a number. A box plot row holds only numbers; the word is left out.`,
+      `'${p.token ?? 'value'}' is not a number. A box plot row holds only numbers; the word is left out.` +
+      (p.token && numberSymbolHint(p.token)
+        ? ` ${numberSymbolHint(p.token)}`
+        : ''),
     hint: 'Write the values as bare numbers, separated by spaces or commas: 12 15.5 17. Name a group with a [Name] header line above its values.',
     example: 'boxplot Delivery time\n12 15.5 late 17',
   },
@@ -87,12 +90,9 @@ export interface BoxplotState {
   horizontal?: boolean;
 }
 
-/** A number as DGMO writes one: `1,000`, `1_000`, `-2.5`. Null otherwise. */
+/** A number as DGMO writes one: `1,000`, `1_000`, `-2.5`, `+3`, `−3`. Null otherwise. */
 function readNumber(tok: string): number | null {
-  const norm = normalizeNumericToken(tok) ?? tok;
-  if (!/^-?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(norm)) return null;
-  const v = Number(norm);
-  return Number.isFinite(v) ? v : null;
+  return parseNumberToken(tok);
 }
 
 /**
@@ -104,7 +104,7 @@ function valueTokens(line: string): string[] {
   for (const raw of line.split(/\s+/)) {
     const tok = raw.replace(/,+$/, '').replace(/^,+/, '');
     if (!tok) continue;
-    if (/^-?\d{1,3}(?:,\d{3})+(?:\.\d+)?$/.test(tok)) out.push(tok);
+    if (/^[+\-−]?\d{1,3}(?:,\d{3})+(?:\.\d+)?$/.test(tok)) out.push(tok);
     else out.push(...tok.split(',').filter(Boolean));
   }
   return out;

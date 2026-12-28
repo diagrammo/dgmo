@@ -8,7 +8,7 @@
 import type { DgmoError, DiagnosticSpec } from '../diagnostics';
 import { emit, suggest } from '../diagnostics';
 import { isRecognizedColorName } from '../colors';
-import { normalizeNumericToken } from '../utils/parsing';
+import { parseNumberToken } from '../utils/parsing';
 import type { ChartOverlay, OverlayKind } from './types';
 import { hasOwnKey } from '../utils/own-key';
 
@@ -119,9 +119,7 @@ export const OVERLAY_DIAGNOSTICS: DiagnosticSpec[] = [
 
 const num = (tok: string | undefined): number | null => {
   if (tok === undefined) return null;
-  const norm = normalizeNumericToken(tok) ?? tok;
-  const v = Number(norm);
-  return norm.trim() !== '' && Number.isFinite(v) ? v : null;
+  return parseNumberToken(tok);
 };
 
 /**

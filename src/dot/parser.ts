@@ -40,7 +40,8 @@ import { parseNumberFormatLine } from '../utils/number-format';
 import {
   collectIndentedValues,
   extractColor,
-  normalizeNumericToken,
+  numberSymbolHint,
+  parseNumberToken,
   parseFirstLine,
 } from '../utils/parsing';
 import { DOT_DX, DOT_MAX_ROWS } from './diagnostics';
@@ -59,18 +60,11 @@ const OPTION_WORDS = [
   'palette',
 ];
 
-/** A number: `71`, `-3`, `−3` (true minus), `12.5`, `1,200`, `1_200` (§16 Rule A). */
-const NUMBER_RE = /^([+\-−])?(\d[\d,_]*(?:\.\d*)?|\.\d+)$/;
 const X_ONLY: ReadonlySet<AxisName> = new Set<AxisName>(['x']);
 
+/** A number: `71`, `+3`, `-3`, `−3` (true minus), `12.5`, `1,200`, `1_200` — the shared number token (§16 Rule A, decision #122). */
 function toNumber(token: string): number | null {
-  const m = NUMBER_RE.exec(token);
-  if (!m) return null;
-  const digits = normalizeNumericToken(m[2]!) ?? m[2]!;
-  if (/[,_]/.test(digits)) return null; // malformed grouping (`1,00`, `1_,0`)
-  const n = Number(digits);
-  if (!Number.isFinite(n)) return null;
-  return m[1] === '-' || m[1] === '−' ? -n : n;
+  return parseNumberToken(token);
 }
 
 /** Last value minus first: the gap `gap` prints and `sort gap` orders by. */
@@ -258,6 +252,9 @@ function parseDotRaw(content: string): ParsedDot {
         label: row.label,
         count: row.values.length,
         expected,
+        ...(row.values.length < expected && {
+          symbol: numberSymbolHint(row.label.split(/\s+/).pop() ?? ''),
+        }),
       });
   }
 

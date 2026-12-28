@@ -52,7 +52,7 @@ import {
   parseMetadataRegion,
   peelRampColors,
   peelAsAlias,
-  normalizeNumericToken,
+  parseNumberToken,
 } from '../utils/parsing';
 import {
   type ReservedKeyRegistry,
@@ -130,8 +130,14 @@ const OPTION_WORDS = [
 const MONTH_HEADER_RE = /^(\d{4})-(\d{2})$/;
 const DAY_RE = /^\d{1,2}$/;
 const NUMBER_RE = /^[+]?(\d+(\.\d*)?|\.\d+)$/;
-/** A one-word value meant as a number but not a valid one: `-3`, `1e3`, `2,5`. */
-const NUMERIC_LOOKING_RE = /^[-+]?[\d.]/;
+/** A one-word value meant as a number but not a valid one: `-3`, `2,5`, `$5`. */
+const NUMERIC_LOOKING_RE = /^[-+−]?[$€£¥]?[\d.]/;
+
+/** A mark's value: the shared number token (decision #122), zero or more. */
+function markNumber(token: string): number | null {
+  const n = parseNumberToken(token);
+  return n !== null && n >= 0 ? n : null;
+}
 
 /** The key the implied number group stores its marks under. */
 export const IMPLIED_GROUP_KEY = 'value';
@@ -822,9 +828,8 @@ function parseCalendarRaw(content: string): ParsedCalendar {
     for (const [key, raw] of Object.entries(meta)) {
       const kind = keyKind.get(key);
       if (kind === 'number') {
-        const num = normalizeNumericToken(raw) ?? raw;
-        if (NUMBER_RE.test(num))
-          into.numbers[key] = (into.numbers[key] ?? 0) + Number(num);
+        const num = markNumber(raw);
+        if (num !== null) into.numbers[key] = (into.numbers[key] ?? 0) + num;
         else report(CALENDAR_DX.BAD_VALUE, lineNumber, { value: raw });
       } else if (kind === 'tag') {
         const value = tagValueOf(key, raw);
@@ -928,7 +933,7 @@ function parseCalendarRaw(content: string): ParsedCalendar {
       if (asTag !== undefined) {
         mark = { first, last, numbers: {}, tags: {}, lineNumber };
         mark.tags[tagAttrKey(onlyTagGroup!.name)] = asTag;
-      } else if (NUMBER_RE.test(name)) {
+      } else if (markNumber(name) !== null) {
         if (declaredNumberGroups >= 2) {
           report(CALENDAR_DX.AMBIGUOUS_NUMBER, lineNumber, {
             value: name,
@@ -946,7 +951,7 @@ function parseCalendarRaw(content: string): ParsedCalendar {
         mark = {
           first,
           last,
-          numbers: { [key]: Number(name) },
+          numbers: { [key]: markNumber(name)! },
           tags: {},
           lineNumber,
         };
@@ -965,7 +970,7 @@ function parseCalendarRaw(content: string): ParsedCalendar {
     }
 
     // ── An event: a name, then optional tags ──
-    if (NUMBER_RE.test(name) && hasMeta) {
+    if (markNumber(name) !== null && hasMeta) {
       report(CALENDAR_DX.NUMBER_ON_EVENT, lineNumber, { value: name });
       continue;
     }

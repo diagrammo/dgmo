@@ -18,6 +18,7 @@
 // and is intentionally excluded here.
 
 import type { DiagnosticSpec } from '../diagnostics';
+import { numberSymbolHint } from '../utils/parsing';
 
 /** Keyed specs — referenced by the parser's `emit()` call sites. */
 export const TREEMAP_DX = {
@@ -52,9 +53,12 @@ export const TREEMAP_DX = {
     title: 'Leaf value could not be read as a number',
     message: (p) => {
       const token = (p.token as string) ?? '1,24,000';
-      return `Leaf "${
+      const lead = `Leaf "${
         (p.label as string) ?? 'Cluster'
-      }" — could not read "${token}" as a number, so it renders with zero size. Remove the grouping separators: ${token.replace(
+      }" — could not read "${token}" as a number, so it renders with zero size.`;
+      const symbol = numberSymbolHint(token);
+      if (symbol) return `${lead} ${symbol}`;
+      return `${lead} Remove the grouping separators: ${token.replace(
         /[,_]/g,
         ''
       )}`;

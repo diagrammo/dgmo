@@ -33,7 +33,7 @@ import {
  * `<value> <word>` order (#3445), which is reported, not read.
  */
 const SANKEY_LINK_TAIL_RE =
-  /\s-?[\d,_]+(?:\.\d+)?(?:\s+[A-Za-z][A-Za-z0-9_-]*)?\s*$/;
+  /\s[+\-−]?[\d,_]+(?:\.\d+)?(?:\s+[A-Za-z][A-Za-z0-9_-]*)?\s*$/;
 /**
  * The wrong arrow in `Source <arrow> Target value [color]`, or null (#2503):
  * an arrow-shaped token other than `->` / `--` between two names, before the
@@ -369,8 +369,11 @@ import {
   fillModeFromToken,
   GLOBAL_BOOLEANS,
   measureIndent,
-  normalizeNumericToken,
+  isNumberToken,
+  numberSymbolHint,
   parseFirstLine,
+  parseNumberToken,
+  symbolBeforeValues,
   parseSeriesNames,
   peelAsAlias,
 } from './utils/parsing';
@@ -430,7 +433,7 @@ const KNOWN_EXTENDED_FIRST_TOKENS: ReadonlySet<string> = new Set([
 
 /** `Name <time>, y[, size]` — x is a date, date-time or bare clock time (#2208). */
 const SCATTER_TIME_ROW_RE =
-  /^(.+?)(?<!\s)\s+(\d{4}-\d{2}(?:-\d{2})?(?:[T ]\d{2}:\d{2}(?::\d{2})?)?|\d{1,2}:\d{2}(?::\d{2})?)\s*,\s*(-?\d+(?:\.\d+)?)(\s*,\s*(-?\d+(?:\.\d+)?))?$/;
+  /^(.+?)(?<!\s)\s+(\d{4}-\d{2}(?:-\d{2})?(?:[T ]\d{2}:\d{2}(?::\d{2})?)?|\d{1,2}:\d{2}(?::\d{2})?)\s*,\s*([+\-−]?\d+(?:\.\d+)?)(\s*,\s*([+\-−]?\d+(?:\.\d+)?))?$/;
 
 /**
  * Parse a scatter data row: "Name x, y[, size]" or "Name(color) x, y[, size]"
@@ -452,7 +455,8 @@ function parseScatterRow(
       diagnostics,
       lineNumber
     );
-    const size = timed[5] === undefined ? undefined : Number(timed[5]);
+    const size =
+      timed[5] === undefined ? undefined : parseNumberToken(timed[5])!;
     return {
       name,
       x:
@@ -460,7 +464,7 @@ function parseScatterRow(
           ? parsedTime.seconds / 86400
           : parsedTime.date.getTime() / 86400000,
       xLabel: timed[2]!.trim(),
-      y: Number(timed[3]),
+      y: parseNumberToken(timed[3]!)!,
       ...(size !== undefined && { size }),
       ...(timeColor && { color: timeColor }),
       ...(currentCategory !== 'Default' && { category: currentCategory }),
@@ -917,7 +921,7 @@ function parseExtendedChartFull(
     const linkTail = SANKEY_LINK_TAIL_RE.test(trimmed);
     const arrowMatch = linkTail
       ? trimmed.match(
-          /^(.+?)(?<!\s)\s*(->|--)\s*(.+?)(?<!\s)\s+(-?[\d,_]+(?:\.[\d]+)?)\s*$/
+          /^(.+?)(?<!\s)\s*(->|--)\s*(.+?)(?<!\s)\s+([+\-−]?[\d,_]+(?:\.[\d]+)?)\s*$/
         )
       : null;
     // The retired order `A -> B 3500 red` (#3445): a word after the value.
@@ -925,7 +929,7 @@ function parseExtendedChartFull(
     // as a bare node and the flow does not vanish in silence.
     if (result.type === 'sankey' && linkTail && !arrowMatch) {
       const late = trimmed.match(
-        /^(.+?)(?<!\s)\s*(->|--)\s*(.+?)(?<!\s)\s+(-?[\d,_]+(?:\.[\d]+)?)\s+([A-Za-z][A-Za-z0-9_-]*)\s*$/
+        /^(.+?)(?<!\s)\s*(->|--)\s*(.+?)(?<!\s)\s+([+\-−]?[\d,_]+(?:\.[\d]+)?)\s+([A-Za-z][A-Za-z0-9_-]*)\s*$/
       );
       if (late) {
         const [, src, arrow, tgt, value, word] = late;
@@ -956,7 +960,6 @@ function parseExtendedChartFull(
     if (arrowMatch) {
       const [, rawSource, arrow, rawTarget, rawVal] = arrowMatch;
       // Captures 1-4 are non-optional in the regex pattern.
-      const val = normalizeNumericToken(rawVal!) ?? rawVal!;
       // TD-18: peel/resolve aliases on source and target before color extraction.
       const sourceResolved = resolveSlot(rawSource!);
       const targetResolved = resolveSlot(rawTarget!);
@@ -976,7 +979,11 @@ function parseExtendedChartFull(
         result.nodeColors ??= Object.create(null) as Record<string, string>;
         result.nodeColors[source] = sourceColor;
       }
-      const linkValue = parseFloat(val);
+      const linkValue = parseNumberToken(rawVal!);
+      if (linkValue === null) {
+        result.diagnostics.push(unrecognizedLine(lineNumber, trimmed));
+        continue;
+      }
       // A flow's ribbon width encodes magnitude — negative has no visual.
       if (linkValue < 0) {
         result.diagnostics.push(
@@ -1155,9 +1162,11 @@ function parseExtendedChartFull(
       // bare-keyword block below instead of becoming a phantom "solid-fill" node.
       const spaceIdx = trimmed.indexOf(' ');
       const lastTok = trimmed.substring(trimmed.lastIndexOf(' ') + 1);
+      // A symbol-shaped value (`12%`, `$5`) is a mistyped value, not part of
+      // a node name: let it reach the catch-all, which names the fix.
       const hasNumericSuffix =
         spaceIdx >= 0 &&
-        !isNaN(parseFloat(normalizeNumericToken(lastTok) ?? lastTok));
+        (isNumberToken(lastTok) || numberSymbolHint(lastTok) !== null);
       const isBareKeywordOption =
         spaceIdx < 0 &&
         /^(fill|fill-tint|fill-solid|fill-outline|no-name|no-value|no-percent|no-title)$/.test(
@@ -1419,6 +1428,15 @@ function parseExtendedChartFull(
         result.scatterPoints.push(scatterData);
         continue;
       }
+      const symbol = symbolBeforeValues(trimmed);
+      if (symbol) {
+        const unread = unrecognizedLine(lineNumber, trimmed, {
+          expected: symbol,
+        });
+        result.diagnostics.push(unread);
+        result.error ??= formatDgmoError(unread);
+        continue;
+      }
     }
 
     // Heatmap data row: "RowLabel val1, val2, val3, ..." or "RowLabel val1 val2 val3"
@@ -1433,6 +1451,18 @@ function parseExtendedChartFull(
         multiValue: true,
         ...(expected !== undefined && { expectedValues: expected }),
       });
+      const symbol =
+        expected !== undefined && (dataRow?.values.length ?? 0) < expected
+          ? symbolBeforeValues(trimmed)
+          : null;
+      if (symbol) {
+        const unread = unrecognizedLine(lineNumber, trimmed, {
+          expected: symbol,
+        });
+        result.diagnostics.push(unread);
+        result.error ??= formatDgmoError(unread);
+        continue;
+      }
       if (dataRow && dataRow.values.length > 0) {
         if (expected !== undefined) {
           const surplus = surplusValueDiagnostic(dataRow, expected, lineNumber);
@@ -1519,6 +1549,7 @@ function parseExtendedChartFull(
     }
     const unread = unrecognizedLine(lineNumber, trimmed, {
       expected:
+        numberSymbolHint(trimmed.split(/\s+/).pop() ?? '') ??
         "Expected a data row ('Label value', space-separated) or a known option.",
     });
     result.diagnostics.push(unread);

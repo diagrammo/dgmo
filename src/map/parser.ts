@@ -33,7 +33,8 @@ import {
   extractColor,
   peelRampColors,
   removedSpellingWarning,
-  normalizeNumericToken,
+  numberSymbolHint,
+  parseNumberToken,
 } from '../utils/parsing';
 import {
   MAP_REGISTRY,
@@ -685,9 +686,13 @@ function parseMapRaw(content: string, palette?: PaletteColors): ParsedMap {
     const value = meta['heat'];
     if (value !== undefined) {
       delete meta['heat']; // lifted out of meta
-      valueNum = Number(normalizeNumericToken(value) ?? value);
+      valueNum = parseNumberToken(value) ?? NaN;
       if (!Number.isFinite(valueNum)) {
-        pushError(line, `heat must be a number (got "${value}").`);
+        const hint = numberSymbolHint(value);
+        pushError(
+          line,
+          `heat must be a number (got "${value}").${hint ? ` ${hint}` : ''}`
+        );
         valueNum = undefined;
       }
     }
