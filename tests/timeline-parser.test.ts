@@ -672,10 +672,9 @@ marker 1720-01 End of Golden Age red`;
 });
 
 describe('timeline parser — display directives (§15.6)', () => {
-  it('defaults: scale on, swimlanes off, no active-tag', () => {
+  it('defaults: scale on, no active-tag', () => {
     const p = parse('timeline\n1716 Joins crew');
     expect(p.timelineScale).toBe(true);
-    expect(p.timelineSwimlanes).toBe(false);
     expect(p.timelineActiveTag).toBeUndefined();
   });
 
@@ -687,10 +686,10 @@ describe('timeline parser — display directives (§15.6)', () => {
     expect(warnings('timeline\nno-scale\n1716 Joins crew')).toHaveLength(0);
   });
 
-  it('`swimlanes` forces swimlane rendering', () => {
+  it('`swimlanes` is removed: it warns and draws no event (#3476)', () => {
     const p = parse('timeline\nswimlanes\n1716 Joins crew');
-    expect(p.timelineSwimlanes).toBe(true);
     expect(p.timelineEvents).toHaveLength(1);
+    expect(warnings('timeline\nswimlanes\n1716 Joins crew')).toHaveLength(1);
   });
 
   it('`active-tag <group>` is captured for render-time resolution', () => {
@@ -706,9 +705,7 @@ describe('timeline parser — display directives (§15.6)', () => {
   });
 
   it('none of the directives emit "expected a date" warnings', () => {
-    const w = warnings(
-      'timeline\nno-scale\nswimlanes\nactive-tag none\n1716 Joins crew'
-    );
+    const w = warnings('timeline\nno-scale\nactive-tag none\n1716 Joins crew');
     expect(w).toHaveLength(0);
   });
 });

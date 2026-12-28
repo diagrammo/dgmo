@@ -192,7 +192,6 @@ function parseVisualizationFull(
     timelineTagGroups: [],
     timelineSort: null,
     timelineScale: true,
-    timelineSwimlanes: false,
     vennSets: [],
     vennOverlaps: [],
     quadrantLabels: {
@@ -1057,7 +1056,6 @@ function parseVisualizationFull(
 
     // Timeline display directives (§15.6, space-separated, no colon):
     //   no-scale         — drop the date axis/scale
-    //   swimlanes        — force lane backgrounds
     //   active-tag <X>   — authored active tag group / `none` / value-ramp label
     if (result.type === 'timeline') {
       const lower = line;
@@ -1065,8 +1063,14 @@ function parseVisualizationFull(
         result.timelineScale = false;
         continue;
       }
+      // `swimlanes` was read and never drawn; removed (#3476).
       if (lower === 'swimlanes') {
-        result.timelineSwimlanes = true;
+        result.diagnostics.push(
+          removedSpellingWarning(line, lineNumber, {
+            detail:
+              "Delete it: [Group] headers already draw as rows; 'lane-by <tag group>' slices by a tag.",
+          })
+        );
         continue;
       }
       // `lane-by <group>`: the swimlane-axis directive (view-state).
@@ -1151,7 +1155,7 @@ function parseVisualizationFull(
       if (
         tlArrow &&
         !line.startsWith('[') &&
-        !/^(era|marker|now-marker|tag|sort|active-tag|swimlanes|no-scale|no-legend|lane-by|fill-tint|fill-solid|fill-outline)\b/.test(
+        !/^(era|marker|now-marker|tag|sort|active-tag|no-scale|no-legend|lane-by|fill-tint|fill-solid|fill-outline)\b/.test(
           line
         )
       ) {
@@ -1168,7 +1172,7 @@ function parseVisualizationFull(
       // tokens are cross-chart bare keywords — let them fall through to the
       // shared bare-keyword block below (same carve-out venn makes).
       if (
-        !/^(era|marker|now-marker|tag|sort|active-tag|swimlanes|no-scale|no-legend|lane-by|fill-tint|fill-solid|fill-outline)\b/.test(
+        !/^(era|marker|now-marker|tag|sort|active-tag|no-scale|no-legend|lane-by|fill-tint|fill-solid|fill-outline)\b/.test(
           line
         ) &&
         !line.startsWith('[')

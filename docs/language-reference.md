@@ -2069,7 +2069,7 @@ tag Crew as c
 
 - `no-auto-color` (boolean; auto-coloring is on by default)
 - `hide`
-- `lane-by GroupName` — slice the board into swimlanes by a tag group. Portable view-state written by the app's swimlane picker.
+- `lane-by GroupName` — slice the board into lanes, one per value of a tag group. Portable view-state the app writes when the reader picks a lane group. A lane is only a swimlane-chart `lane` row or a `lane-by` row; a `[Group]` header draws a group.
 
 ---
 
@@ -2236,7 +2236,7 @@ start-date 2026-03-15
 now-marker now
 critical-path
 no-dependencies
-// swimlane axis
+// one lane per Team value
 lane-by Team
 ```
 
@@ -2302,13 +2302,13 @@ marker
   2026-06-15 Release green
 ```
 
-### 13.7 Groups (Swimlanes)
+### 13.7 Groups
 
 ```
 [Backend] t: Engineering
 ```
 
-Bracket syntax only.
+Bracket syntax only. A group draws as a band with a header row; it is not a lane. `lane-by` cuts the chart into lanes by a tag instead.
 
 ### 13.8 Tasks
 
@@ -3059,22 +3059,20 @@ marker
   1718-07 Woodes Rogers arrives
 ```
 
-A bare `collapsed` flag on the lane line (`[Royal Navy] collapsed`, `[Royal Navy] blue collapsed`) starts the lane folded to one summary row with the collapse bar. Lanes fold only in the grouped swimlane layout.
+A bare `collapsed` flag on the group line (`[Royal Navy] collapsed`, `[Royal Navy] blue collapsed`) starts the group folded to one summary row with the collapse bar. Groups fold only in the grouped layout.
 
 ### 15.6 Options (Space-Separated, NO Colon)
 
 ```
-// opt out of swimlanes — flat, time-sorted layout
+// opt out of group bands — flat, time-sorted layout
 sort time
-// swimlane axis
+// one lane per value of a tag group
 lane-by GroupName
-// back-compat spelling of lane-by
-swimlanes
 // a full-height line plus a tab in the header (§2B.1)
 now-marker now
 ```
 
-`lane-by GroupName` is portable view-state written by the app's swimlane picker; `swimlanes` is a back-compat spelling.
+`lane-by GroupName` is portable view-state the app writes when the reader picks a lane group. It takes priority over `[Group]` bands.
 
 ---
 
@@ -7296,7 +7294,7 @@ Some constructs _look_ universal but are scoped to specific chart types. Don't t
 
 | Construct                                     | Scope                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Bare `collapsed` trailing flag (§1.8)         | sequence (groups, sections, blocks, notes), infra, gantt, kanban, mindmap, pert, state, event-line (eras), block, sitemap, boxes-and-lines, timeline (lanes), journey-map, raci, comparison (criteria groups), org (people and `[Team]`s), c4 (`[Group]`s; parsed, drawn as-is, since c4 folds by drill level). The only fold spelling: `collapsed: true` warns and folds nothing. Wireframe's `collapsed` is a widget state flag, not a fold |
+| Bare `collapsed` trailing flag (§1.8)         | sequence (groups, sections, blocks, notes), infra, gantt, kanban, mindmap, pert, state, event-line (eras), block, sitemap, boxes-and-lines, timeline (groups), journey-map, raci, comparison (criteria groups), org (people and `[Team]`s), c4 (`[Group]`s; parsed, drawn as-is, since c4 folds by drill level). The only fold spelling: `collapsed: true` warns and folds nothing. Wireframe's `collapsed` is a widget state flag, not a fold |
 | Bare `steps` trailing flag (§12)              | sitemap `[Group]` lines only — the group's pages are ordered and numbered                                                                                                                                                                                                                                                                                                                                                                     |
 | Bare `global` trailing flag (§12)             | sitemap page and `[Group]` lines — every page links here; drawn in the "On every page" box, apart from the tree                                                                                                                                                                                                                                                                                                                               |
 | Same-line / indented metadata on declarations | all chart types except flowchart, state, data charts (§1.4)                                                                                                                                                                                                                                                                                                                                                                                   |

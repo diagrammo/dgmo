@@ -162,6 +162,13 @@ const ROWS: readonly Row[] = [
     body: 'tag Team\n  Core\n2026-01-01 Launch, team: Core',
   },
   {
+    chart: 'timeline',
+    removed: 'swimlanes',
+    says: 'Delete it: [Group] headers already draw as rows',
+    canonical: '',
+    body: '[Crew]\n  2026-01-01 Launch',
+  },
+  {
     chart: 'pert',
     removed: 'time-unit s',
     says: "Did you mean 'time-unit sp'?",

@@ -210,7 +210,6 @@ export interface ParsedTimeline extends ParsedVizBase {
   timelineSort: TimelineSort | null;
   timelineDefaultSwimlaneTG?: string;
   timelineScale: boolean;
-  timelineSwimlanes: boolean;
   /** Authored `active-tag <group|none|metric>` directive (§15.6); resolved at render. */
   timelineActiveTag?: string;
   /** §1.9 fill family (`'solid'` | `'outline'`); absent ⇒ 25% tint. */
@@ -308,7 +307,6 @@ export interface ParsedVizFull extends ParsedVizBase {
   timelineSort: TimelineSort | null;
   timelineDefaultSwimlaneTG?: string;
   timelineScale: boolean;
-  timelineSwimlanes: boolean;
   timelineActiveTag?: string;
   vennSets: VennSet[];
   vennOverlaps: VennOverlap[];

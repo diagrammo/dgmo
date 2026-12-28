@@ -672,7 +672,7 @@ export const DIRECTIVES_REGISTRY: readonly RegistryEntry[] = [
     gantt: ['option'],
     chartTypes: 'all',
   },
-  // `lane-by <group>`: swimlane axis (view-state). NB not `swimlane` — that's a
+  // `lane-by <group>`: one lane per tag value (view-state). NB not `swimlane` — that's a
   // chart type. Kanban reads it via its own KNOWN_OPTIONS; gantt via the switch.
   {
     token: 'lane-by',
