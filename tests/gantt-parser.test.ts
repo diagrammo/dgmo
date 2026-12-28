@@ -72,6 +72,26 @@ describe('gantt parser', () => {
       expect(result.options.nowMarker?.value).toEqual({ kind: 'now' });
     });
 
+    it('reads a # after the value as caption text, not a comment (§1.2, #3466)', () => {
+      const result = parseGantt(
+        'gantt\nstart-date 2026-01-05\nnow-marker now # mark the present\nTask duration: 10d',
+        palette
+      );
+      expect(result.options.nowMarker?.caption).toBe('# mark the present');
+    });
+
+    it('leaves the caption empty when the note is a // line above (#3466)', () => {
+      const result = parseGantt(
+        'gantt\nstart-date 2026-01-05\n// mark the present\nnow-marker now\nTask duration: 10d',
+        palette
+      );
+      expect(result.options.nowMarker?.value).toEqual({ kind: 'now' });
+      expect(result.options.nowMarker?.caption).toBeFalsy();
+      expect(result.diagnostics.filter((d) => d.severity === 'error')).toEqual(
+        []
+      );
+    });
+
     it('treats the deleted today-marker as an unknown line', () => {
       const result = parseGantt(
         'gantt\ntoday-marker\nno-today-marker\nTask duration: 10d',

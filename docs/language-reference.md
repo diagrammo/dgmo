@@ -1031,6 +1031,9 @@ event-line and calendar**. It is opt-in: no chart draws a today mark of its own.
 Write now-marker now to mark the present.`
 - **The tab reads the resolved value** at the chart's grain (`Dec 8`, `14:30`,
   `Dec 8 14:30`), never "Today", so an export stays true. A caption replaces it.
+- **The caption is text to the end of the line.** `#` is not a comment
+  (§1.2): `now-marker now # mark the present` captions the tab
+  `# mark the present`. Put a note on a `//` line above.
 - **Red by default**; a trailing named color overrides it.
 - Gantt and timeline draw a full-height line with the tab in the header;
   event-line draws its diamond pin with the tab; calendar rings the day, with
@@ -2214,10 +2217,12 @@ gantt [Title]
 
 ```
 start-date 2026-03-15
-now-marker now          # mark the present (§2B.1); or a date: now-marker 2026-03-27
+// mark the present (§2B.1); or a date: now-marker 2026-03-27
+now-marker now
 critical-path
 no-dependencies
-lane-by Team            # swimlane axis
+// swimlane axis
+lane-by Team
 ```
 
 `start-date` is optional. Without it the axis reads `Week N` / `Month N` / `Quarter N` (unit chosen from the span), weekends are not shaded, and `now-marker`, dated `holiday` and dated `marker` warn and are dropped.
@@ -3044,10 +3049,14 @@ A bare `collapsed` flag on the lane line (`[Royal Navy] collapsed`, `[Royal Navy
 ### 15.6 Options (Space-Separated, NO Colon)
 
 ```
-sort time              # opt out of swimlanes — flat, time-sorted layout
-lane-by GroupName      # swimlane axis
-swimlanes              # back-compat spelling of lane-by
-now-marker now         # a full-height line plus a tab in the header (§2B.1)
+// opt out of swimlanes — flat, time-sorted layout
+sort time
+// swimlane axis
+lane-by GroupName
+// back-compat spelling of lane-by
+swimlanes
+// a full-height line plus a tab in the header (§2B.1)
+now-marker now
 ```
 
 `lane-by GroupName` is portable view-state written by the app's swimlane picker; `swimlanes` is a back-compat spelling.
