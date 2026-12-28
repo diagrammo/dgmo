@@ -247,6 +247,53 @@ describe('parseOrg', () => {
       expect(eng.children[1].children[0].label).toBe('Bob');
     });
 
+    // §1.8, §7.4 (#3472): same-line metadata after `]`, as on every type.
+    it('[Team] k: v is a container with that metadata, same as indented', () => {
+      const tags = 'tag Team as t\n  Red red\n  Blue blue\n\n';
+      const same = parseOrg(`${tags}[Outer] t: Red, location: NYC\n  Ann`);
+      const indented = parseOrg(
+        `${tags}[Outer]\n  t: Red\n  location: NYC\n  Ann`
+      );
+      const team = same.roots[0];
+      expect(team.isContainer).toBe(true);
+      expect(team.label).toBe('Outer');
+      expect(team.metadata).toEqual({ team: 'Red', location: 'NYC' });
+      expect(team.children.map((c) => c.label)).toEqual(['Ann']);
+      expect(team.metadata).toEqual(indented.roots[0].metadata);
+      expect(same.diagnostics).toEqual([]);
+    });
+
+    it('[Team] colour, metadata, collapsed — in that order (§1.8)', () => {
+      const result = parseOrg(
+        'tag Team as t\n  Red red\n\n[Outer] blue t: Red collapsed\n  Ann'
+      );
+      const team = result.roots[0];
+      expect(team.isContainer).toBe(true);
+      expect(team.label).toBe('Outer');
+      expect(team.color).toBeDefined();
+      expect(team.metadata).toEqual({ team: 'Red' });
+      expect(team.collapsed).toBe(true);
+      expect(result.diagnostics).toEqual([]);
+    });
+
+    it('an unknown same-line key on [Team] warns and stays metadata', () => {
+      const result = parseOrg('[Outer] ownr: Ann\n  Bob');
+      expect(result.roots[0].isContainer).toBe(true);
+      expect(result.roots[0].metadata).toEqual({ ownr: 'Ann' });
+      expect(result.diagnostics.map((d) => d.code)).toEqual([
+        'W_UNKNOWN_METADATA_KEY',
+      ]);
+    });
+
+    it('a tail that is not colour, metadata or collapsed keeps a person', () => {
+      const result = parseOrg('[Bug] Fix login\n[Team] Blue');
+      expect(result.roots.map((n) => [n.label, n.isContainer])).toEqual([
+        ['[Bug] Fix login', false],
+        ['[Team] Blue', false],
+      ]);
+      expect(result.diagnostics).toEqual([]);
+    });
+
     it('container (color) suffix is literal', () => {
       const result = parseOrg('[Platform Team blue]');
       const team = result.roots[0];

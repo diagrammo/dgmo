@@ -1704,7 +1704,11 @@ This is key-value metadata assignment, consistent with same-line metadata syntax
 ```
 [Team Name]
   members...
+[Team Name] blue t: Core, location: NYC collapsed
+  members...
 ```
+
+What follows `]` is the same on every chart type (§1.8): a colour word, then same-line metadata, then the bare `collapsed` flag, each optional. Same-line metadata is the indented form on one line. Any other text after `]` (`[Bug] Fix login`) keeps the line a person.
 
 A team box stacks its people in one column, with no lines inside it. Write the lead with the reports indented under them, and the lead draws on top with the reports straight beneath, at one width. The lead keeps its `show-sub-node-count` count. People under the manager on no team draw as plain cards beside the boxes, together and in source order:
 

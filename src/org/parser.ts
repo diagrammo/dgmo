@@ -53,6 +53,7 @@ import {
   removedDirectionWarning,
   removedCollapsedWarning,
   peelTrailingCollapsedFlag,
+  parseMetadataRegion,
 } from '../utils/parsing';
 import { normalizeName } from '../utils/name-normalize';
 import {
@@ -179,15 +180,11 @@ export function resolveOrgHighlight(
 // Helpers
 // ============================================================
 
-// A container header, optionally carrying the bare `collapsed` flag (§7.4.1,
-// #1741) or the removed `collapsed: <val>` (#3430, warns). Deliberately
-// narrow: nothing else may follow the bracket, so no other trailing text
-// becomes legal on a container line. A person line peels the same bare flag
-// in `parseNodeLabel` (#3431).
-// `[Team]`, then an optional colour word (§1.8, #3470), then the bare
-// `collapsed` flag or the removed `collapsed: <v>` form.
-const CONTAINER_RE =
-  /^\[([^\]]+)\](?:\s+(?!collapsed(?:\s|:|$))([^\s:]+))?(?:\s+collapsed:\s*(\S+)|\s+(collapsed))?$/;
+// A container header: `[Team]`, then an optional tail (§1.8, §7.4, #3472) —
+// a colour word (#3470), same-line metadata, then the bare `collapsed` flag
+// (§7.4.1, #1741), in that order. `parseContainerTail` reads the tail; a tail
+// that is anything else keeps the line a person, as before.
+const CONTAINER_RE = /^\[([^\]]+)\](?:\s+(.*))?$/;
 const METADATA_RE = /^([^:]+):\s*(.+)$/;
 
 /** Known org chart options (key-value). */
@@ -521,25 +518,18 @@ function parseOrgRaw(content: string, palette?: PaletteColors): ParsedOrg {
 
     const indent = measureIndent(line);
 
-    // Check for container syntax: [Team Name]
+    // Check for container syntax: [Team Name], with its optional tail.
     let containerMatch = trimmed.match(CONTAINER_RE);
-    // The word after `]` must be a colour (§1.8, #3470), written right or
-    // wrong; any other word keeps the line a person, as before.
-    let containerColor: { color?: string } = {};
-    if (containerMatch?.[2] !== undefined) {
-      const colorDiags: DgmoError[] = [];
-      const peel = peelGroupColor(
-        containerMatch[2],
+    let containerTail: ContainerTail | null = null;
+    if (containerMatch) {
+      containerTail = parseContainerTail(
+        containerMatch[2] ?? '',
         lineNumber,
-        colorDiags,
-        palette
+        palette,
+        metaAliasMap
       );
-      if (peel.colorName !== undefined || colorDiags.length > 0) {
-        containerColor = peel;
-        result.diagnostics.push(...colorDiags);
-      } else {
-        containerMatch = null;
-      }
+      if (containerTail) result.diagnostics.push(...containerTail.diagnostics);
+      else containerMatch = null;
     }
 
     // Check for indented metadata syntax: `key: value` with key at start.
@@ -596,23 +586,18 @@ function parseOrgRaw(content: string, palette?: PaletteColors): ParsedOrg {
       const node: Writable<OrgNode> = {
         id: containerId,
         label,
-        // The bare `collapsed` flag (capture 4, §7.4.1).
-        metadata: {},
-        ...(containerColor.color !== undefined && {
-          color: containerColor.color,
+        metadata: containerTail!.metadata,
+        ...(containerTail!.color !== undefined && {
+          color: containerTail!.color,
         }),
-        ...(containerMatch[4] !== undefined && { collapsed: true }),
+        // The bare `collapsed` flag (§7.4.1).
+        ...(containerTail!.collapsed && { collapsed: true }),
         children: [],
         parentId: null,
         isContainer: true,
         lineNumber,
       };
 
-      if (containerMatch[3] !== undefined) {
-        result.diagnostics.push(
-          removedCollapsedWarning(containerMatch[3], lineNumber)
-        );
-      }
       attachNode(node, indent, indentStack, result);
     } else if (metadataMatch && indentStack.length > 0) {
       // It's a metadata line — attach to most recent node on stack at shallower indent
@@ -776,6 +761,54 @@ export function findOrgNodeIdByName(
 // ============================================================
 // Internal helpers
 // ============================================================
+
+interface ContainerTail {
+  readonly color?: string;
+  readonly metadata: Record<string, string>;
+  readonly collapsed: boolean;
+  readonly diagnostics: DgmoError[];
+}
+
+/**
+ * Read what follows `]` on a container line (§1.8, #3472): a colour word,
+ * then same-line metadata, then the bare `collapsed` flag, each optional.
+ * Returns null when the tail is anything else (`[Team] Blue`, `[Team] Fix
+ * it`), so the line stays a person and no diagnostic is raised for it.
+ */
+function parseContainerTail(
+  tail: string,
+  lineNumber: number,
+  palette: PaletteColors | undefined,
+  metaAliasMap: Map<string, string>
+): ContainerTail | null {
+  const diagnostics: DgmoError[] = [];
+  const flag = peelTrailingCollapsedFlag(tail.trim());
+  const colorPeel = peelGroupColor(flag.rest, lineNumber, diagnostics, palette);
+  const rest = colorPeel.rest;
+  // Metadata opens with a single-word `key:`; any other text is not a tail.
+  if (rest !== '' && !/^[^\s:,"']+\s*:/.test(rest)) return null;
+  const metadata =
+    rest === ''
+      ? {}
+      : parseMetadataRegion(rest, metaAliasMap, diagnostics, lineNumber);
+  const registry = withTagAliases(ORG_REGISTRY, new Set(metaAliasMap.keys()));
+  // The removed `collapsed: <val>` (#3430, #3431) warns and is dropped.
+  if ('collapsed' in metadata) {
+    diagnostics.push(
+      removedCollapsedWarning(metadata['collapsed'], lineNumber)
+    );
+    delete metadata['collapsed'];
+  }
+  warnUnknownMetaKeys(metadata, registry, (msg, code) =>
+    diagnostics.push(makeDgmoError(lineNumber, msg, 'warning', code))
+  );
+  return {
+    ...(colorPeel.color !== undefined && { color: colorPeel.color }),
+    metadata,
+    collapsed: flag.collapsed,
+    diagnostics,
+  };
+}
 
 function parseNodeLabel(
   trimmed: string,
