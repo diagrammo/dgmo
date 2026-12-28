@@ -1,0 +1,25 @@
+journey-map Returning a damaged parcel after the warranty window has closed
+// stress: long-labels — step names of 50+ characters, with pain, thought and opportunity lines of 90+
+
+persona Frustrated Online Shopper color: orange
+  Bought a kettle eleven weeks ago and has used it twice
+  Has already been bounced between three support agents
+
+[Finding out whether a return is even possible]
+  Searches the help centre for the words "damaged on arrival but I only noticed now" score: 3, emotion: Hopeful
+    thought: Surely a company this large has a policy for the case where the box was fine and the product was not
+  Reads the returns policy page, which opens on a 4,000-word PDF with no table of contents score: 2, emotion: Irritated
+    pain: The paragraph about damage in transit is on page 6 and contradicts the paragraph about warranty on page 2
+
+[Contacting support and explaining it again]
+  Starts a chat and is asked for the order number, the email address and the delivery date score: 2, emotion: Impatient
+    pain: Every one of those values is already in the account the shopper is signed in to
+  Is transferred to the warranty team and has to describe the damage a second time score: 1, emotion: Angry
+    pain: The transcript is not passed on, so the agent asks whether the kettle is plugged in
+    opportunity: Pass the full chat transcript and the photos with the transfer, and say so at the start of the new chat
+
+[Getting the replacement]
+  Uploads three photos through a form that rejects files over 2 MB score: 2, emotion: Resigned
+    description: The phone's camera produces 4 MB files by default and the error message does not say what the limit is
+  Receives the replacement kettle five days after the agent said it would ship the next morning score: 3, emotion: Relieved
+    thought: At least it works, but I will think twice before ordering from them again

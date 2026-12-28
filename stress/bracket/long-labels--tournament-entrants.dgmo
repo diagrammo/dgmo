@@ -1,0 +1,23 @@
+bracket Regional Robotics Invitational — Senior Division
+// stress: long-labels — entrant names of 40–60 characters, as a school-and-team pair is registered
+rounds Quarterfinal, Semifinal, Final
+
+[North Pool] blue
+  seed 1 Lakeshore Preparatory Academy Robotics Team Alpha
+  seed 2 St. Catherine of Alexandria Regional High School
+  seed 3 Northern Plains Consolidated School District 14
+  seed 4 Westbrook Heights Community Technical College
+  Lakeshore Preparatory Academy Robotics Team Alpha beats Westbrook Heights Community Technical College 3-1
+  St. Catherine of Alexandria Regional High School beats Northern Plains Consolidated School District 14 3-2
+  Lakeshore Preparatory Academy Robotics Team Alpha beats St. Catherine of Alexandria Regional High School 3-0
+
+[South Pool] red
+  seed 1 Eastgate Institute of Applied Science and Engineering
+  seed 2 Mount Rainier Valley Homeschool Cooperative Team
+  seed 3 Riverbend Unified School District Innovation Lab
+  seed 4 Our Lady of Perpetual Help Catholic Secondary School
+  Eastgate Institute of Applied Science and Engineering beats Our Lady of Perpetual Help Catholic Secondary School 3-0
+  Riverbend Unified School District Innovation Lab beats Mount Rainier Valley Homeschool Cooperative Team 3-2
+  Eastgate Institute of Applied Science and Engineering beats Riverbend Unified School District Innovation Lab 3-1
+
+Lakeshore Preparatory Academy Robotics Team Alpha beats Eastgate Institute of Applied Science and Engineering 4-3

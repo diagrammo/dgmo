@@ -1,0 +1,26 @@
+c4 Claims intake and adjudication at a regional health insurer
+// stress: long-labels — element names of 40+ characters, descriptions of 100+ and relationship labels of 40+
+
+Policyholder or authorised family member is a person
+  description: Submits a claim for care received, uploads receipts and explanation-of-benefits letters, and checks the status of earlier claims at any hour
+  -Submits and tracks claims using the member self-service portal-> Claims Platform
+
+Claims adjudication specialist is a person
+  description: Reviews claims the rules engine could not decide on its own and records the reason for every override
+  -Reviews exceptions and overrides automated decisions in-> Claims Platform
+
+Claims Platform is a system
+  description: Receives claims in every form the insurer accepts, applies the plan's coverage rules and pays or denies each line item
+  -Verifies the member's eligibility and plan year against-> Eligibility Service
+  -Sends the payment instruction for every approved claim to-> Treasury System
+  containers
+    Member self-service portal is a container tech: React, TypeScript
+    Claims intake API accepting paper scans, EDI 837 files and portal forms is a container tech: Java, Spring Boot
+    Rules engine applying plan coverage and state mandates is a container tech: Drools
+    Claims database is a container is a database tech: PostgreSQL
+
+Eligibility Service is a system
+  description: The mainframe-backed source of truth for who is covered, under which plan, from which date to which date
+
+Treasury System is a system
+  description: Issues electronic funds transfers and printed cheques to providers and members, and reconciles them nightly

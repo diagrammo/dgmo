@@ -1,0 +1,46 @@
+comparison Choosing the replacement for the legacy claims-adjudication platform
+subtitle Four vendors scored by the modernisation steering committee, with the evaluators' notes
+// stress: long-labels — criteria of 40–70 characters, option names of 30+ and note text of 80+
+// known: diagrammo/diagrammo#3582
+criteria
+  Handles our peak of 2.4 million claims per month without queueing
+  Supports the state-specific adjudication rules we are audited against
+  Integrates with the existing mainframe eligibility service over MQ
+  Can be operated by the current team without hiring specialists
+  Contract allows data to be exported in full on termination
+  Time to first production claim after contract signature
+
+Acme Healthcare Cloud Claims Suite — Enterprise Edition
+  Handles our peak: full
+    Load-tested at 3.1 million claims per month in the vendor's own benchmark environment
+  Supports the state-specific: half
+    Covers 31 of the 50 states today and the rest are on a roadmap with no committed dates
+  Integrates with the existing mainframe: quarter
+  Can be operated by the current team: three-quarter
+  Contract allows data to be exported: full
+  Time to first production claim: 14 months
+Northwind Adjudication Platform for Regulated Payers
+  highlight
+  Handles our peak: three-quarter
+  Supports the state-specific: full
+    All 50 states, with a quarterly certification letter from the vendor's compliance office
+  Integrates with the existing mainframe: full
+    Ships an MQ adapter that two other payers already run against the same eligibility service
+  Can be operated by the current team: half
+  Contract allows data to be exported: three-quarter
+  Time to first production claim: 11 months
+Build it ourselves on the shared internal workflow engine
+  Handles our peak: half
+  Supports the state-specific: three-quarter
+  Integrates with the existing mainframe: full
+  Can be operated by the current team: full
+  Contract allows data to be exported: full
+  Time to first production claim: 26 months
+Extend the legacy platform for another five-year term
+  Handles our peak: quarter
+    Already queues for up to nine hours at month end and the vendor has declined to commit to a fix
+  Supports the state-specific: full
+  Integrates with the existing mainframe: full
+  Can be operated by the current team: full
+  Contract allows data to be exported: none
+  Time to first production claim: no change

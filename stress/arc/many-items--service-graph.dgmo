@@ -1,0 +1,54 @@
+arc Service dependencies across the commerce platform
+// stress: many-items — thirty-two services and fifty edges, more than the gallery's ten-node arc diagrams
+order group
+
+[Edge]
+  CDN -> Web Gateway 5
+  Web Gateway -> Session Service 5
+  Web Gateway -> Catalog API 4
+  Web Gateway -> Cart API 4
+  Web Gateway -> Checkout API 3
+  Mobile Gateway -> Session Service 4
+  Mobile Gateway -> Catalog API 3
+  Mobile Gateway -> Cart API 3
+  Partner Gateway -> Catalog API 2
+  Partner Gateway -> Order API 2
+
+[Commerce]
+  Catalog API -> Search Index 5
+  Catalog API -> Pricing Service 4
+  Catalog API -> Inventory Service 4
+  Catalog API -> Media Service 3
+  Cart API -> Pricing Service 4
+  Cart API -> Promotions Service 3
+  Cart API -> Inventory Service 3
+  Checkout API -> Payment Service 5
+  Checkout API -> Tax Service 3
+  Checkout API -> Shipping Service 3
+  Checkout API -> Order API 4
+  Order API -> Order Database 5
+  Order API -> Fulfilment Service 4
+  Order API -> Notification Service 2
+
+[Platform]
+  Session Service -> Redis Cache 5
+  Pricing Service -> Redis Cache 3
+  Inventory Service -> Inventory Database 4
+  Search Index -> Catalog Database 3
+  Media Service -> Object Storage 4
+  Promotions Service -> Rules Engine 3
+  Tax Service -> Rules Engine 2
+
+[Back office]
+  Fulfilment Service -> Warehouse System 4
+  Fulfilment Service -> Shipping Service 3
+  Notification Service -> Email Provider 3
+  Notification Service -> SMS Provider 2
+  Payment Service -> Fraud Service 4
+  Payment Service -> Payment Provider 5
+  Fraud Service -> Risk Database 3
+  Analytics Pipeline -> Order Database 2
+  Analytics Pipeline -> Catalog Database 2
+  Analytics Pipeline -> Data Warehouse 4
+  Data Warehouse -> Reporting Service 3
+  Reporting Service -> Finance Dashboard 2
