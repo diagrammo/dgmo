@@ -57,6 +57,8 @@ export const fixture: ConformanceFixture = {
     'moving-average',
     'no-extremes',
     'values',
+    // #3464: read by the parser, missing from the popup until then.
+    'no-auto-y',
   ],
   // #1852 combo: `mark:` on a series line.
   pipeKeys: { node: ['mark'] },
