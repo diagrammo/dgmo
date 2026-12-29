@@ -6628,6 +6628,8 @@ interface ParsedCountdown {
      * span to the target — §36.6); `no-visual` collapses the chart to the header.
      */
     readonly noVisual: boolean;
+    /** §1.9 `no-title` — the title is not drawn; `title` is kept for hover and aria. */
+    readonly noTitle: boolean;
     /**
      * Draw the compact one-row shape (§36.6): title and date, the hero, and a mini
      * calendar on the right — about 80px against the full chart's ~180px. With
@@ -7266,6 +7268,8 @@ interface ParsedBracket {
     readonly activeTag: string | null;
     /** Hide the tag legend. */
     readonly noLegend: boolean;
+    /** §1.9 `no-title` — hide the banner title (`title` is kept). */
+    readonly noTitle?: boolean;
     /** §1.9 `legend-inline` — title left, legend flushed right on one row. */
     readonly legendInline?: boolean;
     /** Suppress round/column labels (`no-round`). */
@@ -7419,6 +7423,8 @@ interface VCOptions {
     readonly noLabels: boolean;
     readonly noLanes: boolean;
     readonly noHead: boolean;
+    /** §1.9 `no-title` — hide the banner title (`title` is kept). */
+    readonly noTitle?: boolean;
 }
 interface ParsedVersionControl {
     readonly type: 'version-control';
@@ -7783,6 +7789,8 @@ interface TreemapOptions {
     noPercent: boolean;
     noHeaders: boolean;
     noLegend: boolean;
+    /** §1.9 `no-title` — hide the banner title (`parsed.title` is kept). */
+    noTitle: boolean;
     /** §1.9 `legend-inline` — title left, legend flushed right on one row. */
     legendInline?: boolean;
     /** §1.9 fill family; undefined ⇒ canonical 25% tint. */
@@ -8001,6 +8009,8 @@ interface BlockGrid {
 interface BlockOptions {
     /** `no-legend` — hide the tag legend. */
     noLegend: boolean;
+    /** §1.9 `no-title` — hide the banner title (`parsed.title` is kept). */
+    noTitle?: boolean;
     /** §1.3 `active-tag <Group>|none`; absent ⇒ the first declared group. */
     activeTag?: string;
     /** §1.9 `legend-inline` — title left, legend flushed right on one row. */
