@@ -1,0 +1,29 @@
+cycle The fortnightly release train
+// stress: many-items — twelve stages and twelve edge labels around one ring
+
+center Ship every two weeks
+
+Plan the sprint blue
+  -Pick the top items-> color: blue
+Refine the backlog blue
+  -Size and split-> color: blue
+Build the change orange
+  -Open a pull request-> color: orange
+Review the code orange
+  -Approve and merge-> color: orange
+Run the pipeline red
+  -Green on main-> color: red
+Deploy to staging red
+  -Smoke tests pass-> color: red
+Test with real data purple
+  -Sign off-> color: purple
+Cut the release purple
+  -Tag and build-> color: purple
+Roll out to ten percent green
+  -Watch the error rate-> color: green
+Roll out to everyone green
+  -Announce it-> color: green
+Collect feedback teal
+  -Read the tickets-> color: teal
+Hold the retrospective teal
+  -Choose one change-> color: teal

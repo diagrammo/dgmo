@@ -1,0 +1,40 @@
+bracket Under-12 Spring Cup
+// stress: many-items — sixteen entrants in two pools of eight, four rounds with a grand final
+// known: diagrammo/diagrammo#3594
+rounds Round of 16, Quarterfinal, Semifinal, Final
+
+[Pool A] blue
+  seed 1 Riverside Rovers
+  seed 2 Hilltop United
+  seed 3 Oak Park Athletic
+  seed 4 Lakeview Lions
+  seed 5 Mill Lane Magpies
+  seed 6 Station Road Stars
+  seed 7 Castle Green
+  seed 8 Harbour Town Juniors
+  Riverside Rovers beats Harbour Town Juniors 4-0
+  Hilltop United beats Castle Green 2-1
+  Oak Park Athletic beats Station Road Stars 4-3
+  Lakeview Lions beats Mill Lane Magpies 1-0
+  Riverside Rovers beats Lakeview Lions 2-0
+  Hilltop United beats Oak Park Athletic 3-2
+  Riverside Rovers beats Hilltop United 1-0
+
+[Pool B] red
+  seed 1 Northfield Navy
+  seed 2 Bridge End Boys
+  seed 3 Westgate Wanderers
+  seed 4 Priory Park
+  seed 5 Kings Heath Kestrels
+  seed 6 Meadow Vale
+  seed 7 Orchard Rangers
+  seed 8 Dock Street Dynamos
+  Northfield Navy beats Dock Street Dynamos 5-1
+  Bridge End Boys beats Orchard Rangers 2-0
+  Westgate Wanderers beats Meadow Vale 2-1
+  Priory Park beats Kings Heath Kestrels 5-4
+  Northfield Navy beats Priory Park 3-1
+  Westgate Wanderers beats Bridge End Boys 3-2
+  Northfield Navy beats Westgate Wanderers 2-1
+
+Riverside Rovers beats Northfield Navy 2-1

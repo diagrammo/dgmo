@@ -1,0 +1,75 @@
+boxplot API response time by endpoint, p50 over one week (ms)
+// stress: many-items — twenty-four groups of eleven to fourteen values, one slow tail and one tight group
+y-axis Milliseconds
+
+[Login]
+38 39 40 41 47 48 57 58 65 67 80 85
+
+[Logout]
+90 91 100 111 136 152 154 157 157 163 203
+
+[Token refresh]
+96 96 107 142 146 150 154 155 155 161 169 173 181
+
+[Profile read]
+63 73 77 78 87 96 100 110 113 115 118 124 133
+
+[Profile update]
+29 30 30 37 40 41 44 47 49 55 58 59 60 65
+
+[Search]
+30 30 30 30 30 30 30 30 30 30 30
+
+[Autocomplete]
+65 67 71 76 77 86 86 88 94 113 128
+
+[Catalog list]
+85 94 102 103 106 113 119 131 166 170 173 188 208
+
+[Catalog item]
+99 124 134 141 154 160 166 169 177 192 193 203 203
+
+[Cart add]
+62 62 69 86 89 93 97 99 102 130 133
+
+[Cart remove]
+92 98 110 131 143 144 145 159 163 204 207
+
+[Cart read]
+43 47 55 61 63 73 73 75 76 85 87
+
+[Checkout start]
+105 112 116 125 130 151 171 181 182 186 192 207 208
+
+[Payment authorise]
+28 28 36 37 38 41 45 47 55 56 60 405
+
+[Payment capture]
+148 170 172 175 176 204 226 255 261 290 298 310 321
+
+[Order create]
+167 197 210 211 226 280 286 288 290 312 324
+
+[Order read]
+21 21 21 22 22 27 32 35 39 40 42 44
+
+[Order cancel]
+23 24 24 25 25 29 32 33 40 41 43
+
+[Shipping quote]
+58 64 66 95 95 107 113 120 120 124 125 126
+
+[Tax estimate]
+29 31 32 33 46 48 52 54 58 58 62
+
+[Invoice render]
+18 19 19 20 23 23 25 26 30 34 42 44
+
+[Notification send]
+109 115 123 133 136 137 140 147 149 168 194 196 200 200
+
+[Webhook deliver]
+32 33 35 43 46 53 56 58 62 63 65 66 67
+
+[Export start]
+30 40 41 41 42 43 44 45 47 55 55 67

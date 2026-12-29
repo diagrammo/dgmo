@@ -1,0 +1,109 @@
+raci Launch readiness for the 4.0 release
+// stress: many-items — twenty-four tasks across four phases and eight roles, most cells filled
+
+roles
+  Product Manager  blue
+  Engineering Lead  orange
+  Design Lead  purple
+  QA Lead  green
+  Security  red
+  Support Lead  yellow
+  Marketing  teal
+  Legal  gray
+
+[Scope and plan] blue
+  Freeze the feature list
+    Product Manager: A R
+    Engineering Lead: C
+    Design Lead: C
+    QA Lead: I
+  Agree the support model
+    Support Lead: A R
+    Product Manager: C
+    Engineering Lead: I
+  Confirm the launch date
+    Product Manager: A R
+    Marketing: C
+    Legal: I
+    Support Lead: I
+  Approve the pricing change
+    Product Manager: R
+    Legal: A
+    Marketing: C
+  Draft the risk register
+    Engineering Lead: A R
+    Security: C
+    QA Lead: C
+    Legal: I
+  Book the launch war room
+    Product Manager: A R
+    Support Lead: I
+
+[Build and test] orange
+  Finish the migration scripts
+    Engineering Lead: A R
+    QA Lead: C
+  Run the full regression pass
+    QA Lead: A R
+    Engineering Lead: C
+    Design Lead: I
+  Complete the accessibility review
+    Design Lead: A R
+    QA Lead: C
+    Support Lead: I
+  Penetration test the new API
+    Security: A R
+    Engineering Lead: C
+  Load test at three times peak
+    Engineering Lead: A
+    QA Lead: R
+    Security: I
+  Sign off the data retention change
+    Legal: A R
+    Security: C
+    Engineering Lead: I
+  Rehearse the rollback
+    Engineering Lead: A R
+    QA Lead: C
+    Support Lead: I
+
+[Tell people] purple
+  Write the release notes
+    Product Manager: A
+    Marketing: R
+    Design Lead: C
+  Update the help centre
+    Support Lead: A R
+    Product Manager: C
+    Design Lead: C
+  Brief the sales team
+    Marketing: A R
+    Product Manager: C
+  Send the customer announcement
+    Marketing: A R
+    Legal: C
+    Support Lead: I
+    Product Manager: I
+  Publish the changelog
+    Product Manager: A R
+    Marketing: I
+
+[Go live] green
+  Run the go and no-go meeting
+    Product Manager: A R
+    Engineering Lead: C
+    QA Lead: C
+    Security: C
+    Support Lead: C
+  Flip the feature flag
+    Engineering Lead: A R
+    Product Manager: I
+  Watch the dashboards for two hours
+    Engineering Lead: R
+    QA Lead: R
+    Support Lead: A
+  Hold the post-launch review
+    Product Manager: A R
+    Engineering Lead: C
+    Support Lead: C
+    Marketing: I
