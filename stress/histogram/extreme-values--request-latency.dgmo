@@ -1,0 +1,19 @@
+histogram Request latency, checkout API, one week
+// stress: extreme-values — 98 requests under 200 ms and five above 120,000 ms
+// known: diagrammo/diagrammo#3583
+x-axis Milliseconds
+y-axis Requests
+mean
+median
+
+42 45 47 48 51 52 53 55 56 58
+60 61 62 63 65 66 68 70 71 73
+75 76 78 80 82 84 85 88 90 92
+95 97 99 102 105 108 111 115 119 124
+130 138 145 152 160 171 183 197
+48 50 52 54 55 57 59 60 62 64
+66 67 69 72 74 77 79 81 83 86
+89 91 94 96 98 101 104 107 110 113
+52 53 54 56 57 58 61 63 64 67
+69 70 72 74 76 78 81 83 85 87
+121000 134500 150000 187250 240000

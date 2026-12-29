@@ -1,0 +1,25 @@
+version-control Release train for the billing platform
+// stress: long-labels — branch names of 40–76 characters and commit messages of 70+ characters
+// known: diagrammo/diagrammo#3584
+
+main
+  Initial import of the billing platform from the monolith repository
+  Add the invoice generation service with per-region tax calculation rules
+
+release/2027.01-q1-pricing-experiment-for-enterprise-annual-plans from main
+  Bump the pricing table schema and backfill existing enterprise subscriptions
+
+feature/PAY-4418-retry-failed-card-payments-with-exponential-backoff from main
+  Retry failed card payments up to five times with exponential backoff and jitter
+  Record every retry attempt on the invoice timeline so support can explain a delay
+
+release/2027.01-q1-pricing-experiment-for-enterprise-annual-plans
+  merge feature/PAY-4418-retry-failed-card-payments-with-exponential-backoff
+  Fix the rounding of prorated amounts when a plan changes in the middle of a cycle
+
+hotfix/PAY-4502-invoice-pdf-renders-blank-for-accounts-without-a-vat-number from main
+  Skip the VAT block when the account has no VAT number instead of failing the render
+
+main
+  merge hotfix/PAY-4502-invoice-pdf-renders-blank-for-accounts-without-a-vat-number tag: v2027.0.1
+  merge release/2027.01-q1-pricing-experiment-for-enterprise-annual-plans tag: v2027.1.0

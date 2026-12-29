@@ -1,0 +1,18 @@
+boxplot Time to restore service after an incident, by owning team and service (minutes)
+// stress: long-labels — group names of 69–81 characters, five groups, one with a far outlier
+y-axis Minutes to restore
+
+[Platform Reliability — Kubernetes control plane and node pool autoscaling]
+12 14 15 15 16 18 18 19 20 22 22 24 25 27 30 31 35 41 55 210
+
+[Payments Core — card authorisation, settlement and chargeback processing]
+8 9 9 10 11 11 12 12 13 14 15 15 17 19 22 26 40
+
+[Search and Discovery — relevance ranking, indexing pipeline and query suggestions]
+20 24 25 27 30 31 33 35 36 38 40 44 48 52 60 75
+
+[Identity and Access — single sign-on, passkeys and session revocation]
+5 6 6 7 7 8 8 9 9 9 10 11 12 14 18
+
+[Mobile Clients — iOS and Android release trains and in-app update prompts]
+30 35 38 40 45 48 50 55 60 66 72 90 120

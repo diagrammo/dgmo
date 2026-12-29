@@ -1,0 +1,23 @@
+pestle Regional grocery delivery, entering the Nordics, 2027
+// stress: long-labels — factor names of 96–112 characters, one note of a full sentence
+view: grid
+
+political
+  + The government proposes a subsidy for last-mile electric delivery vans in towns under fifty thousand people  impact: high, likely: medium, when: 1-3y
+    The proposal is in committee and the vote is expected before the summer recess
+  - A municipal ban on diesel delivery vehicles inside the old-town zone from the start of next year  impact: medium, likely: high, when: now
+economic
+  - Wage growth in warehousing and driving jobs is outrunning the price increases retailers can pass on  impact: high, likely: high, when: now, trend: up
+  + Household spending on groceries ordered online keeps rising among customers older than sixty-five  impact: medium, likely: high, when: 1-3y, trend: up
+social
+  + Remote-working families in smaller towns now expect same-day delivery for fresh food and not only for dry goods  impact: high, likely: high, when: now, trend: up
+  - A growing share of customers distrust substituted items and cancel the whole order when one is replaced  impact: medium, likely: medium, when: now
+technological
+  + Cold-chain sensors small enough to put inside every crate bring spoilage down without a second van  impact: medium, likely: medium, when: 1-3y, trend: up
+  - Route-planning software that works in cities struggles with ferry timetables and seasonal road closures  impact: low, likely: high, when: now
+legal
+  - New packaging rules require retailers to take back and refund reusable crates within thirty days  impact: medium, likely: high, when: 1-3y
+  + Clearer rules on food-delivery worker status remove the main legal risk of using self-employed drivers  impact: low, likely: low, when: 3-5y
+environmental
+  - Carbon reporting that covers delivery distance per order will apply to every retailer with more than fifty staff  impact: high, likely: medium, when: 1-3y, trend: up
+  + Customers pay a small premium for a single consolidated weekly delivery that replaces several smaller trips  impact: low, likely: medium, when: now
