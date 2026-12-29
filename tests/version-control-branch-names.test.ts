@@ -22,7 +22,7 @@ describe('version-control branch names on the release train fixture', () => {
     expect(outside).toEqual([]);
   });
 
-  it('clips the hotfix branch name with … and keeps the full name on the element', async () => {
+  it('clips the hotfix branch name with … and keeps the full name on data-branch', async () => {
     const svg = await fixtureSvg();
     const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
     const el = doc.querySelector(`text[data-branch="${HOTFIX}"]`);
@@ -31,7 +31,7 @@ describe('version-control branch names on the release train fixture', () => {
     expect(drawn.endsWith('…')).toBe(true);
     expect(drawn.length).toBeLessThan(HOTFIX.length);
     expect(HOTFIX.startsWith(drawn.slice(0, -1))).toBe(true);
-    expect(el!.querySelector('title')?.textContent).toBe(HOTFIX);
+    expect(el!.querySelector('title')).toBeNull();
   });
 
   it('draws a branch name that fits byte for byte as before', async () => {

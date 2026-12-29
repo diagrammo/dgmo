@@ -700,14 +700,13 @@ function drawGraph(
           .text(b.name);
       } else {
         // Inline above the lane, anchored at the branch's first commit and
-        // clipped with `…` to the room left before the canvas edge (#3584);
-        // a clipped name keeps its full text in a <title> for the hover.
+        // clipped with `…` to the room left before the canvas edge (#3584); the
+        // full name stays on data-branch.
         const nameX = fp.x - DOT - 1;
         const shown = truncateText(b.name, 12.5, nameRight - nameX, {
           bold: true,
         });
-        const t = g
-          .append('text')
+        g.append('text')
           .attr('x', nameX)
           .attr('y', fp.y - DOT - 7)
           .attr('text-anchor', 'start')
@@ -716,7 +715,6 @@ function drawGraph(
           .attr('fill', col)
           .attr('data-branch', b.name)
           .text(shown);
-        if (shown !== b.name) t.append('title').text(b.name);
       }
     }
   }
