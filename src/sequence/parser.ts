@@ -422,11 +422,27 @@ function collectNameUses(lines: readonly string[]): string[] {
   return uses;
 }
 
-/** Whether `name` is one of `uses`, or the first whole words of one. */
-function namesUse(uses: readonly string[], name: string): boolean {
+/**
+ * Every use, and every run of its first whole words: each prefix of a use
+ * that a space follows. `namesUse` then asks one set instead of scanning
+ * every use for every name, which made a parse quadratic (#3527).
+ */
+function indexNameUses(uses: readonly string[]): Set<string> {
+  const index = new Set<string>();
+  for (const u of uses) {
+    index.add(u);
+    for (let i = u.indexOf(' '); i >= 0; i = u.indexOf(' ', i + 1)) {
+      index.add(u.slice(0, i));
+    }
+  }
+  return index;
+}
+
+/** Whether `name` is one of the uses, or the first whole words of one. */
+function namesUse(useIndex: ReadonlySet<string>, name: string): boolean {
   const key = normalizeName(peelQuotedName(name));
   if (!key) return false;
-  return uses.some((u) => u === key || u.startsWith(`${key} `));
+  return useIndex.has(key);
 }
 
 /**
@@ -533,7 +549,7 @@ type NoteParseResult =
  */
 function parseNoteLine(
   trimmed: string,
-  participants: SequenceParticipant[],
+  participantByKey: ReadonlyMap<string, SequenceParticipant>,
   participantIds: Set<string>,
   sortedParticipantsCache: SequenceParticipant[],
   lastMsgFrom: string | null
@@ -562,7 +578,7 @@ function parseNoteLine(
     const lookupKey = normalizeName(peelQuotedName(participantId));
     if (participantIds.has(lookupKey)) {
       // Resolve to first-seen display id so the renderer can find it
-      const found = participants.find((p) => normalizeName(p.id) === lookupKey);
+      const found = participantByKey.get(lookupKey);
       return {
         kind: 'multi-head',
         position,
@@ -608,7 +624,7 @@ function parseNoteLine(
       // Try to match a known participant at the start of afterPos
       const resolved = resolveParticipantAndText(
         afterPos,
-        participants,
+        participantByKey,
         participantIds,
         sortedParticipantsCache
       );
@@ -671,7 +687,7 @@ function parseNoteLine(
  */
 function resolveParticipantAndText(
   input: string,
-  participants: SequenceParticipant[],
+  participantByKey: ReadonlyMap<string, SequenceParticipant>,
   participantIds: Set<string>,
   sortedParticipantsCache: SequenceParticipant[]
 ): { participantId: ParticipantId; text: string } | null {
@@ -685,7 +701,7 @@ function resolveParticipantAndText(
       const key = normalizeName(name);
       if (participantIds.has(key)) {
         const text = input.substring(endQuote + 1).trim();
-        const found = participants.find((p) => normalizeName(p.id) === key);
+        const found = participantByKey.get(key);
         // Verified by participantIds.has(key) above.
         return { participantId: found?.id ?? (name as ParticipantId), text };
       }
@@ -814,9 +830,9 @@ export function parseSequenceDgmo(
     }
   }
   // Lazily: most diagrams never declare a multi-word name on its own line.
-  let nameUses: string[] | null = null;
+  let nameUses: Set<string> | null = null;
   const isUsedName = (name: string): boolean =>
-    namesUse((nameUses ??= collectNameUses(lines)), name);
+    namesUse((nameUses ??= indexNameUses(collectNameUses(lines))), name);
   // The footnote block and its markdown body (#2093), before any line is read.
   takeFootnoteBlock(result, lines, result.diagnostics);
   let hasExplicitChart = false;
@@ -910,6 +926,11 @@ export function parseSequenceDgmo(
   // identifier callers store on messages, group memberships, etc.
   const idByKey = new Map<string, string>();
 
+  // Map<normalized participant.id, first participant with it> — what a scan
+  // of result.participants for that key found, kept as each one is added so a
+  // lookup is not a walk of every participant (#3527).
+  const participantByKey = new Map<string, SequenceParticipant>();
+
   /**
    * Get-or-create a participant by normalized key. Returns the FIRST-SEEN
    * `participant.id` — which is the user's original casing/spacing.
@@ -948,9 +969,7 @@ export function parseSequenceDgmo(
     const trimmed = peeled.trim() as ParticipantId;
     const incomingLabel = extras?.label ?? trimmed;
     if (participantIds.has(key)) {
-      const existing = result.participants.find(
-        (p) => normalizeName(p.id) === key
-      );
+      const existing = participantByKey.get(key);
       if (existing) {
         if (
           displayName(existing.label) !== displayName(incomingLabel) ||
@@ -979,7 +998,7 @@ export function parseSequenceDgmo(
 
     idByKey.set(key, trimmed);
     sortedCacheDirty = true;
-    result.participants.push({
+    const added: SequenceParticipant = {
       id: trimmed,
       label: incomingLabel,
       type: extras?.type ?? inferParticipantType(peeled),
@@ -990,7 +1009,11 @@ export function parseSequenceDgmo(
       ...(extras?.metadata && Object.keys(extras.metadata).length > 0
         ? { metadata: extras.metadata }
         : {}),
-    });
+    };
+    result.participants.push(added);
+    if (!participantByKey.has(normalizeName(added.id))) {
+      participantByKey.set(normalizeName(added.id), added);
+    }
     return trimmed;
   };
 
@@ -2066,7 +2089,7 @@ export function parseSequenceDgmo(
         const head = peeled
           ? parseNoteLine(
               peeled.head,
-              result.participants,
+              participantByKey,
               participantIds,
               getSortedParticipants(),
               lastMsgFrom
@@ -2093,7 +2116,7 @@ export function parseSequenceDgmo(
         if (peeled) {
           const single = parseNoteLine(
             peeled.head,
-            result.participants,
+            participantByKey,
             participantIds,
             getSortedParticipants(),
             lastMsgFrom
@@ -2111,7 +2134,7 @@ export function parseSequenceDgmo(
       }
       const noteParsed = parseNoteLine(
         noteLine,
-        result.participants,
+        participantByKey,
         participantIds,
         getSortedParticipants(),
         lastMsgFrom
@@ -2234,7 +2257,7 @@ export function parseSequenceDgmo(
     } else {
       const resolved = resolveParticipantAndText(
         target,
-        result.participants,
+        participantByKey,
         participantIds,
         getSortedParticipants()
       );
@@ -2256,9 +2279,7 @@ export function parseSequenceDgmo(
       // `note right of B: text` names B: the colon is not part of the name.
       const bare = name.replace(/:$/, '');
       const key = normalizeName(peelQuotedName(bare));
-      const found = result.participants.find(
-        (p) => normalizeName(p.id) === key
-      );
+      const found = participantByKey.get(key);
       if (found) {
         participantId = found.id;
       } else {

@@ -1281,6 +1281,10 @@ export function applyGroupOrdering(
   const result: SequenceParticipant[] = [];
   const placed = new Set<string>();
   const placedGroups = new Set<SequenceGroup>();
+  // The first participant with each id, as `participants.find` gave it: one
+  // lookup per placement, not a scan of every participant (#3527).
+  const byId = new Map<string, SequenceParticipant>();
+  for (const p of participants) if (!byId.has(p.id)) byId.set(p.id, p);
 
   for (const id of appearanceOrder) {
     if (placed.has(id)) continue;
@@ -1290,7 +1294,7 @@ export function applyGroupOrdering(
       // Place entire group here
       placedGroups.add(group);
       for (const gid of group.participantIds) {
-        const p = participants.find((pp) => pp.id === gid);
+        const p = byId.get(gid);
         if (p && !placed.has(gid)) {
           result.push(p);
           placed.add(gid);
@@ -1298,7 +1302,7 @@ export function applyGroupOrdering(
       }
     } else if (!group) {
       // Ungrouped participant
-      const p = participants.find((pp) => pp.id === id);
+      const p = byId.get(id);
       if (p) {
         result.push(p);
         placed.add(id);
@@ -1308,6 +1312,24 @@ export function applyGroupOrdering(
   }
 
   return result;
+}
+
+/**
+ * The first index in `0..length` at which `isPast` holds, where it holds for
+ * every index after one where it does (a binary search); `length` if none.
+ */
+function firstIndexWhere(
+  length: number,
+  isPast: (index: number) => boolean
+): number {
+  let lo = 0;
+  let hi = length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (isPast(mid)) hi = mid;
+    else lo = mid + 1;
+  }
+  return lo;
 }
 
 // Main Renderer
@@ -3094,24 +3116,33 @@ function layoutSequencePass(
   const foldAtStep = new Map<number, BlockFold>();
   for (const [fold, at] of foldStepOf) foldAtStep.set(at, fold);
 
+  // The first message on each line, in line order: the message closest above
+  // a note is then a binary search, not a scan of every message per note,
+  // which made notes quadratic in the diagram (#3527).
+  const firstMsgByLine: { line: number; index: number }[] = [];
+  {
+    const seenLines = new Set<number>();
+    messages.forEach((m, index) => {
+      if (seenLines.has(m.lineNumber)) return;
+      seenLines.add(m.lineNumber);
+      firstMsgByLine.push({ line: m.lineNumber, index });
+    });
+    firstMsgByLine.sort((a, b) => a.line - b.line);
+  }
   // Map a note to the last render-step index of its preceding message
   // (the return arrow if present, otherwise the call arrow).
   // This ensures notes are positioned below the return arrow so they
   // don't overlap it.
   // If the note's closest preceding message is hidden (collapsed section), return -1
   // so the note is hidden along with its section.
+  /** The first message on the last line before the note's, or -1. */
   const closestPrecedingMsgIndex = (note: SequenceNote): number => {
-    let closestMsgIndex = -1;
-    let closestLine = -1;
-    for (let mi = 0; mi < messages.length; mi++) {
-      // In-bounds by loop guard.
-      const m = messages[mi]!;
-      if (m.lineNumber < note.lineNumber && m.lineNumber > closestLine) {
-        closestLine = m.lineNumber;
-        closestMsgIndex = mi;
-      }
-    }
-    return closestMsgIndex;
+    const after = firstIndexWhere(
+      firstMsgByLine.length,
+      (k) => firstMsgByLine[k]!.line >= note.lineNumber
+    );
+    const closest = firstMsgByLine[after - 1];
+    return closest !== undefined && closest.line > -1 ? closest.index : -1;
   };
   /** A note folded away with its collapsed section — see `findAssociatedLastStep`. */
   const isNoteHiddenByCollapse = (note: SequenceNote): boolean => {
@@ -3136,18 +3167,9 @@ function layoutSequencePass(
   // Self-call loopback arrows extend SELF_CALL_HEIGHT below the step Y,
   // so notes after self-calls need a larger vertical offset.
   const isNoteAfterSelfCall = (note: SequenceNote): boolean => {
-    let closestMsgIndex = -1;
-    let closestLine = -1;
-    for (let mi = 0; mi < messages.length; mi++) {
-      // In-bounds by loop guard.
-      const m = messages[mi]!;
-      if (m.lineNumber < note.lineNumber && m.lineNumber > closestLine) {
-        closestLine = m.lineNumber;
-        closestMsgIndex = mi;
-      }
-    }
+    const closestMsgIndex = closestPrecedingMsgIndex(note);
     if (closestMsgIndex < 0) return false;
-    // In-bounds: closestMsgIndex was set from a valid `mi` above.
+    // In-bounds: closestPrecedingMsgIndex returns a valid index or -1.
     const msg = messages[closestMsgIndex]!;
     return msg.from === msg.to;
   };
@@ -5288,34 +5310,67 @@ function layoutSequencePass(
   };
   const barEnd = (a: (typeof activations)[number]): number =>
     a.endsAfterLast ? renderSteps.length : a.endStep;
+  // The steps of every call each participant sends, in step order, so a bar
+  // finds its last one by binary search instead of walking every later step:
+  // the walk made this quadratic in the diagram's length (#3527).
+  const callStepsFrom = new Map<string, number[]>();
+  renderSteps.forEach((st, s) => {
+    if (st.type !== 'call' || st.resume) return;
+    const steps = callStepsFrom.get(st.from);
+    if (steps) steps.push(s);
+    else callStepsFrom.set(st.from, [s]);
+  });
   activations.forEach((act, i) => {
     if (!act.implicitEnd && !act.endsAfterLast) return;
-    for (let s = act.startStep + 1; s < barEnd(act); s++) {
-      const st = renderSteps[s]!;
-      if (st.type === 'call' && !st.resume && st.from === act.participantId) {
-        busyUntil[i] = s;
-      }
-    }
+    const steps = callStepsFrom.get(act.participantId) ?? [];
+    const end = barEnd(act);
+    const last =
+      steps[firstIndexWhere(steps.length, (k) => steps[k]! >= end) - 1];
+    if (last !== undefined && last > act.startStep) busyUntil[i] = last;
   });
   // A caller waits on the bars of the calls it made, so it is busy at least
-  // as long as they are.
+  // as long as they are. A caller's callees are the bars opened by a call it
+  // sends inside its own bar; found once, by binary search on each sender's
+  // bars in step order, and kept in index order so the passes below update
+  // in the same order the full activations × activations scan did (#3527).
+  const opensFrom = new Map<string, number[]>();
+  activations.forEach((callee, j) => {
+    const from = renderSteps[callee.startStep]?.from;
+    if (from === undefined) return;
+    const opened = opensFrom.get(from);
+    if (opened) opened.push(j);
+    else opensFrom.set(from, [j]);
+  });
+  for (const opened of opensFrom.values()) {
+    opened.sort(
+      (a, b) => activations[a]!.startStep - activations[b]!.startStep || a - b
+    );
+  }
+  const calleesOf = activations.map((caller) => {
+    if (!caller.implicitEnd && !caller.endsAfterLast) return [];
+    const opened = opensFrom.get(caller.participantId) ?? [];
+    const startOf = (k: number): number => activations[opened[k]!]!.startStep;
+    const from = firstIndexWhere(
+      opened.length,
+      (k) => startOf(k) > caller.startStep
+    );
+    const to = firstIndexWhere(
+      opened.length,
+      (k) => startOf(k) >= barEnd(caller)
+    );
+    return opened.slice(from, Math.max(from, to)).sort((a, b) => a - b);
+  });
   let grew = true;
   while (grew) {
     grew = false;
-    activations.forEach((caller, i) => {
-      if (!caller.implicitEnd && !caller.endsAfterLast) return;
-      activations.forEach((callee, j) => {
-        if (
-          callee.startStep > caller.startStep &&
-          callee.startStep < barEnd(caller) &&
-          renderSteps[callee.startStep]?.from === caller.participantId &&
-          busyUntil[j]! > busyUntil[i]! &&
-          busyUntil[j]! < barEnd(caller)
-        ) {
+    calleesOf.forEach((callees, i) => {
+      const end = barEnd(activations[i]!);
+      for (const j of callees) {
+        if (busyUntil[j]! > busyUntil[i]! && busyUntil[j]! < end) {
           busyUntil[i] = busyUntil[j]!;
           grew = true;
         }
-      });
+      }
     });
   }
   const activationBars: (ActivationBar | null)[] = activations.map((act, i) => {
@@ -5423,11 +5478,18 @@ function layoutSequencePass(
 
   // ── Message arrows ───────────────────────────────────────
   // The deepest bar a participant has open at a step, or -1 for none.
+  // Each participant's bars, so an arrow end reads only the bars of the
+  // participant it meets, not every bar in the diagram (#3527).
+  const activationsOf = new Map<string, (typeof activations)[number][]>();
+  for (const act of activations) {
+    const acts = activationsOf.get(act.participantId);
+    if (acts) acts.push(act);
+    else activationsOf.set(act.participantId, [act]);
+  }
   const activeDepthAt = (pid: string, stepIdx: number): number => {
     let maxDepth = -1;
-    for (const act of activations) {
+    for (const act of activationsOf.get(pid) ?? []) {
       if (
-        act.participantId === pid &&
         act.startStep <= stepIdx &&
         // A bar whose return was dropped stops short of its end step, so an
         // arrow there meets the bar beneath it, not empty space (#2682). A bar
@@ -5495,7 +5557,17 @@ function layoutSequencePass(
   /**
    * Where a leader leaves the participant at height `y`: the outer edge of
    * the widest of its activation bars live there, else the lifeline itself.
+   * Each participant's bars are listed once, so a note reads only its own
+   * participant's, not every bar in the diagram (#3527).
    */
+  const barsOf = new Map<string, ActivationBar[]>();
+  activationBars.forEach((bar, i) => {
+    if (!bar) return;
+    const id = activations[i]!.participantId;
+    const bars = barsOf.get(id);
+    if (bars) bars.push(bar);
+    else barsOf.set(id, [bar]);
+  });
   const leaderDotX = (
     participantId: string,
     px: number,
@@ -5503,13 +5575,12 @@ function layoutSequencePass(
     y: number
   ): number => {
     let edge = px;
-    activationBars.forEach((bar, i) => {
-      if (!bar || activations[i]!.participantId !== participantId) return;
-      if (y < bar.y || y > bar.y + bar.height) return;
+    for (const bar of barsOf.get(participantId) ?? []) {
+      if (y < bar.y || y > bar.y + bar.height) continue;
       edge = isRight
         ? Math.max(edge, bar.x + bar.width)
         : Math.min(edge, bar.x);
-    });
+    }
     return edge;
   };
   // A leader leaves from the edge of a bar live at its height (#2978); the
