@@ -619,7 +619,8 @@ function parseStepLine(
     diagnostics,
     lineNumber,
     // No name reference exists here, so `as` is part of the name (§2A.7).
-    { peelAlias: false }
+    // No colour slot either: a colour word is name text (§1.5).
+    { peelAlias: false, peelColor: false }
   );
   warnUnknownMetaKeys(
     split.meta,

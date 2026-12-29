@@ -172,7 +172,9 @@ function parseBracketRaw(
       metaAliasMap,
       palette,
       result.diagnostics,
-      lineNum
+      lineNum,
+      // A competitor has no colour slot: a colour word is name text (§1.5).
+      { peelColor: false }
     );
     if (Object.keys(split.meta).length > 0) {
       const prev = competitorMeta.get(split.name) ?? {};
@@ -481,7 +483,9 @@ function parseBracketRaw(
       metaAliasMap,
       palette,
       result.diagnostics,
-      lineNum
+      lineNum,
+      // A competitor has no colour slot: a colour word is name text (§1.5).
+      { peelColor: false }
     );
     if (Object.keys(rosterSplit.meta).length > 0) {
       const prev = competitorMeta.get(rosterSplit.name) ?? {};

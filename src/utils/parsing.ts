@@ -1427,6 +1427,13 @@ export interface SplitNameAndMetaOptions {
    * "The navy") (#3422). Default: true.
    */
   readonly badColorCheck?: boolean;
+  /**
+   * When `false`, a trailing colour word is not peeled: it stays in the name
+   * and `color` is undefined. Set this where the element has no colour slot,
+   * so the word is name text instead of vanishing (spec §1.5 "Which nodes
+   * take a colour word", #3502). Default: true.
+   */
+  readonly peelColor?: boolean;
 }
 
 /**
@@ -1482,11 +1489,15 @@ export function splitNameAndMeta(
   // Use the raw-color-name peel (not the hex-resolved one) so the
   // returned `color` field matches the storage shape most parsers
   // expect — callers wanting hex pass through `resolveColor()`.
-  const colorResult = peelTrailingColorName(
+  const peeled = peelTrailingColorName(
     nameRegion,
     options.badColorCheck === false ? undefined : diagnostics,
     lineNumber
   );
+  const colorResult =
+    options.peelColor === false
+      ? { label: nameRegion, colorName: undefined }
+      : peeled;
   let postColorName = colorResult.label;
 
   let alias: string | undefined;

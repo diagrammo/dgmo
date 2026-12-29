@@ -1021,7 +1021,16 @@ export function parseSequenceDgmo(
       SEQUENCE_REGISTRY,
       new Set(aliasMap.keys())
     );
-    const split = splitNameAndMeta(text, registry, aliasMap);
+    // A participant has no colour slot: a colour word is name text (§1.5).
+    const split = splitNameAndMeta(
+      text,
+      registry,
+      aliasMap,
+      undefined,
+      undefined,
+      undefined,
+      { peelColor: false }
+    );
     // A message line's keys are read by the edge rule below (§1.10.2).
     const isMessage = ARROW_PATTERN.test(text) && !/^note(\s|$)/i.test(text);
     if (ln != null && !isMessage) {

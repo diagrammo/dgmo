@@ -328,7 +328,8 @@ export function parseTechRadar(content: string): ParsedTechRadar {
           undefined,
           undefined,
           undefined,
-          { peelAlias: false }
+          // A blip has no colour slot: a colour word is name text (§1.5).
+          { peelAlias: false, peelColor: false }
         );
         warnUnknownMetaKeys(
           split.meta,

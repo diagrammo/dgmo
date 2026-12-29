@@ -263,7 +263,7 @@ Senior Engineer red   // value="Senior Engineer", color=red
 Red                   // value=Red, no color (capitalized → escape hatch)
 ```
 
-**The universal rule** — color trails the label:
+**The rule** — color trails the label, on every element that takes a colour word (below):
 
 > Color is the trailing whitespace-delimited token of a label region, when that token (case-sensitive, lowercase) is one of the 11 names above. Otherwise the label region has no color.
 
@@ -271,7 +271,14 @@ The "label region" is everything left after the parser strips off structural ter
 
 **Aliases come between the label and the color.** `as <alias>` sits _between_ the label region and the trailing color token in declarations — the line reads `<label> as <alias> <color>`. Color is always the line-trailing token (modulo same-line metadata, which is line-final).
 
-**Where the rule applies**: tag values, kanban columns (`[Done] green`), venn items (`Swordsmanship as sw red`), quadrant position labels (`top-right Promote green`), gantt / timeline eras and markers, data-chart series + rows, sankey nodes + link lines, cycle / pyramid / ring / RACI / boxes-and-lines node labels.
+**Where the rule applies**: tag values, kanban columns (`[Done] green`), venn items (`Swordsmanship as sw red`), quadrant position labels (`top-right Promote green`), gantt / timeline eras and markers, data-chart series + rows, sankey nodes + link lines, and node labels on the types below.
+
+**Which nodes take a colour word** — only where the chart says so (spec §1.5, decision #127). Elsewhere a final colour word is name text, never dropped:
+
+- **The word colours the node**: cycle, mindmap, pyramid, ring, sitemap, er, class, venn, family, event-line, swimlane step, map region/POI, raci role, journey-map persona, sankey, gantt task (after the duration: `Build 5bd red`).
+- **The word stays in the name; colour by tag or the `color:` key**: org, boxes-and-lines, c4, sequence participant, timeline.
+- **The word stays in the name; colour by tag**: kanban card, pert, ownership, infra, bracket, tech-radar blip, journey-map step, treemap, quadrant item, comparison, raci task, block, state.
+- **No manual node colour**: swot, pestle, flowchart.
 
 **Same-line metadata form is reserved for multi-key metadata.** Use `color: <name>` in the metadata region only when another key (`description:`, `span:`, `width:`, …) needs to accompany the color. When color is the only thing being set, use the trailing-token form.
 
@@ -283,7 +290,7 @@ Spring color: green, icon: ❄          // long form REQUIRED when other keys ac
 -Label-> color: red, width: 6         // edges have no trailing-token slot; same-line metadata is the only path
 ```
 
-Two narrow exceptions accept same-line-metadata-only color: **edges** on cycle and boxes-and-lines (no trailing-token slot on edges; see _What an edge carries_) and **journey-map personas** (the persona-line parser does not peel a trailing color from the persona name).
+One narrow exception accepts same-line-metadata-only color: **edges** on cycle and boxes-and-lines (no trailing-token slot on edges; see _What an edge carries_).
 
 **Accepted tradeoffs**:
 
@@ -5158,7 +5165,7 @@ persona Tech-Savvy Shopper
   28yo developer, price-sensitive, does extensive research
 ```
 
-Per §1.5, personas use long-form `color: <name>` (narrow exception — the persona-line parser does not peel a trailing color):
+A persona takes a trailing colour word (`persona Captain Mara green`), or the indented `color:` key:
 
 ```
 persona Captain Mara
