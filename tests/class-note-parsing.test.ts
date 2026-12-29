@@ -16,7 +16,7 @@ const anchors = (p: ReturnType<typeof parseClassDiagram>) =>
 describe('class notes — parsing', () => {
   it('collects a single-line note on a class with no errors', () => {
     const parsed = parseClassDiagram(
-      ['class', 'Ship', '  + sail()', 'note Ship a comment'].join('\n'),
+      ['class', 'Ship', '  + sail()', '  note a comment'].join('\n'),
       nord
     );
     expect(parsed.error).toBeNull();
@@ -32,7 +32,7 @@ describe('class notes — parsing', () => {
 
   it('collects an indented multi-line body and tracks endLineNumber', () => {
     const parsed = parseClassDiagram(
-      ['class', 'Ship', 'note Ship', '  line one', '  line two'].join('\n'),
+      ['class', 'Ship', '  note', '    line one', '    line two'].join('\n'),
       nord
     );
     expect(parsed.notes?.length).toBe(1);
@@ -44,7 +44,7 @@ describe('class notes — parsing', () => {
 
   it('peels a trailing color word', () => {
     const parsed = parseClassDiagram(
-      ['class', 'Ship', 'note Ship hull notes red'].join('\n'),
+      ['class', 'Ship', '  note hull notes red'].join('\n'),
       nord
     );
     const note = parsed.notes![0]!;
@@ -54,7 +54,7 @@ describe('class notes — parsing', () => {
 
   it('quotes a multi-word class ref', () => {
     const parsed = parseClassDiagram(
-      ['class', 'Cargo Hold', 'note "Cargo Hold" stowage'].join('\n'),
+      ['class', 'Cargo Hold', '  note stowage'].join('\n'),
       nord
     );
     expect(parsed.notes![0]!.ref).toBe('Cargo Hold');
@@ -66,33 +66,19 @@ describe('class notes — parsing', () => {
     expect(byNode.get(hold.id)?.body).toBe('stowage');
   });
 
-  it('resolves a forward reference (note before the class)', () => {
-    const parsed = parseClassDiagram(
-      ['class', 'note Ship ahoy', 'Ship', '  + sail()'].join('\n'),
-      nord
-    );
-    const byNode = resolveNotes(parsed.notes!, anchors(parsed), [
-      ...parsed.diagnostics,
-    ]);
-    const ship = parsed.classes.find((c) => c.name === 'Ship')!;
-    expect(byNode.get(ship.id)?.body).toBe('ahoy');
-  });
-
-  it('errors on an unknown ref (never a silent drop)', () => {
-    // The parser resolves notes at end-of-parse, so the diagnostic is already
-    // on parsed.diagnostics.
+  it('errors on a column-1 note and draws nothing (E_NOTE_NOT_INDENTED)', () => {
     const parsed = parseClassDiagram(
       ['class', 'Ship', 'note Schooner nope'].join('\n'),
       nord
     );
     const errs = errors(parsed.diagnostics);
-    expect(errs.length).toBe(1);
-    expect(errs[0]!.message).toMatch(/unknown node id "Schooner"/);
+    expect(errs.some((e) => e.code === 'E_NOTE_NOT_INDENTED')).toBe(true);
+    expect(parsed.notes ?? []).toHaveLength(0);
   });
 
   it('warns and ignores an empty-body note', () => {
     const parsed = parseClassDiagram(
-      ['class', 'Ship', 'note Ship'].join('\n'),
+      ['class', 'Ship', '  note'].join('\n'),
       nord
     );
     expect(parsed.notes ?? []).toHaveLength(0);

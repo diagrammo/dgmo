@@ -320,6 +320,18 @@ export const UNIVERSAL_DIAGNOSTICS: DiagnosticSpec[] = [
   // ── `is a <type>` on a chart type that declares no kind (§3.1) ──
   IS_A_UNSUPPORTED_DX,
 
+  // ── A note goes indented under what it marks (§1.15, #3506) ──
+  {
+    code: 'E_NOTE_NOT_INDENTED',
+    severity: 'error',
+    chartType: null,
+    title: 'Note not indented under its element',
+    message: () =>
+      'A note goes indented under the node it marks and does not name it, so this one is not drawn. Write:\nCache\n  note Warm on boot',
+    hint: 'Indent `note <text>` under the node, class, table, box or row it marks, and drop the name after `note`.',
+    example: 'flowchart\n[Cache]\nnote Cache Warm on boot',
+  },
+
   // ── Statistics overlays on bar, line and scatter (#1954) ──
   ...OVERLAY_DIAGNOSTICS,
   ...BOXPLOT_DIAGNOSTICS,

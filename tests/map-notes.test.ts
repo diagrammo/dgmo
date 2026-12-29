@@ -58,11 +58,12 @@ describe('map notes — parse (#2215)', () => {
     expect(p.pois[0]!.note?.color).toBeDefined();
   });
 
-  it('warns on a note with nothing to sit under, and on a second note', () => {
+  it('errors on a column-1 note, warns on a note under a line that takes none, and on a second note', () => {
     const p = parseMap(
-      'map\nnote Orphan\n  body\npoi Lagos\n  note One\n  note Two'
+      'map\nnote Orphan\n  body\npoi Lagos\n  note One\n  note Two\nscale binned 3\n  note Stray'
     );
     const codes = p.diagnostics.map((d) => d.code);
+    expect(codes).toContain('E_NOTE_NOT_INDENTED');
     expect(codes).toContain('W_MAP_NOTE_NO_ANCHOR');
     expect(codes).toContain('W_MAP_NOTE_DUPLICATE');
     expect(p.regions).toHaveLength(0);

@@ -53,6 +53,7 @@ interface Badge {
   label: string;
   w: number;
   remote?: boolean;
+  color?: string;
 }
 interface Box {
   l: number;
@@ -65,6 +66,7 @@ interface Placement {
   kind: 'msg' | 'tag' | 'ref' | 'head' | 'note' | 'ab';
   label?: string | undefined;
   remote?: boolean | undefined;
+  color?: string | undefined;
   w?: number | undefined;
   x: number;
   y: number;
@@ -179,6 +181,7 @@ export function renderVersionControl(
       kind: 'note',
       label: CIRCLED[nt.num - 1] ?? `#${nt.num}`,
       w: 19,
+      ...(nt.color !== undefined && { color: nt.color }),
     });
   }
   const maxStack = Math.max(0, ...[...above.values()].map((a) => a.length));
@@ -384,6 +387,7 @@ export function renderVersionControl(
           kind: it.kind,
           label: it.label,
           remote: it.remote,
+          color: it.color,
           w: it.w,
           x: p.x,
           y: p.y - DOT - 12 - j * STACK,
@@ -865,7 +869,10 @@ function drawGraph(
         .attr('cx', pl.x)
         .attr('cy', pl.y)
         .attr('r', 8.5)
-        .attr('fill', c);
+        .attr(
+          'fill',
+          (pl.color !== undefined ? resolveColor(pl.color, palette) : null) ?? c
+        );
       g.append('text')
         .attr('x', pl.x)
         .attr('y', pl.y + 4)

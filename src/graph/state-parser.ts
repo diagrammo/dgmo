@@ -61,7 +61,7 @@ const STATE_TREATMENTS = treatmentRules(
 );
 import type { Writable } from '../utils/brand';
 import type { ParsedGraph, GraphNode, GraphGroup, GraphNote } from './types';
-import { tryCollectNote, resolveNotes } from './notes';
+import { tryCollectNote, resolveNotes, noteOwner } from './notes';
 import {
   parseChartFrameLine,
   takeFootnoteBlock,
@@ -192,6 +192,9 @@ function parseStateRaw(content: string, palette?: PaletteColors): ParsedGraph {
   const nodeMap = new Map<string, Writable<GraphNode>>();
   const indentStack: { nodeId: string; indent: number }[] = [];
   const notes: GraphNote[] = [];
+  // Source line index → the label of the state an indented line under it
+  // belongs to (a note's owner, §1.15).
+  const lineOwner = new Map<number, string>();
   let currentGroup: Writable<GraphGroup> | null = null;
   let groupIndent = -1;
   const groups: Writable<GraphGroup>[] = [];
@@ -482,16 +485,18 @@ function parseStateRaw(content: string, palette?: PaletteColors): ParsedGraph {
       currentTagGroup = null;
     }
 
-    // Note annotation: `note <ref> [inline body]` + optional indented
-    // body. Only `note -> X` (arrow immediately after `note`) is excluded
-    // so a transition FROM a state named "note" still parses; arrows are
-    // allowed inside a note body.
+    // Note annotation (§1.15): `note [text] [color]` indented under the
+    // state it marks, + an optional indented body. Only `note -> X` (arrow
+    // immediately after `note`) is excluded so a transition FROM a state
+    // named "note" still parses.
     const noteResult = tryCollectNote(
       lines,
       i,
       indent,
+      noteOwner(lines, i, indent, lineOwner),
       palette,
-      result.diagnostics
+      result.diagnostics,
+      'state'
     );
     if (noteResult) {
       if (noteResult.note) notes.push(noteResult.note);
@@ -680,12 +685,14 @@ function parseStateRaw(content: string, palette?: PaletteColors): ParsedGraph {
         // first edge mention.
         node.lineNumber = lineNumber;
         indentStack.push({ nodeId: node.id, indent });
+        lineOwner.set(i, node.label);
       }
       continue;
     }
 
     // Process chain: alternating nodeText / arrowToken / nodeText / ...
     let lastNodeId: string | null = null;
+    let lastNodeLabel: string | null = null;
     let pendingArrow: ArrowInfo | null = null;
 
     for (let j = 0; j < segments.length; j++) {
@@ -739,10 +746,12 @@ function parseStateRaw(content: string, palette?: PaletteColors): ParsedGraph {
       }
 
       lastNodeId = node.id;
+      lastNodeLabel = node.label;
     }
 
     if (lastNodeId) {
       indentStack.push({ nodeId: lastNodeId, indent });
+      lineOwner.set(i, lastNodeLabel!);
     }
   }
 

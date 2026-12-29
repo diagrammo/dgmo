@@ -18,7 +18,8 @@ describe('graph notes — parsing', () => {
       [
         'flowchart',
         '(Start) -> [Validate] -> (Done)',
-        'note Validate a comment',
+        '[Validate]',
+        '  note a comment',
       ].join('\n')
     );
     expect(parsed.error).toBeNull();
@@ -36,41 +37,59 @@ describe('graph notes — parsing', () => {
   // AC2
   it('collects an indented multi-line body and tracks endLineNumber', () => {
     const parsed = parseFlowchart(
-      ['flowchart', '(A) -> (B)', 'note A', '  line one', '  line two'].join(
-        '\n'
-      )
+      [
+        'flowchart',
+        '(A) -> (B)',
+        '(A)',
+        '  note',
+        '    line one',
+        '    line two',
+      ].join('\n')
     );
     expect(parsed.notes?.length).toBe(1);
     const note = parsed.notes![0]!;
     expect(note.body).toBe('line one\nline two');
-    expect(note.lineNumber).toBe(3);
-    expect(note.endLineNumber).toBe(5);
+    expect(note.lineNumber).toBe(4);
+    expect(note.endLineNumber).toBe(6);
   });
 
   it('joins an inline body with following indented lines', () => {
     const parsed = parseFlowchart(
-      ['flowchart', '(A) -> (B)', 'note A inline start', '  more detail'].join(
-        '\n'
-      )
+      [
+        'flowchart',
+        '(A) -> (B)',
+        '(A)',
+        '  note inline start',
+        '    more detail',
+      ].join('\n')
     );
     expect(parsed.notes![0]!.body).toBe('inline start\nmore detail');
-    expect(parsed.notes![0]!.endLineNumber).toBe(4);
+    expect(parsed.notes![0]!.endLineNumber).toBe(5);
   });
 
   // AC3
-  it('resolves a forward reference declared before its node', () => {
+  it('errors on a column-1 note and draws nothing (E_NOTE_NOT_INDENTED)', () => {
     const parsed = parseFlowchart(
-      ['flowchart', 'note Done finish here', '(Start) -> (Done)'].join('\n')
+      ['flowchart', '(Start) -> (Done)', 'note Done finish here'].join('\n')
     );
-    expect(parsed.error).toBeNull();
-    expect(errors([...parsed.diagnostics])).toHaveLength(0);
-    expect(parsed.notes?.length).toBe(1);
+    expect(parsed.notes ?? []).toHaveLength(0);
+    expect(
+      errors([...parsed.diagnostics]).some(
+        (e) => e.code === 'E_NOTE_NOT_INDENTED'
+      )
+    ).toBe(true);
   });
 
   // AC4
   it('state: note resolves and is not swallowed by [Group] parsing', () => {
     const parsed = parseState(
-      ['state', '[Region]', '  Idle -> Active', 'note Idle waiting'].join('\n')
+      [
+        'state',
+        '[Region]',
+        '  Idle -> Active',
+        '  Idle',
+        '    note waiting',
+      ].join('\n')
     );
     expect(parsed.error).toBeNull();
     expect(parsed.notes?.length).toBe(1);
@@ -89,20 +108,15 @@ describe('graph notes — parsing', () => {
   });
 
   // AC5
-  it('emits an error with a suggest hint for an unknown ref (no silent drop)', () => {
+  it('errors on a column-1 note naming a typo (nothing resolved, no silent drop)', () => {
     const parsed = parseFlowchart(
       ['flowchart', '(Start) -> [Process] -> (Done)', 'note Proces typo'].join(
         '\n'
       )
     );
-    // Raw note is retained...
-    expect(parsed.notes?.length).toBe(1);
-    // ...but resolution emits an error mentioning the unknown id + suggestion.
+    expect(parsed.notes ?? []).toHaveLength(0);
     const errs = errors([...parsed.diagnostics]);
-    expect(errs.length).toBeGreaterThanOrEqual(1);
-    const msg = errs.map((e) => e.message).join(' ');
-    expect(msg).toContain('unknown node id');
-    expect(msg).toContain("Did you mean 'Process'");
+    expect(errs.some((e) => e.code === 'E_NOTE_NOT_INDENTED')).toBe(true);
   });
 
   // AC6
@@ -111,8 +125,9 @@ describe('graph notes — parsing', () => {
       [
         'flowchart',
         '(Start) -> [Validate] -> (Done)',
-        'note Validate first',
-        'note Validate second',
+        '[Validate]',
+        '  note first',
+        '  note second',
       ].join('\n')
     );
     expect(parsed.notes?.length).toBe(2);
@@ -126,14 +141,14 @@ describe('graph notes — parsing', () => {
 
   it('parses `no-notes` as a boolean option', () => {
     const parsed = parseFlowchart(
-      ['flowchart', 'no-notes', '(A) -> (B)', 'note A x'].join('\n')
+      ['flowchart', 'no-notes', '(A) -> (B)', '(A)', '  note x'].join('\n')
     );
     expect(parsed.options['no-notes']).toBe('on');
   });
 
-  // AC7 (second clause): parse+resolve run even with no-notes, so a
-  // typo'd ref still errors (suppression is render-time only — ADR-4).
-  it('still errors on an unknown ref under no-notes', () => {
+  // AC7 (second clause): parse runs even with no-notes, so a column-1
+  // note still errors (suppression is render-time only — ADR-4).
+  it('still errors on a column-1 note under no-notes', () => {
     const parsed = parseFlowchart(
       [
         'flowchart',
@@ -143,8 +158,8 @@ describe('graph notes — parsing', () => {
       ].join('\n')
     );
     expect(
-      errors([...parsed.diagnostics]).some((e) =>
-        /unknown node id/.test(e.message)
+      errors([...parsed.diagnostics]).some(
+        (e) => e.code === 'E_NOTE_NOT_INDENTED'
       )
     ).toBe(true);
   });
@@ -154,7 +169,8 @@ describe('graph notes — parsing', () => {
       [
         'flowchart',
         '(Start) -> [Validate] -> (Done)',
-        'note Validate flows A -> B internally',
+        '[Validate]',
+        '  note flows A -> B internally',
       ].join('\n')
     );
     expect(parsed.notes?.length).toBe(1);
@@ -164,9 +180,12 @@ describe('graph notes — parsing', () => {
 
   it('warns and skips a note with no text', () => {
     const parsed = parseFlowchart(
-      ['flowchart', '(Start) -> [Validate] -> (Done)', 'note Validate'].join(
-        '\n'
-      )
+      [
+        'flowchart',
+        '(Start) -> [Validate] -> (Done)',
+        '[Validate]',
+        '  note',
+      ].join('\n')
     );
     expect(parsed.notes ?? []).toHaveLength(0);
     expect(
@@ -179,7 +198,8 @@ describe('graph notes — parsing', () => {
       [
         'flowchart',
         '(Start) -> [Validate] -> (Done)',
-        'note Validate checks the manifest red',
+        '[Validate]',
+        '  note checks the manifest red',
       ].join('\n'),
       nord
     );
@@ -190,9 +210,12 @@ describe('graph notes — parsing', () => {
 
   it('keeps a capitalized color word as literal body text (escape hatch)', () => {
     const parsed = parseFlowchart(
-      ['flowchart', '(Start) -> [Validate]', 'note Validate stays Red'].join(
-        '\n'
-      ),
+      [
+        'flowchart',
+        '(Start) -> [Validate]',
+        '[Validate]',
+        '  note stays Red',
+      ].join('\n'),
       nord
     );
     const note = parsed.notes![0]!;
@@ -200,10 +223,9 @@ describe('graph notes — parsing', () => {
     expect(note.body).toBe('stays Red');
   });
 
-  it('does not peel a color from a single-token header (ref only)', () => {
-    // `note red` is a note on a node "red", not a color-only note.
+  it('does not peel a color from a node named like a color', () => {
     const parsed = parseFlowchart(
-      ['flowchart', '(red) -> (Done)', 'note red be careful'].join('\n'),
+      ['flowchart', '(red) -> (Done)', '(red)', '  note be careful'].join('\n'),
       nord
     );
     const note = parsed.notes![0]!;
@@ -214,20 +236,18 @@ describe('graph notes — parsing', () => {
 
   it('colors a state note too', () => {
     const parsed = parseState(
-      ['state', '[*] -> Idle -> Active', 'note Idle waiting green'].join('\n'),
+      ['state', '[*] -> Idle -> Active', 'Active', '  note waiting green'].join(
+        '\n'
+      ),
       nord
     );
     expect(parsed.notes![0]!.color).toBe(nord.colors.green);
     expect(parsed.notes![0]!.body).toBe('waiting');
   });
 
-  it('supports a quoted multi-word ref', () => {
+  it('owner is the last node of a chain; a multi-word label is the ref', () => {
     const parsed = parseFlowchart(
-      [
-        'flowchart',
-        '(Order Received) -> (Done)',
-        'note "Order Received" ok',
-      ].join('\n')
+      ['flowchart', '(Done) -> (Order Received)', '  note ok'].join('\n')
     );
     expect(errors([...parsed.diagnostics])).toHaveLength(0);
     const byNode = resolveNotes(parsed.notes!, parsed.nodes);

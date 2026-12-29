@@ -1229,16 +1229,18 @@ describe('Story 47.5 — note syntax', () => {
       ).toBe(true);
     });
 
-    // A bare `note` before any message is read as a participant, so its
-    // indented body is a line no rule reads: E_UNRECOGNIZED_LINE (#3420).
-    it('default note with no preceding message in multi-line form is skipped', () => {
+    // A bare `note` with an indented body before any message is a real
+    // note on the first participant (#3506).
+    it('default note with no preceding message in multi-line form attaches to the first participant', () => {
       const content = ['sequence', 'note', '  body text', 'A -hello-> B'].join(
         '\n'
       );
       const result = parseSequenceDgmo(content);
-      expect(result.diagnostics).toContainEqual(
-        expect.objectContaining({ code: 'E_UNRECOGNIZED_LINE', line: 3 })
+      expect(result.diagnostics).not.toContainEqual(
+        expect.objectContaining({ code: 'E_UNRECOGNIZED_LINE' })
       );
+      expect(result.participants.map((p) => p.id)).not.toContain('note');
+      expect(result.elements.filter((e) => e.kind === 'note')).toHaveLength(1);
       expect(result.messages).toHaveLength(1);
     });
 

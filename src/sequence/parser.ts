@@ -711,6 +711,15 @@ function resolveParticipantAndText(
   return null;
 }
 
+/** A `note` head with neither text nor an indented body (#3506). */
+function noteNoTextWarning(lineNumber: number): DgmoError {
+  return makeDgmoError(
+    lineNumber,
+    'This note has no text, so it is not drawn. Write the text after `note`, or indent it on the lines below.',
+    'warning'
+  );
+}
+
 /**
  * Parse a .dgmo file with `chart: sequence` into a structured representation.
  */
@@ -1616,8 +1625,12 @@ export function parseSequenceDgmo(
       const inGroup = activeGroup() !== null && measureIndent(raw) > 0;
       // `note collapsed: true` is a folded note head (#1741), not a
       // participant named `note` carrying metadata.
+      // A bare `note` / `note left of X` line with its text still to come is
+      // a note too, never a participant named `note` (#3506).
       const isNoteHead =
-        /^note(\s|$)/i.test(bareCore) && bareMeta?.['collapsed'] !== undefined;
+        (/^note(\s|$)/i.test(bareCore) &&
+          bareMeta?.['collapsed'] !== undefined) ||
+        /^note(\s+(left|right)(\s+of\b.*)?)?$/.test(bareCore);
       if (
         !isNoteHead &&
         // One token always declares. A multi-word name declares when the
@@ -2131,7 +2144,10 @@ export function parseSequenceDgmo(
             noteLines.push(nextTrimmed);
             i++;
           }
-          if (noteLines.length === 0) continue; // no body yet — skip during live typing
+          if (noteLines.length === 0) {
+            result.diagnostics.push(noteNoTextWarning(lineNumber));
+            continue;
+          }
           const note: SequenceNote = {
             kind: 'note',
             text: noteLines.join('\n'),
@@ -2159,9 +2175,15 @@ export function parseSequenceDgmo(
             i++;
           }
           const hasBody = noteLines.length > 0;
-          // A head with no body and no text is still being typed.
-          if (!hasBody && noteParsed.text === '' && noteParsed.target === null)
+          // A head with no body and no text draws nothing, and says so.
+          if (
+            !hasBody &&
+            noteParsed.text === '' &&
+            noteParsed.target === null
+          ) {
+            result.diagnostics.push(noteNoTextWarning(lineNumber));
             continue;
+          }
           const note: Writable<SequenceNote> = {
             kind: 'note',
             text: hasBody ? noteLines.join('\n') : noteParsed.text,
@@ -2248,7 +2270,9 @@ export function parseSequenceDgmo(
       }
     }
     if (participantId === undefined || note.text === '') {
-      // Nothing to hang it on, or nothing to say yet: still being typed.
+      // Nothing to hang it on, or nothing to say: not drawn, and said so.
+      if (note.text === '')
+        result.diagnostics.push(noteNoTextWarning(note.lineNumber));
       container.splice(container.indexOf(note), 1);
       continue;
     }

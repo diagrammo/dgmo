@@ -33,6 +33,7 @@ import {
   validateDgmoSource,
 } from '../scripts/lib/fence-validate.mjs';
 import { validateFlowchartStructure } from '../src/validate-diagram';
+import { parseFlowchart } from '../src/graph/flowchart-parser';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -442,11 +443,11 @@ describe('flowchart texts state that nothing points back at the start node (#144
   });
 });
 
-// #1466: a first-try model read `note <NodeId> text` in the reference and
-// wrote `note <Email exists?> …` on a decision, copying the shape's brackets,
-// which fails with "unknown node id". Both texts a model reads must show a note
-// on a decision named by its bare label and say so, and that note must parse.
-describe('flowchart texts show a note on a decision by its label (#1466)', () => {
+// A model once wrote `note <Email exists?> …` on a decision, copying the
+// shape's brackets (#1466). Since #3506 a note names nothing: it sits
+// indented under the node it marks. Both texts a model reads must say so and
+// show it on a decision, and that note must parse onto the decision.
+describe('flowchart texts show a note indented under a decision (#1466, #3506)', () => {
   const ref = workspaceReference() ?? '';
   const skill = readFileSync(join(here, '..', 'SKILL.md'), 'utf8');
   const texts: Array<[string, string]> = [
@@ -456,34 +457,35 @@ describe('flowchart texts show a note on a decision by its label (#1466)', () =>
     ],
     ['SKILL.md', skill],
   ];
-  const decisionNote = /^note "([^"]+\?)" \S/m;
+  const decisionNote = /^(<[^>\n]+\?>)\n( +note \S.*)$/m;
 
   for (const [name, text] of texts) {
-    it(`${name}: states that a note names the node without its brackets`, () => {
-      expect(text).toMatch(
-        /A note names the node by its\s+label, without the shape's brackets/
-      );
+    it(`${name}: says a note sits indented and names nothing`, () => {
+      expect(text).toMatch(/names\s+nothing/);
       expect(text).not.toMatch(/note <NodeId>/);
       expect(text).not.toMatch(/^note </m);
     });
 
-    it(`${name}: an example puts a note on a decision and it parses clean`, () => {
+    it(`${name}: an example puts a note under a decision and it parses clean`, () => {
       const m = text.match(decisionNote);
-      expect(m, `${name} has no note on a decision`).toBeTruthy();
+      expect(m, `${name} has no note under a decision`).toBeTruthy();
       const flow = [
         'flowchart Notes',
         '',
-        `(Start) -> <${m![1]}>`,
+        `(Start) -> ${m![1]}`,
         '  -yes-> (Done)',
         '  -no-> (Stop)',
-        m![0] + ' here',
+        m![1],
+        m![2],
       ].join('\n');
       expect(validateDgmoSource(flow).errors).toEqual([]);
+      const notes = parseFlowchart(flow).notes ?? [];
+      expect(notes.map((n) => n.ref)).toEqual([m![1]!.slice(1, -1)]);
     });
   }
 
-  it('a note that copies the decision brackets is still refused', () => {
-    const bracketed = [
+  it('a column-1 note that names the decision is refused', () => {
+    const named = [
       'flowchart Notes',
       '',
       '(Start) -> <Email exists?>',
@@ -491,14 +493,8 @@ describe('flowchart texts show a note on a decision by its label (#1466)', () =>
       '  -no-> (Stop)',
       'note <Email exists?> checks the users table',
     ].join('\n');
-    expect(
-      validateDgmoSource(bracketed).errors.map(
-        (e: { message: string }) => e.message
-      )
-    ).toEqual(
-      expect.arrayContaining([
-        expect.stringMatching(/unknown node id "<Email"/),
-      ])
+    expect(parseFlowchart(named).diagnostics.map((d) => d.code)).toContain(
+      'E_NOTE_NOT_INDENTED'
     );
   });
 });

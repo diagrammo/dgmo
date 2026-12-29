@@ -495,16 +495,24 @@ export function parseBoxesAndLines(
       }
     }
 
-    // Note annotation (top-level): `note <Box> [inline body]` + an optional
-    // indented body. Checked before tag/group/node/edge matching so a note is
-    // never mistaken for a box; gated to indent 0. `note -> X` is excluded.
-    if (indent === 0) {
+    // Note annotation (§1.15): `note [text] [color]` indented under the box
+    // it marks, + an optional indented body. Checked before tag/group/node/
+    // edge matching and the description body, so a note is never mistaken
+    // for a box or a description line. In column 1 it is the removed
+    // `note <Box>` form, an error. `note -> X` is excluded.
+    {
+      const owner =
+        descState !== null && indent > descState.indent
+          ? descState.nodeLabel
+          : null;
       const noteResult = tryCollectNote(
         lines,
         i,
         indent,
+        owner,
         palette,
-        result.diagnostics
+        result.diagnostics,
+        'box'
       );
       if (noteResult) {
         if (noteResult.note) notes.push(noteResult.note);

@@ -16,7 +16,7 @@ const anchors = (p: ReturnType<typeof parseERDiagram>) =>
 describe('er notes — parsing', () => {
   it('collects a single-line note on a table with no errors', () => {
     const parsed = parseERDiagram(
-      ['er', 'ships', '  id int pk', 'note ships the flagship'].join('\n'),
+      ['er', 'ships', '  id int pk', '  note the flagship'].join('\n'),
       nord
     );
     expect(parsed.error).toBeNull();
@@ -36,43 +36,31 @@ describe('er notes — parsing', () => {
         'er',
         'ships',
         '  id int pk',
-        'note ships red',
-        '  line one',
-        '  line two',
+        '  note intro red',
+        '    line one',
+        '    line two',
       ].join('\n'),
       nord
     );
     const note = parsed.notes![0]!;
-    expect(note.body).toBe('line one\nline two');
+    expect(note.body).toBe('intro\nline one\nline two');
     expect(note.color).toBeTruthy();
     expect(note.endLineNumber).toBe(6);
   });
 
-  it('resolves a forward reference', () => {
-    const parsed = parseERDiagram(
-      ['er', 'note ships ahoy', 'ships', '  id int pk'].join('\n'),
-      nord
-    );
-    const byNode = resolveNotes(parsed.notes!, anchors(parsed), [
-      ...parsed.diagnostics,
-    ]);
-    const ships = parsed.tables.find((t) => t.name === 'ships')!;
-    expect(byNode.get(ships.id)?.body).toBe('ahoy');
-  });
-
-  it('errors on an unknown ref', () => {
+  it('errors on a column-1 note and draws nothing (E_NOTE_NOT_INDENTED)', () => {
     const parsed = parseERDiagram(
       ['er', 'ships', '  id int pk', 'note galleons nope'].join('\n'),
       nord
     );
     const errs = errors(parsed.diagnostics);
-    expect(errs.length).toBe(1);
-    expect(errs[0]!.message).toMatch(/unknown node id "galleons"/);
+    expect(errs.some((e) => e.code === 'E_NOTE_NOT_INDENTED')).toBe(true);
+    expect(parsed.notes ?? []).toHaveLength(0);
   });
 
-  it('does not treat an indented column "note ..." as a note', () => {
+  it('treats a quoted column "note" as a column, not a note', () => {
     const parsed = parseERDiagram(
-      ['er', 'ships', '  id int pk', '  note varchar'].join('\n'),
+      ['er', 'ships', '  id int pk', '  "note" varchar'].join('\n'),
       nord
     );
     expect(parsed.notes ?? []).toHaveLength(0);
@@ -82,7 +70,7 @@ describe('er notes — parsing', () => {
 
   it('warns and ignores an empty-body note', () => {
     const parsed = parseERDiagram(
-      ['er', 'ships', '  id int pk', 'note ships'].join('\n'),
+      ['er', 'ships', '  id int pk', '  note'].join('\n'),
       nord
     );
     expect(parsed.notes ?? []).toHaveLength(0);

@@ -7,4 +7,4 @@
 // the flowchart/state parsers (and their tests) keep one stable path. New
 // charts should import from `utils/notes` directly.
 
-export { tryCollectNote, resolveNotes } from '../utils/notes';
+export { tryCollectNote, resolveNotes, noteOwner } from '../utils/notes';

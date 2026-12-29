@@ -36,7 +36,7 @@ import type {
   GraphShape,
   GraphNote,
 } from './types';
-import { tryCollectNote, resolveNotes } from './notes';
+import { tryCollectNote, resolveNotes, noteOwner } from './notes';
 import {
   parseChartFrameLine,
   takeFootnoteBlock,
@@ -232,6 +232,9 @@ function parseFlowchartRaw(
   const nodeById = new Map<string, GraphNode>();
   const indentStack: { nodeId: string; indent: number }[] = [];
   const notes: GraphNote[] = [];
+  // Source line index → the label of the node an indented line under it
+  // belongs to (a note's owner, §1.15).
+  const lineOwner = new Map<number, string>();
   let contentStarted = false;
   let firstLineParsed = false;
   // The last node id seen on the PREVIOUS content line — the implicit source
@@ -575,14 +578,15 @@ function parseFlowchartRaw(
       }
     }
 
-    // Note annotation: `note <ref> [inline body]` + optional indented
-    // body. Handled before options so `note foo bar` is never mistaken
-    // for an option. Only `note -> X` (arrow immediately after `note`) is
-    // excluded so it can edge; arrows are allowed inside a note body.
+    // Note annotation (§1.15): `note [text] [color]` indented under the
+    // node it marks, + an optional indented body. Handled before options so
+    // `note foo bar` is never mistaken for an option. Only `note -> X`
+    // (arrow immediately after `note`) is excluded so it can edge.
     const noteResult = tryCollectNote(
       lines,
       i,
       indent,
+      noteOwner(lines, i, indent, lineOwner),
       palette,
       result.diagnostics
     );
@@ -652,6 +656,8 @@ function parseFlowchartRaw(
 
     // Content line (nodes and edges)
     const lastId = processContentLine(trimmed, lineNumber, indent);
+    const owner = lastId ? nodeById.get(lastId) : undefined;
+    if (owner) lineOwner.set(i, owner.label);
     // Remember this line's tail so a following bare-arrow line can attach to
     // it (leading-arrow continuation). Keep the prior value when a line
     // produces no node so blank/unparseable lines don't break the chain.

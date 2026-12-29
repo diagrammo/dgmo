@@ -35,7 +35,7 @@ const SRC = [
   '  ship_id int fk',
   'ships',
   '  1-aboard-* crew',
-  'note ships the flagship table',
+  '  note the flagship table',
 ].join('\n');
 
 describe('er notes — rendering markup', () => {
@@ -52,7 +52,7 @@ describe('er notes — rendering markup', () => {
 
   it('colors the note border via a trailing color word', () => {
     const svg = parseSvg(
-      er(['er', 'ships', '  id int pk', 'note ships hull red'].join('\n'))
+      er(['er', 'ships', '  id int pk', '  note hull red'].join('\n'))
     );
     const stroke = svg.querySelector('.note-box')!.getAttribute('stroke')!;
     expect(stroke).toBe(palette.colors.red);
@@ -73,11 +73,7 @@ describe('er notes — rendering markup', () => {
 
   it('no-notes suppresses the note entirely', () => {
     const svg = parseSvg(
-      er(
-        ['er', 'no-notes', 'ships', '  id int pk', 'note ships hidden'].join(
-          '\n'
-        )
-      )
+      er(['er', 'no-notes', 'ships', '  id int pk', '  note hidden'].join('\n'))
     );
     expect(svg.querySelector('.note')).toBeNull();
   });

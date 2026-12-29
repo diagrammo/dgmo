@@ -31,7 +31,7 @@ const SRC = [
   '  + sail()',
   'Galleon extends Ship',
   '  + fire()',
-  'note Galleon a heavy hull',
+  '  note a heavy hull',
 ].join('\n');
 
 describe('class notes — rendering markup', () => {
@@ -48,7 +48,7 @@ describe('class notes — rendering markup', () => {
 
   it('colors the note border via a trailing color word', () => {
     const svg = parseSvg(
-      cd(['class', 'Ship', '  + sail()', 'note Ship hull red'].join('\n'))
+      cd(['class', 'Ship', '  + sail()', '  note hull red'].join('\n'))
     );
     const box = svg.querySelector('.note-box');
     const stroke = box!.getAttribute('stroke')!;
@@ -75,9 +75,7 @@ describe('class notes — rendering markup', () => {
   it('no-notes suppresses the note entirely', () => {
     const svg = parseSvg(
       cd(
-        ['class', 'no-notes', 'Ship', '  + sail()', 'note Ship hidden'].join(
-          '\n'
-        )
+        ['class', 'no-notes', 'Ship', '  + sail()', '  note hidden'].join('\n')
       )
     );
     expect(svg.querySelector('.note')).toBeNull();

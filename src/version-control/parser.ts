@@ -12,6 +12,7 @@
 // docs/version-control-syntax-mockups.html parse().
 
 import type { PaletteColors } from '../palettes';
+import { noteNotIndentedError } from '../utils/notes/parse';
 import { withPaletteLifted } from '../palettes/directive';
 import {
   parseChartFrameLine,
@@ -329,6 +330,15 @@ function parseVersionControlRaw(
     }
 
     if (indent === 0) {
+      // A note sits indented under its branch (§29.9). In column 1 it would
+      // read as a branch named "note …", so it errors instead (#3506).
+      const stray = /^note(?:\s+(.*))?$/.exec(trimmed);
+      if (stray) {
+        result.diagnostics.push(
+          noteNotIndentedError(stray[1] ?? '', lineNumber, 'branch', false)
+        );
+        continue;
+      }
       // ── Top-level operation verbs ──
       let m: RegExpExecArray | null;
       if (
@@ -481,10 +491,21 @@ function parseVersionControlRaw(
     }
     if ((m = /^note\b\s*(.*)$/.exec(trimmed))) {
       const b = branches.get(active!)!;
+      // A trailing colour word fills the note's badge, as on every note
+      // (§1.5, #3506). Keep the NAME so the renderer resolves per palette.
+      const raw = m[1]!.trim();
+      const lastWord = raw.split(/\s+/).pop() ?? '';
+      const colored = extractColor(
+        raw,
+        palette,
+        result.diagnostics,
+        lineNumber
+      );
       notes.push({
         num: notes.length + 1,
         anchorKey: b.tip,
-        text: m[1]!.trim(),
+        text: colored.label.trim(),
+        ...(colored.color !== undefined && { color: lastWord }),
         lineNumber,
       });
       continue;

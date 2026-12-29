@@ -155,7 +155,7 @@ describe('boxes-and-lines → whiteboard copy (#1884)', () => {
   });
 
   it('copies each note as a sticky note where the layout floated it (#1922)', async () => {
-    const src = `${SOURCE}\nnote Flagship the admiral sails here\nnote Fort red\n  walls cracked\n`;
+    const src = `${SOURCE}\nFlagship\n  note the admiral sails here\nFort\n  note cracked red\n    walls\n`;
     const parsed = parseBoxesAndLines(src);
     const layout = await layoutBoxesAndLines(parsed);
     const { back } = await convert(src);
@@ -166,7 +166,7 @@ describe('boxes-and-lines → whiteboard copy (#1884)', () => {
     expect(notes.map((n) => [n.text, n.color])).toEqual(
       expect.arrayContaining([
         ['the admiral sails here', 'yellow'],
-        ['walls cracked', 'red'],
+        ['cracked\nwalls', 'red'],
       ])
     );
     expect(notes).toHaveLength(2);
@@ -192,7 +192,7 @@ describe('boxes-and-lines → whiteboard copy (#1884)', () => {
       SOURCE.replace(
         'boxes-and-lines Pirate Fleet\n',
         'boxes-and-lines Pirate Fleet\nno-notes\n'
-      ) + '\nnote Flagship hidden\n';
+      ) + '\nFlagship\n  note hidden\n';
     const { back } = await convert(src);
     expect(back.elements.some((e) => e.kind === 'note')).toBe(false);
   });

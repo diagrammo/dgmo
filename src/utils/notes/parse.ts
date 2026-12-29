@@ -66,52 +66,124 @@ export function collectNoteBody(
   return { body: parts.join('\n'), endLineNumber, lastIndex };
 }
 
+/**
+ * The label of the element a `note` at `lines[index]` is indented under:
+ * the nearest line above it with less indent, looked up in `lineOwner`
+ * (source line index → the label of the element that line declares). Null
+ * in column 1, and when that line declares no element (a group header, an
+ * option).
+ */
+export function noteOwner(
+  lines: readonly string[],
+  index: number,
+  indent: number,
+  lineOwner: ReadonlyMap<number, string>
+): string | null {
+  if (indent === 0) return null;
+  for (let j = index - 1; j >= 0; j--) {
+    const raw = lines[j]!;
+    const t = raw.trim();
+    if (!t || t.startsWith('//')) continue;
+    if (measureIndent(raw) < indent) return lineOwner.get(j) ?? null;
+  }
+  return null;
+}
+
 export interface TryCollectNoteResult {
-  /** Absent when the body was empty (a warning was pushed, line consumed). */
+  /** Absent when nothing was kept (a diagnostic was pushed, lines consumed). */
   readonly note?: DiagramNote;
   /** 0-based index of the last consumed source line. */
   readonly lastIndex: number;
 }
 
+/** Code of the error on a `note` line that is not indented under its element. */
+export const NOTE_NOT_INDENTED = 'E_NOTE_NOT_INDENTED';
+
 /**
- * Try to parse a `note` line at `lines[index]` into a {@link DiagramNote},
- * collecting any indented body and peeling a trailing color word. Returns
- * `null` when the line is not a note (incl. `note -> X`, which a chart with
- * bare-name nodes parses as an edge). On an empty body, emits a warning and
- * returns `{ lastIndex }` with no note (the line is still consumed).
+ * The error on a `note` line in column 1 on a chart type whose notes sit
+ * indented under the element they mark (§1.15). `rest` is the line after
+ * `note`. When `namedTarget`, its first word is taken as the element the
+ * author meant (the removed `note <Target> text` form); otherwise all of it
+ * is the text and `<element>` stands in for the owner.
+ */
+export function noteNotIndentedError(
+  rest: string,
+  lineNumber: number,
+  element: string,
+  namedTarget: boolean = true
+): DgmoError {
+  const { ref, inlineBody } = namedTarget
+    ? parseNoteHeader(rest)
+    : { ref: '', inlineBody: rest.trim() };
+  const owner = ref || `<${element}>`;
+  const text = inlineBody || '…';
+  const why = namedTarget ? ' and does not name it' : '';
+  return makeDgmoError(
+    lineNumber,
+    `A note goes indented under the ${element} it marks${why}, so this one is not drawn. Write:\n${owner}\n  note ${text}`,
+    'error',
+    NOTE_NOT_INDENTED
+  );
+}
+
+/**
+ * Try to parse a `note` line at `lines[index]` into a {@link DiagramNote}.
+ * A note sits indented under the element it marks (§1.15): `owner` is that
+ * element's label, as the chart found it on the line above, or null when the
+ * line is in column 1 or under something that takes no note. The text is the
+ * rest of the line, a trailing colour word peeled (§1.5); lines indented
+ * under the note continue it. Returns `null` when the line is not a note:
+ * lowercase `note` only, and never `note -> X`, which a chart with bare-name
+ * nodes reads as an edge.
  *
  * Each chart calls this in its main loop:
- *   const r = tryCollectNote(lines, i, indent, palette, diagnostics);
+ *   const r = tryCollectNote(lines, i, indent, owner, palette, diags, 'node');
  *   if (r) { if (r.note) notes.push(r.note); i = r.lastIndex; continue; }
  */
 export function tryCollectNote(
   lines: readonly string[],
   index: number,
   indent: number,
+  owner: string | null,
   palette: PaletteColors | undefined,
-  diagnostics: DgmoError[]
+  diagnostics: DgmoError[],
+  element: string = 'node'
 ): TryCollectNoteResult | null {
   const trimmed = lines[index]!.trim();
-  const m = trimmed.match(/^note\s+(.+)$/i);
-  if (!m || /^note\s+->/i.test(trimmed)) return null;
+  const m = trimmed.match(/^note(?:\s+(.*))?$/);
+  if (!m || /^note\s+->/.test(trimmed)) return null;
 
   const lineNumber = index + 1;
+  const rest = (m[1] ?? '').trim();
+  if (owner === null) {
+    const collected = collectNoteBody(lines, index, indent, '');
+    diagnostics.push(
+      indent === 0
+        ? noteNotIndentedError(rest, lineNumber, element)
+        : makeDgmoError(
+            lineNumber,
+            `A note marks the ${element} it is indented under, and this line is under no ${element} — ignored.`,
+            'warning'
+          )
+    );
+    return { lastIndex: collected.lastIndex };
+  }
+
   // Trailing lowercase color word colors the note (§1.5); capitalize to
   // keep it as literal body text.
-  const { label: headerNoColor, color } = extractColor(
-    m[1]!,
+  const { label: text, color } = extractColor(
+    rest,
     palette,
     diagnostics,
     lineNumber
   );
-  const { ref, inlineBody } = parseNoteHeader(headerNoColor);
-  const collected = collectNoteBody(lines, index, indent, inlineBody);
+  const collected = collectNoteBody(lines, index, indent, text.trim());
 
   if (!collected.body.trim()) {
     diagnostics.push(
       makeDgmoError(
         lineNumber,
-        `Note on "${ref}" has no text — ignored.`,
+        `Note on "${owner}" has no text — ignored.`,
         'warning'
       )
     );
@@ -120,7 +192,7 @@ export function tryCollectNote(
 
   return {
     note: {
-      ref,
+      ref: owner,
       body: collected.body,
       ...(color && { color }),
       lineNumber,

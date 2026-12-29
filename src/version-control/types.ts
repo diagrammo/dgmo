@@ -77,6 +77,8 @@ export interface VCNote {
   readonly num: number;
   readonly anchorKey: number | null;
   readonly text: string;
+  /** Trailing colour word (§1.5) — fills the note's badge. Name, not hex. */
+  readonly color?: string;
   readonly lineNumber: number;
 }
 

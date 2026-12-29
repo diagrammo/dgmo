@@ -787,7 +787,7 @@ series
 2026-04 1.9 10.6
 ```
 
-- **A note that misses warns.** A note under something that is not a row, a multi-series note that names no series, and a slope note that names no period draw nothing. The old chart-level `note <datum> …` warns and shows the indented form.
+- **A note that misses warns.** A note under something that is not a row, a multi-series note that names no series, and a slope note that names no period draw nothing. The old chart-level `note <datum> …` is the error `E_NOTE_NOT_INDENTED` and shows the indented form.
 - Several of each are allowed. On any other chart type the directive is ignored with a warning.
 
 ### 1.15 Output Size — `--width` and `--height`
@@ -1577,26 +1577,27 @@ Flowcharts have no groups. `[Name]` is always a Process node (see Node Shapes ab
 
 ### 5.7 Notes (Nodes)
 
-Attach an annotation to a node with `note NodeLabel text` (quote the
-label when it has more than one word). A note names the node by its
-label, without the shape's brackets: the decision `<Email exists?>` takes
-`note "Email exists?" …`, never `note <Email exists?> …`. The note renders
-as a folded-corner box beside the node, expanded at rest.
+Attach an annotation to a node with a `note [text]` line indented under
+the node. The note names nothing: it marks the node on the line above it,
+and under a chain line (`[A] -> [B]`) the line's last node. The note
+renders as a folded-corner box beside the node, expanded at rest.
 
 ```
-note Validate checks the payload schema
-note "Read Map" the map is half-burned
-note "Email exists?" checks the users table
+[Validate]
+  note checks the payload schema
+<Email exists?>
+  note checks the users table
 ```
 
-Indent lines below the heading for a multi-line body (bullets + inline
-markdown, same as sequence notes). End the heading with a lowercase
-palette color word to recolor the note. Notes may forward-reference a
-node; an unknown id is an error, a duplicate note on a node is a warning
-(first kept). `no-notes` suppresses every box.
+Indent lines below the `note` line for a multi-line body (bullets + inline
+markdown, same as sequence notes). End the `note` line with a lowercase
+palette color word to recolor the note. A `note` in column 1 is the error
+`E_NOTE_NOT_INDENTED` and draws nothing; a duplicate note on a node is a
+warning (first kept). `no-notes` suppresses every box.
 
-Notes work on **flowchart**, **state**, **class** (`note <ClassName>`),
-**er** (`note <Table>`), and **boxes-and-lines** (`note <Box>`). Org and
+Notes work on **flowchart**, **state**, **class** (under the class),
+**er** (under the table; a column named `note` is quoted), and
+**boxes-and-lines** (under the box). Org and
 sitemap are excluded — their indentation _is_ the tree structure, which
 collides with the indented-body grammar.
 
@@ -1643,9 +1644,9 @@ States have no color slot — color comes from the tag system (§6.7).
 
 ### 6.5 Notes (States)
 
-State diagrams support the same `note <StateName> text` annotation as
-flowcharts — single-line or indented multi-line body, forward
-references, and the `no-notes` opt-out (see §5.7).
+State diagrams take the same note as flowcharts: a `note [text]` line
+indented under the state, single-line or with an indented multi-line
+body, and the `no-notes` opt-out (see §5.7).
 
 ### 6.6 Options
 
@@ -4505,7 +4506,7 @@ main
 
 - **HEAD / remote-tracking / ahead-behind** — `ref origin/main at <commit>` drops a pointer; `origin/…` is ghosted and ahead/behind is auto-labeled. HEAD auto-sits on the active tip.
 - **Operations** — `rebase <branch> onto <target>`, `reset <branch> to <commit>` (top-level); `revert <commit>` (indented). Abandoned commits render faded.
-- **`note <text>`** — a numbered step annotation on the current commit.
+- **`note <text> [color]`** — indented under a branch: a numbered step annotation on its current commit. A trailing colour word fills the badge.
 
 #### Directives
 

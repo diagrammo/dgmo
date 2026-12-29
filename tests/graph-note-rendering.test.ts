@@ -37,7 +37,8 @@ describe('graph notes — rendering markup', () => {
   const src = [
     'flowchart',
     '(Start) -> [Validate] -> (Done)',
-    'note Validate a note here',
+    '[Validate]',
+    '  note a note here',
   ].join('\n');
 
   // AC13 + AC11
@@ -46,8 +47,8 @@ describe('graph notes — rendering markup', () => {
     const note = svg.querySelector('.note');
     expect(note).not.toBeNull();
     expect(note!.hasAttribute('data-note-toggle')).toBe(true);
-    expect(note!.getAttribute('data-line-number')).toBe('3');
-    expect(note!.getAttribute('data-line-end')).toBe('3');
+    expect(note!.getAttribute('data-line-number')).toBe('4');
+    expect(note!.getAttribute('data-line-end')).toBe('4');
     // Interactive: the group is a clickable button that collapses the note.
     expect(note!.getAttribute('role')).toBe('button');
     expect(note!.getAttribute('aria-expanded')).toBe('true');
@@ -63,7 +64,7 @@ describe('graph notes — rendering markup', () => {
   });
 
   it('renders a collapsed note as a comment-bubble badge, not a box', () => {
-    // Collapse the only note by its source line (line 3).
+    // Collapse the only note by its source line (line 4).
     const parsed = parseFlowchart(src);
     const note = parsed.notes![0]!;
     const layout = layoutGraph(parsed, {
@@ -129,7 +130,8 @@ describe('graph notes — rendering markup', () => {
         [
           'flowchart',
           '(Start) -> [Validate] -> (Done)',
-          'note Validate checks the manifest red',
+          '[Validate]',
+          '  note checks the manifest red',
         ].join('\n')
       )
     );
@@ -146,7 +148,8 @@ describe('graph notes — rendering markup', () => {
         'flowchart',
         'no-notes',
         '(Start) -> [Validate] -> (Done)',
-        'note Validate a note here',
+        '[Validate]',
+        '  note a note here',
       ].join('\n')
     );
     const svg = parseSvg(out);
@@ -155,9 +158,12 @@ describe('graph notes — rendering markup', () => {
 
   it('state notes render a note box too', () => {
     const out = renderStateForExport(
-      ['state', '[*] -> Idle -> Active', 'note Idle waiting for input'].join(
-        '\n'
-      ),
+      [
+        'state',
+        '[*] -> Idle -> Active',
+        'Idle',
+        '  note waiting for input',
+      ].join('\n'),
       'light',
       palette
     );
@@ -188,7 +194,8 @@ describe('graph notes — layout (float, no shape displacement)', () => {
         [
           'flowchart',
           '(Start) -> [Validate] -> (Done)',
-          'note Done trailing note on the last node',
+          '[Done]',
+          '  note trailing note on the last node',
         ].join('\n')
       )
     );
@@ -211,7 +218,8 @@ describe('graph notes — layout (float, no shape displacement)', () => {
         [
           'flowchart',
           '(Start) -> [Validate] -> (Done)',
-          'note Validate a fairly long comment that widens the note box',
+          '[Validate]',
+          '  note a fairly long comment that widens the note box',
         ].join('\n')
       )
     );
@@ -235,9 +243,12 @@ describe('graph notes — layout (float, no shape displacement)', () => {
   it('floats the note to the right of the shape at NOTE_GAP', () => {
     const layout = layoutGraph(
       parseFlowchart(
-        ['flowchart', '(Start) -> [Validate]', 'note Validate hi there'].join(
-          '\n'
-        )
+        [
+          'flowchart',
+          '(Start) -> [Validate]',
+          '[Validate]',
+          '  note hi there',
+        ].join('\n')
       )
     );
     const n = layout.nodes.find((x) => x.note)!;
@@ -256,8 +267,10 @@ describe('graph notes — layout (float, no shape displacement)', () => {
           '(Spot) -> <Wind?>',
           '  -nay-> [Wait] -> <Wind?>',
           '  -aye-> [Chase] -> [Board]',
-          'note Wait patience the wind always turns eventually',
-          'note Chase close the gap before dusk falls',
+          '[Wait]',
+          '  note patience the wind always turns eventually',
+          '[Chase]',
+          '  note close the gap before dusk falls',
         ].join('\n')
       )
     );
@@ -297,7 +310,8 @@ describe('graph notes — layout (float, no shape displacement)', () => {
           'flowchart',
           'no-notes',
           '(Start) -> [Validate] -> (Done)',
-          'note Validate a comment',
+          '[Validate]',
+          '  note a comment',
         ].join('\n')
       )
     );
@@ -313,7 +327,9 @@ describe('graph notes — layout (float, no shape displacement)', () => {
 
   it('renders without throwing into a live container', () => {
     const parsed = parseFlowchart(
-      ['flowchart', '(Start) -> [Validate]', 'note Validate hi'].join('\n')
+      ['flowchart', '(Start) -> [Validate]', '[Validate]', '  note hi'].join(
+        '\n'
+      )
     );
     const layout = layoutGraph(parsed);
     const container = doc.createElement('div') as unknown as HTMLDivElement;

@@ -24,8 +24,8 @@ const SRC = [
   'boxes-and-lines',
   'Flagship',
   '  -> Harbor',
+  '  note the admiral sails here',
   'Harbor',
-  'note Flagship the admiral sails here',
 ].join('\n');
 
 describe('boxes-and-lines notes — parsing', () => {
@@ -49,26 +49,26 @@ describe('boxes-and-lines notes — parsing', () => {
         'boxes-and-lines',
         'Crew',
         '  -> Flagship',
+        '  note crew list red',
+        '    souls aboard',
         'Flagship',
-        'note Crew red',
-        '  souls aboard',
       ].join('\n'),
       P
     );
     const note = parsed.notes![0]!;
     expect(note.ref).toBe('Crew');
-    expect(note.body).toBe('souls aboard');
+    expect(note.body).toBe('crew list\nsouls aboard');
     expect(note.color).toBeTruthy();
   });
 
-  it('errors on an unknown ref', () => {
+  it('errors on a column-1 note (E_NOTE_NOT_INDENTED) and draws nothing', () => {
     const parsed = parseBoxesAndLines(
       ['boxes-and-lines', 'Flagship', 'note Galleon nope'].join('\n'),
       P
     );
     const errs = errors(parsed.diagnostics);
-    expect(errs.length).toBe(1);
-    expect(errs[0]!.message).toMatch(/unknown node id "Galleon"/);
+    expect(errs.some((e) => e.code === 'E_NOTE_NOT_INDENTED')).toBe(true);
+    expect(parsed.notes ?? []).toHaveLength(0);
   });
 });
 
@@ -78,14 +78,14 @@ describe('boxes-and-lines notes — rendering', () => {
     const note = svg.querySelector('.note');
     expect(note).not.toBeNull();
     expect(note!.hasAttribute('data-note-toggle')).toBe(true);
-    expect(note!.getAttribute('data-line-number')).toBe('5');
+    expect(note!.getAttribute('data-line-number')).toBe('4');
     expect(svg.querySelector('.note-box')).not.toBeNull();
     expect(svg.querySelector('.note-connector')).not.toBeNull();
   });
 
   it('colors the note border via a trailing color word', async () => {
     const svg = await render(
-      ['boxes-and-lines', 'Crew', 'note Crew hull red'].join('\n')
+      ['boxes-and-lines', 'Crew', '  note hull red'].join('\n')
     );
     const stroke = svg.querySelector('.note-box')!.getAttribute('stroke')!;
     expect(stroke).toBe(P.colors.red);
@@ -106,9 +106,7 @@ describe('boxes-and-lines notes — rendering', () => {
 
   it('no-notes suppresses the note entirely', async () => {
     const svg = await render(
-      ['boxes-and-lines', 'no-notes', 'Flagship', 'note Flagship hidden'].join(
-        '\n'
-      )
+      ['boxes-and-lines', 'no-notes', 'Flagship', '  note hidden'].join('\n')
     );
     expect(svg.querySelector('.note')).toBeNull();
   });
@@ -116,7 +114,7 @@ describe('boxes-and-lines notes — rendering', () => {
   it('renders a collapsed note as a corner badge', async () => {
     const parsed = parseBoxesAndLines(SRC, P);
     const layout = await layoutBoxesAndLines(parsed, undefined, {
-      collapsedNotes: new Set([5]),
+      collapsedNotes: new Set([4]),
     });
     const annotated = layout.nodes.find((n) => n.note)!;
     expect(annotated.note!.collapsed).toBe(true);

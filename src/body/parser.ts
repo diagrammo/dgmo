@@ -226,7 +226,7 @@ function parseBodyRaw(content: string, palette?: PaletteColors): ParsedBody {
     if (indent > 0 && currentPart) {
       currentPart.notes = [
         ...currentPart.notes,
-        trimmed.replace(/^[-*]\s*/, ''),
+        trimmed.replace(/^[-*](\s+|$)/, ''),
       ];
       continue;
     }

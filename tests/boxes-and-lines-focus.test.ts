@@ -119,7 +119,7 @@ describe('focusBoxesAndLines', () => {
 
   it('FM9: notes follow their owner box', () => {
     const parsed = parseBoxesAndLines(
-      src('A -> B', 'D -> E', 'note A hello', 'note D world')
+      src('A -> B', 'D -> E', 'A', '  note hello', 'D', '  note world')
     );
     const r = focusBoxesAndLines(parsed, { kind: 'box', id: 'A' });
     const refs = (r.parsed.notes ?? []).map((n) => n.ref);

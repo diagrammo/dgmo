@@ -28,6 +28,7 @@ import {
 } from '../utils/emphasis';
 import type { PaletteColors } from '../palettes';
 import { extractColor, measureIndent } from '../utils/parsing';
+import { NOTE_NOT_INDENTED } from '../utils/notes/parse';
 
 export type AnchoredKeyword = 'note' | 'highlight' | 'marker' | 'projected';
 
@@ -250,7 +251,10 @@ export function topLevelMoved(
   return makeDgmoError(
     lineNumber,
     `'${keyword}' no longer names its ${keyword === 'highlight' ? 'element' : 'datum'} — indent it under the row it belongs to, e.g.\n${example}`,
-    'warning'
+    // A note has one form on every type that takes one (§1.15): the
+    // column-1 form is an error everywhere.
+    keyword === 'note' ? 'error' : 'warning',
+    keyword === 'note' ? NOTE_NOT_INDENTED : undefined
   );
 }
 

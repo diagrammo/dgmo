@@ -11,5 +11,8 @@ Worker <-acks-> Queue
 
 Worker -> Sink
 
-note Worker pulls in batches of 100
-note Queue durable, at-least-once delivery
+Worker
+  note pulls in batches of 100
+
+Queue
+  note durable, at-least-once delivery

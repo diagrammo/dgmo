@@ -648,6 +648,9 @@ const PROBES: Record<
   'date-range-word': (s, id) => edgeProbe(s, DATE_RANGE_WORD_SITES[id]),
   // `3 days` where a duration token goes (DURATION_WORDS_SITES).
   'duration-words': (s, id) => edgeProbe(s, DURATION_WORDS_SITES[id]),
+  // A `note <Target> text` in column 1, the removed form (#3506, §1.15).
+  'top-level-note': (s) =>
+    `${s.replace(/\n+$/, '')}\nnote Fleet Fix the hull\n`,
   // A ` // note` after the chart-type line (#3503, §1.2).
   'inline-comment': (s) => {
     const l = s.split('\n');
@@ -664,6 +667,28 @@ const NO_NESTING_GROUPS =
   'no `[Group]` that holds members, or its `[...]` means something else (#3468 scope)';
 const NO_TAGS =
   'the type takes no tag group (language reference, the tag-group rule)';
+
+/** The types whose notes sit indented under the element they mark (§1.15). */
+const NOTE_TYPES = [
+  'bar',
+  'boxes-and-lines',
+  'class',
+  'er',
+  'flowchart',
+  'line',
+  'map',
+  'scatter',
+  'slope',
+  'state',
+  'version-control',
+];
+const NOTE_OWN_FORM: Record<string, string> = {
+  sequence:
+    'a note sits on the timeline and names its side: note right of X (§3.5)',
+  whiteboard: 'a sticky is placed by `at:`, not under an element (§39.7)',
+  goal: 'the goal note is the chart caption, written in column 1 (§34.7)',
+  calendar: 'a calendar note is a bare line under its event, no keyword (§41)',
+};
 
 const NOT_APPLICABLE: Record<RuleConstruct, Record<string, string>> = {
   'unrecognized-line': Object.fromEntries(
@@ -902,6 +927,15 @@ const NOT_APPLICABLE: Record<RuleConstruct, Record<string, string>> = {
     ])
   ),
   'title-directive': {},
+  // §1.15 (#3506): the types that take no `note`, and the four whose note
+  // keeps its own form.
+  'top-level-note': Object.fromEntries(
+    IDS.filter((id) => !NOTE_TYPES.includes(id)).map((id) => [
+      id,
+      NOTE_OWN_FORM[id] ??
+        'the type takes no `note`: the line is an ordinary line (§1.15)',
+    ])
+  ),
   'inline-comment': {
     pert: 'PERT alone reads a trailing comment, with `#` (§1.2, §13A)',
     'live-link':
@@ -1031,6 +1065,8 @@ const KNOWN_NONCONFORMING: Record<RuleConstruct, readonly string[]> = {
   'title-directive': [],
   // #3503: one router-level warning on every type.
   'inline-comment': [],
+  // #3506: every note type errors with E_NOTE_NOT_INDENTED.
+  'top-level-note': [],
   // #3468: every grouping type warns on a nested or too-deep group.
   'nested-group': [],
   'group-too-deep': [],

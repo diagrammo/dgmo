@@ -113,7 +113,7 @@ describe('an exported wide flowchart keeps its smallest text at the floor (#1688
     [
       'an open note',
       (i: number) =>
-        `[Start] -> [Validator ${i}]${i === 1 ? '\nnote Start check the queue' : ''}`,
+        `[Start] -> [Validator ${i}]${i === 1 ? '\n[Start]\n  note check the queue' : ''}`,
       10,
     ],
   ])('%s', async (_name, row, smallest) => {

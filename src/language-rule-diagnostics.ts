@@ -784,7 +784,8 @@ export type RuleConstruct =
   | 'group-too-deep'
   | 'date-range-word'
   | 'duration-words'
-  | 'inline-comment';
+  | 'inline-comment'
+  | 'top-level-note';
 
 /** The rule: one outcome per construct, on every chart type (spec §26.9). */
 export const LANGUAGE_RULE: Readonly<
@@ -854,4 +855,7 @@ export const LANGUAGE_RULE: Readonly<
   'duration-words': { code: 'E_DURATION_WORDS', severity: 'error' },
   // #3503: a ` // note` after content (§1.2, decision #128).
   'inline-comment': { code: 'W_INLINE_COMMENT', severity: 'warning' },
+  // §1.15 (#3506): a `note` in column 1, on every type whose notes sit
+  // indented under the element they mark.
+  'top-level-note': { code: 'E_NOTE_NOT_INDENTED', severity: 'error' },
 };

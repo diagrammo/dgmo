@@ -727,14 +727,22 @@ function parseChartRaw(content: string, palette?: PaletteColors): ParsedChart {
       palette
     );
     if (oldNote) {
-      result.diagnostics.push(
-        topLevelMoved(
-          'note',
-          oldNote.note.text.split('\n')[0] ?? '',
-          lineNumber,
-          oldNote.note.target || '<row>'
-        )
-      );
+      // Only bar and line take a note; elsewhere the line says so (§1.15).
+      if (result.type === 'bar' || result.type === 'line')
+        result.diagnostics.push(
+          topLevelMoved(
+            'note',
+            oldNote.note.text.split('\n')[0] ?? '',
+            lineNumber,
+            oldNote.note.target || '<row>'
+          )
+        );
+      else
+        warnUnsupported(
+          [{ kind: 'note', lineNumber }],
+          'bar, line, scatter and slope charts',
+          result.diagnostics
+        );
       i = oldNote.lastIndex;
       continue;
     }

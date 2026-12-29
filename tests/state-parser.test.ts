@@ -540,7 +540,8 @@ describe('parseState — tag groups', () => {
         '[Fulfilment]',
         '  Review -> Shipped',
         '  Shipped ph: Done',
-        'note Draft Awaiting author input',
+        'Draft',
+        '  note Awaiting author input',
       ].join('\n')
     );
     expect(result.error).toBeNull();

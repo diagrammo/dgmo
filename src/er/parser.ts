@@ -493,6 +493,26 @@ function parseERDiagramRaw(
       }
     }
 
+    // Note annotation (§1.15): `note [text] [color]` indented under the
+    // table it marks, + an optional indented body. A column named `note` is
+    // quoted (`"note" text`).
+    if (indent > 0 && currentTable) {
+      const noteResult = tryCollectNote(
+        lines,
+        i,
+        indent,
+        currentTable.name,
+        palette,
+        result.diagnostics,
+        'table'
+      );
+      if (noteResult) {
+        if (noteResult.note) notes.push(noteResult.note);
+        i = noteResult.lastIndex;
+        continue;
+      }
+    }
+
     // Indented lines = columns or relationships of current table
     if (indent > 0 && currentTable) {
       // Try indented relationship first: 1-* target  or  1-label-* target
@@ -584,17 +604,18 @@ function parseERDiagramRaw(
     currentTable = null;
     contentStarted = true;
 
-    // Note annotation (top-level): `note <Table> [inline body]` + an optional
-    // indented body. `note -> X` is excluded so it can still parse as content.
+    // A `note` in column 1 is the removed `note <Table>` form (§1.15).
+    // `note -> X` is excluded so it can still parse as content.
     const noteResult = tryCollectNote(
       lines,
       i,
       indent,
+      null,
       palette,
-      result.diagnostics
+      result.diagnostics,
+      'table'
     );
     if (noteResult) {
-      if (noteResult.note) notes.push(noteResult.note);
       i = noteResult.lastIndex;
       continue;
     }

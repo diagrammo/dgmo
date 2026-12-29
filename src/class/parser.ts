@@ -401,20 +401,22 @@ function parseClassDiagramRaw(
       continue;
     }
 
-    // Note annotation (top-level): `note <ClassName> [inline body]` + an
-    // optional indented body. Checked before options so a note is never
-    // swallowed as an option; gated to indent 0 so an indented member
-    // starting with "note" stays a member. `note -> X` is excluded.
-    if (indent === 0) {
+    // Note annotation (§1.15): `note [text] [color]` indented under the
+    // class it marks, + an optional indented body. Checked before options
+    // and members, so a note is never swallowed as either. In column 1 it is
+    // the removed `note <ClassName>` form, an error. `note -> X` is excluded.
+    if (indent === 0 || currentClass) {
       const noteResult = tryCollectNote(
         lines,
         i,
         indent,
+        indent > 0 && currentClass ? currentClass.name : null,
         palette,
-        result.diagnostics
+        result.diagnostics,
+        'class'
       );
       if (noteResult) {
-        currentClass = null;
+        if (indent === 0) currentClass = null;
         contentStarted = true;
         if (noteResult.note) notes.push(noteResult.note);
         i = noteResult.lastIndex;

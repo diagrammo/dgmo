@@ -2,15 +2,12 @@ boxes-and-lines Pirate Fleet Command
 // stress: few-items — a note floated above the top box, over the title band (#2117)
 
 Flagship
+  note The admiral sails here — command and control.
   -> Harbor
   -> Crew
 
 Harbor
 Crew
-
-note Flagship The admiral sails here — command and control.
-
-note Crew red
-  Souls aboard:
-  - **gunners** work the cannons
-  - *lookouts* watch the horizon
+  note Souls aboard red
+    - **gunners** work the cannons
+    - *lookouts* watch the horizon

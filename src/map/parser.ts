@@ -23,6 +23,7 @@ import {
   takeFootnoteBlock,
 } from '../utils/chart-frame-parse';
 import { MAP_DX } from './diagnostics';
+import { noteNotIndentedError } from '../utils/notes/parse';
 import { parseNumberFormatLine } from '../utils/number-format';
 import { MAP_DIRECTIVE_KEY_SET } from '../directives-registry';
 import type { Writable } from '../utils/brand';
@@ -372,7 +373,17 @@ function parseMapRaw(content: string, palette?: PaletteColors): ParsedMap {
     const strayNote = NOTE_RE.exec(trimmed);
     if (strayNote) {
       const { last } = readNote(i, indent, strayNote[1] ?? '');
-      diagnostics.push(emit(MAP_DX.NOTE_NO_ANCHOR, lineNumber, {}));
+      // Column 1 is the one note error on every type (§1.15, #3506).
+      diagnostics.push(
+        indent === 0
+          ? noteNotIndentedError(
+              strayNote[1] ?? '',
+              lineNumber,
+              'poi, region or edge',
+              false
+            )
+          : emit(MAP_DX.NOTE_NO_ANCHOR, lineNumber, {})
+      );
       i = last;
       continue;
     }

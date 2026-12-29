@@ -249,7 +249,8 @@ export const MAP_DX = {
     example: 'map\nscale binned 5\nTexas heat: 0\nOhio heat: 0\nUtah heat: 3',
   },
   NOTE_NO_ANCHOR: {
-    // A `note` in column 1, or under a line that takes none (#2215).
+    // A `note` under a line that takes none (#2215). Column 1 is
+    // E_NOTE_NOT_INDENTED (#3506).
     code: 'W_MAP_NOTE_NO_ANCHOR',
     severity: 'warning',
     chartType: 'map',
@@ -257,7 +258,7 @@ export const MAP_DX = {
     message: () =>
       'A note goes indented under the poi, region or edge it explains, e.g.\n  poi Lagos\n    note Busiest port\n(§24B.15)',
     hint: 'Indent the note under its poi, region line or edge.',
-    example: 'map\nnote Busiest port',
+    example: 'map\nscale binned 3\n  note Busiest port\npoi Lagos',
   },
   NOTE_DUPLICATE: {
     // A second `note` under one element: the first wins (#2215).

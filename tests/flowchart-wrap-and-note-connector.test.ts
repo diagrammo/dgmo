@@ -83,10 +83,14 @@ direction-tb
 [Departments manage allotments in Groupmatics] -optional delegation-> [Delegated organization manages or allocates a subset]
 [Delegated organization manages or allocates a subset] -> (Parent retains visibility and reclaim authority)
 
-note "Global Events approves requests" Department financial responsibility begins here.
-note "MLB Ticketing imports orders into Groupmatics" Groupmatics and ProVenue share a ticket ID; Archtics does not.
-note "Departments manage allotments in Groupmatics" Tickets generally cannot be returned. The department remains financially responsible.
-note "Forward tickets from Groupmatics to Ballpark accounts" Payment ideally comes first, but forwarding can precede collection. Assignment or a delivery request alone does not mean delivery is complete.
+[Global Events approves requests]
+  note Department financial responsibility begins here.
+[MLB Ticketing imports orders into Groupmatics]
+  note Groupmatics and ProVenue share a ticket ID; Archtics does not.
+[Departments manage allotments in Groupmatics]
+  note Tickets generally cannot be returned. The department remains financially responsible.
+[Forward tickets from Groupmatics to Ballpark accounts]
+  note Payment ideally comes first, but forwarding can precede collection. Assignment or a delivery request alone does not mean delivery is complete.
 `;
 
 /** The widest a wrapped label can make a shape: 24 chars at 9px + 40. */
