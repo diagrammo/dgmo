@@ -830,6 +830,14 @@ Any text on any chart type but `qr`, whose text must reach the scanner as writte
 - A span opens on a `$` not followed by a space and closes on a `$` not preceded by a space or followed by a digit, and must contain `^`, `_` or `\` or be a one- or two-character variable (`$v$` → `v`). So `$5 to $10` stays money. Operators get a space each side; `\Delta x` → `Δx` as in LaTeX.
 - NOT LaTeX: no `\frac`, matrices or layout. Such a span is drawn as typed with warning `W_MATH_UNSUPPORTED`. Typing the Unicode characters directly also works.
 
+### 1.17 Line Breaks in Labels — `\n`
+
+Type `\n` (a backslash and `n`) in any label to break it onto a new line: `[Set\nSail] -> [Open\nSea]`. It works in node, edge, message, group, lane, card, task, category and data labels on every chart type, and a box sized to its label grows to fit. A piece still too wide wraps as usual.
+
+- Legend entries, hover text and tooltips show it as a space.
+- Not read by class, infra, clock, map, calendar, countdown, histogram, qr, wordcloud or live-link, nor in the chart title, `subtitle` or `footnote`.
+- A description body is not a label: it still continues a line with a trailing `\`, and draws `\n` as typed.
+
 ---
 
 ## 2. Universal Name Handling

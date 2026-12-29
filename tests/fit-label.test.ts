@@ -42,3 +42,12 @@ describe('fitLabel', () => {
     expect(fittedWidth(fit, FONT)).toBeLessThanOrEqual(80);
   });
 });
+
+describe('fitLabel — `\n` breaks even when the label fits (spec §1.18, #3504)', () => {
+  it('draws each piece on its own line', () => {
+    expect(fitLabel('Set\\nSail', FONT, 1000, 3)).toEqual({
+      lines: ['Set', 'Sail'],
+      truncated: false,
+    });
+  });
+});

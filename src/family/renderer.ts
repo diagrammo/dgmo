@@ -15,6 +15,7 @@
 //
 // Visual conventions: `docs/architecture/diagram-visual-conventions.md` §1/§2/§4.
 
+import { setLabelText } from '../utils/label-lines';
 import * as d3Selection from 'd3-selection';
 import {
   fillModeFromOptions,
@@ -530,7 +531,9 @@ export function renderFamilyForExport(
       .attr('font-size', LABEL_FONT_SIZE)
       .attr('font-weight', 'bold')
       // Deceased persons (`d:`) get a leading dagger — unless `no-daggers`.
-      .text(noDaggers ? node.label : familyDisplayLabel(node));
+      .call(setLabelText, noDaggers ? node.label : familyDisplayLabel(node), {
+        advanceEm: 1.05,
+      });
 
     // Placeholder `?` cards have no identity to focus on — skip the dot-target.
     if (isPh) continue;

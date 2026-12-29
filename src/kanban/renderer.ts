@@ -2,6 +2,7 @@
 // Kanban Board SVG Renderer
 // ============================================================
 
+import { labelLineCount } from '../utils/label-lines';
 import { serializeSvg } from '../utils/svg-serialize';
 import { keepUsedTagValues, tagAttrKey } from '../utils/tag-groups';
 import { fillModeFromOptions } from '../utils/parsing';
@@ -53,7 +54,9 @@ import type {
 import { ScaleContext } from '../utils/scaling';
 import { renderCollapseBar } from '../utils/card';
 import {
+  LABEL_BREAK_ESCAPE,
   measureText,
+  splitLabelBreaks,
   truncateText,
   wrapTextToWidth,
 } from '../utils/text-measure';
@@ -109,6 +112,18 @@ import { ownValue } from '../utils/own-key';
 const TITLE_HEIGHT = FRAME_BODY_TOP - DIAGRAM_PADDING - 8;
 const COLUMN_HEADER_FONT_SIZE = 13;
 const CARD_TITLE_FONT_SIZE = 12;
+const CARD_TITLE_LINE_EM = 1.2;
+
+/** The extra header height a title the author broke with `\n` needs. */
+function cardTitleExtra(title: string, sCardHeaderHeight: number): number {
+  return (
+    ((labelLineCount(title) - 1) *
+      CARD_TITLE_FONT_SIZE *
+      CARD_TITLE_LINE_EM *
+      sCardHeaderHeight) /
+    CARD_HEADER_HEIGHT
+  );
+}
 const CARD_META_FONT_SIZE = 10;
 const WIP_FONT_SIZE = 10;
 const COLUMN_RADIUS = 8;
@@ -317,6 +332,18 @@ function renderCardTitle(
   fontSize: number,
   maxWidth: number
 ): void {
+  // An author's `\n` (#3504): each line is drawn as its own title.
+  if (title.includes(LABEL_BREAK_ESCAPE)) {
+    const x = titleEl.attr('x');
+    splitLabelBreaks(title).forEach((line, i) => {
+      const tspan = titleEl
+        .append('tspan')
+        .attr('x', x)
+        .attr('dy', i === 0 ? 0 : `${CARD_TITLE_LINE_EM}em`);
+      renderInlineText(tspan, line, palette, fontSize);
+    });
+    return;
+  }
   if (measureText(title, fontSize) > maxWidth) {
     const plain = parseInlineMarkdown(title)
       .map((span) => span.text)
@@ -1160,7 +1187,10 @@ function drawKanban(
       );
 
       if (hasMeta) {
-        const separatorY = cy + sCardHeaderHeight;
+        const separatorY =
+          cy +
+          sCardHeaderHeight +
+          cardTitleExtra(card.title, sCardHeaderHeight);
 
         cg.append('line')
           .attr('x1', cx)
@@ -1438,7 +1468,12 @@ function computeCardHeight(
           innerWidth
         )
       : 0;
-  return sCardHeaderHeight + sCardPaddingY + metaHeight;
+  return (
+    sCardHeaderHeight +
+    cardTitleExtra(card.title, sCardHeaderHeight) +
+    sCardPaddingY +
+    metaHeight
+  );
 }
 
 function computeSwimlaneLayout(
@@ -2151,7 +2186,8 @@ function renderSwimlaneCard(
   );
 
   if (hasMeta) {
-    const separatorY = cy + sCardHeaderHeight;
+    const separatorY =
+      cy + sCardHeaderHeight + cardTitleExtra(card.title, sCardHeaderHeight);
     cg.append('line')
       .attr('x1', cx)
       .attr('y1', separatorY)

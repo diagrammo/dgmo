@@ -19,6 +19,7 @@ import {
 } from './shared';
 import { parseInlineMarkdown } from '../utils/inline-markdown';
 import { safeHref } from '../utils/safe-href';
+import { labelOneLine } from '../utils/text-measure';
 
 // ============================================================
 // Constants
@@ -576,7 +577,7 @@ function renderHtmlPanel(
 
         // Name
         const name = document.createElement('span');
-        name.textContent = blip.name;
+        name.textContent = labelOneLine(blip.name);
         name.style.cssText = `
           flex: 1; font-size: 12px; font-weight: bold;
           color: ${palette.text}; white-space: nowrap;
@@ -1055,7 +1056,7 @@ function renderStaticHtmlPanel(
 
       // Name
       const name = document.createElement('span');
-      name.textContent = blip.name;
+      name.textContent = labelOneLine(blip.name);
       name.style.cssText = `
         flex: 1; font-size: 12px; font-weight: bold;
         color: ${palette.text};

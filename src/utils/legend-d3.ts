@@ -3,6 +3,7 @@
 // Thin adapter: layout engine → D3 DOM
 // ============================================================
 
+import { labelOneLine } from './text-measure';
 import { tagAttrKey } from './tag-groups';
 import { LEGEND_PILL_TOGGLE_CLASS } from './legend-constants';
 import {
@@ -368,7 +369,7 @@ function renderCapsule(
       FULL_TEXT_ATTR,
       pill.displayName !== undefined ? capsule.groupName : null
     )
-    .text(pill.displayName ?? capsule.groupName);
+    .text(labelOneLine(pill.displayName ?? capsule.groupName));
 
   renderGradientRamp(g, capsule, palette, isDark);
   renderEntries(g, capsule, palette, true, callbacks, pin);
@@ -444,7 +445,7 @@ function renderStaticKey(
         FULL_TEXT_ATTR,
         capsule.pill.displayName !== undefined ? capsule.groupName : null
       )
-      .text(capsule.pill.displayName ?? capsule.groupName);
+      .text(labelOneLine(capsule.pill.displayName ?? capsule.groupName));
   }
   renderGradientRamp(g, capsule, palette, isDark);
   renderEntries(g, capsule, palette, false, callbacks);
@@ -577,7 +578,7 @@ function renderEntries(
         FULL_TEXT_ATTR,
         entry.displayValue !== undefined ? (entry.label ?? entry.value) : null
       )
-      .text(entry.displayValue ?? entry.label ?? entry.value);
+      .text(labelOneLine(entry.displayValue ?? entry.label ?? entry.value));
     // The value's treatments are drawn on its entry (#2964).
     const t = entry.treatments;
     if (t?.includes('bold')) entryText.attr('font-weight', 'bold');
@@ -649,7 +650,7 @@ function renderPill(
       FULL_TEXT_ATTR,
       pill.displayName !== undefined ? pill.groupName : null
     )
-    .text(pill.displayName ?? pill.groupName);
+    .text(labelOneLine(pill.displayName ?? pill.groupName));
 
   if (callbacks?.onGroupToggle) {
     const cb = callbacks.onGroupToggle;

@@ -21,10 +21,13 @@ import { resolveColor } from '../colors';
 import { renderInlineText } from '../utils/inline-markdown';
 import {
   CHAR_WIDTH_RATIO,
+  labelOneLine,
   measureText,
+  splitLabelBreaks,
   truncateText,
 } from '../utils/text-measure';
 import { fitLabel } from '../utils/fit-label';
+import { labelLineCount } from '../utils/label-lines';
 import { HAIRLINE_DASH } from '../utils/visual-conventions';
 import {
   wrapDescriptionLines,
@@ -295,22 +298,29 @@ export function renderRing(
       if (isInnermost) {
         const fitsDisc =
           measureText(layer.label, labelFont, { bold: true }) <=
-          discTextWidth(thickness, labelFont);
+            discTextWidth(thickness, labelFont) &&
+          (labelLineCount(layer.label) === 1 ||
+            (labelLineCount(layer.label) * labelFont * 1.2) / 2 <=
+              thickness * 0.8);
         if (fitsDisc) {
           // Center disc: no curvature — straight horizontal text like before.
-          const label = labelG
-            .append('text')
-            .attr('class', 'ring-label')
-            .attr('x', cx)
-            .attr('y', cy)
-            .attr('dy', '0.35em')
-            .attr('text-anchor', 'middle')
-            .attr('fill', textColor)
-            .attr('font-family', FONT_FAMILY)
-            .attr('font-size', labelFont)
-            .attr('font-weight', 'bold')
-            .style('pointer-events', 'none');
-          renderInlineText(label, layer.label, palette, labelFont);
+          const pieces = splitLabelBreaks(layer.label);
+          const lh = labelFont * 1.2;
+          pieces.forEach((piece, k) => {
+            const label = labelG
+              .append('text')
+              .attr('class', 'ring-label')
+              .attr('x', cx)
+              .attr('y', cy + (k - (pieces.length - 1) / 2) * lh)
+              .attr('dy', '0.35em')
+              .attr('text-anchor', 'middle')
+              .attr('fill', textColor)
+              .attr('font-family', FONT_FAMILY)
+              .attr('font-size', labelFont)
+              .attr('font-weight', 'bold')
+              .style('pointer-events', 'none');
+            renderInlineText(label, piece, palette, labelFont);
+          });
         } else {
           drawCentreLabelOnLeader({
             labelG,
@@ -336,18 +346,23 @@ export function renderRing(
 
       // Outer bands: curve the label along the ring, centered at 12 o'clock,
       // mirroring the sunburst arc labels.
-      drawRingCurvedLabel(
-        labelG,
-        labelDefs,
-        `dgmo-ring-lbl-${ringLabelSeq++}`,
-        layer.label,
-        cx,
-        cy,
-        (i + 0.5) * thickness,
-        labelFont,
-        textColor,
-        palette
-      );
+      // One curved line per piece, stacked outward-first so line 1 is on top.
+      const pieces = splitLabelBreaks(layer.label);
+      pieces.forEach((piece, k) => {
+        drawRingCurvedLabel(
+          labelG,
+          labelDefs,
+          `dgmo-ring-lbl-${ringLabelSeq++}`,
+          piece,
+          cx,
+          cy,
+          (i + 0.5) * thickness +
+            ((pieces.length - 1) / 2 - k) * labelFont * 1.2,
+          labelFont,
+          textColor,
+          palette
+        );
+      });
     }
   }
 
@@ -587,9 +602,14 @@ function drawCentreLabelOnLeader(a: CentreLeaderArgs): void {
 
   if (!spot) {
     // No room anywhere outside: cut it to the disc.
-    const shown = truncateText(a.text, fs, discTextWidth(a.discRadius, fs), {
-      bold: true,
-    });
+    const shown = truncateText(
+      labelOneLine(a.text),
+      fs,
+      discTextWidth(a.discRadius, fs),
+      {
+        bold: true,
+      }
+    );
     const label = a.labelG
       .append('text')
       .attr('class', 'ring-label')
@@ -603,7 +623,7 @@ function drawCentreLabelOnLeader(a: CentreLeaderArgs): void {
       .attr('font-weight', 'bold')
       .style('pointer-events', 'none')
       .text(shown);
-    if (shown !== a.text) label.attr('data-full-text', a.text);
+    if (shown !== a.text) label.attr('data-full-text', labelOneLine(a.text));
     return;
   }
 

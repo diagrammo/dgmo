@@ -21,7 +21,9 @@ import { fillModeFromOptions } from '../utils/parsing';
 import { FONT_FAMILY } from '../fonts';
 import {
   fitWrapped,
+  LABEL_BREAK_ESCAPE,
   measureText,
+  splitLabelBreaks,
   wrapTextToWidth,
 } from '../utils/text-measure';
 import { appendArrowheadMarkers } from '../utils/arrow-markers';
@@ -1188,8 +1190,9 @@ export function fitNodeLabel(
 ): { lines: string[]; fontSize: number; truncated: boolean } {
   const opts = { bold: false };
   const words = label.split(/\s+/).filter((w) => w.length > 0);
-  const legacy =
-    label.length <= 14 || words.length <= 1
+  const legacy = label.includes(LABEL_BREAK_ESCAPE)
+    ? splitLabelBreaks(label)
+    : label.length <= 14 || words.length <= 1
       ? [label]
       : [
           words.slice(0, Math.ceil(words.length / 2)).join(' '),
@@ -1254,7 +1257,7 @@ export function fitOutsideLabel(label: string): {
   // Shrink one point first: a label just over the width stays one line.
   for (let fs = NODE_FONT_SIZE - 1; fs >= NODE_FONT_SIZE - 2; fs--)
     if (measureText(label, fs, opts) <= OUTSIDE_LABEL_MAX_W)
-      return { lines: [label], fontSize: fs, truncated: false };
+      return { lines: splitLabelBreaks(label), fontSize: fs, truncated: false };
   const fit = fitWrapped(
     label,
     OUTSIDE_LABEL_MAX_W,

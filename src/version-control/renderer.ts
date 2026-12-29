@@ -22,6 +22,7 @@ import { resolveColor } from '../colors';
 import type { PaletteColors } from '../palettes';
 import { growChartFrame } from '../utils/chart-frame';
 import type { D3ExportDimensions } from '../utils/d3-types';
+import { LABEL_BREAK_ESCAPE, splitLabelBreaks } from '../utils/text-measure';
 import type { ParsedVersionControl, VCBranch, VCNode } from './types';
 
 type Sel = d3Selection.Selection<SVGGElement, unknown, null, undefined>;
@@ -133,11 +134,15 @@ export function renderVersionControl(
   for (const n of nodes) {
     const sha = n.id;
     // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- an empty commit message also shows '(empty)'
-    const msg = pfx(n) + clip(n.message || '(empty)', 26);
+    const msgLines = splitLabelBreaks(n.message || '(empty)').map((l) =>
+      clip(l, 26)
+    );
+    const msg = pfx(n) + msgLines.join(LABEL_BREAK_ESCAPE);
+    const widest = Math.max(...msgLines.map((l) => l.length)) + pfx(n).length;
     // Bold 12px message text averages ~6.9px/char; under-measuring here lets the
     // diagonal labels project below the computed canvas height (bottom clipping,
     // esp. in hosts whose font load lags the layout pass — e.g. Obsidian).
-    const lw = (sha ? sha.length * 6.6 + 8 : 0) + msg.length * 6.9 + 8;
+    const lw = (sha ? sha.length * 6.6 + 8 : 0) + widest * 6.9 + 8;
     label.set(n.key, { sha, msg, lw });
   }
   const maxLW = Math.max(0, ...[...label.values()].map((l) => l.lw));
@@ -939,11 +944,20 @@ function drawGraph(
           .attr('font-size', 11)
           .attr('fill', palette.textMuted)
           .text(L.sha + ' ');
+      const msgLines = L.msg.split(LABEL_BREAK_ESCAPE);
       t.append('tspan')
         .attr('fill', mfill)
         .attr('font-weight', n.kind === 'cherry' ? 'normal' : 'bold')
         .attr('font-style', n.kind === 'cherry' ? 'italic' : 'normal')
-        .text(L.msg);
+        .text(msgLines[0]!);
+      for (const line of msgLines.slice(1))
+        t.append('tspan')
+          .attr('x', tx)
+          .attr('dy', '1.2em')
+          .attr('fill', mfill)
+          .attr('font-weight', n.kind === 'cherry' ? 'normal' : 'bold')
+          .attr('font-style', n.kind === 'cherry' ? 'italic' : 'normal')
+          .text(line);
     }
   }
 
@@ -960,8 +974,15 @@ function drawGraph(
         .attr('fill', palette.text)
         .attr('font-weight', 'bold')
         .text((CIRCLED[nt.num - 1] ?? `#${nt.num}`) + '  ');
-      t.append('tspan').attr('fill', palette.textMuted).text(nt.text);
-      y += 16;
+      const noteLines = splitLabelBreaks(nt.text);
+      t.append('tspan').attr('fill', palette.textMuted).text(noteLines[0]!);
+      for (const line of noteLines.slice(1))
+        t.append('tspan')
+          .attr('x', 12)
+          .attr('dy', '1.2em')
+          .attr('fill', palette.textMuted)
+          .text(line);
+      y += 16 + (noteLines.length - 1) * 14;
     }
   }
 }

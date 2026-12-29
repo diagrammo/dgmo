@@ -13,6 +13,7 @@ import {
   TITLE_Y,
 } from '../utils/title-constants';
 import { measureText } from '../utils/text-measure';
+import { setLabelText } from '../utils/label-lines';
 import type { WireframeElement, ParsedWireframe } from './types';
 import { tableCellOverflow, tableShape } from './limits';
 import type { WireframeLayout, WireframeLayoutNode } from './layout';
@@ -343,7 +344,7 @@ function renderGroup(
       .attr('font-size', 11)
       .attr('font-weight', 'bold')
       .attr('letter-spacing', '0.5px')
-      .text(el.label.toUpperCase());
+      .call(setLabelText, el.label.toUpperCase(), { align: 'top' });
   }
 
   // Collapsed: the collapse bar along the bottom edge (conventions §3).
@@ -408,7 +409,7 @@ function renderTextInput(
       .attr('y', h / 2 + 4)
       .attr('fill', palette.textMuted)
       .attr('font-size', 13)
-      .text(el.label || 'Text input');
+      .call(setLabelText, el.label || 'Text input');
   }
 
   // Cursor line
@@ -485,7 +486,7 @@ function renderButton(
     .attr('font-size', 13)
     .attr('font-weight', 'bold')
     .attr('text-anchor', 'middle')
-    .text(el.label);
+    .call(setLabelText, el.label);
 }
 
 function renderDropdown(
@@ -510,7 +511,7 @@ function renderDropdown(
     .attr('y', node.height / 2 + 4)
     .attr('fill', palette.text)
     .attr('font-size', 13)
-    .text(el.label || (el.options?.[0] ?? 'Select...'));
+    .call(setLabelText, el.label || (el.options?.[0] ?? 'Select...'));
 
   // Chevron
   const cx = node.width - 16;
@@ -557,7 +558,7 @@ function renderCheckbox(
         .attr('y', cy + 4)
         .attr('fill', palette.text)
         .attr('font-size', 13)
-        .text(el.label);
+        .call(setLabelText, el.label);
     }
   } else {
     // Checkbox square
@@ -588,7 +589,7 @@ function renderCheckbox(
         .attr('y', cy + 4)
         .attr('fill', palette.text)
         .attr('font-size', 13)
-        .text(el.label);
+        .call(setLabelText, el.label);
     }
   }
 }
@@ -626,7 +627,7 @@ function renderRadio(
     .attr('y', cy + 4)
     .attr('fill', palette.text)
     .attr('font-size', 13)
-    .text(el.label);
+    .call(setLabelText, el.label);
 }
 
 function renderHeading(
@@ -644,7 +645,7 @@ function renderHeading(
     .attr('fill', palette.text)
     .attr('font-size', isH1 ? 22 : 16)
     .attr('font-weight', 'bold')
-    .text(el.label);
+    .call(setLabelText, el.label, { align: 'top' });
 }
 
 function renderDivider(
@@ -686,7 +687,7 @@ function renderText(
     .attr('y', 15)
     .attr('fill', color)
     .attr('font-size', 13)
-    .text(el.label);
+    .call(setLabelText, el.label, { align: 'top' });
 }
 
 function renderListItem(
@@ -709,7 +710,7 @@ function renderListItem(
     .attr('y', node.height / 2 + 4)
     .attr('fill', palette.text)
     .attr('font-size', 13)
-    .text(el.label);
+    .call(setLabelText, el.label);
 }
 
 function renderNav(
@@ -737,7 +738,7 @@ function renderNav(
       .attr('fill', isActive ? palette.primary : palette.text)
       .attr('font-size', 13)
       .attr('font-weight', isActive ? 'bold' : 'normal')
-      .text(child.label);
+      .call(setLabelText, child.label);
 
     // An active nav item draws at 600, the rest at normal — and the state is
     // written in the diagram source rather than toggled, so each item can be
@@ -799,7 +800,7 @@ function renderTabs(
       .attr('fill', isActive ? palette.primary : palette.textMuted)
       .attr('font-size', 13)
       .attr('font-weight', isActive ? 'bold' : 'normal')
-      .text(child.label);
+      .call(setLabelText, child.label);
 
     x += tabW;
   }
@@ -1143,7 +1144,7 @@ function renderAlert(
     .attr('y', node.height / 2 + 4)
     .attr('fill', labelFill)
     .attr('font-size', 13)
-    .text(el.label);
+    .call(setLabelText, el.label);
 }
 
 function renderProgress(
@@ -1330,7 +1331,7 @@ function renderModal(
     .attr('fill', palette.text)
     .attr('font-size', 14)
     .attr('font-weight', 'bold')
-    .text(el.label || 'Modal');
+    .call(setLabelText, el.label || 'Modal', { align: 'top' });
 
   // Close button
   const cx = node.width - 16;

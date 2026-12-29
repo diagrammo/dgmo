@@ -19,9 +19,12 @@ import {
 } from '../palettes/color-utils';
 import { resolveColor } from '../colors';
 import { renderInlineText } from '../utils/inline-markdown';
+import { labelLineCount } from '../utils/label-lines';
 import {
   CHAR_WIDTH_RATIO,
   measureText,
+  labelOneLine,
+  splitLabelBreaks,
   truncateText,
   wrapTextToWidth,
 } from '../utils/text-measure';
@@ -329,9 +332,11 @@ export function renderPyramid(
       .attr('font-size', pl.font)
       .attr('font-weight', 'bold');
     if (pl.lines) {
-      const lx = edgeX + sign * (LEADER_LEN + LEADER_TEXT_GAP);
+      const lx = labelFitsInside
+        ? layout.pyramidCx
+        : edgeX + sign * (LEADER_LEN + LEADER_TEXT_GAP);
       labelText.attr('dy', null);
-      labelText.append('title').text(layer.label);
+      labelText.append('title').text(labelOneLine(layer.label));
       pl.lines.forEach((ln, k) => {
         labelText
           .append('tspan')
@@ -741,7 +746,8 @@ function placeLabel(
     sign,
     edgeX,
     font: layout.labelFont,
-    lines: null,
+    lines:
+      labelLineCount(layer.label) > 1 ? splitLabelBreaks(layer.label) : null,
     truncated: false,
   };
   if (labelFitsInside) return base;

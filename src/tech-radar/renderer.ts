@@ -15,9 +15,12 @@ import { parseInlineMarkdown } from '../utils/inline-markdown';
 import { safeHref } from '../utils/safe-href';
 import {
   measureText,
+  labelOneLine,
+  splitLabelBreaks,
   truncateText,
   wrapTextToWidth,
 } from '../utils/text-measure';
+import { appendTextLines, labelLineCount } from '../utils/label-lines';
 import type {
   ParsedTechRadar,
   QuadrantPosition,
@@ -820,17 +823,23 @@ function renderBlipListing(
       // Blip name + ring — truncated to fit column width
       const textX = colX + sListingBlipR * 2 + 6;
       const availableWidth = colWidth - sListingBlipR * 2 - 8;
-      const fullLabel = `${blip.name} (${blip.ring})`;
-      const label = truncateText(fullLabel, sListingFontSize, availableWidth);
+      const nameLines = splitLabelBreaks(blip.name);
+      nameLines[nameLines.length - 1] += ` (${blip.ring})`;
+      const labelLines = nameLines.map((l) =>
+        truncateText(l, sListingFontSize, availableWidth)
+      );
 
-      itemGroup
-        .append('text')
-        .attr('x', textX)
-        .attr('y', y)
-        .attr('fill', textColor)
-        .attr('font-family', FONT_FAMILY)
-        .attr('font-size', sListingFontSize)
-        .text(label);
+      appendTextLines(
+        itemGroup
+          .append('text')
+          .attr('x', textX)
+          .attr('y', y)
+          .attr('fill', textColor)
+          .attr('font-family', FONT_FAMILY)
+          .attr('font-size', sListingFontSize),
+        labelLines,
+        { align: 'top' }
+      );
 
       // Cross-highlight: hover listing blip → highlight + scale up radar blip
       const ln = String(blip.lineNumber);
@@ -870,7 +879,7 @@ function renderBlipListing(
         itemGroup.on('click', () => onClickItem(blip.lineNumber));
       }
 
-      y += sListingLineHeight;
+      y += sListingLineHeight * labelLines.length;
     }
   }
 }
@@ -987,7 +996,9 @@ function estimateListingHeight(
 ): number {
   const maxBlipsInQuadrant = Math.max(
     0,
-    ...parsed.quadrants.map((q) => q.blips.length)
+    ...parsed.quadrants.map((q) =>
+      q.blips.reduce((n, b) => n + labelLineCount(b.name), 0)
+    )
   );
   return lineHeight * (maxBlipsInQuadrant + 1) + lineHeight + topMargin;
 }
@@ -1048,7 +1059,7 @@ function showBlipPopover(
   );
 
   let html = `<div style="background:${fillColor}; border: 1.5px solid ${qColor}; border-radius: 6px; overflow: hidden;">`;
-  html += `<div style="padding: 8px 12px; font-weight: bold; color: ${onFillText};">${escapeHtml(blip.name)}</div>`;
+  html += `<div style="padding: 8px 12px; font-weight: bold; color: ${onFillText};">${escapeHtml(labelOneLine(blip.name))}</div>`;
 
   if (hasDesc) {
     html += `<div style="border-top: 1px solid ${qColor}; opacity: 0.3;"></div>`;

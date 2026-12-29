@@ -14,7 +14,11 @@ import {
 } from '../utils/number-format';
 import type * as d3Selection from 'd3-selection';
 import { FONT_FAMILY } from '../fonts';
-import { measureText, truncateText } from '../utils/text-measure';
+import {
+  measureText,
+  splitLabelBreaks,
+  truncateText,
+} from '../utils/text-measure';
 import { fitLabel } from '../utils/fit-label';
 import { FULL_TEXT_ATTR, isCutShort } from '../utils/full-text';
 import { measureTabular, setTabularText } from '../utils/tabular-figures';
@@ -595,6 +599,11 @@ const LABEL_LINE_HEIGHT = 1.25;
 export const ROTATED_LABEL_PAD = 12;
 /** Joins the lines of a wrapped category label in `planLabelsFitLeft`'s `shown`. */
 export const LABEL_BREAK = '\n';
+
+/** A category name with the author's `\n` breaks (#3504) joined by LABEL_BREAK. */
+export function categoryLabelLines(label: string): string {
+  return splitLabelBreaks(label).join(LABEL_BREAK);
+}
 /**
  * Long category names must not size the chart (#1422, #2450). Rotated names
  * below a vertical axis take at most this share of the drawing's height…
@@ -696,7 +705,7 @@ export function planCategoryLabels(
   }
 
   // A label may be wrapped: its lines are joined with LABEL_BREAK.
-  const split = labels.map((t) => t.split(LABEL_BREAK));
+  const split = labels.map((t) => categoryLabelLines(t).split(LABEL_BREAK));
   const lineCount = Math.max(...split.map((ls) => ls.length));
   const lineH = font * LABEL_LINE_HEIGHT;
   const widest = Math.max(...split.flat().map((t) => measureText(t, font)));
@@ -775,7 +784,7 @@ function rotatedLeftReach(
   const lineH = font * LABEL_LINE_HEIGHT;
   // Later lines step right as they step down, so they reach less far left.
   const reach = Math.max(
-    ...first
+    ...categoryLabelLines(first)
       .split(LABEL_BREAK)
       .map(
         (t, k) =>
@@ -816,6 +825,7 @@ export function planLabelsFitLeft(
   shown: string[];
 } {
   const EDGE = 4;
+  labels = labels.map(categoryLabelLines);
   const settle = (shown: string[]) => {
     let mLeft = mLeft0;
     let plotW = plotWFor(mLeft);
@@ -909,13 +919,13 @@ export function drawCategoryLabels(
       .attr('fill', textColor)
       .attr('font-size', font)
       .attr('font-family', FONT_FAMILY);
-    const lines = label.split(LABEL_BREAK);
+    const lines = categoryLabelLines(label).split(LABEL_BREAK);
     const whole = full[i];
     // The whole name for hover and screen readers, never an <svg><title>.
     if (whole !== undefined && isCutShort(lines, [whole]))
       t.attr(FULL_TEXT_ATTR, whole);
     const x = plan.rotate ? 0 : xFor(i);
-    if (lines.length === 1) t.text(label);
+    if (lines.length === 1) t.text(lines[0]!);
     else
       lines.forEach((line, k) =>
         t

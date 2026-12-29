@@ -18,6 +18,7 @@ import {
 } from '../utils/wrapped-desc';
 import {
   measureText,
+  splitLabelBreaks,
   truncateText,
   wrapTextToWidth,
 } from '../utils/text-measure';
@@ -196,7 +197,7 @@ export function computeCycleLayout(
             LABEL_FONT_SIZE,
             MAX_NODE_WIDTH - NODE_PAD_X * 2
           )
-        : [node.label];
+        : splitLabelBreaks(node.label);
     if (!hasDesc) {
       return {
         width,
@@ -637,7 +638,7 @@ function computeCircleNodeDims(
   // A name too long for one line wraps (#2431); a shorter one stays as is.
   const labelLines =
     textW <= CIRCLE_LABEL_ONE_LINE_W
-      ? [node.label]
+      ? splitLabelBreaks(node.label)
       : fitStepLabel(node.label, CIRCLE_LABEL_FONT_SIZE, CIRCLE_LABEL_WRAP_W);
   const labelW = Math.max(
     ...labelLines.map((l) =>
@@ -1168,7 +1169,12 @@ export function fitCenterText(
   );
   const lineHeight = labelLineHeight(font);
   if ((natural * font) / CENTER_FONT_SIZE <= availW) {
-    return { font, lines: [text], lineHeight, truncated: false };
+    return {
+      font,
+      lines: splitLabelBreaks(text),
+      lineHeight,
+      truncated: false,
+    };
   }
   // Widest block of CENTER_MAX_LINES lines whose corners stay in the disc.
   const discR = Math.max(0, clearance) * 0.95;

@@ -17,7 +17,23 @@ import {
   themeBaseBg,
 } from '../palettes/color-utils';
 import type { LegendGroupData } from '../utils/legend-types';
-import { measureText, truncateText } from '../utils/text-measure';
+import {
+  LABEL_BREAK_ESCAPE,
+  labelOneLine,
+  measureText,
+  splitLabelBreaks,
+  truncateText,
+} from '../utils/text-measure';
+import { setLabelText } from '../utils/label-lines';
+
+/** Truncate each `\n`-broken piece of a label; an unchanged label stays as typed. */
+function truncatePieces(label: string, font: number, maxW: number): string {
+  const pieces = splitLabelBreaks(label);
+  const cut = pieces.map((p) => truncateText(p, font, maxW));
+  return cut.every((p, i) => p === pieces[i])
+    ? label
+    : cut.join(LABEL_BREAK_ESCAPE);
+}
 import type { Svg } from './shared';
 import { chartFormatter, spreadIndices, tagDatum } from './shared';
 import { measureTabular, tabularText } from '../utils/tabular-figures';
@@ -204,7 +220,7 @@ export function renderHeatmap(
 
   const rowLabelMax = width * ROW_LABEL_SHARE;
   const rowShown = rows.map((r) =>
-    truncateText(r.label, ROW_FONT, rowLabelMax)
+    truncatePieces(r.label, ROW_FONT, rowLabelMax)
   );
   const rowLabelW =
     Math.max(0, ...rowShown.map((t) => measureText(t, ROW_FONT))) + 16;
@@ -216,7 +232,7 @@ export function renderHeatmap(
   const rotate = cols.some((c) => measureText(c, COL_FONT) > cw0 * 0.85);
   const colShown = rotate
     ? cols.map((c) =>
-        truncateText(
+        truncatePieces(
           c,
           COL_FONT,
           Math.min(
@@ -291,10 +307,10 @@ export function renderHeatmap(
       .attr('fill', textColor)
       .attr('font-size', COL_FONT)
       .attr('font-family', FONT_FAMILY)
-      .text(colShown[ci]!);
+      .call(setLabelText, colShown[ci]!);
     if (colShown[ci] !== c) {
       t.attr('data-full-text', c);
-      if (colKeep.has(ci)) t.append('title').text(c);
+      if (colKeep.has(ci)) t.append('title').text(labelOneLine(c));
     }
     if (!colKeep.has(ci))
       t.attr('visibility', 'hidden').attr('data-thinned', '');
@@ -327,10 +343,11 @@ export function renderHeatmap(
       .attr('fill', textColor)
       .attr('font-size', ROW_FONT)
       .attr('font-family', FONT_FAMILY)
-      .text(rowShown[ri]!);
+      .call(setLabelText, rowShown[ri]!);
     if (rowShown[ri] !== row.label) {
       rowLabel.attr('data-full-text', row.label);
-      if (rowKeep.has(ri)) rowLabel.append('title').text(row.label);
+      if (rowKeep.has(ri))
+        rowLabel.append('title').text(labelOneLine(row.label));
     }
     if (!rowKeep.has(ri))
       rowLabel.attr('visibility', 'hidden').attr('data-thinned', '');

@@ -12,6 +12,7 @@
 // hover. Crowded names rotate, then thin, through the shared category-label
 // planner (#2424); hovering a box prints its full name on the axis.
 
+import { setLabelText } from '../utils/label-lines';
 import type { ParsedBoxplot } from '../data-chart-parser';
 import type { PaletteColors } from '../palettes';
 import { shapeFill, themeBaseBg } from '../palettes/color-utils';
@@ -481,7 +482,7 @@ export function renderBoxplot(
           .attr('font-family', FONT_FAMILY)
           .attr('data-line-number', s.lineNumber);
         if (isN) text.call(tabularText(t, TICK_FONT));
-        else text.text(t);
+        else setLabelText(text, t);
       });
     } else if (!crowded) {
       const base = m.top + plotH + 18;
@@ -496,7 +497,7 @@ export function renderBoxplot(
           .attr('font-size', TICK_FONT)
           .attr('font-family', FONT_FAMILY)
           .attr('data-line-number', s.lineNumber)
-          .text(name);
+          .call(setLabelText, name, { align: 'top' });
       if (showN)
         svg
           .append('text')

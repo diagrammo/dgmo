@@ -36,6 +36,7 @@ import {
   measureLegendText,
 } from '../utils/legend-constants';
 import { measureText } from '../utils/text-measure';
+import { cardHeaderHeight } from '../utils/card';
 import { LEGEND_BODY_GAP } from '../utils/title-constants';
 import { ownValue } from '../utils/own-key';
 
@@ -209,12 +210,14 @@ function computeCardWidth(label: string, meta: Record<string, string>): number {
   return Math.max(MIN_CARD_WIDTH, Math.ceil(maxTextWidth) + CARD_H_PAD * 2);
 }
 
-function computeCardHeight(meta: Record<string, string>): number {
+function computeCardHeight(
+  label: string,
+  meta: Record<string, string>
+): number {
   const metaCount = Object.keys(meta).length;
-  if (metaCount === 0) return HEADER_HEIGHT + CARD_V_PAD;
-  return (
-    HEADER_HEIGHT + SEPARATOR_GAP + metaCount * META_LINE_HEIGHT + CARD_V_PAD
-  );
+  const header = cardHeaderHeight(HEADER_HEIGHT, label, LABEL_FONT_SIZE);
+  if (metaCount === 0) return header + CARD_V_PAD;
+  return header + SEPARATOR_GAP + metaCount * META_LINE_HEIGHT + CARD_V_PAD;
 }
 
 // ============================================================
@@ -276,7 +279,7 @@ function buildTreeNodes(
         showSubNodeCount
       ),
       width: computeCardWidth(orgNode.label, meta),
-      height: computeCardHeight(meta),
+      height: computeCardHeight(orgNode.label, meta),
     };
   });
 }

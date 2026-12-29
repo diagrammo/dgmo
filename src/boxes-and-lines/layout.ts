@@ -24,7 +24,12 @@ import {
   NODE_FONT_SIZE,
   NODE_TEXT_PADDING,
 } from './node-metrics';
-import { measureText, wrapTextToWidth } from '../utils/text-measure';
+import {
+  LABEL_BREAK_ESCAPE,
+  measureText,
+  splitLabelBreaks,
+  wrapTextToWidth,
+} from '../utils/text-measure';
 import { LABEL_REACH_WIDE, placeEdgeLabels } from './label-placement';
 import {
   clearBoxGrazes,
@@ -230,6 +235,12 @@ function plainNodeWidth(label: string): number {
 }
 
 function estimateLabelLines(label: string, nodeWidth = NODE_WIDTH): number {
+  // An author's `\n` (#3504): each piece wraps on its own.
+  if (label.includes(LABEL_BREAK_ESCAPE))
+    return splitLabelBreaks(label).reduce(
+      (n, piece) => n + estimateLabelLines(piece, nodeWidth),
+      0
+    );
   const rawParts = label.split(/[\s-]+/);
   const words: string[] = [];
   for (const part of rawParts) {

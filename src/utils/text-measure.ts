@@ -114,12 +114,50 @@ function extendWidth(
   return w;
 }
 
-/** Estimate rendered text width using Inter's proportional advance widths. */
+/**
+ * The explicit line break in a label (spec §1.18, decision #129, #3504): a
+ * backslash then `n`, typed as two characters. It breaks the line in every
+ * label slot on every chart type — a node, element, bar, slice, card, task,
+ * event, edge or message label. Description bodies keep their trailing `\`
+ * (§1.12).
+ */
+export const LABEL_BREAK_ESCAPE = '\\n';
+
+/**
+ * A label's lines as the author broke them with `\n`, each trimmed, empty
+ * pieces dropped. A label with no break is one line, exactly as written.
+ */
+export function splitLabelBreaks(text: string): string[] {
+  if (!text.includes(LABEL_BREAK_ESCAPE)) return [text];
+  const parts = text
+    .split(LABEL_BREAK_ESCAPE)
+    .map((p) => p.trim())
+    .filter((p) => p.length > 0);
+  return parts.length > 0 ? parts : [''];
+}
+
+/** A label on one line, its `\n` breaks read as spaces — for hover, a11y and search. */
+export function labelOneLine(text: string): string {
+  return text.includes(LABEL_BREAK_ESCAPE)
+    ? splitLabelBreaks(text).join(' ')
+    : text;
+}
+
+/**
+ * Estimate rendered text width using Inter's proportional advance widths. A
+ * label broken with `\n` measures as its widest line.
+ */
 export function measureText(
   text: string,
   fontSize: number,
   opts?: MeasureOpts
 ): number {
+  if (text.includes(LABEL_BREAK_ESCAPE)) {
+    return Math.max(
+      0,
+      ...splitLabelBreaks(text).map((l) => measureText(l, fontSize, opts))
+    );
+  }
   const key = `${opts?.bold ? 'b' : 'r'}|${fontSize}|${text}`;
   const cached = MEASURE_CACHE.get(key);
   if (cached !== undefined) return cached;
@@ -239,6 +277,12 @@ export function wrapTextToWidth(
   maxWidth: number,
   opts?: MeasureOpts & { hardBreak?: boolean }
 ): string[] {
+  // An author's `\n` always breaks; each piece then wraps on its own.
+  if (text.includes(LABEL_BREAK_ESCAPE)) {
+    return splitLabelBreaks(text).flatMap((piece) =>
+      wrapTextToWidth(piece, fontSize, maxWidth, opts)
+    );
+  }
   const words = text.split(/\s+/).filter((w) => w.length > 0);
   if (words.length === 0) return [''];
   const hardBreak = opts?.hardBreak ?? false;

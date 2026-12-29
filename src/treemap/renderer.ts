@@ -17,7 +17,7 @@ import {
   themeBaseBg,
 } from '../palettes/color-utils';
 import { tagAttrKey } from '../utils/tag-groups';
-import { measureText } from '../utils/text-measure';
+import { measureText, splitLabelBreaks } from '../utils/text-measure';
 import { fitLabel, type FittedLabel } from '../utils/fit-label';
 import { FULL_TEXT_ATTR } from '../utils/full-text';
 import { renderIntegratedLegend } from '../utils/legend-integration';
@@ -760,7 +760,7 @@ function fitLeafLabel(
   if (oneLineFs >= Math.max(12, minFs, Math.round(fs0 / 2))) {
     return {
       fs: oneLineFs,
-      label: { lines: [name], truncated: false },
+      label: { lines: splitLabelBreaks(name), truncated: false },
       fits: linesThatFit(oneLineFs, depth) >= 1,
     };
   }
@@ -773,7 +773,7 @@ function fitLeafLabel(
     if (label.lines.length === 1 && oneLineFs >= minFs) {
       return {
         fs: oneLineFs,
-        label: { lines: [name], truncated: false },
+        label: { lines: splitLabelBreaks(name), truncated: false },
         fits: linesThatFit(oneLineFs, depth) >= 1,
       };
     }

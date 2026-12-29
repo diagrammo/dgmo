@@ -19,7 +19,11 @@ import { noteBoxSize } from '../utils/note-box';
 import { placeNotes, noteCanvasShift } from '../utils/notes';
 import { unbundleEdges, withoutApproach } from './edge-ports';
 import { ARROWHEAD_WIDTH, ARROWHEAD_HEIGHT } from '../utils/visual-conventions';
-import { measureText } from '../utils/text-measure';
+import {
+  LABEL_BREAK_ESCAPE,
+  measureText,
+  splitLabelBreaks,
+} from '../utils/text-measure';
 import { elbowRetryEdges } from './retry-elbow';
 import {
   countEdgeNodePierces,
@@ -145,6 +149,9 @@ export const NODE_LABEL_LINE_HEIGHT = 16;
  * limit keeps a line of its own. The renderer draws exactly these lines.
  */
 export function wrapNodeLabel(label: string): string[] {
+  // The author's `\n` breaks first; each piece then wraps on its own.
+  if (label.includes(LABEL_BREAK_ESCAPE))
+    return splitLabelBreaks(label).flatMap(wrapNodeLabel);
   const words = label.trim().split(/\s+/);
   if (label.length <= LABEL_WRAP_CHARS || words.length < 2) return [label];
   const greedy = (limit: number): string[] => {
@@ -409,9 +416,11 @@ export function layoutGraph(
 
     // Add nodes with their natural dimensions (notes never inflate them).
     for (const node of sourceOrder(allNodes)) {
-      // Only flowcharts wrap; the state renderer draws one line.
+      // Only flowcharts wrap; a state draws the lines its author broke.
       const lines =
-        graph.type === 'flowchart' ? wrapNodeLabel(node.label) : [node.label];
+        graph.type === 'flowchart'
+          ? wrapNodeLabel(node.label)
+          : splitLabelBreaks(node.label);
       const width = computeNodeWidth(lines, node.shape);
       const height = computeNodeHeight(lines.length, node.shape);
       g.setNode(node.id, { label: node.label, width, height });

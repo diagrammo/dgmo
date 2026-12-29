@@ -10,6 +10,7 @@
 // Plus: round labels, side banners, a tag legend, seed badges + home glyph +
 // upset flag (seeded), a champion star, and prose commentary under a match.
 
+import { setLabelText } from '../utils/label-lines';
 import * as d3Selection from 'd3-selection';
 import { FONT_FAMILY } from '../fonts';
 import { growChartFrame } from '../utils/chart-frame';
@@ -756,13 +757,15 @@ function drawBox(
     .attr('font-weight', weight)
     .attr('fill', textColor)
     // A participant name is 500 when it is out of the running, 600+ otherwise.
-    .text(
+    .call(
+      setLabelText,
       clip(
         isTBD ? 'TBD' : name,
         BOX_W - leftPad - rightPad,
         12.5,
         weight === 'bold'
-      )
+      ),
+      { advanceEm: 1 }
     );
 
   if (info.score) {

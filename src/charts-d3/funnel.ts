@@ -9,6 +9,7 @@
 // `no-name` / `no-value` / `no-percent` suppress each part.
 // ============================================================
 
+import { splitLabelBreaks } from '../utils/text-measure';
 import type * as d3Selection from 'd3-selection';
 import type { ParsedFunnel } from '../data-chart-parser';
 import type { PaletteColors } from '../palettes';
@@ -258,7 +259,7 @@ export function renderFunnel(
     const yMid = top + (i + 0.5) * bandH;
     // A capped column wraps its labels, then cuts the last line (#2441).
     const fit = (text: string, capped: boolean, w: number, max: number) => {
-      if (!capped) return { lines: [text] };
+      if (!capped) return { lines: splitLabelBreaks(text) };
       const f = fitLabel(text, sideFont, w - PAD, max, { bold: true });
       return f.truncated ? { lines: f.lines, full: text } : { lines: f.lines };
     };

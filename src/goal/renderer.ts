@@ -30,9 +30,11 @@ import { makeNumberFormatter } from '../utils/number-format';
 import { parseInlineMarkdown } from '../utils/inline-markdown';
 import {
   measureText,
+  labelOneLine,
   truncateText,
   MIN_READABLE_TYPE_PX,
 } from '../utils/text-measure';
+import { setLabelText } from '../utils/label-lines';
 import { fitLabel, type FittedLabel } from '../utils/fit-label';
 import { FULL_TEXT_ATTR } from '../utils/full-text';
 import type { PaletteColors } from '../palettes';
@@ -274,7 +276,9 @@ function ariaFor(parsed: ParsedGoal): string {
     )}%)`;
   if (!parsed.multi)
     return `${parsed.title ?? 'Goal'}: ${one(parsed.measures[0]!)}`;
-  const rows = parsed.measures.map((m) => `${m.name}: ${one(m)}`).join('; ');
+  const rows = parsed.measures
+    .map((m) => `${labelOneLine(m.name ?? '')}: ${one(m)}`)
+    .join('; ');
   return `${parsed.title ?? 'Goal'} — ${rows}`;
 }
 
@@ -993,7 +997,7 @@ function renderBarRows(svg: Svg, parsed: ParsedGoal, views: GoalView[]): Box {
       .attr('font-family', FONT_FAMILY)
       .attr('font-size', nameSize)
       .attr('font-weight', 600)
-      .text(v.m.name ?? '');
+      .call(setLabelText, v.m.name ?? '');
     drawBarTrack(g, parsed, v, barX, y, trackW, trackH, 16, labelSize);
     if (v.m.hasTarget) {
       g.append('text')
@@ -1132,7 +1136,7 @@ function layoutCells(
         .attr('font-size', nameSize)
         .attr('font-weight', 600)
         .attr('data-line-number', v.m.lineNumber)
-        .text(v.m.name ?? '');
+        .call(setLabelText, v.m.name ?? '', { align: 'top' });
       if (!parsed.options.noPercent && v.m.hasTarget) {
         drawReadout(
           svg,

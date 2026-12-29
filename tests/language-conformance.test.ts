@@ -2022,3 +2022,26 @@ describe('number format — one directive on every value chart (§16.1.4, #3495)
     expect(d.numberFormat).toEqual({ kind: 'compact' });
   });
 });
+
+describe('label line break — `\\n` is label text on every parser (§1.18, #3504)', () => {
+  // The renderers draw the break; tests/label-line-break-every-type.test.ts
+  // probes every type. Here: the parser keeps the two characters and says
+  // nothing about them.
+  const SITES: Record<string, [string, string]> = {
+    flowchart: ['Set Sail', 'Set\\nSail'],
+    org: ['Blackbeard', 'Black\\nbeard'],
+    pie: ['Sailors', 'Able\\nSailors'],
+    gantt: ['Hull Repairs', 'Hull\\nRepairs'],
+  };
+  it.each(Object.keys(SITES))(
+    '%s: a `\\n` in a label adds no diagnostic',
+    (id) => {
+      const [from, to] = SITES[id]!;
+      const plain = fixture(id);
+      expect(plain.includes(from), 'the site text is not in the fixture').toBe(
+        true
+      );
+      expect(added(plain, plain.replace(from, to))).toEqual([]);
+    }
+  );
+});

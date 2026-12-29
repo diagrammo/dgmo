@@ -10,7 +10,7 @@ import { makeNumberFormatter } from '../utils/number-format';
 import { measureTabular, tabularText } from '../utils/tabular-figures';
 import * as d3Shape from 'd3-shape';
 import * as d3Array from 'd3-array';
-import { wrapTextToWidth } from '../utils/text-measure';
+import { LABEL_BREAK_ESCAPE, wrapTextToWidth } from '../utils/text-measure';
 import type { D3ExportDimensions } from '../utils/d3-types';
 import { ScaleContext } from '../utils/scaling';
 import { initD3Chart, renderChartTitle } from '../utils/d3-helpers';
@@ -375,7 +375,10 @@ export function renderSlopeChart(
 
     let labelLineCount = 1;
     let wrappedLines: string[] | null = null;
-    if (measureTabular(labelText, sLabelFontSize) > availableWidth) {
+    if (
+      labelText.includes(LABEL_BREAK_ESCAPE) ||
+      measureTabular(labelText, sLabelFontSize) > availableWidth
+    ) {
       const lines = wrapTextToWidth(labelText, sLabelFontSize, availableWidth);
       labelLineCount = lines.length;
       wrappedLines = lines;
@@ -387,6 +390,7 @@ export function renderSlopeChart(
     // Left-side label (first column): "name — value", wraps like the right side
     const leftText = rank ? item.label : `${item.label} — ${fmt(firstVal)}`;
     const leftLines =
+      leftText.includes(LABEL_BREAK_ESCAPE) ||
       measureTabular(leftText, sLabelFontSize) > leftAvailableWidth
         ? wrapTextToWidth(leftText, sLabelFontSize, leftAvailableWidth)
         : null;

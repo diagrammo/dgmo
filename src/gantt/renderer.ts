@@ -50,10 +50,12 @@ import {
 } from '../utils/time-ticks';
 import {
   measureText,
+  splitLabelBreaks,
   truncateText,
   CHAR_WIDTH_RATIO,
 } from '../utils/text-measure';
 import { capLabelColumn, showFullOnHover } from '../utils/label-column';
+import { setLabelText } from '../utils/label-lines';
 import {
   LEGEND_HEIGHT,
   LEGEND_PILL_PAD,
@@ -344,6 +346,25 @@ function renderBandToggleTarget(
       ...(scale && { scale }),
     });
   }
+}
+
+/** Draw a row label the author broke with `\n`: one tspan per piece, centred on the row. */
+function drawBrokenRowLabel(
+  textEl: D3Sel,
+  firstEl: D3Sel | null,
+  x: number,
+  pieces: string[],
+  prefix: string,
+  fill: string | null
+): void {
+  const n = pieces.length;
+  pieces.forEach((piece, i) => {
+    const el = i === 0 && firstEl ? firstEl : textEl.append('tspan');
+    el.attr('x', x);
+    el.attr('dy', `${i === 0 ? (-(n - 1) / 2) * 1.2 : 1.2}em`);
+    el.text((i === 0 ? prefix : '') + piece);
+    if (fill && el !== firstEl) el.attr('fill', fill);
+  });
 }
 
 function appendTaskIcon(
@@ -1047,13 +1068,25 @@ function drawGantt(
         .attr('font-size', sFont11)
         .attr('font-weight', 'bold')
         .attr('fill', laneColor);
-      showFullOnHover(
-        labelG,
-        laneText,
-        laneText,
-        laneFullText,
-        fitLabel(laneFullText, labelX, sFont11, true)
-      );
+      if (laneFullText.includes('\\n')) {
+        drawBrokenRowLabel(
+          laneText,
+          null,
+          labelX,
+          splitLabelBreaks(laneFullText).map((l) =>
+            fitLabel(l, labelX, sFont11, true)
+          ),
+          '',
+          laneColor
+        );
+      } else
+        showFullOnHover(
+          labelG,
+          laneText,
+          laneText,
+          laneFullText,
+          fitLabel(laneFullText, labelX, sFont11, true)
+        );
 
       if (laneBarWidth > 0) {
         const barFill = shapeFill(palette, laneColor, isDark, {
@@ -1189,13 +1222,25 @@ function drawGantt(
         .attr('font-size', sFont11)
         .attr('font-weight', 'bold')
         .attr('fill', palette.text);
-      showFullOnHover(
-        labelG,
-        groupText,
-        groupText,
-        groupFullText,
-        fitLabel(groupFullText, labelX, sFont11, true)
-      );
+      if (groupFullText.includes('\\n')) {
+        drawBrokenRowLabel(
+          groupText,
+          null,
+          labelX,
+          splitLabelBreaks(groupFullText).map((l) =>
+            fitLabel(l, labelX, sFont11, true)
+          ),
+          '',
+          palette.text
+        );
+      } else
+        showFullOnHover(
+          labelG,
+          groupText,
+          groupText,
+          groupFullText,
+          fitLabel(groupFullText, labelX, sFont11, true)
+        );
 
       // Group bar
       const gStart = dateToFractionalYear(group.startDate);
@@ -1284,7 +1329,7 @@ function drawGantt(
               .attr('text-anchor', summaryPlacement.anchor)
               .attr('fill', summaryPlacement.fill)
               .attr('pointer-events', 'none')
-              .text(summaryPlacement.text);
+              .call(setLabelText, summaryPlacement.text);
           }
 
           groupPositions.set(group.name, {
@@ -1372,7 +1417,7 @@ function drawGantt(
               .attr('text-anchor', expandedPlacement.anchor)
               .attr('fill', expandedPlacement.fill)
               .attr('pointer-events', 'none')
-              .text(expandedPlacement.text);
+              .call(setLabelText, expandedPlacement.text);
           }
         }
       }
@@ -1438,14 +1483,26 @@ function drawGantt(
         taskLabelX + taskIconW,
         sFont11
       );
-      showFullOnHover(
-        taskLabel,
-        taskLabel,
-        taskLabelText,
-        task.label,
-        shownTaskLabel,
-        ' '
-      );
+      if (task.label.includes('\\n')) {
+        drawBrokenRowLabel(
+          taskLabel,
+          taskLabelText,
+          taskLabelX,
+          splitLabelBreaks(task.label).map((l) =>
+            fitLabel(l, taskLabelX + taskIconW, sFont11)
+          ),
+          ' ',
+          palette.text
+        );
+      } else
+        showFullOnHover(
+          taskLabel,
+          taskLabel,
+          taskLabelText,
+          task.label,
+          shownTaskLabel,
+          ' '
+        );
       // The bar repeats the name only when the column had to cut it (#1957).
       const columnTruncatesLabel = shownTaskLabel !== task.label;
 
@@ -1502,7 +1559,7 @@ function drawGantt(
               .attr('font-size', sFont10)
               .attr('fill', barColor)
               .attr('font-weight', 'bold')
-              .text(task.label);
+              .call(setLabelText, task.label);
           })
           .on('mouseleave', () => {
             restoreHighlight();
@@ -1721,7 +1778,7 @@ function drawGantt(
             .attr('text-anchor', labelPlacement.anchor)
             .attr('fill', labelPlacement.fill)
             .attr('pointer-events', 'none')
-            .text(labelPlacement.text);
+            .call(setLabelText, labelPlacement.text);
           // A name printed beside its bar sits on the chart ground, where a
           // dependency arrow can run through it — halo it (#1958).
           if (!labelPlacement.inside) {

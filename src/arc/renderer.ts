@@ -25,6 +25,7 @@ import { themeBaseBg } from '../palettes/color-utils';
 import { FRAME_BODY_TOP } from '../utils/title-constants';
 import { renderArcChord } from './chord';
 import { fitLabel, fittedWidth, type FittedLabel } from '../utils/fit-label';
+import { splitLabelBreaks } from '../utils/text-measure';
 import { FULL_TEXT_ATTR, fullNodeText } from '../utils/full-text';
 import { LABEL_COLUMN_MAX_SHARE } from '../utils/label-column';
 
@@ -380,7 +381,7 @@ export function renderArcDiagram(
     maxLines: number
   ): FittedLabel =>
     estLabelWidth(n) <= maxWidth
-      ? { lines: [n], truncated: false }
+      ? { lines: splitLabelBreaks(n), truncated: false }
       : fitLabel(n, sNodeLabelFont, maxWidth, maxLines);
   // As many lines as a node's slot holds side by side, up to the maximum.
   const linesThatFit = (slotPx: number) =>
@@ -901,7 +902,7 @@ export function renderArcDiagram(
         n,
         rotated
           ? fitNodeLabel(n, rotatedLabelMax(n), rotatedMaxLines)
-          : { lines: [n], truncated: false },
+          : { lines: splitLabelBreaks(n), truncated: false },
       ])
     );
     const hLineCount = Math.max(

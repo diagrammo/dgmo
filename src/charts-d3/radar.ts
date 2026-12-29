@@ -12,7 +12,9 @@ import type { PaletteColors } from '../palettes';
 import { FONT_FAMILY } from '../fonts';
 import { shapeFill } from '../palettes/color-utils';
 import {
+  labelOneLine,
   measureText,
+  splitLabelBreaks,
   truncateText,
   wrapTextToWidth,
 } from '../utils/text-measure';
@@ -74,7 +76,7 @@ function layoutAxisLabel(
       : anchor === 'end'
         ? lx - LABEL_MARGIN
         : 2 * Math.min(lx - LABEL_MARGIN, width - LABEL_MARGIN - lx);
-  let lines = [label];
+  let lines = splitLabelBreaks(label);
   let truncated = false;
   if (measureText(label, LABEL_FONT) > room) {
     lines = room > 0 ? wrapTextToWidth(label, LABEL_FONT, room) : [label];
@@ -243,7 +245,7 @@ export function renderRadar(
         const span = t.append('tspan').text(line);
         if (j > 0) span.attr('x', label.x).attr('dy', LABEL_LINE_H);
       });
-    if (label.truncated) t.append('title').text(data[i]!.label);
+    if (label.truncated) t.append('title').text(labelOneLine(data[i]!.label));
   });
 
   // The ring scale's numbers, laid out first so the vertex values clear them.

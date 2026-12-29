@@ -13,6 +13,7 @@
 // `centerText` in legend-d3.ts carries the argument and the measurements.
 // ============================================================
 
+import { labelOneLine } from './text-measure';
 import { tagAttrKey } from './tag-groups';
 import type {
   LegendConfig,
@@ -72,6 +73,11 @@ interface LegendRenderResult {
 }
 
 // ── Helpers ──────────────────────────────────────────────────
+
+/** Legend text is one line: a `\n` in a name reads as a space (§1.18). */
+function escLine(s: string): string {
+  return esc(labelOneLine(s));
+}
 
 function esc(s: string): string {
   return s
@@ -134,7 +140,7 @@ function emitEntries(
       `<g data-legend-entry="${esc(entry.value.toLowerCase())}" data-series-name="${esc(entry.value)}"${cursor}${faded}>` +
         hit +
         legendSwatch(entry) +
-        `<text x="${entry.textX}" y="${entry.dotCy}" ${CENTER} font-size="${LEGEND_ENTRY_FONT_SIZE}" fill="${esc(palette.textMuted)}" font-family="${esc(FONT_FAMILY)}"${weight}${strike}${full}>${esc(label)}</text>` +
+        `<text x="${entry.textX}" y="${entry.dotCy}" ${CENTER} font-size="${LEGEND_ENTRY_FONT_SIZE}" fill="${esc(palette.textMuted)}" font-family="${esc(FONT_FAMILY)}"${weight}${strike}${full}>${escLine(label)}</text>` +
         `</g>`
     );
   }
@@ -196,7 +202,7 @@ function emitStaticKey(
     ? `<rect class="dgmo-legend-key-${keyStyle}" x="${-pad}" y="0" width="${capsule.width + pad * 2}" height="${capsule.height}" rx="${keyStyle === 'pill' ? Math.min(capsule.height / 2, LEGEND_HEIGHT / 2) : 3}" fill="${keyStyle === 'pill' ? groupBg : 'none'}" stroke="${pillBorder}" stroke-width="${keyStyle === 'pill' ? 0.5 : 0.75}"/>`
     : '';
   const caption = capsule.gradient
-    ? `<text x="${capsule.pill.x}" y="${LEGEND_HEIGHT / 2}" ${CENTER} font-size="${LEGEND_PILL_FONT_SIZE}" font-weight="normal" fill="${esc(palette.text)}" font-family="${esc(FONT_FAMILY)}">${esc(capsule.groupName)}</text>`
+    ? `<text x="${capsule.pill.x}" y="${LEGEND_HEIGHT / 2}" ${CENTER} font-size="${LEGEND_PILL_FONT_SIZE}" font-weight="normal" fill="${esc(palette.text)}" font-family="${esc(FONT_FAMILY)}">${escLine(capsule.groupName)}</text>`
     : '';
   return `<g transform="translate(${capsule.x},${capsule.y})" data-legend-group="${esc(tagAttrKey(capsule.groupName))}">${frame}${caption}${emitGradient(capsule, palette, isDark)}${emitEntries(capsule, palette, false).join('')}</g>`;
 }
@@ -225,7 +231,7 @@ function emitCapsule(
 
   // Pill text — vertically centered in the first row.
   inner.push(
-    `<text x="${pill.x + pill.width / 2}" y="${LEGEND_HEIGHT / 2}" ${CENTER} font-size="${LEGEND_PILL_FONT_SIZE}" font-weight="normal" fill="${esc(palette.text)}" text-anchor="middle" font-family="${esc(FONT_FAMILY)}"${pillFullText(pill)}>${esc(pill.displayName ?? capsule.groupName)}</text>`
+    `<text x="${pill.x + pill.width / 2}" y="${LEGEND_HEIGHT / 2}" ${CENTER} font-size="${LEGEND_PILL_FONT_SIZE}" font-weight="normal" fill="${esc(palette.text)}" text-anchor="middle" font-family="${esc(FONT_FAMILY)}"${pillFullText(pill)}>${escLine(pill.displayName ?? capsule.groupName)}</text>`
   );
 
   // A continuous-ramp group draws its colour bar where entries would go.
@@ -253,7 +259,7 @@ function emitPill(
   return (
     `<g transform="translate(${pill.x},${pill.y})" data-legend-group="${esc(tagAttrKey(pill.groupName))}" style="cursor:pointer">` +
     `<rect width="${pill.width}" height="${pill.height}" rx="${pill.height / 2}" fill="${esc(groupBg)}"/>` +
-    `<text x="${pill.width / 2}" y="${pill.height / 2}" ${CENTER} font-size="${LEGEND_PILL_FONT_SIZE}" font-weight="normal" fill="${esc(palette.textMuted)}" text-anchor="middle" font-family="${esc(FONT_FAMILY)}"${pillFullText(pill)}>${esc(pill.displayName ?? pill.groupName)}</text>` +
+    `<text x="${pill.width / 2}" y="${pill.height / 2}" ${CENTER} font-size="${LEGEND_PILL_FONT_SIZE}" font-weight="normal" fill="${esc(palette.textMuted)}" text-anchor="middle" font-family="${esc(FONT_FAMILY)}"${pillFullText(pill)}>${escLine(pill.displayName ?? pill.groupName)}</text>` +
     `</g>`
   );
 }

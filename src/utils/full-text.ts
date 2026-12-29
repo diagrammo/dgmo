@@ -1,3 +1,5 @@
+import { labelOneLine } from './text-measure';
+
 // ============================================================
 // Full text of a node whose drawn text was cut short
 // ============================================================
@@ -23,7 +25,10 @@ export function isCutShort(
   drawn: readonly string[],
   source: readonly string[]
 ): boolean {
-  return stripSpace(drawn.join('')) !== stripSpace(source.join(''));
+  // An author's `\n` (#3504) is a break, not text that went missing.
+  return (
+    stripSpace(drawn.join('')) !== stripSpace(source.map(labelOneLine).join(''))
+  );
 }
 
 /** The node's full text: its label, then each description line, one a line. */

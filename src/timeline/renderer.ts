@@ -17,7 +17,12 @@ import { dateToInternal } from './arrows';
 import type { D3ExportDimensions } from '../utils/d3-types';
 import { ScaleContext } from '../utils/scaling';
 import { renderCollapseBar } from '../utils/card';
-import { measureText } from '../utils/text-measure';
+import {
+  measureText,
+  splitLabelBreaks,
+  labelOneLine,
+} from '../utils/text-measure';
+import { setLabelText } from '../utils/label-lines';
 import { capLabelColumn, showFullOnHover } from '../utils/label-column';
 import {
   createTooltip,
@@ -746,7 +751,7 @@ function buildEventTooltipHtml(
   // showTooltip's `tooltip.innerHTML`, so it is escaped here. `datePart` is not:
   // it is built by formatDateLabel out of `ev.date`, which the parser produces
   // from parsed integers via toInternal() and never from raw source bytes.
-  return `<strong>${escapeHtml(ev.label)}</strong><br>${datePart}`;
+  return `<strong>${escapeHtml(labelOneLine(ev.label))}</strong><br>${datePart}`;
 }
 
 // ============================================================
@@ -2094,7 +2099,7 @@ function renderTimelineHorizontalTimeSort(
           .attr('text-anchor', 'start')
           .attr('fill', textColor)
           .attr('font-size', sEventFont)
-          .text(ev.label);
+          .call(setLabelText, ev.label);
       } else {
         const sLabelGap = ctx.aesthetic(6);
         const wouldFlipLeft = x + rectW > innerWidth * 0.6;
@@ -2108,7 +2113,7 @@ function renderTimelineHorizontalTimeSort(
           .attr('text-anchor', flipLeft ? 'end' : 'start')
           .attr('fill', textColor)
           .attr('font-size', sEventFont)
-          .text(ev.label);
+          .call(setLabelText, ev.label);
       }
     } else {
       const estLabelWidth = ev.label.length * sCharW;
@@ -2132,7 +2137,7 @@ function renderTimelineHorizontalTimeSort(
         .attr('text-anchor', flipLeft ? 'end' : 'start')
         .attr('fill', textColor)
         .attr('font-size', sEventFontSm)
-        .text(ev.label);
+        .call(setLabelText, ev.label);
     }
     applyEventTreatments(evG, ev, parsed, activeTagGroup);
   });
@@ -2568,18 +2573,35 @@ function renderTimelineHorizontalGrouped(
         .attr('fill', textColor);
       labelEl.append('tspan').attr('fill', evColor).text(icon);
       const labelTextEl = labelEl.append('tspan').attr('fill', textColor);
-      showFullOnHover(
-        evG,
-        labelEl,
-        labelTextEl,
-        ev.label,
-        labelColumn.fit(
+      if (ev.label.includes('\\n')) {
+        const labelX = -margin.left + ctx.aesthetic(20);
+        const pieces = splitLabelBreaks(ev.label).map((l) =>
+          labelColumn.fit(
+            l,
+            ctx.aesthetic(20) + measureText(icon + ' ', sEventFont),
+            sEventFont
+          )
+        );
+        pieces.forEach((piece, i) => {
+          const el = i === 0 ? labelTextEl : labelEl.append('tspan');
+          el.attr('x', labelX)
+            .attr('dy', `${i === 0 ? (-(pieces.length - 1) / 2) * 1.2 : 1.2}em`)
+            .text((i === 0 ? ' ' : '') + piece);
+          if (i > 0) el.attr('fill', textColor);
+        });
+      } else
+        showFullOnHover(
+          evG,
+          labelEl,
+          labelTextEl,
           ev.label,
-          ctx.aesthetic(20) + measureText(icon + ' ', sEventFont),
-          sEventFont
-        ),
-        ' '
-      );
+          labelColumn.fit(
+            ev.label,
+            ctx.aesthetic(20) + measureText(icon + ' ', sEventFont),
+            sEventFont
+          ),
+          ' '
+        );
 
       // Time area: shape only (no floating label)
       if (ev.endDate) {

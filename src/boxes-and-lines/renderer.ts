@@ -86,7 +86,9 @@ import { FULL_TEXT_ATTR, fullNodeText, isCutShort } from '../utils/full-text';
 import { fitGroupTitle, GROUP_TITLE_LINE_H } from './group-title';
 import {
   CHAR_WIDTH_RATIO,
+  LABEL_BREAK_ESCAPE,
   measureText,
+  splitLabelBreaks,
   truncateText,
   wrapTextToWidth,
 } from '../utils/text-measure';
@@ -169,6 +171,16 @@ function fitLabelToHeader(
   nodeWidth: number,
   maxLines: number
 ): { lines: string[]; fontSize: number } {
+  // An author's `\n` (#3504): each piece fits on its own, at the smallest
+  // size any piece needed, and the pieces stack.
+  if (label.includes(LABEL_BREAK_ESCAPE)) {
+    const pieces = splitLabelBreaks(label);
+    const cap = Math.max(maxLines, pieces.length);
+    const each = pieces.map((p) => fitLabelToHeader(p, nodeWidth, cap));
+    const fontSize = Math.min(...each.map((f) => f.fontSize));
+    const lines = each.flatMap((f) => f.lines).slice(0, cap);
+    return { lines, fontSize };
+  }
   // Every caller draws these lines at 600 or 700 — a group label at 600, a node
   // title at 700 — and with only Regular and Bold shipped, CSS font matching
   // resolves both to the Bold face. Verified by rasterising the same string at

@@ -2,7 +2,9 @@ import { describe, it, expect } from 'vitest';
 import {
   breakAtoms,
   fitWrapped,
+  labelOneLine,
   measureText,
+  splitLabelBreaks,
   truncateText,
   wrapTextToWidth,
 } from '../src/utils/text-measure';
@@ -340,5 +342,26 @@ describe('fitWrapped — wrap, then shrink, then ellipsize', () => {
       bold: false,
     });
     expect(plain.fontSize).toBeGreaterThanOrEqual(bold.fontSize);
+  });
+});
+
+describe('label line break `\n` (spec §1.18, #3504)', () => {
+  it('splits on the two characters and trims each piece', () => {
+    expect(splitLabelBreaks('Set\\nSail')).toEqual(['Set', 'Sail']);
+    expect(splitLabelBreaks('Set \\n Sail')).toEqual(['Set', 'Sail']);
+    expect(splitLabelBreaks('One line')).toEqual(['One line']);
+    expect(splitLabelBreaks('A\\n\\nB')).toEqual(['A', 'B']);
+  });
+  it('reads a break as a space for one-line text', () => {
+    expect(labelOneLine('Set\\nSail')).toBe('Set Sail');
+    expect(labelOneLine('Plain')).toBe('Plain');
+  });
+  it('measures the widest piece', () => {
+    expect(measureText('Short\\nMuch longer piece', 12)).toBe(
+      measureText('Much longer piece', 12)
+    );
+  });
+  it('wraps each piece on its own', () => {
+    expect(wrapTextToWidth('Set\\nSail', 12, 1000)).toEqual(['Set', 'Sail']);
   });
 });

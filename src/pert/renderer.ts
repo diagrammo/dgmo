@@ -54,7 +54,9 @@ import {
   measureText,
   truncateText,
   wrapTextToWidth,
+  splitLabelBreaks,
 } from '../utils/text-measure';
+import { setLabelText } from '../utils/label-lines';
 import {
   TITLE_FONT_SIZE,
   TITLE_FONT_WEIGHT,
@@ -1574,7 +1576,7 @@ function renderGroups(
       .attr('fill', palette.text)
       .attr('font-size', sCLFS)
       .attr('font-weight', 'bold')
-      .text(label);
+      .call(setLabelText, label);
 
     // An expanded group folds: its hover preview of the bar (#1741).
     renderCollapseBar(g, {
@@ -1709,7 +1711,7 @@ function renderEdges(
         .attr('stroke-linejoin', 'round')
         .attr('data-edge-source', e.source)
         .attr('data-edge-target', e.target)
-        .text(labelText);
+        .call(setLabelText, labelText);
     }
   }
 }
@@ -2177,7 +2179,7 @@ function drawTextbookCard(g: AnySel, a: TextbookCardArgs): void {
       .attr('fill', colorOverride ?? a.labelColor)
       .attr('font-size', size)
       .attr('font-weight', weight)
-      .text(text);
+      .call(setLabelText, text);
     if (opacity !== 1) t.attr('opacity', String(opacity));
   };
 
@@ -2207,7 +2209,9 @@ function drawTextbookCard(g: AnySel, a: TextbookCardArgs): void {
   const pinReserve = a.pinned ? sPIW + NAME_PIN_GAP : 0;
   const availTextW = Math.max(0, w - 2 * NAME_PAD_X - pinReserve);
   // Both drawCell branches below render the name at 'bold'.
-  const displayName = truncateText(a.name, sNFS, availTextW, { bold: true });
+  const displayName = splitLabelBreaks(a.name)
+    .map((l) => truncateText(l, sNFS, availTextW, { bold: true }))
+    .join('\\n');
   const nameColor = a.midBandLabelColor ?? a.labelColor;
   if (a.pinned) {
     drawAnchorPin(g, x + NAME_PAD_X, midCenterY, nameColor, sPIW, sPIH);
@@ -3026,8 +3030,9 @@ function renderTornadoBlock(
       .attr('pointer-events', 'all');
 
     // Activity name (truncate when overlong).
-    const truncated =
-      row.name.length > 22 ? row.name.slice(0, 21) + '…' : row.name;
+    const truncated = splitLabelBreaks(row.name)
+      .map((l) => (l.length > 22 ? l.slice(0, 21) + '…' : l))
+      .join('\\n');
     rowG
       .append('text')
       .attr('class', 'pert-tornado-name')
@@ -3037,7 +3042,7 @@ function renderTornadoBlock(
       .attr('text-anchor', 'start')
       .attr('fill', labelColor)
       .attr('font-size', TORNADO_BAR_FONT_SIZE)
-      .text(truncated);
+      .call(setLabelText, truncated);
 
     // Left bar + its `−low` label at the bar's outer (left) end.
     if (lowW > 0) {

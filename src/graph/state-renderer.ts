@@ -69,6 +69,7 @@ import { legendInkBottom } from '../utils/legend-constants';
 import { ScaleContext } from '../utils/scaling';
 import { renderCollapseBar } from '../utils/card';
 import { measureText } from '../utils/text-measure';
+import { labelLineCount, setLabelText } from '../utils/label-lines';
 import { renderNodeNote, NOTE_FONT_SIZE } from '../utils/note-box';
 import { ownValue } from '../utils/own-key';
 
@@ -319,14 +320,20 @@ export function renderState(
           route,
           { x: lx, y: ly },
           bgW,
-          LABEL_H,
+          LABEL_H * labelLineCount(edge.label),
           labelObstacles
         ));
       }
     } else {
       continue;
     }
-    labelPositions.push({ x: lx, y: ly, w: bgW, h: LABEL_H, edgeIdx: ei });
+    labelPositions.push({
+      x: lx,
+      y: ly,
+      w: bgW,
+      h: LABEL_H * labelLineCount(edge.label),
+      edgeIdx: ei,
+    });
   }
 
   // A placed label as an obstacle, in the box `labelClear` tests against.
@@ -662,7 +669,7 @@ export function renderState(
           .attr('fill', edgeReceded ? ground.groundText : edgeColor)
           .attr('font-size', sEdgeLabelFontSize)
           .attr('class', 'st-edge-label')
-          .text(edge.label);
+          .call(setLabelText, edge.label);
       }
     }
   }
@@ -805,7 +812,7 @@ export function renderState(
               )
         )
         .attr('font-size', sNodeFontSize)
-        .text(node.label);
+        .call(setLabelText, node.label);
     } else {
       const w = node.width;
       const h = node.height;
@@ -851,7 +858,7 @@ export function renderState(
               )
         )
         .attr('font-size', sNodeFontSize)
-        .text(node.label);
+        .call(setLabelText, node.label);
     }
 
     // Tag treatments (#2965): only the active group's value draws them, on

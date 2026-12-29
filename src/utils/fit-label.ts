@@ -5,6 +5,7 @@
 // ============================================================
 
 import {
+  LABEL_BREAK_ESCAPE,
   measureText,
   truncateText,
   wrapTextToWidth,
@@ -32,7 +33,10 @@ export function fitLabel(
   opts?: MeasureOpts
 ): FittedLabel {
   const limit = Math.max(1, Math.floor(maxLines));
-  if (measureText(text, fontSize, opts) <= maxWidth) {
+  if (
+    !text.includes(LABEL_BREAK_ESCAPE) &&
+    measureText(text, fontSize, opts) <= maxWidth
+  ) {
     return { lines: [text], truncated: false };
   }
   const wrapped = wrapTextToWidth(text, fontSize, maxWidth, opts);

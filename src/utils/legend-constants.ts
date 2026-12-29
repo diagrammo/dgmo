@@ -64,10 +64,14 @@ export function legendChromeColors(
 // The canonical glyph-table measurer now lives in `./text-measure`.
 // Re-exported here under the legacy names so existing legend call
 // sites keep working; new code should import from `./text-measure`.
-import { measureText, truncateText } from './text-measure';
+import { labelOneLine, measureText, truncateText } from './text-measure';
 
-/** @deprecated import `measureText` from `./text-measure`. */
-export const measureLegendText = measureText;
+/**
+ * A legend entry draws on one line, so a `\n` in a series or tag name is
+ * read as a space there (spec §1.18).
+ */
+export const measureLegendText: typeof measureText = (text, ...rest) =>
+  measureText(labelOneLine(text), ...rest);
 /** @deprecated import `truncateText` from `./text-measure`. */
 export const truncateLegendText = truncateText;
 

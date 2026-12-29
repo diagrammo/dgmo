@@ -35,6 +35,7 @@ import { clearEdgeLabel, type ObstacleBox } from './edge-label-place';
 import { TITLE_FONT_SIZE, TITLE_Y } from '../utils/title-constants';
 import { ScaleContext } from '../utils/scaling';
 import { measureText } from '../utils/text-measure';
+import { labelLineCount, setLabelText } from '../utils/label-lines';
 import { renderNodeNote, NOTE_FONT_SIZE } from '../utils/note-box';
 
 // ============================================================
@@ -642,11 +643,17 @@ export function renderFlowchart(
       route,
       { x: lx, y: ly },
       bgW,
-      LABEL_H,
+      LABEL_H * labelLineCount(edge.label),
       labelObstacles
     ));
 
-    labelPositions.push({ x: lx, y: ly, w: bgW, h: LABEL_H, edgeIdx: ei });
+    labelPositions.push({
+      x: lx,
+      y: ly,
+      w: bgW,
+      h: LABEL_H * labelLineCount(edge.label),
+      edgeIdx: ei,
+    });
   }
 
   labelPositions.sort((a, b) => a.y - b.y);
@@ -762,7 +769,7 @@ export function renderFlowchart(
         .attr('fill', edgeReceded ? ground.groundText : edgeColor)
         .attr('font-size', sEdgeLabelFontSize)
         .attr('class', 'fc-edge-label')
-        .text(edge.label);
+        .call(setLabelText, edge.label);
     }
   }
 

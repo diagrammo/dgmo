@@ -16,7 +16,8 @@
 
 import { COLLAPSE_BAR_HEIGHT, EDGE_DASH } from './visual-conventions';
 import type { D3Sel } from './legend-types';
-import { measureText } from './text-measure';
+import { setLabelText } from './label-lines';
+import { measureText, splitLabelBreaks } from './text-measure';
 import {
   HOVER_ITEM_ATTR,
   HOVER_ONLY_CLASSES,
@@ -109,6 +110,18 @@ export interface NodeCardOptions {
 }
 
 /**
+ * The header band a card label needs: `base` for one line, plus one line of
+ * `fontSize * 1.2` for each `\n` break the author typed (#3504).
+ */
+export function cardHeaderHeight(
+  base: number,
+  label: string,
+  fontSize: number
+): number {
+  return base + (splitLabelBreaks(label).length - 1) * fontSize * 1.2;
+}
+
+/**
  * Draw a node card (rect → label → optional separator + metadata rows) into
  * `container` (the renderer's wrapper `<g>`). Reproduces conventions §1 exactly.
  */
@@ -128,8 +141,9 @@ export function renderNodeCard(container: D3Sel, opts: NodeCardOptions): void {
     rect.attr('stroke-dasharray', EDGE_DASH);
   }
 
-  const labelLines = opts.labelLines;
-  if (labelLines && labelLines.length > 1) {
+  // An author's `\n` breaks the label even when the caller did not wrap it.
+  const labelLines = opts.labelLines ?? splitLabelBreaks(opts.label);
+  if (labelLines.length > 1) {
     // Multi-line title: stack lines centered on the header band's mid-line.
     const lineH = opts.labelFontSize * 1.2;
     const midY = opts.headerHeight / 2;
@@ -157,7 +171,7 @@ export function renderNodeCard(container: D3Sel, opts: NodeCardOptions): void {
       .attr('fill', opts.labelColor)
       .attr('font-size', opts.labelFontSize)
       .attr('font-weight', 'bold')
-      .text(labelLines?.[0] ?? opts.label);
+      .text(labelLines[0] ?? opts.label);
   }
 
   const meta = opts.meta;
@@ -270,7 +284,7 @@ export function renderContainerCard(
     .attr('fill', opts.labelColor)
     .attr('font-size', opts.labelFontSize)
     .attr('font-weight', 'bold')
-    .text(opts.label);
+    .call(setLabelText, opts.label);
 
   if (opts.rows.length === 0) return;
 

@@ -37,6 +37,7 @@ import {
 import { growChartFrame } from '../utils/chart-frame';
 import { ScaleContext } from '../utils/scaling';
 import { measureText } from '../utils/text-measure';
+import { setLabelText, labelLineCount } from '../utils/label-lines';
 import { renderNodeNote } from '../utils/note-box';
 import type { ParsedERDiagram, ERConstraint } from './types';
 import type { ERLayoutResult } from './layout';
@@ -528,7 +529,9 @@ export function renderERDiagram(
       // In-bounds: midIdx is in [0, pts.length-1] since pts.length >= 2.
       const midPt = pts[midIdx]!;
       const bgW = measureText(edge.label, sEdgeLabelFontSize) + 8;
-      const bgH = EDGE_LABEL_BG_H;
+      const extraH =
+        (labelLineCount(edge.label) - 1) * sEdgeLabelFontSize * 1.2;
+      const bgH = EDGE_LABEL_BG_H + extraH;
 
       edgeG
         .append('rect')
@@ -549,7 +552,7 @@ export function renderERDiagram(
         .attr('fill', edgeColor)
         .attr('font-size', sEdgeLabelFontSize)
         .attr('class', 'er-edge-label')
-        .text(edge.label);
+        .call(setLabelText, edge.label);
     }
   }
 

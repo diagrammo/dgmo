@@ -11,7 +11,12 @@ import { getSegmentColors, shapeFill } from '../palettes/color-utils';
 import { type Svg, chartFormatter, tagDatum } from './shared';
 import { MAX_POLAR_AREA_WEDGES } from './polar-limits';
 import { fitLabel } from '../utils/fit-label';
-import { measureText, truncateText } from '../utils/text-measure';
+import {
+  labelOneLine,
+  measureText,
+  splitLabelBreaks,
+  truncateText,
+} from '../utils/text-measure';
 import { FULL_TEXT_ATTR } from '../utils/full-text';
 
 // Label text top above its anchor: the 13px label's em box less its +4
@@ -98,7 +103,7 @@ export function renderPolarArea(
       const room =
         width / 2 - reach[i]! * (R + LABEL_GAP) - LABEL_NUDGE - EDGE_PAD;
       if (!l.text || measureText(l.text, LABEL_FONT) <= room)
-        return { lines: l.text ? [l.text] : [], cut: false };
+        return { lines: l.text ? splitLabelBreaks(l.text) : [], cut: false };
       if (l.nm && l.tail && maxLines > 1) {
         // The value line stays whole; the name takes the lines above it.
         const name = fitLabel(l.nm, LABEL_FONT, room, maxLines - 1);
@@ -258,7 +263,7 @@ export function renderPolarArea(
             .attr('dy', k === 0 ? 0 : LABEL_LINE)
             .text(line)
         );
-      if (cut) t.attr(FULL_TEXT_ATTR, labels[i]!.text);
+      if (cut) t.attr(FULL_TEXT_ATTR, labelOneLine(labels[i]!.text));
     }
   });
 }

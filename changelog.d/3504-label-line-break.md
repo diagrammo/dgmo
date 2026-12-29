@@ -1,0 +1,3 @@
+### Changed
+
+- **`\n` breaks a label's line on every chart type** (spec §1.18, decision #129, diagrammo/diagrammo#3504). Typing a backslash and `n` in a node, edge, group, card, task, category or data label draws the label on separate lines. Only sequence message labels read it before; every other type drew the two characters as typed. Boxes sized to a label grow by a line per break. Legend entries and hover text read a break as a space. Description bodies, the chart frame, and ten types with no free label slot (class, infra, clock, map, calendar, countdown, histogram, qr, wordcloud, live-link) are unchanged.

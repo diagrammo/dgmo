@@ -9033,7 +9033,10 @@ declare const DEFAULT_FONT_NAME = "Inter";
 interface MeasureOpts {
     bold?: boolean;
 }
-/** Estimate rendered text width using Inter's proportional advance widths. */
+/**
+ * Estimate rendered text width using Inter's proportional advance widths. A
+ * label broken with `\n` measures as its widest line.
+ */
 declare function measureText(text: string, fontSize: number, opts?: MeasureOpts): number;
 /**
  * Truncate text with a trailing ellipsis to fit within maxWidth.

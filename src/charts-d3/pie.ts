@@ -10,6 +10,8 @@ import type { PaletteColors } from '../palettes';
 import { getSegmentColors, shapeFill } from '../palettes/color-utils';
 import { FONT_FAMILY } from '../fonts';
 import { type Svg, chartFormatter, tagDatum } from './shared';
+import { setLabelText } from '../utils/label-lines';
+import { splitLabelBreaks } from '../utils/text-measure';
 import { tabularText } from '../utils/tabular-figures';
 import { renderWaffle } from './waffle';
 import {
@@ -69,7 +71,10 @@ export function renderPie(
       .join(' ');
     return [nm, tail].filter(Boolean).join(' — ');
   });
-  const maxLabelLen = labels.reduce((m, s) => Math.max(m, s.length), 0);
+  const maxLabelLen = labels.reduce(
+    (m, s) => Math.max(m, ...splitLabelBreaks(s).map((x) => x.length)),
+    0
+  );
 
   // Radius scales with the available box rather than reserving a FIXED pixel
   // gutter — a fixed gutter (e.g. width/2 - 220) collapses the pie to nothing on
@@ -301,7 +306,7 @@ export function renderPie(
             .attr('font-size', labelFont)
             .attr('font-family', FONT_FAMILY)
             .attr('opacity', l.dim ? EMPHASIS_DIM_TEXT_OPACITY : null)
-            .text(l.label),
+            .call(setLabelText, l.label),
           l.tag
         );
       }

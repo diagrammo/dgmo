@@ -12,7 +12,12 @@ import {
   truncateBareUrl,
   type InlineSpan,
 } from '../utils/inline-markdown';
-import { measureText, truncateText } from '../utils/text-measure';
+import {
+  LABEL_BREAK_ESCAPE,
+  measureText,
+  splitLabelBreaks,
+  truncateText,
+} from '../utils/text-measure';
 
 const H_PAD = 16; // 8px padding each side
 const MAX_LABEL_LINES = 3;
@@ -22,8 +27,17 @@ const MAX_LABEL_LINES = 3;
 const MAX_WRAPPED_LABEL_LINES = 8;
 const MAX_DESC_LINES = 2;
 
+/** The token that ends a line where the author typed `\n`. */
+const BREAK = '\n';
+
 /** Split text into tokens, keeping hyphens attached to the left word. */
 function tokenize(text: string): string[] {
+  // An author's `\n` (#3504) becomes a BREAK token between its pieces.
+  if (text.includes(LABEL_BREAK_ESCAPE)) {
+    return splitLabelBreaks(text).flatMap((piece, i) =>
+      i === 0 ? tokenize(piece) : [BREAK, ...tokenize(piece)]
+    );
+  }
   const tokens: string[] = [];
   // Split on spaces, and after hyphens (keep hyphen with left token)
   const parts = text.split(/(\s+)/);
@@ -53,6 +67,12 @@ function tryWrap(
   let currentLine = '';
 
   for (const token of tokens) {
+    if (token === BREAK) {
+      lines.push(currentLine);
+      if (lines.length >= maxLines) return null;
+      currentLine = '';
+      continue;
+    }
     // After a hyphen-ending token, don't add a space
     const sep = currentLine && !currentLine.endsWith('-') ? ' ' : '';
     const candidate = currentLine + sep + token;
@@ -175,7 +195,9 @@ export function wrapText(
   const lastTokens =
     overflow === 'wrap'
       ? tokens.flatMap((t) =>
-          splitWideToken(t, maxWidth - H_PAD, minFontSize, bold)
+          t === BREAK
+            ? [t]
+            : splitWideToken(t, maxWidth - H_PAD, minFontSize, bold)
         )
       : tokens;
   const lastMaxLines =

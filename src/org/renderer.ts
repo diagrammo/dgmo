@@ -43,6 +43,7 @@ import {
 import { renderIntegratedLegend } from '../utils/legend-integration';
 import {
   renderNodeCard,
+  cardHeaderHeight,
   renderContainerCard,
   renderCollapseBar,
 } from '../utils/card';
@@ -600,7 +601,7 @@ export function renderOrg(
       label: node.label,
       labelColor,
       labelFontSize: sLabelFontSize,
-      headerHeight: sHeaderHeight,
+      headerHeight: cardHeaderHeight(sHeaderHeight, node.label, sLabelFontSize),
       ...(metaEntries.length > 0 && {
         meta: {
           rows: metaEntries.map(([k, v]) => {
