@@ -14,13 +14,13 @@
 // (axis-aligned rectangles and ellipses) whose UNION is the shape. The first
 // point where a segment enters a union of convex pieces is the earliest entry
 // into any one of them, so the clip is exact for every kind:
-// The database, queue and file outlines come from `shapes/geometry.ts`,
+// The database, queue and document outlines come from `shapes/geometry.ts`,
 // shared with the c4 and flowchart renderers that draw the same symbols.
 //   rectangle — two rectangles plus four corner circles (the rounded corners)
 //   ellipse   — the ellipse
 //   database  — the body rectangle plus the top and bottom cap ellipses
 //   queue     — the body rectangle plus the left and right cap ellipses
-//   file      — the body rectangle down to the wave's highest point, plus one
+//   document  — the body rectangle down to the wave's highest point, plus one
 //               vertical-sided strip per sampled step of the wavy bottom
 //   note      — a sticky note's card: a rectangle with its top-right corner
 //               cut on the diagonal (the fold), one convex polygon
@@ -122,36 +122,36 @@ function roundedRect(
   ];
 }
 
-/** Depth of a file's wavy bottom: `DOCUMENT_WAVE`, at most a quarter of `h`. */
-export function whiteboardFileWave(h: number): number {
+/** Depth of a document's wavy bottom: `DOCUMENT_WAVE`, at most a quarter of `h`. */
+export function whiteboardDocumentWave(h: number): number {
   return Math.max(0, Math.min(DOCUMENT_WAVE, h / 4));
 }
 
 /**
- * Points along a file's wavy bottom, right to left: the cubic the renderer
- * draws (`whiteboardFilePath`), sampled in `steps` steps.
+ * Points along a document's wavy bottom, right to left: the cubic the renderer
+ * draws (`whiteboardDocumentPath`), sampled in `steps` steps.
  */
-export function whiteboardFileWavePoints(
+export function whiteboardDocumentWavePoints(
   x: number,
   y: number,
   w: number,
   h: number,
   steps = DOCUMENT_WAVE_STEPS
 ): WhiteboardPoint[] {
-  return documentWavePoints(x, y, w, h, whiteboardFileWave(h), steps);
+  return documentWavePoints(x, y, w, h, whiteboardDocumentWave(h), steps);
 }
 
 /**
- * A file's outline as an SVG path: a page whose bottom edge is one wave —
+ * A document's outline as an SVG path: a page whose bottom edge is one wave —
  * the flowchart document symbol, from the same `documentPath`.
  */
-export function whiteboardFilePath(
+export function whiteboardDocumentPath(
   x: number,
   y: number,
   w: number,
   h: number
 ): string {
-  return documentPath(x, y, w, h, whiteboardFileWave(h));
+  return documentPath(x, y, w, h, whiteboardDocumentWave(h));
 }
 
 /**
@@ -203,8 +203,8 @@ function piecesOf(s: WhiteboardAttachable): Piece[] {
       return cylinderPieces(x, y, w, h, CYLINDER_RY);
     case 'queue':
       return queuePieces(x, y, w, h, QUEUE_CAP);
-    case 'file':
-      return documentPieces(x, y, w, h, whiteboardFileWave(h));
+    case 'document':
+      return documentPieces(x, y, w, h, whiteboardDocumentWave(h));
   }
 }
 

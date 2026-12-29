@@ -12,7 +12,7 @@ export const fixture: ConformanceFixture = {
     'ellipse',
     'database',
     'queue',
-    'file',
+    'document',
     'note',
     'arrow',
     'line',

@@ -1748,7 +1748,7 @@ export const STRUCTURAL_KEYWORDS = new Map<string, string[]>([
       'ellipse',
       'database',
       'queue',
-      'file',
+      'document',
       'note',
       'arrow',
       'line',

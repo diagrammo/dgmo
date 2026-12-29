@@ -41,7 +41,7 @@ export const WHITEBOARD_SHAPE_KINDS = [
   'ellipse',
   'database',
   'queue',
-  'file',
+  'document',
 ] as const;
 
 export type WhiteboardShapeKind = (typeof WHITEBOARD_SHAPE_KINDS)[number];

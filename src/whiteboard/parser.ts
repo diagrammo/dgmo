@@ -806,12 +806,16 @@ export function parseWhiteboard(
 
     const diag = unrecognizedLine(lineNumber, trimmed, {
       expected:
-        'A whiteboard line starts with rectangle, ellipse, database, queue, file, note, arrow, line, text, image or ink, or a shape-set glyph name.',
+        'A whiteboard line starts with rectangle, ellipse, database, queue, document, note, arrow, line, text, image or ink, or a shape-set glyph name.',
+      // `file` was the whiteboard's name for the flowchart `document`
+      // symbol; one shape vocabulary names it `document` everywhere (#3511).
       suggestion:
-        closestCandidate(word, [
-          ...WHITEBOARD_ELEMENT_KEYWORDS,
-          ...GLYPH_NAMES,
-        ]) ?? undefined,
+        word === 'file'
+          ? 'document'
+          : (closestCandidate(word, [
+              ...WHITEBOARD_ELEMENT_KEYWORDS,
+              ...GLYPH_NAMES,
+            ]) ?? undefined),
     });
     result.diagnostics.push(diag);
     result.error ??= formatDgmoError(diag);

@@ -68,7 +68,7 @@ export function ellipsePiece(
 }
 
 // ── Document (a page with one wave for its bottom edge) ─────
-// Flowchart `document`, whiteboard `file`.
+// Flowchart and whiteboard `document`.
 
 /** Steps the wavy bottom is sampled in, for clipping and hit tests. */
 export const DOCUMENT_WAVE_STEPS = 16;

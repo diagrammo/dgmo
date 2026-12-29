@@ -82,7 +82,12 @@ describe('whiteboard renderer', () => {
 
   it('outlines a solid shape apart from its fill, so its caps still read', () => {
     for (const isDark of [false, true]) {
-      for (const shape of ['database', 'queue', 'file', 'ellipse'] as const) {
+      for (const shape of [
+        'database',
+        'queue',
+        'document',
+        'ellipse',
+      ] as const) {
         const svg = draw(
           `whiteboard\n${shape} at: 0 0, size: 80 50, color: blue, fill: solid`,
           isDark
@@ -190,7 +195,7 @@ describe('whiteboard renderer', () => {
       'ellipse',
       'database',
       'queue',
-      'file',
+      'document',
       'arrow',
       'text',
       'image',
@@ -394,14 +399,20 @@ describe('whiteboard renderer', () => {
         'ellipse at: 200 0, size: 100 60, style: dashed',
         'database at: 400 0, size: 100 60, style: dashed',
         'queue at: 600 0, size: 100 60, style: dashed',
-        'file at: 800 0, size: 100 60, style: dashed',
+        'document at: 800 0, size: 100 60, style: dashed',
         'rectangle Solid at: 0 200, size: 100 60',
       ].join('\n')
     );
     const line = draw('whiteboard\nline from: 0 0, to: 100 0, style: dashed')
       .querySelector('g[class^="whiteboard-"] > line')!
       .getAttribute('stroke-dasharray');
-    for (const kind of ['rectangle', 'ellipse', 'database', 'queue', 'file']) {
+    for (const kind of [
+      'rectangle',
+      'ellipse',
+      'database',
+      'queue',
+      'document',
+    ]) {
       const g = svg.querySelector(`.whiteboard-${kind}`)!;
       const outlines = [...g.querySelectorAll('rect, ellipse, path')].filter(
         (n) => n.getAttribute('stroke') && n.getAttribute('stroke') !== 'none'

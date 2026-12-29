@@ -36,8 +36,8 @@ describe('parseWhiteboard — elements', () => {
       [
         'arrow',
         'database',
+        'document',
         'ellipse',
-        'file',
         'image',
         'ink',
         'note',
@@ -294,7 +294,13 @@ describe('parseWhiteboard — leniency', () => {
   });
 
   it('reads style: dashed on every shape kind, absent when solid (#2191)', () => {
-    for (const kind of ['rectangle', 'ellipse', 'database', 'queue', 'file']) {
+    for (const kind of [
+      'rectangle',
+      'ellipse',
+      'database',
+      'queue',
+      'document',
+    ]) {
       const el = only(`${kind} a at: 0 0, size: 50 40, style: Dashed`);
       expect(el).toMatchObject({ kind: 'shape', shape: kind, style: 'dashed' });
     }

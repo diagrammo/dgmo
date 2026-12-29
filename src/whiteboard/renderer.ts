@@ -42,7 +42,7 @@ import {
   whiteboardConnectorAttachments,
   whiteboardDrawOrder,
   whiteboardEnclosesAny,
-  whiteboardFilePath,
+  whiteboardDocumentPath,
   whiteboardNoteFold,
   whiteboardQueuePath,
   whiteboardSegmentMidpoint,
@@ -1452,9 +1452,9 @@ export function renderWhiteboard(
             .attr('fill', fill)
             .attr('stroke', stroke)
             .attr('stroke-width', SHAPE_STROKE);
-        } else if (el.shape === 'file') {
+        } else if (el.shape === 'document') {
           g.append('path')
-            .attr('d', whiteboardFilePath(el.x, el.y, el.width, el.height))
+            .attr('d', whiteboardDocumentPath(el.x, el.y, el.width, el.height))
             .attr('fill', fill)
             .attr('stroke', stroke)
             .attr('stroke-width', SHAPE_STROKE);

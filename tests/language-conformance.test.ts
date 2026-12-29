@@ -42,6 +42,7 @@ import {
   type RuleConstruct,
 } from '../src/language-rule-diagnostics';
 import { parseCalendar, dayToIso } from '../src/calendar/parser';
+import { parseWhiteboard } from '../src/whiteboard/parser';
 
 // `__dirname`: the suite runs under jsdom, where import.meta.url is http://.
 const FIXTURE_DIR = join(__dirname, 'fixtures/conformance');
@@ -2155,4 +2156,39 @@ describe('`icon:` is reserved by no chart type (§1.4.3, #3509)', () => {
       ]);
     }
   );
+});
+
+// ── §1.19 shape words (#3511, decision #136) ── a symbol several types draw
+// has one name. The whiteboard's page-with-a-wave is `document`, as on the
+// flowchart; `file` is no keyword and its did-you-mean names `document`.
+describe('shape words — one name per symbol (§1.19, #3511)', () => {
+  it('whiteboard `document` draws the document shape', () => {
+    const p = parseWhiteboard(
+      'whiteboard\ndocument Spec at: 0 0, size: 120 80'
+    );
+    expect(p.diagnostics).toEqual([]);
+    expect(p.elements[0]).toMatchObject({ kind: 'shape', shape: 'document' });
+  });
+
+  it('whiteboard `file` is E_UNRECOGNIZED_LINE suggesting `document`', () => {
+    const p = parseWhiteboard('whiteboard\nfile Spec at: 0 0, size: 120 80');
+    expect(p.diagnostics.map((d) => d.code)).toEqual(['E_UNRECOGNIZED_LINE']);
+    expect(p.diagnostics[0]!.message).toMatch(/Did you mean 'document'\?/);
+    expect(p.elements).toEqual([]);
+  });
+
+  it('database and queue are shape words on sequence, c4 and whiteboard', () => {
+    for (const word of ['database', 'queue']) {
+      expect(
+        parseWhiteboard(`whiteboard\n${word} X at: 0 0, size: 80 60`)
+          .diagnostics
+      ).toEqual([]);
+      expect(
+        parseDgmo(`sequence S\nX is a ${word}\nA -hi-> X`).diagnostics
+      ).toEqual([]);
+      expect(
+        parseDgmo(`c4 C\nX is a container is a ${word}`).diagnostics
+      ).toEqual([]);
+    }
+  });
 });
