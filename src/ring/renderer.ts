@@ -307,7 +307,7 @@ export function renderRing(
           const pieces = splitLabelBreaks(layer.label);
           const lh = labelFont * 1.2;
           pieces.forEach((piece, k) => {
-            const label = labelG
+            labelG
               .append('text')
               .attr('class', 'ring-label')
               .attr('x', cx)
@@ -318,8 +318,8 @@ export function renderRing(
               .attr('font-family', FONT_FAMILY)
               .attr('font-size', labelFont)
               .attr('font-weight', 'bold')
-              .style('pointer-events', 'none');
-            renderInlineText(label, piece, palette, labelFont);
+              .style('pointer-events', 'none')
+              .text(piece);
           });
         } else {
           drawCentreLabelOnLeader({
@@ -359,8 +359,7 @@ export function renderRing(
           (i + 0.5) * thickness +
             ((pieces.length - 1) / 2 - k) * labelFont * 1.2,
           labelFont,
-          textColor,
-          palette
+          textColor
         );
       });
     }
@@ -416,8 +415,7 @@ function drawRingCurvedLabel(
   cy: number,
   rMid: number,
   labelFont: number,
-  textColor: string,
-  palette: PaletteColors
+  textColor: string
 ): void {
   // Pad the arc past the measured width — a textPath clips anything longer
   // than its path, and an arc measured to the glyph makes a label sit right on
@@ -474,17 +472,7 @@ function drawRingCurvedLabel(
     .attr('href', `#${pathId}`)
     .attr('startOffset', '50%')
     .attr('text-anchor', 'middle');
-  renderInlineText(
-    textPath as unknown as d3Selection.Selection<
-      SVGTextElement,
-      unknown,
-      null,
-      undefined
-    >,
-    shown,
-    palette,
-    fs
-  );
+  textPath.text(shown);
 }
 
 /** Width a single centred line may take inside the centre disc. */
@@ -800,7 +788,7 @@ function renderSideDescriptions(args: SideDescArgs): void {
         .attr('font-size', descFont)
         .attr('font-weight', 'bold');
       if (title.truncated) labelEl.attr('data-full-text', layer.label);
-      renderInlineText(labelEl, titleLine, palette, descFont);
+      labelEl.text(titleLine);
     });
 
     // Half a line between the title's descenders and the body's ascenders.

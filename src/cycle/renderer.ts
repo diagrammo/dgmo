@@ -486,6 +486,8 @@ export function renderCycle(
         markdownFont: number,
         bold: boolean
       ) => {
+        // A bold line is the node's label: plain text (spec §1.12, #3505).
+        // The others are its description, which reads inline markdown.
         const el = nodeG
           .append('text')
           .attr('x', x)
@@ -494,8 +496,8 @@ export function renderCycle(
           .attr('fill', color)
           .attr('font-family', FONT_FAMILY)
           .attr('font-size', font);
-        if (bold) el.attr('font-weight', 'bold');
-        renderInlineText(el, text, palette, markdownFont);
+        if (bold) el.attr('font-weight', 'bold').text(text);
+        else renderInlineText(el, text, palette, markdownFont);
       };
 
       if (ln.isCircle) {
@@ -856,7 +858,7 @@ export function renderCycle(
 
       let textY = le.labelY;
       for (const line of labelLines) {
-        const labelText = edgeG
+        edgeG
           .append('text')
           .attr('x', le.labelX)
           .attr('y', textY)
@@ -864,8 +866,8 @@ export function renderCycle(
           .attr('fill', palette.text)
           .attr('font-family', FONT_FAMILY)
           .attr('font-size', scaledEdgeLabelFont)
-          .attr('font-weight', 'bold');
-        renderInlineText(labelText, line, palette, scaledEdgeLabelFont);
+          .attr('font-weight', 'bold')
+          .text(line);
         textY += scaledEdgeLineH;
       }
       for (const line of descLines) {

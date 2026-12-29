@@ -33,8 +33,9 @@ import {
   layoutMindmap,
   MARGIN as LAYOUT_MARGIN,
 } from './layout';
-import { computeNodeText, labelPlainText } from './text-wrap';
-import { renderInlineSpans, renderInlineText } from '../utils/inline-markdown';
+import { computeNodeText } from './text-wrap';
+import { labelOneLine } from '../utils/text-measure';
+import { renderInlineText } from '../utils/inline-markdown';
 import { preprocessDescriptionLine } from '../utils/description-helpers';
 import { renderIntegratedLegend } from '../utils/legend-integration';
 import type {
@@ -757,7 +758,7 @@ export function renderMindmap(
           'aria-expanded',
           node.hiddenCount != null && node.hiddenCount > 0 ? 'false' : 'true'
         )
-        .attr('aria-label', labelPlainText(node.label));
+        .attr('aria-label', labelOneLine(node.label));
     }
 
     // Node pill — a leaf keeps an unpainted one as its hit area.
@@ -788,7 +789,6 @@ export function renderMindmap(
     const {
       labelLines,
       labelText,
-      labelRuns,
       labelFontSize: fontSize,
       descLines,
       descFontSize,
@@ -836,10 +836,8 @@ export function renderMindmap(
         .attr('font-size', fontSize)
         .attr('font-weight', fontWeight)
         .attr('fill', onFillText);
-      // labelLineCount <= 1 implies exactly one line (and one run list) here.
-      if (labelRuns)
-        renderInlineSpans(textEl, labelRuns[0]!, palette, fontSize);
-      else textEl.text(labelLines[0]!);
+      // labelLineCount <= 1 implies exactly one line here.
+      textEl.text(labelLines[0]!);
     } else {
       // Multi-line — use tspan elements
       // Visual text block spans from first baseline to last baseline:
@@ -858,14 +856,11 @@ export function renderMindmap(
         .attr('fill', onFillText);
 
       for (let i = 0; i < labelLines.length; i++) {
-        const lineEl = textEl
+        textEl
           .append('tspan')
           .attr('x', centerX)
-          .attr('y', firstBaselineY + i * LABEL_LINE_HEIGHT);
-        // In-bounds by loop guard: labelRuns holds one run list a line.
-        if (labelRuns)
-          renderInlineSpans(lineEl, labelRuns[i]!, palette, fontSize);
-        else lineEl.text(labelLines[i]!);
+          .attr('y', firstBaselineY + i * LABEL_LINE_HEIGHT)
+          .text(labelLines[i]!);
       }
     }
 

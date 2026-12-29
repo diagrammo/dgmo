@@ -15,10 +15,7 @@ import {
   shapeFill,
   themeBaseBg,
 } from '../palettes/color-utils';
-import {
-  parseInlineMarkdown,
-  renderInlineText,
-} from '../utils/inline-markdown';
+import { renderInlineText } from '../utils/inline-markdown';
 import {
   treatmentsFor,
   boldStrokeWidth,
@@ -344,7 +341,6 @@ function drawCardFace(
   box: { x: number; y: number; width: number; height: number },
   title: string,
   colors: { fill: string; stroke: string; text: string },
-  palette: PaletteColors,
   m: CardFaceMetrics
 ): number {
   cg.append('rect')
@@ -364,42 +360,33 @@ function drawCardFace(
     .attr('font-size', m.titleFontSize)
     .attr('font-weight', 'normal')
     .attr('fill', colors.text);
-  renderCardTitle(
-    titleEl,
-    title,
-    palette,
-    m.titleFontSize,
-    box.width - m.paddingX * 2
-  );
+  renderCardTitle(titleEl, title, m.titleFontSize, box.width - m.paddingX * 2);
   return box.y + m.headerHeight + cardTitleExtra(title, m.headerHeight);
 }
 
 function renderCardTitle(
   titleEl: d3Selection.Selection<SVGTextElement, unknown, null, undefined>,
   title: string,
-  palette: PaletteColors,
   fontSize: number,
   maxWidth: number
 ): void {
+  // A card title is a label: plain text (spec §1.12, #3505).
   // An author's `\n` (#3504): each line is drawn as its own title.
   if (title.includes(LABEL_BREAK_ESCAPE)) {
     const x = titleEl.attr('x');
     splitLabelBreaks(title).forEach((line, i) => {
-      const tspan = titleEl
+      titleEl
         .append('tspan')
         .attr('x', x)
-        .attr('dy', i === 0 ? 0 : `${CARD_TITLE_LINE_EM}em`);
-      renderInlineText(tspan, line, palette, fontSize);
+        .attr('dy', i === 0 ? 0 : `${CARD_TITLE_LINE_EM}em`)
+        .text(line);
     });
     return;
   }
   if (measureText(title, fontSize) > maxWidth) {
-    const plain = parseInlineMarkdown(title)
-      .map((span) => span.text)
-      .join('');
-    const shown = truncateText(plain, fontSize, maxWidth);
-    if (shown !== plain) {
-      if (RTL_START.test(plain)) {
+    const shown = truncateText(title, fontSize, maxWidth);
+    if (shown !== title) {
+      if (RTL_START.test(title)) {
         const x = Number(titleEl.attr('x'));
         const ellipsisEl = titleEl.clone(false).text('…');
         ellipsisEl.attr('x', x);
@@ -409,11 +396,11 @@ function renderCardTitle(
       } else {
         titleEl.text(shown);
       }
-      titleEl.append('title').text(plain);
+      titleEl.append('title').text(title);
       return;
     }
   }
-  renderInlineText(titleEl, title, palette, fontSize);
+  titleEl.text(title);
 }
 
 function computeLayout(
@@ -1215,7 +1202,6 @@ function drawKanban(
         { x: cx, y: cy, width: cardLayout.width, height: cardLayout.height },
         card.title,
         { fill: cardFill, stroke: cardStroke, text: onCardText },
-        palette,
         {
           radius: sCardRadius,
           strokeWidth: sCardStrokeWidth,
@@ -2200,7 +2186,6 @@ function renderSwimlaneCard(
     { x: cx, y: cy, width: cardLayout.width, height: cardLayout.height },
     card.title,
     { fill: cardFill, stroke: cardStroke, text: onCardText },
-    palette,
     {
       radius: sCardRadius,
       strokeWidth: sCardStrokeWidth,

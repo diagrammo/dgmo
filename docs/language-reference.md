@@ -4648,14 +4648,14 @@ mindmap Root
   Branch B
 ```
 
-### Markdown in a label
+### A label is plain text
 
-A node label takes the same inline markdown as a description: `**bold**`, `*italic*`, `` `code` ``, `[links](url)`. The label wraps as the text it draws, and a styled phrase keeps its style on each line it wraps onto. An underscore between two letters or digits is text, never a marker, so `user_id` draws as typed; this holds wherever inline markdown is read (#2563).
+A node label is plain text, as on every chart type (spec §1.12): `**`, `*`, `_`, backticks and `[text](url)` draw as typed. Put emphasis, code and links in the node's `description`, which reads inline markdown.
 
 ```
 Charts
-  **Soundings** in `fathoms`
-  Tide tables from [the almanac](https://example.com)
+  Soundings
+    description: Depth in **fathoms**, from [the almanac](https://example.com)
 ```
 
 ### Descriptions

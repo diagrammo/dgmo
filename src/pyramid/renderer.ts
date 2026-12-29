@@ -350,7 +350,7 @@ export function renderPyramid(
           .text(ln);
       });
     } else {
-      renderInlineText(labelText, layer.label, palette);
+      labelText.text(layer.label);
     }
 
     // Description: render both short (truncated) and full variants.

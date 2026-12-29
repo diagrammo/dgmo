@@ -211,29 +211,29 @@ ${Array.from(
     expect(normalNode?.color).toBeUndefined();
   });
 
-  describe('inline markdown in a node label (#2563)', () => {
+  describe('a node label is plain text (#3505, spec §1.12)', () => {
     const content =
-      'mindmap\nCharts\n  Foo _bar_ **baz** [link](http://example.com)\n  user_id to order_id\n  `depth` in fathoms\n    Leaf\n';
+      'mindmap\nCharts\n  Foo _bar_ **baz** [link](http://example.com)\n  user_id to order_id\n  `depth` in fathoms\n    Leaf\n  Notes\n    description: a **bold** note\n';
     const svg = renderMindmapForExport(content, 'light', palette);
 
-    it('draws italic, bold, code and a link, with no markers', () => {
-      expect(svg).toMatch(/<tspan font-style="italic">bar<\/tspan>/);
-      expect(svg).toMatch(/<tspan font-weight="bold">baz<\/tspan>/);
-      expect(svg).toMatch(
-        /<a href="http:\/\/example\.com"><tspan[^>]*>link<\/tspan><\/a>/
-      );
-      expect(svg).toMatch(/<tspan font-family="[^"]*"[^>]*>depth<\/tspan>/);
-      expect(svg).not.toContain('**baz**');
-      expect(svg).not.toContain('_bar_');
-      expect(svg).not.toContain('](http');
+    it('draws markers and link syntax as typed', () => {
+      expect(svg).toContain('**baz**');
+      expect(svg).toContain('_bar_');
+      expect(svg).toContain('[link](http://example.com)');
+      expect(svg).not.toMatch(/<tspan font-weight="bold">baz<\/tspan>/);
+      expect(svg).not.toMatch(/<a href="http:\/\/example\.com">/);
+    });
+
+    it('still reads markdown in a description', () => {
+      expect(svg).toMatch(/<tspan font-weight="bold">bold<\/tspan>/);
     });
 
     it('draws a name with underscores inside words as typed', () => {
       expect(svg).toContain('>user_id to order_id<');
     });
 
-    it('names a folding node by its drawn text', () => {
-      expect(svg).toContain('aria-label="depth in fathoms"');
+    it('names a folding node by its label as typed', () => {
+      expect(svg).toContain('aria-label="`depth` in fathoms"');
     });
   });
 });

@@ -622,17 +622,17 @@ describe('a card title that outruns its card (#1687)', () => {
     expect(rectWidth).toBe(200 - 12 * 2);
   });
 
-  it('keeps inline formatting on a title that fits', () => {
+  it('draws a title as plain text: `**` is drawn as typed (#3505)', () => {
     const { text } = cardOf(draw('kanban B\n[Todo]\n  Fix **the** hull\n'));
-    expect(drawnText(text)).toBe('Fix the hull');
-    expect(text.querySelector('tspan[font-weight="bold"]')).not.toBeNull();
+    expect(drawnText(text)).toBe('Fix **the** hull');
+    expect(text.querySelector('tspan[font-weight="bold"]')).toBeNull();
   });
 
-  it('never cuts through markup: a truncated title is drawn and tipped plain', () => {
+  it('truncates a title with markers as typed and tips it in full', () => {
     const { text } = cardOf(draw(`kanban B\n[Todo]\n  **${LONG}**\n`));
-    expect(drawnText(text)).not.toContain('*');
+    expect(drawnText(text).startsWith('**')).toBe(true);
     expect(drawnText(text).endsWith('…')).toBe(true);
-    expect(text.querySelector('title')?.textContent).toBe(LONG);
+    expect(text.querySelector('title')?.textContent).toBe(`**${LONG}**`);
   });
 
   it('truncates the same way on a swimlane board', () => {
