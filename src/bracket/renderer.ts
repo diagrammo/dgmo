@@ -197,7 +197,7 @@ export function bracketExportDimensions(
 ): { width: number; height: number } {
   const layout = layoutBracket(parsed);
   const width = layout.width + PADDING * 2;
-  const titleH = parsed.title ? titleBand(layout) : 0;
+  const titleH = parsed.title && !parsed.noTitle ? titleBand(layout) : 0;
   const { legendGroups } = resolveBracketLegend(parsed, palette);
   const legendReserve =
     legendGroups.length > 0
@@ -225,7 +225,7 @@ export function renderBracket(
   const height = exportDims?.height ?? container.clientHeight;
   if (width <= 0 || height <= 0) return;
 
-  const showTitle = !!parsed.title;
+  const showTitle = !!parsed.title && !parsed.noTitle;
   const titleH = showTitle ? titleBand(layout) : 0;
   const exportMode = exportDims !== undefined;
 
@@ -286,7 +286,7 @@ export function renderBracket(
       : { width: 0, height: 0 };
   const header = layoutInlineHeader({
     requested: inlineRequested,
-    title: parsed.title ?? '',
+    title: showTitle ? (parsed.title ?? '') : '',
     hasLegend: legendGroups.length > 0,
     legendWidth: legendExtent.width,
     legendHeight: legendExtent.height,

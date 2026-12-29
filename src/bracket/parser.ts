@@ -336,6 +336,10 @@ function parseBracketRaw(
       result.noLegend = true;
       continue;
     }
+    if (lower === 'no-title') {
+      result.noTitle = true;
+      continue;
+    }
     // `active-tag <Group>|none` (§1.3): which tag group colours the outlines.
     const activeTagM =
       indent === 0 ? trimmed.match(/^active-tag\s+(.+)$/i) : null;

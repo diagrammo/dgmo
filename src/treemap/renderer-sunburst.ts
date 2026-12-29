@@ -351,7 +351,7 @@ function drawCenterDisc(
     return;
   }
 
-  const title = parsed.title ?? '';
+  const title = parsed.options.noTitle ? '' : (parsed.title ?? '');
   // The grand total shows in full with thousand-separators (e.g. "1,040") — the
   // disc has room and compacting it ("1k") is imprecise and reads as a unit
   // (doubly so under a "$k"-style title). Shrink-to-fit keeps big totals inside.

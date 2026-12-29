@@ -23,7 +23,8 @@ export async function exportFamily(ctx: ExportContext): Promise<string> {
 
   const layout = layoutFamily(parsed);
   const PADDING = 20;
-  const titleOffset = parsed.title ? 40 : 0;
+  const titleOffset =
+    parsed.title && parsed.options['no-title'] !== 'on' ? 40 : 0;
   const exportWidth = layout.width + PADDING * 2;
   const exportHeight = layout.height + PADDING * 2 + titleOffset;
   const container = createExportContainer(exportWidth, exportHeight);

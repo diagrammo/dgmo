@@ -481,6 +481,13 @@ function parseSwimlaneRaw(
       continue;
     }
 
+    // §1.9 universal flags. `no-title` hides the banner; swimlane draws no
+    // legend, so `no-legend` is accepted as a no-op.
+    if (indent === 0 && (trimmed === 'no-title' || trimmed === 'no-legend')) {
+      options[trimmed] = 'on';
+      continue;
+    }
+
     // Layout direction — booleans `direction-lr` / `direction-tb` (§1.9,
     // last one wins). The removed key+value `direction LR` gets a
     // did-you-mean (#3430).
@@ -973,6 +980,8 @@ function parseSwimlaneRaw(
     )
       continue;
     if (indent === 0 && FILL_FAMILY_TOKENS.has(trimmed)) continue;
+    if (indent === 0 && (trimmed === 'no-title' || trimmed === 'no-legend'))
+      continue;
     if (indent === 0 && /^active-tag\s+/.test(trimmed)) continue;
     if (matchTagBlockHeading(trimmed) && indent === 0) {
       inTagBlock = true;

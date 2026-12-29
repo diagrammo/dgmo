@@ -97,7 +97,7 @@ export function renderBlock(
 
   d3Selection.select(container).selectAll(':not([data-d3-tooltip])').remove();
   const opts = parsed.options;
-  const showTitle = !!parsed.title;
+  const showTitle = !!parsed.title && !opts.noTitle;
   const titleH = showTitle ? TITLE_BAND : 0;
 
   // The app owns the live collapsed set (seeded once from authored flags via
@@ -153,7 +153,7 @@ export function renderBlock(
       : { width: 0, height: 0 };
   const header = layoutInlineHeader({
     requested: inlineRequested,
-    title: parsed.title ?? '',
+    title: showTitle ? (parsed.title ?? '') : '',
     hasLegend: !!legend,
     legendWidth: legendExtent.width,
     legendHeight: legendExtent.height,

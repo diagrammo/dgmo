@@ -159,7 +159,8 @@ export function renderFamilyForExport(
 
   const PAD = 20;
   const MAX_SCALE = 1.5;
-  const titleReserve = parsed.title ? TITLE_RESERVE : 0;
+  const showTitle = !!parsed.title && parsed.options['no-title'] !== 'on';
+  const titleReserve = showTitle ? TITLE_RESERVE : 0;
 
   // ── Legend (standard tag-group framework) ──
   const legendGroups = keepUsedTagValues(
@@ -213,7 +214,7 @@ export function renderFamilyForExport(
       : { width: 0, height: 0 };
   const header = layoutInlineHeader({
     requested: inlineRequested,
-    title: parsed.title ?? '',
+    title: showTitle ? (parsed.title ?? '') : '',
     hasLegend,
     legendWidth: legendExtent.width,
     legendHeight: legendExtent.height,
@@ -241,7 +242,7 @@ export function renderFamilyForExport(
   if (parsed.options['generations'] === 'true' && layout.rows[0])
     contentTop = Math.min(contentTop, layout.rows[0].y - 12);
   if (!Number.isFinite(contentTop)) contentTop = 0;
-  const bodyTop = !parsed.title
+  const bodyTop = !showTitle
     ? null
     : hasLegend && !header.inline
       ? titleReserve +
@@ -290,7 +291,7 @@ export function renderFamilyForExport(
     );
 
   // ── Title (native size, pinned top) ──
-  if (parsed.title) {
+  if (showTitle) {
     svg
       .append('text')
       .attr('class', 'chart-title')

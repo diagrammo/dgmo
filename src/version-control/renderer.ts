@@ -460,7 +460,7 @@ export function renderVersionControl(
     contentH = along0 + (K - 1) * step + 22;
   }
 
-  const showTitle = !!parsed.title;
+  const showTitle = !!parsed.title && !parsed.options.noTitle;
   const titleH = showTitle ? TITLE_AREA : 0;
   const baseW = contentW;
   const baseH = contentH + titleH;

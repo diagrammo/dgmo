@@ -1705,13 +1705,14 @@ export function renderCountdown(
   const titleBase = 40;
   let titleFont = 0;
   let titleLines: string[] = [];
-  if (parsed.title) {
-    const longestWord = parsed.title
+  const shownTitle = parsed.noTitle ? null : parsed.title;
+  if (shownTitle) {
+    const longestWord = shownTitle
       .split(/\s+/)
       .reduce((a, b) => (b.length > a.length ? b : a), '');
     titleFont = fitFont(longestWord, titleBase, leftW, 22);
     const cpl = Math.max(6, Math.floor(leftW / (titleFont * 0.58)));
-    titleLines = wrapDescriptionLines([parsed.title], cpl).map((l) => l.text);
+    titleLines = wrapDescriptionLines([shownTitle], cpl).map((l) => l.text);
   }
   // The since eyebrow is a free-form template: `Nth` → ordinal word, `N` → the
   // number. Default (no since-label) = "Nth <title>".
@@ -1760,7 +1761,7 @@ export function renderCountdown(
       .attr('font-weight', weight)
       .text(text);
 
-  if (parsed.title) {
+  if (shownTitle) {
     titleLines.forEach((tl, i) => {
       const t = drawText(tl, y, titleFont, palette.text, 'bold');
       if (i === 0) t.attr('data-line-number', parsed.titleLineNumber);
@@ -2329,14 +2330,15 @@ function renderCompactRow(x: CompactCtx): void {
     resolved !== null ? formatFooter(resolved, parsed.hasTime, parsed.tz) : '';
   const asofText = `as of ${formatDateShort(now)}`;
   const titleCap = Math.max(120, contentW * 0.42);
-  const titleLines = parsed.title
-    ? wrapDescriptionLines(
-        [parsed.title],
-        Math.max(6, Math.floor(titleCap / (CMP_TITLE * 0.58)))
-      )
-        .slice(0, 2)
-        .map((l) => l.text)
-    : [];
+  const titleLines =
+    parsed.title && !parsed.noTitle
+      ? wrapDescriptionLines(
+          [parsed.title],
+          Math.max(6, Math.floor(titleCap / (CMP_TITLE * 0.58)))
+        )
+          .slice(0, 2)
+          .map((l) => l.text)
+      : [];
   const dateW = dateText ? est(dateText, CMP_DATE) + 6 : 0;
   const textW = Math.max(
     0,

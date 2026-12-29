@@ -359,7 +359,8 @@ export function renderSwimlaneForExport(
   // don't stack SVGs. Export uses a throwaway container, so this is a no-op there.
   d3Selection.select(container).selectAll(':not([data-d3-tooltip])').remove();
 
-  const titleOffset = parsed.title ? swimlaneTitleBand(parsed) : 0;
+  const showTitle = !!parsed.title && parsed.options['no-title'] !== 'on';
+  const titleOffset = showTitle ? swimlaneTitleBand(parsed) : 0;
   const width = opts.exportDims?.width ?? layout.width;
   const height = (opts.exportDims?.height ?? layout.height) + 0;
 
@@ -430,7 +431,7 @@ export function renderSwimlaneForExport(
     .attr('transform', `translate(0, ${titleOffset})`);
 
   // ── Title ───────────────────────────────────────────────────
-  if (parsed.title) {
+  if (showTitle) {
     svg
       .append('text')
       .attr('class', 'chart-title')

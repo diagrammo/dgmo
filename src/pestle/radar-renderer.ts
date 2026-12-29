@@ -178,7 +178,8 @@ export function renderPestleRadar(
     [],
     NO_UNPLACED,
     keyWidth,
-    palette
+    palette,
+    parsed.options['no-legend'] !== 'on'
   );
 
   const naturalWidth = Math.ceil(

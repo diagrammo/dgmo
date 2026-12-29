@@ -57,6 +57,7 @@ const OPTION_WORDS = [
   'unit',
   'locale',
   'no-title',
+  'no-legend',
   'palette',
 ];
 
@@ -154,6 +155,12 @@ function parseDotRaw(content: string): ParsedDot {
     // ── Header options (lowercase, as every option is) ─────────
     if (word === 'no-title' && !rest) {
       options['no-title'] = 'on';
+      continue;
+    }
+    // §1.9 universal; the series names sit over the first row, so dot draws
+    // no legend and the flag is a no-op.
+    if (word === 'no-legend' && !rest) {
+      options['no-legend'] = 'on';
       continue;
     }
     if (word === 'gap' && !rest) {

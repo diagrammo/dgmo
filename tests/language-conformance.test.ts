@@ -523,19 +523,6 @@ function aliasCollisionProbe(s: string, id: string): string | null {
 }
 
 /**
- * Types whose parser rejects `no-title` in the header, with the universal
- * option it does read there (#3425). Neither is read everywhere yet: the
- * header gap is its own defect, not the late-option rule's.
- */
-const LATE_OPTION_PROBE: Record<string, string> = {
-  block: 'no-legend',
-  bracket: 'no-legend',
-  swimlane: 'direction-tb',
-  timeline: 'no-legend',
-  treemap: 'no-legend',
-};
-
-/**
  * Where each grouping type's fixture gets a stack of nested `[Group]` lines
  * (#3468, §1.8): the fixture text the stack goes in front of (null: the end
  * of the file), the indent of the outermost group, and the member lines of
@@ -624,11 +611,10 @@ const PROBES: Record<
     l[i] = l[i].slice(0, k) + l[i].slice(k + 1);
     return l.join('\n');
   },
-  // A universal option after the last content line: one the type reads in
-  // its header, so the probe tests where the option is, not whether the type
-  // reads it at all (#3425).
-  'option-after-content': (s, id) =>
-    `${s.trimEnd()}\n${LATE_OPTION_PROBE[id] ?? 'no-title'}\n`,
+  // A universal option after the last content line. Every type reads
+  // `no-title` in its header (#3508), so the probe tests where the option is,
+  // not whether the type reads it at all (#3425).
+  'option-after-content': (s) => `${s.trimEnd()}\nno-title\n`,
   // A tag group heading after the last content line (no entries, so only the
   // heading is probed).
   'tag-after-content': (s) => `${s.trimEnd()}\ntag Zone\n`,
@@ -1472,6 +1458,20 @@ describe('group colour word — one slot on every [Group] line (§1.8, #3470)', 
       expect(added(plain!, probed!)).toEqual(['warning:W_INVALID_COLOR']);
     }
   );
+});
+
+describe('universal flags — no-title and no-legend on every type (§1.9, #3508)', () => {
+  // A no-op where the type draws no title or no legend, never a line the
+  // parser reads as content or rejects.
+  const cases = IDS.filter((id) =>
+    existsSync(join(FIXTURE_DIR, `${id}.dgmo`))
+  ).flatMap((id) => (['no-title', 'no-legend'] as const).map((f) => [id, f]));
+  it.each(cases)('%s: `%s` in the header adds no diagnostic', (id, flag) => {
+    const base = fixture(id);
+    const l = base.split('\n');
+    l.splice(1, 0, flag);
+    expect(added(base, l.join('\n'))).toEqual([]);
+  });
 });
 
 describe('fill family — honoured, or exempt and warned (§1.9)', () => {

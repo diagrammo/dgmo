@@ -90,7 +90,9 @@ export function layoutPestleKey(
   unplaced: readonly PestleFactor[],
   unplacedHeading: string,
   width: number,
-  palette: PaletteColors
+  palette: PaletteColors,
+  /** False under `no-legend` (§1.9): the numbered entries stay, the legend goes. */
+  showLegend = true
 ): PestleKey {
   const ringColor = palette.text;
 
@@ -146,9 +148,9 @@ export function layoutPestleKey(
       : 2 * (LEGEND_SWATCH + RING_GAP) +
         6 +
         measureText('Threat', LEGEND_FONT_SIZE);
-  const legendRows: (typeof legendItems)[] = [[]];
+  const legendRows: (typeof legendItems)[] = showLegend ? [[]] : [];
   let rowWidth = 0;
-  for (const item of legendItems) {
+  for (const item of showLegend ? legendItems : []) {
     const w = legendItemWidth(item);
     const row = legendRows[legendRows.length - 1]!;
     if (row.length > 0 && rowWidth + LEGEND_ITEM_GAP + w > width) {
@@ -161,7 +163,7 @@ export function layoutPestleKey(
   }
 
   const entriesTopOf = (legendTop: number): number =>
-    legendTop + legendRows.length * LEGEND_HEIGHT + 8;
+    legendTop + (showLegend ? legendRows.length * LEGEND_HEIGHT + 8 : 0);
   const unplacedTopOf = (legendTop: number): number =>
     entriesTopOf(legendTop) + entriesHeight;
 

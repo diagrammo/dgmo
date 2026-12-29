@@ -254,6 +254,10 @@ function parseBlockRaw(content: string, palette?: PaletteColors): ParsedBlock {
           options.noLegend = true;
           continue;
         }
+        if (/^no-title\s*$/.test(trimmed)) {
+          options.noTitle = true;
+          continue;
+        }
         // `active-tag <Group>|none` (§1.3): which tag group colours the cells.
         const activeTag = trimmed.match(/^active-tag\s+(.+)$/);
         if (activeTag) {

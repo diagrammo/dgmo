@@ -100,6 +100,7 @@ function parseTreemapRaw(
     noPercent: false,
     noHeaders: false,
     noLegend: false,
+    noTitle: false,
     fillMode: undefined,
     sunburst: false,
     icicle: false,
@@ -437,13 +438,14 @@ function handleDirective(
     );
     return true;
   }
-  const noMatch = trimmed.match(/^no-(value|percent|headers|legend)\s*$/);
+  const noMatch = trimmed.match(/^no-(value|percent|headers|legend|title)\s*$/);
   if (noMatch) {
     const key = noMatch[1]!.toLowerCase();
     if (key === 'value') options.noValues = true;
     else if (key === 'percent') options.noPercent = true;
     else if (key === 'headers') options.noHeaders = true;
     else if (key === 'legend') options.noLegend = true;
+    else if (key === 'title') options.noTitle = true;
     return true;
   }
 

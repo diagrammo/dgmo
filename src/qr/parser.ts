@@ -76,6 +76,7 @@ const OPTION_WORDS = [
   'fill-outline',
   'no-details',
   'no-title',
+  'no-legend',
   'maps-google',
   'maps-apple',
   'contact-mecard',
@@ -352,6 +353,9 @@ function readOption(word: string, options: Writable<QrOptions>): boolean {
       return true;
     case 'no-title':
       options.noTitle = true;
+      return true;
+    case 'no-legend':
+      // §1.9 universal; a QR code draws no legend, so this is a no-op.
       return true;
     case 'maps-google':
       options.maps = 'google';

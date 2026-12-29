@@ -1179,7 +1179,7 @@ function parseVisualizationFull(
       if (
         tlArrow &&
         !line.startsWith('[') &&
-        !/^(era|marker|now-marker|tag|sort|active-tag|no-scale|no-legend|lane-by|fill-tint|fill-solid|fill-outline)\b/.test(
+        !/^(era|marker|now-marker|tag|sort|active-tag|no-scale|no-legend|no-title|lane-by|fill-tint|fill-solid|fill-outline)\b/.test(
           line
         )
       ) {
@@ -1196,7 +1196,7 @@ function parseVisualizationFull(
       // tokens are cross-chart bare keywords — let them fall through to the
       // shared bare-keyword block below (same carve-out venn makes).
       if (
-        !/^(era|marker|now-marker|tag|sort|active-tag|no-scale|no-legend|lane-by|fill-tint|fill-solid|fill-outline)\b/.test(
+        !/^(era|marker|now-marker|tag|sort|active-tag|no-scale|no-legend|no-title|lane-by|fill-tint|fill-solid|fill-outline)\b/.test(
           line
         ) &&
         !line.startsWith('[')

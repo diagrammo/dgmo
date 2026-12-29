@@ -122,7 +122,7 @@ export function renderTreemapIcicle(
   const fmtValue = treemapValueFormat(parsed);
   const exportMode = options.exportMode ?? false;
   const seriesColors = getSeriesColors(palette);
-  const showTitle = !!parsed.title;
+  const showTitle = !!parsed.title && !opts.noTitle;
   const titleH = showTitle ? TITLE_BAND : 0;
 
   const heat = buildHeatScale(parsed, palette);
@@ -168,7 +168,7 @@ export function renderTreemapIcicle(
       : { width: 0, height: 0 };
   const header = layoutInlineHeader({
     requested: inlineRequested,
-    title: parsed.title ?? '',
+    title: showTitle ? (parsed.title ?? '') : '',
     hasLegend: !!legend,
     legendWidth: legendExtent.width,
     legendHeight: legendExtent.height,

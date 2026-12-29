@@ -85,6 +85,8 @@ export interface VCOptions {
   readonly noLabels: boolean;
   readonly noLanes: boolean;
   readonly noHead: boolean;
+  /** §1.9 `no-title` — hide the banner title (`title` is kept). */
+  readonly noTitle?: boolean;
 }
 
 export interface ParsedVersionControl {

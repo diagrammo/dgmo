@@ -180,6 +180,7 @@ function parseCountdownRaw(
     expired: null,
     note: null,
     noVisual: false,
+    noTitle: false,
     compact: false,
     diagnostics: [],
     error: null,
@@ -424,6 +425,14 @@ function parseCountdownRaw(
       // ── `no-visual` — suppress the default-on calendar band (§36.6). ──
       case 'no-visual':
         result.noVisual = true;
+        break;
+
+      // ── §1.9 universal flags. `no-title` hides the drawn title; countdown
+      //    draws no legend, so `no-legend` is accepted as a no-op. ──
+      case 'no-title':
+        result.noTitle = true;
+        break;
+      case 'no-legend':
         break;
 
       // ── `compact` — the one-row shape for notes and embeds (§36.6). ──

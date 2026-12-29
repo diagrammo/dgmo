@@ -48,6 +48,8 @@ const BOOLEAN_OPTIONS = new Set([
   'no-connectors',
   'no-value',
   'no-title',
+  // §1.9 universal; waterfall draws no legend, so it is a no-op here.
+  'no-legend',
   'orientation-horizontal',
 ]);
 const OPTION_WORDS = [

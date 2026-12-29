@@ -88,7 +88,8 @@ export function renderPestleMatrix(
     unplaced,
     UNPLACED_HEADING,
     GRID_WIDTH,
-    palette
+    palette,
+    parsed.options['no-legend'] !== 'on'
   );
 
   const naturalWidth = Math.ceil(

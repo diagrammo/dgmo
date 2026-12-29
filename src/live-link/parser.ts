@@ -40,6 +40,7 @@ const GLOBAL_DIRECTIVES = new Set([
   'palette',
   'theme',
   'no-title',
+  'no-legend',
   'legend-inline',
 ]);
 

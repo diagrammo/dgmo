@@ -100,6 +100,9 @@ export interface ParsedCountdown {
    */
   readonly noVisual: boolean;
 
+  /** §1.9 `no-title` — the title is not drawn; `title` is kept for hover and aria. */
+  readonly noTitle: boolean;
+
   /**
    * Draw the compact one-row shape (§36.6): title and date, the hero, and a mini
    * calendar on the right — about 80px against the full chart's ~180px. With

@@ -323,6 +323,10 @@ function parseVersionControlRaw(
       options.noHead = true;
       continue;
     }
+    if (trimmed === 'no-title') {
+      options.noTitle = true;
+      continue;
+    }
 
     if (indent === 0) {
       // ── Top-level operation verbs ──

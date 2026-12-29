@@ -42,6 +42,8 @@ export interface TreemapOptions {
   noPercent: boolean;
   noHeaders: boolean;
   noLegend: boolean;
+  /** §1.9 `no-title` — hide the banner title (`parsed.title` is kept). */
+  noTitle: boolean;
   /** §1.9 `legend-inline` — title left, legend flushed right on one row. */
   legendInline?: boolean;
   /** §1.9 fill family; undefined ⇒ canonical 25% tint. */

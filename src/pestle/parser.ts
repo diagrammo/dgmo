@@ -135,7 +135,7 @@ export const PESTLE_LOW_SCORE = 2;
 /** The all-high warning needs at least this many factors with an impact. */
 const ALL_HIGH_MIN_FACTORS = 3;
 
-const BOOLEAN_OPTIONS = new Set(['no-title']);
+const BOOLEAN_OPTIONS = new Set(['no-title', 'no-legend']);
 const VALUE_OPTIONS = new Set(['palette']);
 
 /** The acronym for a set of sections: a named one, else the initials. */
