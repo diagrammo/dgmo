@@ -567,10 +567,14 @@ export function renderScatter(
   const placedLabels:
     | (ReturnType<typeof computeQuadrantPointLabels>[number] | undefined)[]
     | null = placedSome
-    ? points.map((_, i) => {
-        const k = labelled.indexOf(i);
-        return k < 0 ? undefined : placedSome[k];
-      })
+    ? (() => {
+        // Each point's slot in `labelled`, read once, not searched per point (#3527).
+        const slot = new Map(labelled.map((i, k) => [i, k]));
+        return points.map((_, i) => {
+          const k = slot.get(i);
+          return k === undefined ? undefined : placedSome[k];
+        });
+      })()
     : null;
 
   // Paths sit beneath every point; a receded path is drawn first.

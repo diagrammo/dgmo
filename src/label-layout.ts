@@ -120,6 +120,152 @@ export function segmentsCross(
 }
 
 // ---------------------------------------------------------------------------
+// A grid of boxes, so a collision test reads the boxes near it, not all of them
+// ---------------------------------------------------------------------------
+
+/** Side of one grid cell, px: about one label tall, a few wide. */
+const CELL = 48;
+/** A box spanning more cells than this on a side is checked every time. */
+const MAX_SPAN = 64;
+/** Cells past this index are not gridded: far out, `cell + 1` can round back
+ *  to `cell`, and the walk over a box's cells would never end. */
+const MAX_CELL = 1e9;
+
+/** The closed cell range a box covers on one axis, or null when it cannot be
+ *  gridded (not finite, or too wide). */
+function cellSpan(lo: number, hi: number): [number, number] | null {
+  if (!Number.isFinite(lo) || !Number.isFinite(hi)) return null;
+  const a = Math.floor(Math.min(lo, hi) / CELL);
+  const b = Math.floor(Math.max(lo, hi) / CELL);
+  if (a < -MAX_CELL || b > MAX_CELL) return null;
+  return b - a > MAX_SPAN ? null : [a, b];
+}
+
+/**
+ * The boxes of a list, by grid cell (diagrammo/diagrammo#3527). `near(box)`
+ * returns, in list order, the index of every item whose box shares a cell with
+ * `box`, plus every item that could not be gridded. Two boxes that touch share
+ * a cell, so every overlap test that can pass is still made, in the same
+ * order, and a scan of the whole list per candidate becomes a scan of its
+ * neighbours. Items are only ever added (`sync` picks up a list that grew).
+ */
+class BoxGrid {
+  private readonly cells = new Map<string, number[]>();
+  /** Items checked on every query: not finite, or too wide to grid. */
+  private readonly loose: number[] = [];
+  private count = 0;
+  /** Stamp per item: the query that last returned it, so each comes once. */
+  private readonly seen: number[] = [];
+  private query = 0;
+
+  constructor(
+    private readonly box: (i: number) => LabelRect,
+    private readonly length: () => number
+  ) {}
+
+  /** Index every item added to the list since the last call. */
+  sync(): void {
+    const n = this.length();
+    for (let i = this.count; i < n; i++) {
+      const r = this.box(i);
+      const xs = cellSpan(r.x, r.x + r.w);
+      const ys = cellSpan(r.y, r.y + r.h);
+      if (!xs || !ys) {
+        this.loose.push(i);
+        continue;
+      }
+      for (let cx = xs[0]; cx <= xs[1]; cx++) {
+        for (let cy = ys[0]; cy <= ys[1]; cy++) {
+          const key = `${String(cx)},${String(cy)}`;
+          const cell = this.cells.get(key);
+          if (cell) cell.push(i);
+          else this.cells.set(key, [i]);
+        }
+      }
+    }
+    while (this.seen.length < n) this.seen.push(0);
+    this.count = n;
+  }
+
+  /** True when `test` holds for some item that can touch `r`. Stops at the
+   *  first; the order it tries them in does not change the answer. */
+  any(r: LabelRect, test: (i: number) => boolean): boolean {
+    this.sync();
+    const xs = cellSpan(r.x, r.x + r.w);
+    const ys = cellSpan(r.y, r.y + r.h);
+    if (!xs || !ys) {
+      for (let i = 0; i < this.count; i++) if (test(i)) return true;
+      return false;
+    }
+    for (const i of this.loose) if (test(i)) return true;
+    const stamp = ++this.query;
+    for (let cx = xs[0]; cx <= xs[1]; cx++) {
+      for (let cy = ys[0]; cy <= ys[1]; cy++) {
+        const cell = this.cells.get(`${String(cx)},${String(cy)}`);
+        if (!cell) continue;
+        for (const i of cell) {
+          if (this.seen[i] === stamp) continue;
+          this.seen[i] = stamp;
+          if (test(i)) return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  /** Indices, ascending, of every item that can touch `r`. */
+  near(r: LabelRect): number[] {
+    this.sync();
+    const xs = cellSpan(r.x, r.x + r.w);
+    const ys = cellSpan(r.y, r.y + r.h);
+    if (!xs || !ys) return Array.from({ length: this.count }, (_, i) => i);
+    const stamp = ++this.query;
+    const out: number[] = [];
+    for (const i of this.loose) {
+      this.seen[i] = stamp;
+      out.push(i);
+    }
+    for (let cx = xs[0]; cx <= xs[1]; cx++) {
+      for (let cy = ys[0]; cy <= ys[1]; cy++) {
+        const cell = this.cells.get(`${String(cx)},${String(cy)}`);
+        if (!cell) continue;
+        for (const i of cell) {
+          if (this.seen[i] === stamp) continue;
+          this.seen[i] = stamp;
+          out.push(i);
+        }
+      }
+    }
+    return out.sort((a, b) => a - b);
+  }
+}
+
+/** A grid over a list of rects. */
+function rectGrid(rects: readonly LabelRect[]): BoxGrid {
+  return new BoxGrid(
+    (i) => rects[i]!,
+    () => rects.length
+  );
+}
+
+/** A grid over a list of circles, by their bounding squares. */
+function circleGrid(circles: readonly PointCircle[]): BoxGrid {
+  return new BoxGrid(
+    (i) => {
+      const c = circles[i]!;
+      const r = Math.abs(c.r);
+      return { x: c.cx - r, y: c.cy - r, w: 2 * r, h: 2 * r };
+    },
+    () => circles.length
+  );
+}
+
+/** The bounding box of a segment. */
+function segmentBox(x0: number, y0: number, x1: number, y1: number): LabelRect {
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
+
+// ---------------------------------------------------------------------------
 // Placement state — the accumulators a greedy pass runs on
 // ---------------------------------------------------------------------------
 
@@ -174,17 +320,25 @@ export function createLabelPlacement(init?: {
   const leaders: Leader[] = [...(init?.lines ?? [])];
   const obstacles = init?.obstacles ?? [];
   const markers = init?.markers ?? [];
+  const placedGrid = rectGrid(placed);
+  const obstacleGrid = rectGrid(obstacles);
+  const markerGrid = circleGrid(markers);
 
   return {
-    hitsPlaced: (rect) => placed.some((p) => rectsOverlap(rect, p)),
-    hitsObstacle: (rect) => obstacles.some((o) => rectsOverlap(rect, o)),
-    hitsMarker: (rect) => markers.some((m) => rectCircleOverlap(rect, m)),
+    hitsPlaced: (rect) =>
+      placedGrid.any(rect, (i) => rectsOverlap(rect, placed[i]!)),
+    hitsObstacle: (rect) =>
+      obstacleGrid.any(rect, (i) => rectsOverlap(rect, obstacles[i]!)),
+    hitsMarker: (rect) =>
+      markerGrid.any(rect, (i) => rectCircleOverlap(rect, markers[i]!)),
     leaderCrosses: ([x0, y0, x1, y1]) =>
       leaders.some((l) =>
         segmentsCross(x0, y0, x1, y1, l[0], l[1], l[2], l[3])
       ),
     leaderHitsPlaced: ([x0, y0, x1, y1]) =>
-      placed.some((p) => segmentRectOverlap(x0, y0, x1, y1, p)),
+      placedGrid.any(segmentBox(x0, y0, x1, y1), (i) =>
+        segmentRectOverlap(x0, y0, x1, y1, placed[i]!)
+      ),
     commit: (rect, leader) => {
       placed.push(rect);
       if (leader) leaders.push(leader);
@@ -276,6 +430,11 @@ export function computeQuadrantPointLabels(
 
   const placedLabels: LabelRect[] = [];
   const results: PlacedQuadrantLabel[] = [];
+  // Each candidate reads only the boxes near it (#3527): a scan of every
+  // placed label and every point per candidate made the pass quadratic.
+  const placedGrid = rectGrid(placedLabels);
+  const circleIndex = circleGrid(pointCircles);
+  const obstacleGrid = rectGrid(obstacles);
 
   for (let i = 0; i < points.length; i++) {
     const pt = points[i]!; // In-bounds by loop guard.
@@ -411,32 +570,22 @@ export function computeQuadrantPointLabels(
         if (!cand) break; // out of bounds in this direction
 
         // Check collisions with placed labels
-        let collision = false;
-        for (const pl of placedLabels) {
-          if (rectsOverlap(cand.rect, pl)) {
-            collision = true;
-            break;
-          }
-        }
+        let collision = placedGrid.any(cand.rect, (k) =>
+          rectsOverlap(cand.rect, placedLabels[k]!)
+        );
 
         // Check collisions with point circles
         if (!collision) {
-          for (const circle of pointCircles) {
-            if (rectCircleOverlap(cand.rect, circle)) {
-              collision = true;
-              break;
-            }
-          }
+          collision = circleIndex.any(cand.rect, (k) =>
+            rectCircleOverlap(cand.rect, pointCircles[k]!)
+          );
         }
 
         // Check collisions with obstacle rects (quadrant labels)
         if (!collision) {
-          for (const obs of obstacles) {
-            if (rectsOverlap(cand.rect, obs)) {
-              collision = true;
-              break;
-            }
-          }
+          collision = obstacleGrid.any(cand.rect, (k) =>
+            rectsOverlap(cand.rect, obstacles[k]!)
+          );
         }
 
         if (!collision) {
@@ -464,20 +613,30 @@ export function computeQuadrantPointLabels(
         for (let offset = minGap; ; offset += stepSize) {
           const cand = gen(offset);
           if (!cand) break;
+          // Summed in list order over the boxes near the candidate: every box
+          // left out shares no area with it, so the sum is the same number.
           const area =
-            placedLabels.reduce((a, pl) => a + overlapArea(cand.rect, pl), 0) +
-            obstacles.reduce((a, o) => a + overlapArea(cand.rect, o), 0) +
-            pointCircles.reduce(
-              (a, c) =>
+            placedGrid
+              .near(cand.rect)
+              .reduce(
+                (a, k) => a + overlapArea(cand.rect, placedLabels[k]!),
+                0
+              ) +
+            obstacleGrid
+              .near(cand.rect)
+              .reduce((a, k) => a + overlapArea(cand.rect, obstacles[k]!), 0) +
+            circleIndex.near(cand.rect).reduce((a, k) => {
+              const c = pointCircles[k]!;
+              return (
                 a +
                 overlapArea(cand.rect, {
                   x: c.cx - c.r,
                   y: c.cy - c.r,
                   w: 2 * c.r,
                   h: 2 * c.r,
-                }),
-              0
-            );
+                })
+              );
+            }, 0);
           if (area < leastArea) {
             leastArea = area;
             best = { ...cand, dist: offset };
