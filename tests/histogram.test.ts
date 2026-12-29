@@ -314,4 +314,33 @@ describe('histogram render', () => {
     );
     expect(svg).toContain('Count per 10 minutes');
   });
+
+  it('a tail that stretches the axis still draws every bar, at least 1px wide (#3583)', async () => {
+    const body = [
+      ...Array.from({ length: 98 }, (_, i) => 42 + i * 1.5),
+      121000,
+      150000,
+      180000,
+      200000,
+      240000,
+    ].join(' ');
+    const { svg } = await render(`histogram Request latency\n${body}`);
+    const widths = [...svg.matchAll(/<rect[^>]*dgmo-datum[^>]*>/g)].map((m) =>
+      Number(/ width="([\d.]+)"/.exec(m[0])![1])
+    );
+    expect(widths.length).toBeGreaterThanOrEqual(2);
+    for (const w of widths) expect(w).toBeGreaterThanOrEqual(1);
+  });
+
+  it('bins wider than 2px keep x = left + 0.5 and width = bin - 1', async () => {
+    const { svg } = await render('histogram T\nbin-width 5\n1 2 6 7 8 12');
+    const rects = [...svg.matchAll(/<rect[^>]*dgmo-datum[^>]*>/g)].map((m) => ({
+      x: Number(/ x="([\d.]+)"/.exec(m[0])![1]),
+      w: Number(/ width="([\d.]+)"/.exec(m[0])![1]),
+    }));
+    expect(rects).toHaveLength(3);
+    // Equal bins: every bar is one bin pitch less the 1px gap, 0.5 in.
+    const pitch = rects[1]!.x - rects[0]!.x;
+    for (const r of rects) expect(r.w).toBeCloseTo(pitch - 1, 5);
+  });
 });

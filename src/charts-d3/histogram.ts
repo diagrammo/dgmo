@@ -327,7 +327,7 @@ export function renderHistogram(
   }
   const overlayLabels = drawOverlayLevels(svg, levels, frame);
 
-  // Bars. A 1px gap between neighbours; bars are clipped to the domain.
+  // Bars. A 1px gap between neighbours (never narrower than 1px); bars are clipped to the domain.
   const [d0, d1] = layout.domain;
   const opacity = overlayOpacity(chart.fillMode);
   for (const s of series) {
@@ -345,11 +345,16 @@ export function renderHistogram(
       const top = h > 0 ? y(h) : base;
       steps.push(`L${left},${top}L${right},${top}`);
       if (!(h > 0)) return;
+      // A bin under 2px would lose its whole width to the gap: a tail that
+      // stretches the axis drew no bar at all (#3583). Such a bar keeps 1px,
+      // centred on its bin; wider bins draw as they always did.
+      const gapped = right - left - 1;
+      const barW = Math.max(1, gapped);
       const rect = g
         .append('rect')
-        .attr('x', left + 0.5)
+        .attr('x', gapped >= 1 ? left + 0.5 : (left + right) / 2 - barW / 2)
         .attr('y', top)
-        .attr('width', Math.max(0, right - left - 1))
+        .attr('width', barW)
         .attr('height', Math.max(0, base - top));
       // The baked legend hover pairs on this (hover-styles.ts).
       if (s.name) rect.attr('data-category', s.name);
