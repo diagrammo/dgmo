@@ -17,7 +17,10 @@ pool Insurer
   lane Adjuster orange
     Adjuster review type: user
       -> [[Inspect property]]
-      (5 days) timer -> Escalate      // a boundary event: fires if the review takes 5 days
+      // boundary event:
+      // fires if review
+      // takes 5 days
+      (5 days) timer -> Escalate
     [[Inspect property]] -> merge
     Escalate type: user -> (Escalated)
 

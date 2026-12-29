@@ -113,17 +113,11 @@ const DIRECTIVE_SET = MAP_DIRECTIVE_SET;
 /** True when the first non-blank/non-comment line declares `map`. */
 export function looksLikeMap(content: string): boolean {
   for (const raw of content.split('\n')) {
-    const t = stripInlineComment(raw).trim();
+    const t = raw.trim();
     if (!t || t.startsWith('//')) continue;
     return /^map(\s|$)/.test(t);
   }
   return false;
-}
-
-/** Strip a trailing/`//`-leading line comment (dgmo convention) without eating
- *  `http://`-style substrings (require start-of-line or preceding whitespace). */
-export function stripInlineComment(line: string): string {
-  return line.replace(/(^|\s)\/\/.*$/, (_m, p1: string) => p1).trimEnd();
 }
 
 export function parseMap(content: string, palette?: PaletteColors): ParsedMap {
@@ -173,11 +167,11 @@ function parseMapRaw(content: string, palette?: PaletteColors): ParsedMap {
   //    ALL_CHART_TYPES, so parseFirstLine can't be used — R1). ──
   let firstIdx = 0;
   while (firstIdx < lines.length) {
-    const t = stripInlineComment(lines[firstIdx]!).trim();
+    const t = lines[firstIdx]!.trim();
     if (t && !t.startsWith('//')) break;
     firstIdx++;
   }
-  const firstLine = stripInlineComment(lines[firstIdx] ?? '').trim();
+  const firstLine = (lines[firstIdx] ?? '').trim();
   const firstTok = firstLine.split(/\s+/)[0] ?? '';
   if (firstTok !== 'map') {
     return fail(
@@ -220,7 +214,7 @@ function parseMapRaw(content: string, palette?: PaletteColors): ParsedMap {
     const body: string[] = [];
     let last = i;
     for (let j = i + 1; j < lines.length; j++) {
-      const t = stripInlineComment(lines[j]!).trim();
+      const t = lines[j]!.trim();
       if (!t) break;
       if (t.startsWith('//')) {
         last = j;
@@ -265,8 +259,7 @@ function parseMapRaw(content: string, palette?: PaletteColors): ParsedMap {
   for (let i = firstIdx + 1; i < lines.length; i++) {
     const raw = lines[i]!;
     const lineNumber = i + 1;
-    const cleaned = stripInlineComment(raw);
-    const trimmed = cleaned.trim();
+    const trimmed = raw.trim();
     const indent = measureIndent(raw);
 
     // A blank line does NOT close an open block — closing only happens on a
@@ -365,7 +358,7 @@ function parseMapRaw(content: string, palette?: PaletteColors): ParsedMap {
 
     // (2) Keyword lines. The chart frame first (#1827): `subtitle`, `source`,
     // `footnote`, `byline` — `source` and `footnote` replaced `caption`.
-    if (parseChartFrameLine(result, cleaned, lineNumber, diagnostics)) continue;
+    if (parseChartFrameLine(result, raw, lineNumber, diagnostics)) continue;
     // Number format (§16.1.4, #3495): `format …` and `unit …` at column 1.
     // `locale` keeps its map meaning, the name scope (§24B.8).
     if (

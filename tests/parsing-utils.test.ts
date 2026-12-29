@@ -213,10 +213,10 @@ describe('prescanOptions', () => {
     expect(result.options.start).toBe('2026-01-01');
   });
 
-  it('strips inline comments from option values', () => {
+  it('keeps a trailing // in the option value (comments are full-line, §1.2)', () => {
     const lines = ['direction LR // override default'];
     const result = prescanOptions(lines, knownOptions, knownBooleans);
-    expect(result.options.direction).toBe('LR');
+    expect(result.options.direction).toBe('LR // override default');
   });
 
   it('skips indented lines', () => {

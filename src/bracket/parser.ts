@@ -198,7 +198,7 @@ function parseBracketRaw(
     const lineNum = i + 1;
     const raw = lines[i]!;
     const trimmed = raw.trim();
-    if (!trimmed || trimmed.startsWith('//') || trimmed.startsWith('#')) {
+    if (!trimmed || trimmed.startsWith('//')) {
       currentTagGroup = null;
       commentaryTarget = null;
       inRoundsBlock = false;

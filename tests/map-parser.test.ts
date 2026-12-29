@@ -682,8 +682,8 @@ describe('parseMap — classification & robustness (AC16, AC18, AC19, AC21)', ()
     expect(r.regions).toHaveLength(0);
     expect(r.pois).toHaveLength(0);
   });
-  it('inline comment stripped; bare unknown name does NOT warn (AC21)', () => {
-    const r = parseMap('map\nCalifornia heat: 92 // top market\nAtlantis');
+  it('bare unknown name does NOT warn (AC21)', () => {
+    const r = parseMap('map\nCalifornia heat: 92\n// top market\nAtlantis');
     expect(r.regions.find((x) => x.name === 'California')!.value).toBe(92);
     expect(r.regions.some((x) => x.name === 'Atlantis')).toBe(true);
     expect(

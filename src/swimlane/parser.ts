@@ -961,12 +961,9 @@ function parseSwimlaneRaw(
   for (let i = startIdx; i < rawLines.length; i++) {
     const raw = rawLines[i]!;
     const lineNum = i + 1;
-    let trimmed = raw.trim();
+    const trimmed = raw.trim();
     if (!trimmed || trimmed.startsWith('//')) continue;
     if (frameLines.has(lineNum)) continue;
-    const cIdx = trimmed.indexOf('//');
-    if (cIdx > 0) trimmed = trimmed.slice(0, cIdx).trim();
-    if (!trimmed) continue;
     const indent = measureIndent(raw);
 
     // `direction` (key+value or boolean) / `tag` were consumed in pass 1.

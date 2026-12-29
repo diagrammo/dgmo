@@ -218,10 +218,9 @@ function parseClockRaw(content: string, palette?: PaletteColors): ParsedClock {
   for (let i = 0; i < lines.length; i++) {
     const lineNum = i + 1;
     const raw = lines[i]!;
-    // Strip an inline comment (`# …` or `// …`) then trim.
-    const trimmed = raw.replace(/(?<!\s)\s+(#|\/\/).*$/, '').trim();
-    if (!trimmed || trimmed.startsWith('#') || trimmed.startsWith('//'))
-      continue;
+    // Comments are `//` full-line only (§1.2); `#` is content.
+    const trimmed = raw.trim();
+    if (!trimmed || trimmed.startsWith('//')) continue;
 
     // ── First line: `clock [Title]` ──
     if (!headerParsed) {

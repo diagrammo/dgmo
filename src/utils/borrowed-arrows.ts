@@ -128,8 +128,7 @@ export function detectBorrowedArrows(
   let sawDeclaration = false;
   for (let i = 0; i < lines.length; i++) {
     const trimmed = lines[i]!.trim();
-    if (!trimmed || trimmed.startsWith('//') || trimmed.startsWith('#'))
-      continue;
+    if (!trimmed || trimmed.startsWith('//')) continue;
     // The declaration line is a title, which may say anything.
     if (!sawDeclaration) {
       sawDeclaration = true;
@@ -302,8 +301,9 @@ export function liftUnsupportedArrows(
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!;
     const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith('//') || trimmed.startsWith('#'))
-      continue;
+    if (!trimmed || trimmed.startsWith('//')) continue;
+    // PERT alone reads `#` as a comment (§1.2).
+    if (chartType === 'pert' && trimmed.startsWith('#')) continue;
     if (!sawDeclaration) {
       sawDeclaration = true;
       continue;

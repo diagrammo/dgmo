@@ -4,6 +4,7 @@
 
 // parseVisualization is the no-explicit-type fallback parser in parseDgmo (not
 // part of the derived chartTypeParsers, which come from the registry).
+import { detectInlineComments } from './utils/inline-comment';
 import { parseVisualization } from './visualizations/parse';
 import { rewriteMathText } from './math-text';
 // Detection lives in its own module so importing it costs no parser table —
@@ -258,6 +259,7 @@ function parseDgmoUndeduped(content: string): {
         ...lifted.diagnostics,
         ...emptyDiagramDiagnostics(body, chartType, result.diagnostics),
         ...detectBorrowedArrows(body, chartType),
+        ...detectInlineComments(body, chartType),
       ],
       chartType,
     };
@@ -305,8 +307,7 @@ function detectMistypedChartType(
   const lines = content.split('\n');
   for (let i = 0; i < lines.length; i++) {
     const trimmed = lines[i]!.trim();
-    if (!trimmed || trimmed.startsWith('#') || trimmed.startsWith('//'))
-      continue;
+    if (!trimmed || trimmed.startsWith('//')) continue;
 
     const match = trimmed.match(/^([a-z][a-z0-9-]*)(?:\s|$)/);
     if (!match) return null; // not a bare lowercase word — no declaration attempt
@@ -334,8 +335,7 @@ function detectColonChartType(content: string): DgmoError | null {
   for (let i = 0; i < lines.length; i++) {
     // In-bounds by loop guard.
     const trimmed = lines[i]!.trim();
-    if (!trimmed || trimmed.startsWith('#') || trimmed.startsWith('//'))
-      continue;
+    if (!trimmed || trimmed.startsWith('//')) continue;
 
     const match = trimmed.match(/^(\w[\w-]*)\s*:\s*(.*)$/);
     if (!match) return null; // First non-empty line doesn't match colon pattern
@@ -388,11 +388,12 @@ const HEADER_IS_CONTENT = new Set(['countdown', 'goal', 'qr']);
  */
 function isEmptyContent(content: string, chartType: string | null): boolean {
   if (chartType && EMPTY_CONTENT_EXEMPT.has(chartType)) return false;
-  const nonEmpty = content
-    .split('\n')
-    .filter(
-      (l) => l.trim() && !l.trim().startsWith('#') && !l.trim().startsWith('//')
-    );
+  const nonEmpty = content.split('\n').filter((l) => {
+    const t = l.trim();
+    // `#` is a comment only in PERT (§1.2); elsewhere it is content.
+    if (chartType === 'pert' && t.startsWith('#')) return false;
+    return t !== '' && !t.startsWith('//');
+  });
   if (nonEmpty.length <= 1) return true;
   return (
     chartType !== null &&

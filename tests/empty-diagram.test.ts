@@ -32,10 +32,20 @@ describe('empty diagram — parse', () => {
   });
 
   it('comments and blank lines still count as empty', () => {
-    const codes = parseDgmo('bar\n\n// nothing yet\n# todo\n').diagnostics.map(
+    const codes = parseDgmo('bar\n\n// nothing yet\n').diagnostics.map(
       (d) => d.code
     );
     expect(codes).toEqual(['E_EMPTY_DIAGRAM']);
+  });
+
+  it('a # line is content, not a comment (§1.2, #3503)', () => {
+    const codes = parseDgmo('bar\n\n# todo\n').diagnostics.map((d) => d.code);
+    expect(codes).toEqual(['E_UNRECOGNIZED_LINE']);
+  });
+
+  it('PERT still reads a # line as a comment', () => {
+    const codes = parseDgmo('pert\n# todo\n').diagnostics.map((d) => d.code);
+    expect(codes).toContain('E_EMPTY_DIAGRAM');
   });
 
   it.each([...EXEMPT])('%s header-only is not an empty diagram', (type) => {

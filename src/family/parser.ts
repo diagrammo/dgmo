@@ -490,9 +490,6 @@ function parseFamilyRaw(
     const lineNum = i + 1;
     let trimmed = raw.trim();
     if (!trimmed || trimmed.startsWith('//')) continue;
-    const cIdx = trimmed.indexOf(' //');
-    if (cIdx > 0) trimmed = trimmed.slice(0, cIdx).trim();
-    if (!trimmed) continue;
     const indent = measureIndent(raw);
 
     if (frameLines.has(lineNum)) continue;

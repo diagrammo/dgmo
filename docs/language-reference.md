@@ -216,8 +216,8 @@ These patterns are shared across all or most diagram types.
 // comment text
 ```
 
-- Full-line only (no inline comments after code)
-- `#` is NOT a comment character
+- Full-line only (no inline comments after code). A ` // note` after content is part of the line and warns `W_INLINE_COMMENT`; a URL (`https://…`) is never cut
+- `#` is NOT a comment character. PERT is the one exception: `#` starts a comment there, at the start of a line or after whitespace
 
 ### 1.3 Tag Declarations
 
@@ -6185,10 +6185,10 @@ A tasks × roles responsibility matrix with author-time linting. **One chart typ
 ```
 raci [Title]
 [directives]
-[Phase Label] [color]                         # optional bracketed phase header (trailing-token color)
+[Phase Label] [color]                         // optional bracketed phase header (trailing-token color)
   Task name
-    Optional description line                  # multi-line, before the first role
-    Role: <markers>                            # space-delimited markers from the alphabet
+    Optional description line                  // multi-line, before the first role
+    Role: <markers>                            // space-delimited markers from the alphabet
 ```
 
 Three-level indentation: phase → task → role assignment / description. Phase headers are optional. Combined-marker cells are written space-delimited (e.g. `Cap: A R`).
@@ -6438,13 +6438,13 @@ poi <name | <lat> <lon>> [as <alias>] [<key>: <value>, …]
 ```
 
 ```
-poi Austin                          # label defaults to "Austin"
-poi Austin label: West HQ           # anchored at Austin; shows "West HQ"
-poi 39.74 -104.99 as dcw            # positional coords (lat lon), signed
-poi Dallas size: 320                # size: scales the marker radius (a data channel)
-poi Chicago m: Office               # categorical color via a tag alias
-poi 28.41 -80.62 as cvl label: Port Canaveral, m: Office   # label + tag: comma between
-poi Austin red                      # direct marker color (trailing token, §1.5)
+poi Austin                          // label defaults to "Austin"
+poi Austin label: West HQ           // anchored at Austin; shows "West HQ"
+poi 39.74 -104.99 as dcw            // positional coords (lat lon), signed
+poi Dallas size: 320                // size: scales the marker radius (a data channel)
+poi Chicago m: Office               // categorical color via a tag alias
+poi 28.41 -80.62 as cvl label: Port Canaveral, m: Office   // label + tag: comma between
+poi Austin red                      // direct marker color (trailing token, §1.5)
 ```
 
 - **Coordinates are positional** — two leading signed numbers (lat then lon); cities never start with a number.
@@ -6458,12 +6458,12 @@ Flag a POI with `clock` and it grows a **live local-time card** above the marker
 
 ```
 map Team offices
-hours 9-17                          # per-pin availability window (open/closed dot)
+hours 9-17                          // per-pin availability window (open/closed dot)
 workweek mon-fri
-poi San Francisco clock             # zone auto-derived from the place
+poi San Francisco clock             // zone auto-derived from the place
 poi London clock
 poi Bengaluru clock
-poi 1.29 103.85 as SG clock: Asia/Singapore   # bare-coord pin names its zone
+poi 1.29 103.85 as SG clock: Asia/Singapore   // bare-coord pin names its zone
 ```
 
 - **The place picks the zone — don't type it.** A named city derives its IANA zone from the gazetteer (correct by construction, e.g. Austin → Central). Only a **bare-coordinate** pin needs the valued form `clock: <zone>` — an IANA id (`Asia/Tokyo`) or a fixed offset (`clock: UTC+9`, no DST). The valued form also _overrides_ a city, but a mismatch warns (you almost never want it).
@@ -6477,9 +6477,9 @@ poi 1.29 103.85 as SG clock: Asia/Singapore   # bare-coord pin names its zone
 
 ```
 route Miami
-  ~weigh anchor~> Havana width: 40   # arc leg (its own ~> glyph)
+  ~weigh anchor~> Havana width: 40   // arc leg (its own ~> glyph)
   ~> Kingston
-  ~> Miami              # destination == origin → closed loop
+  ~> Miami              // destination == origin → closed loop
 ```
 
 There is no header `style:` — bow a whole voyage by using `~>` on every leg.
@@ -6494,13 +6494,13 @@ Native edges handle any other connection (no `link`/`leg` keyword). A token draw
 | undirected arc      | `A ~~ B` | `A ~cable~ B`  |
 
 ```
-A -> B                  # one-off, directed
-A -ferry- B width: 12   # undirected line; width = line thickness
-A ~cable~ B             # undirected arc with a label
-A -> B -> C             # inline chain
-JFK ~daily~> LAX        # hub/star: ONE edge per line, repeat the origin
-JFK ~daily~> LHR        # (NOT indented — indented legs are only valid
-JFK ~2x daily~> SFO     #  inside a `route` block, which is an ordered voyage)
+A -> B                  // one-off, directed
+A -ferry- B width: 12   // undirected line; width = line thickness
+A ~cable~ B             // undirected arc with a label
+A -> B -> C             // inline chain
+JFK ~daily~> LAX        // hub/star: ONE edge per line, repeat the origin
+JFK ~daily~> LHR        // (NOT indented — indented legs are only valid
+JFK ~2x daily~> SFO     //  inside a `route` block, which is an ordered voyage)
 ```
 
 Each native edge is ONE full line — `<origin> <connector> <destination>`. A top-level indented `-> dest` with no parent errors as "Malformed edge"; to fan out, either repeat the origin on each line as above OR indent the spokes under a `poi` (a hub — `poi JFK` then indented `~> LAX`, `~> LHR`). An indented child under a `poi` that names a place **must carry an arrow** — a bare name there errors as a malformed hub edge. Endpoints auto-create their POIs, so a connected map needs no separate `poi` lines.
@@ -6519,8 +6519,8 @@ tag Leg as l
 poi 23.13 -82.38 as hav label: Havana
 poi 18.02 -76.79 as cove label: Pirate's Cove
 
-hav ~> cove l: Sail     # the LINE turns blue
-cove -> hav l: March    # the LINE turns green
+hav ~> cove l: Sail     // the LINE turns blue
+cove -> hav l: March    // the LINE turns green
 ```
 
 ### Notes (`note`)

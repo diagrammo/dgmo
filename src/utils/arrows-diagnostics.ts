@@ -21,6 +21,7 @@
 import type { DiagnosticSpec } from '../diagnostics';
 import { ARROW_DIAGNOSTIC_CODES } from './arrows';
 import { BORROWED_ARROW_DX } from './borrowed-arrows';
+import { INLINE_COMMENT_DX } from './inline-comment';
 
 export const ARROW_DIAGNOSTICS: DiagnosticSpec[] = [
   // --- ACTIVE (TD-13): emitted by validateLabelCharacters ---
@@ -74,4 +75,7 @@ export const ARROW_DIAGNOSTICS: DiagnosticSpec[] = [
 
   // --- ACTIVE (#2174): emitted by detectBorrowedArrows at the router ---
   BORROWED_ARROW_DX,
+
+  // --- ACTIVE (#3503): emitted by detectInlineComments at the router ---
+  INLINE_COMMENT_DX,
 ];

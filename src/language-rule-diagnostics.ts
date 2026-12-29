@@ -47,6 +47,12 @@ const text = (v: unknown, fallback: string): string =>
 const didYouMean = (v: unknown): string =>
   typeof v === 'string' && v.length > 0 ? ` Did you mean '${v}'?` : '';
 
+/** A `#` line is content, not a comment (§1.2): say what a comment is. */
+const hashComment = (v: unknown): string =>
+  typeof v === 'string' && v.startsWith('#')
+    ? ' DGMO comments start with `//`.'
+    : '';
+
 export const UNRECOGNIZED_LINE_ERROR_DX: DiagnosticSpec = {
   code: 'E_UNRECOGNIZED_LINE',
   severity: 'error',
@@ -55,7 +61,8 @@ export const UNRECOGNIZED_LINE_ERROR_DX: DiagnosticSpec = {
   message: (p) =>
     `Line not understood: "${text(p.text, 'frobnicate')}".` +
     (typeof p.expected === 'string' && p.expected ? ` ${p.expected}` : '') +
-    didYouMean(p.suggestion),
+    didYouMean(p.suggestion) +
+    hashComment(p.text),
   hint: "Correct the line or delete it. The chart type's guide shows the lines it reads.",
   example: 'gantt Plan\nstart-date 2026-01-05\nfrobnicate\nBuild 5d',
 };
@@ -776,7 +783,8 @@ export type RuleConstruct =
   | 'nested-group'
   | 'group-too-deep'
   | 'date-range-word'
-  | 'duration-words';
+  | 'duration-words'
+  | 'inline-comment';
 
 /** The rule: one outcome per construct, on every chart type (spec §26.9). */
 export const LANGUAGE_RULE: Readonly<
@@ -844,4 +852,6 @@ export const LANGUAGE_RULE: Readonly<
   // §2B.7 (#3493): a duration written in words (`3 days`) where a duration
   // token goes, on every type that reads one. Countdown's cadence is words.
   'duration-words': { code: 'E_DURATION_WORDS', severity: 'error' },
+  // #3503: a ` // note` after content (§1.2, decision #128).
+  'inline-comment': { code: 'W_INLINE_COMMENT', severity: 'warning' },
 };

@@ -662,6 +662,12 @@ const PROBES: Record<
   'date-range-word': (s, id) => edgeProbe(s, DATE_RANGE_WORD_SITES[id]),
   // `3 days` where a duration token goes (DURATION_WORDS_SITES).
   'duration-words': (s, id) => edgeProbe(s, DURATION_WORDS_SITES[id]),
+  // A ` // note` after the chart-type line (#3503, §1.2).
+  'inline-comment': (s) => {
+    const l = s.split('\n');
+    l[0] = `${l[0]} // note`;
+    return l.join('\n');
+  },
 };
 
 const BARE_LINE_IS_ELEMENT =
@@ -910,6 +916,11 @@ const NOT_APPLICABLE: Record<RuleConstruct, Record<string, string>> = {
     ])
   ),
   'title-directive': {},
+  'inline-comment': {
+    pert: 'PERT alone reads a trailing comment, with `#` (§1.2, §13A)',
+    'live-link':
+      'line 1 holds the diagram id, so the note becomes part of the id and errors too',
+  },
   // §1.8 (#3468): the types whose `[...]` is not a group (or that have none)
   // are out of scope; a type whose groups nest checks the cap instead.
   'nested-group': Object.fromEntries(
@@ -1032,6 +1043,8 @@ const KNOWN_NONCONFORMING: Record<RuleConstruct, readonly string[]> = {
   'dependency-label': [],
   // #3450: every type errors, through liftUnknownOptions (src/unknown-option.ts).
   'title-directive': [],
+  // #3503: one router-level warning on every type.
+  'inline-comment': [],
   // #3468: every grouping type warns on a nested or too-deep group.
   'nested-group': [],
   'group-too-deep': [],

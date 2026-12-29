@@ -359,14 +359,8 @@ export function prescanOptions(
     // Skip indented lines — these are content, not top-level options
     if (raw.length > 0 && (raw[0] === ' ' || raw[0] === '\t')) continue;
 
-    const trimmed = raw.trim();
-    if (!trimmed || trimmed.startsWith('//')) continue;
-
-    // Strip inline comments
-    const commentIdx = trimmed.indexOf(' //');
-    const effective =
-      commentIdx >= 0 ? trimmed.substring(0, commentIdx).trim() : trimmed;
-    if (!effective) continue;
+    const effective = raw.trim();
+    if (!effective || effective.startsWith('//')) continue;
 
     // Extract first token
     const spaceIdx = effective.indexOf(' ');
