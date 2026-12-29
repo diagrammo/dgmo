@@ -325,6 +325,55 @@ const RTL_START = /^[\P{L}]*[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff]/u;
  * and silently drops every Arabic letter (verified 2026-11-03, #1687), and bidi
  * would put it on the right, where the title starts.
  */
+/** The scaled card metrics `drawCardFace` reads. */
+interface CardFaceMetrics {
+  readonly radius: number;
+  readonly strokeWidth: number;
+  readonly paddingX: number;
+  readonly paddingY: number;
+  readonly titleFontSize: number;
+  readonly headerHeight: number;
+}
+
+/**
+ * Draw a card's rect and title, and return where its header ends (the
+ * separator line's y), counting the lines an author's `\n` adds.
+ */
+function drawCardFace(
+  cg: d3Selection.Selection<SVGGElement, unknown, null, undefined>,
+  box: { x: number; y: number; width: number; height: number },
+  title: string,
+  colors: { fill: string; stroke: string; text: string },
+  palette: PaletteColors,
+  m: CardFaceMetrics
+): number {
+  cg.append('rect')
+    .attr('x', box.x)
+    .attr('y', box.y)
+    .attr('width', box.width)
+    .attr('height', box.height)
+    .attr('rx', m.radius)
+    .attr('fill', colors.fill)
+    .attr('stroke', colors.stroke)
+    .attr('stroke-width', m.strokeWidth);
+
+  const titleEl = cg
+    .append('text')
+    .attr('x', box.x + m.paddingX)
+    .attr('y', box.y + m.paddingY + m.titleFontSize)
+    .attr('font-size', m.titleFontSize)
+    .attr('font-weight', 'normal')
+    .attr('fill', colors.text);
+  renderCardTitle(
+    titleEl,
+    title,
+    palette,
+    m.titleFontSize,
+    box.width - m.paddingX * 2
+  );
+  return box.y + m.headerHeight + cardTitleExtra(title, m.headerHeight);
+}
+
 function renderCardTitle(
   titleEl: d3Selection.Selection<SVGTextElement, unknown, null, undefined>,
   title: string,
@@ -1161,37 +1210,23 @@ function drawKanban(
       const cx = colLayout.x + cardLayout.x;
       const cy = colLayout.y + cardLayout.y;
 
-      cg.append('rect')
-        .attr('x', cx)
-        .attr('y', cy)
-        .attr('width', cardLayout.width)
-        .attr('height', cardLayout.height)
-        .attr('rx', sCardRadius)
-        .attr('fill', cardFill)
-        .attr('stroke', cardStroke)
-        .attr('stroke-width', sCardStrokeWidth);
-
-      const titleEl = cg
-        .append('text')
-        .attr('x', cx + sCardPaddingX)
-        .attr('y', cy + sCardPaddingY + sCardTitleFontSize)
-        .attr('font-size', sCardTitleFontSize)
-        .attr('font-weight', 'normal')
-        .attr('fill', onCardText);
-      renderCardTitle(
-        titleEl,
+      const separatorY = drawCardFace(
+        cg,
+        { x: cx, y: cy, width: cardLayout.width, height: cardLayout.height },
         card.title,
+        { fill: cardFill, stroke: cardStroke, text: onCardText },
         palette,
-        sCardTitleFontSize,
-        cardLayout.width - sCardPaddingX * 2
+        {
+          radius: sCardRadius,
+          strokeWidth: sCardStrokeWidth,
+          paddingX: sCardPaddingX,
+          paddingY: sCardPaddingY,
+          titleFontSize: sCardTitleFontSize,
+          headerHeight: sCardHeaderHeight,
+        }
       );
 
       if (hasMeta) {
-        const separatorY =
-          cy +
-          sCardHeaderHeight +
-          cardTitleExtra(card.title, sCardHeaderHeight);
-
         cg.append('line')
           .attr('x1', cx)
           .attr('y1', separatorY)
@@ -2160,34 +2195,23 @@ function renderSwimlaneCard(
   const cx = cardLayout.x;
   const cy = cardLayout.y;
 
-  cg.append('rect')
-    .attr('x', cx)
-    .attr('y', cy)
-    .attr('width', cardLayout.width)
-    .attr('height', cardLayout.height)
-    .attr('rx', sCardRadius)
-    .attr('fill', cardFill)
-    .attr('stroke', cardStroke)
-    .attr('stroke-width', sCardStrokeWidth);
-
-  const titleEl = cg
-    .append('text')
-    .attr('x', cx + sCardPaddingX)
-    .attr('y', cy + sCardPaddingY + sCardTitleFontSize)
-    .attr('font-size', sCardTitleFontSize)
-    .attr('font-weight', 'normal')
-    .attr('fill', onCardText);
-  renderCardTitle(
-    titleEl,
+  const separatorY = drawCardFace(
+    cg,
+    { x: cx, y: cy, width: cardLayout.width, height: cardLayout.height },
     card.title,
+    { fill: cardFill, stroke: cardStroke, text: onCardText },
     palette,
-    sCardTitleFontSize,
-    cardLayout.width - sCardPaddingX * 2
+    {
+      radius: sCardRadius,
+      strokeWidth: sCardStrokeWidth,
+      paddingX: sCardPaddingX,
+      paddingY: sCardPaddingY,
+      titleFontSize: sCardTitleFontSize,
+      headerHeight: sCardHeaderHeight,
+    }
   );
 
   if (hasMeta) {
-    const separatorY =
-      cy + sCardHeaderHeight + cardTitleExtra(card.title, sCardHeaderHeight);
     cg.append('line')
       .attr('x1', cx)
       .attr('y1', separatorY)
