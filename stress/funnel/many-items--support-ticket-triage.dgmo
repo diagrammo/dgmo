@@ -1,0 +1,23 @@
+funnel Support Ticket Triage, Inbound Contact to Closed-Won Renewal
+// stress: many-items — 20 stages in one funnel, far more than the gallery's six
+
+Inbound contacts across all channels 184000
+Contacts matched to a customer account 161200
+Contacts that pass spam and abuse filters 158900
+Tickets created from contacts 143700
+Tickets tagged with a product area 137400
+Tickets routed to the right queue first time 118600
+Tickets picked up inside the first-response target 104300
+Tickets with a first human reply 99800
+Tickets needing a second reply 71200
+Tickets escalated to tier two 38900
+Tickets linked to a known defect 16100
+Tickets handed to engineering 9800
+Engineering tickets accepted into a sprint 6200
+Engineering tickets with a fix merged 4700
+Fixes confirmed by the customer 3900
+Tickets closed with a satisfaction survey 3100
+Surveys answered 1450
+Accounts that mention renewal in the survey 410
+Renewal conversations opened 205
+Renewals signed 138
