@@ -127,6 +127,31 @@ export function classifyEREntities(
       ? (sorted[sorted.length / 2 - 1]! + sorted[sorted.length / 2]!) / 2
       : sorted[Math.floor(sorted.length / 2)]!;
 
+  // External relationships (self-loops excluded) and self-loops, per table,
+  // read once. A filter of every relationship per table was tables ×
+  // relationships (#3527).
+  const externalCount = new Map<string, number>();
+  const externalTargetsOf = new Map<string, Set<string>>();
+  const selfRefs = new Set<string>();
+  for (const rel of relationships) {
+    if (rel.source === rel.target) {
+      selfRefs.add(rel.source);
+      continue;
+    }
+    for (const [end, other] of [
+      [rel.source, rel.target],
+      [rel.target, rel.source],
+    ] as const) {
+      externalCount.set(end, (externalCount.get(end) ?? 0) + 1);
+      let targets = externalTargetsOf.get(end);
+      if (!targets) {
+        targets = new Set();
+        externalTargetsOf.set(end, targets);
+      }
+      targets.add(other);
+    }
+  }
+
   // ── Per-table classification ──────────────────────────────────────────────
 
   for (const table of tables) {
@@ -142,23 +167,16 @@ export function classifyEREntities(
     const nameLower = table.name.toLowerCase();
 
     // External relationships (exclude self-loops)
-    const externalRels = relationships.filter(
-      (r) => (r.source === id || r.target === id) && r.source !== r.target
-    );
-    const hasSelfRef = relationships.some(
-      (r) => r.source === id && r.target === id
-    );
+    const externalRelCount = externalCount.get(id) ?? 0;
+    const hasSelfRef = selfRefs.has(id);
 
     // Distinct external tables this table relates to
-    const externalTargets = new Set<string>();
-    for (const rel of externalRels) {
-      externalTargets.add(rel.source === id ? rel.target : rel.source);
-    }
+    const externalTargets = externalTargetsOf.get(id) ?? new Set<string>();
 
     // ── Decision tree (priority order) ─────────────────────────────────────
 
     // 1. Self-referential: has a self-loop relationship AND no external relationships
-    if (hasSelfRef && externalRels.length === 0) {
+    if (hasSelfRef && externalRelCount === 0) {
       result.set(id, 'self-referential');
       continue;
     }

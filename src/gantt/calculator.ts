@@ -282,6 +282,9 @@ export function calculateSchedule(parsed: ParsedGantt): ResolvedSchedule {
 
   // ── Forward pass: resolve dates ─────────────────────────
 
+  // Indexed once: a walk of the whole tree per task was tasks × nodes (#3527).
+  const groupOffsets = indexGroupOffsets(parsed.nodes);
+
   for (const taskId of sortedIds) {
     const node = taskMap.get(taskId)!;
     const task = node.task;
@@ -325,7 +328,8 @@ export function calculateSchedule(parsed: ParsedGantt): ResolvedSchedule {
 
     // Apply group offset as floor constraint (new mode only)
     if (parsed.syntaxMode === 'new' && task.groupPath.length > 0) {
-      const groupOffset = findGroupOffset(parsed.nodes, task.groupPath);
+      const groupOffset =
+        groupOffsets.get(task.groupPath[task.groupPath.length - 1]!) ?? null;
       if (groupOffset) {
         const groupFloor = addGanttDuration(
           new Date(projectStart),
@@ -1233,26 +1237,27 @@ function formatDate(d: Date): string {
   return `${y}-${m}-${day}`;
 }
 
-function findGroupOffset(
-  nodes: readonly GanttNode[],
-  groupPath: readonly string[]
-): Offset | null {
-  if (groupPath.length === 0) return null;
-  const groupName = groupPath[groupPath.length - 1]!;
-  function search(children: readonly GanttNode[]): Offset | null {
+/**
+ * The offset of each group name: the first group of that name, in document
+ * order (depth first), that carries one. The same answer a search of the
+ * whole tree per task gave, read once.
+ */
+function indexGroupOffsets(nodes: readonly GanttNode[]): Map<string, Offset> {
+  const offsets = new Map<string, Offset>();
+  function walk(children: readonly GanttNode[]): void {
     for (const node of children) {
       if (node.kind === 'group') {
-        if (node.name === groupName && node.offset) return node.offset;
-        const found = search(node.children);
-        if (found) return found;
+        if (node.offset && !offsets.has(node.name)) {
+          offsets.set(node.name, node.offset);
+        }
+        walk(node.children);
       } else if (node.kind === 'parallel') {
-        const found = search(node.children);
-        if (found) return found;
+        walk(node.children);
       }
     }
-    return null;
   }
-  return search(nodes);
+  walk(nodes);
+  return offsets;
 }
 
 /**
