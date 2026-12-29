@@ -91,11 +91,11 @@ export const SEQUENCE_REGISTRY: ReservedKeyRegistry = staticRegistry([
   'position',
 ]);
 
+// No `icon`: infra draws no icon, so `icon:` warns as unknown (#3509).
 export const INFRA_REGISTRY: ReservedKeyRegistry = staticRegistry([
   'color',
   'description',
   'collapsed',
-  'icon',
 ]);
 
 // NOTE: `color` is deliberately OMITTED (unlike sibling registries) — per

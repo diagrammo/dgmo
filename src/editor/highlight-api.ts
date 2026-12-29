@@ -231,7 +231,6 @@ export function highlightDgmo(source: string): HighlightToken[] {
 export const ATTRIBUTE_KEYS = new Set([
   'emotion',
   'role',
-  'icon',
   'location',
   'email',
   'phone',

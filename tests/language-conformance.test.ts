@@ -2128,3 +2128,25 @@ describe('label line break — `\\n` is label text on every parser (§1.18, #350
     }
   );
 });
+
+describe('`icon:` is reserved by no chart type (§1.4.3, #3509)', () => {
+  // No chart draws an icon from a metadata key; whiteboard glyphs are their
+  // own element, not a key. So `icon:` warns as an unknown key everywhere.
+  const SITES: Record<string, [string, string]> = {
+    infra: ['\nSignalFlags\n', '\nSignalFlags icon: flag\n'],
+    cycle: ['Scout\n', 'Scout color: green, icon: flag\n'],
+  };
+  it.each(Object.keys(SITES))(
+    '%s: `icon:` adds exactly W_UNKNOWN_METADATA_KEY',
+    (id) => {
+      const [from, to] = SITES[id]!;
+      const plain = fixture(id);
+      expect(plain.includes(from), 'the site text is not in the fixture').toBe(
+        true
+      );
+      expect(added(plain, plain.replace(from, to))).toEqual([
+        'warning:W_UNKNOWN_METADATA_KEY',
+      ]);
+    }
+  );
+});

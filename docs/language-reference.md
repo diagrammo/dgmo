@@ -286,7 +286,7 @@ The "label region" is everything left after the parser strips off structural ter
 
 ```
 Spring green                          // canonical — color is the only metadata
-Spring color: green, icon: ❄          // long form REQUIRED when other keys accompany color
+Spring color: green, span: 2          // long form REQUIRED when other keys accompany color
 -Label-> color: red, width: 6         // edges have no trailing-token slot; same-line metadata is the only path
 ```
 
