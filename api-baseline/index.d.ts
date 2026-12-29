@@ -224,14 +224,30 @@ declare function supportsD3DataChart(type: string): boolean;
  * The supported sanitizing boundary for renderer output that is about to land
  * in a live document.
  *
- * Renderer output is trusted only as far as the renderer that produced it, and
- * every host — the desktop app, the web editor, Obsidian, the script-tag
- * drop-ins, this library's own `mountD3DataChart` — puts that output into the
- * DOM. This module is what they call first. It lives here, beside `safe-href`,
- * rather than inside `src/auto/shared.ts` where it started: that module is the
- * browser-embed bundle's private toolbox, reachable only from the two IIFE
- * script-tag builds, so a host importing `@diagrammo/dgmo` could not call the
- * sanitizer at all however much it wanted to.
+ * Renderer output is trusted only as far as the renderer that produced it, so
+ * every host that puts that output into a live DOM calls this module first.
+ * Checked against each host's `origin/main` on 2026-12-29:
+ *
+ * - the desktop app and the web editor — `diagrammo-app/src/lib/mountSvg.ts`
+ * - the script-tag drop-ins — `src/auto/index.ts`, and the `<dgmo-diagram>`
+ *   element, `src/element/index.ts`
+ * - this library's own `mountD3DataChart` — `src/charts-d3/mount.ts`
+ * - remark-dgmo's client scripts — `client-fold.ts` and `reference-refresh.ts`,
+ *   handed `sanitizeSvgInPlace` by `client-render.ts`
+ * - obsidian-dgmo — `appendBlockHtml` and `buildMapSvg` in `src/render/index.ts`
+ * - online-console — `DgmoChart`, through `src/web/lib/chart-svg.ts`
+ *
+ * Two places do NOT call it. dgmo-mcp's HTML report is assembled in Node, where
+ * there is no DOM to parse into; that gap is tracked in #3531. And the static
+ * markup remark-dgmo emits at build time, in Node, is not run through it
+ * either. Re-check this list with a grep for `sanitizeSvgInPlace` when a host
+ * is added.
+ *
+ * This module lives here, beside `safe-href`, rather than inside
+ * `src/auto/shared.ts` where it started: that module is the browser-embed
+ * bundle's private toolbox, reachable only from the two IIFE script-tag builds,
+ * so a host importing `@diagrammo/dgmo` could not call the sanitizer at all
+ * however much it wanted to.
  *
  * 🔴 **Parse into a DETACHED holder, take the `<svg>`, sanitize, insert.** All
  * four steps, in that order:
