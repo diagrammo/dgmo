@@ -22,7 +22,11 @@ import { resolveColor } from '../colors';
 import type { PaletteColors } from '../palettes';
 import { growChartFrame } from '../utils/chart-frame';
 import type { D3ExportDimensions } from '../utils/d3-types';
-import { LABEL_BREAK_ESCAPE, splitLabelBreaks } from '../utils/text-measure';
+import {
+  LABEL_BREAK_ESCAPE,
+  splitLabelBreaks,
+  truncateText,
+} from '../utils/text-measure';
 import type { ParsedVersionControl, VCBranch, VCNode } from './types';
 
 type Sel = d3Selection.Selection<SVGGElement, unknown, null, undefined>;
@@ -527,6 +531,9 @@ export function renderVersionControl(
     colorOf,
     byKey,
     cross0,
+    // Right edge of the canvas in the graph group's own coordinates, less the
+    // 16 px margin contentW adds: a branch name is clipped to end by here.
+    W - shiftX - 16,
     captionY,
     onClickItem && !exportMode ? onClickItem : undefined
   );
@@ -569,6 +576,7 @@ function drawGraph(
   colorOf: (n: VCNode) => string,
   byKey: (k: number) => VCNode,
   cross0: number,
+  nameRight: number,
   captionY: number,
   onClickItem?: (lineNumber: number) => void
 ): void {
@@ -691,16 +699,24 @@ function drawGraph(
           .attr('fill', col)
           .text(b.name);
       } else {
-        // Inline above the lane, anchored at the branch's first commit.
-        g.append('text')
-          .attr('x', fp.x - DOT - 1)
+        // Inline above the lane, anchored at the branch's first commit and
+        // clipped with `…` to the room left before the canvas edge (#3584);
+        // a clipped name keeps its full text in a <title> for the hover.
+        const nameX = fp.x - DOT - 1;
+        const shown = truncateText(b.name, 12.5, nameRight - nameX, {
+          bold: true,
+        });
+        const t = g
+          .append('text')
+          .attr('x', nameX)
           .attr('y', fp.y - DOT - 7)
           .attr('text-anchor', 'start')
           .attr('font-size', 12.5)
           .attr('font-weight', 'bold')
           .attr('fill', col)
           .attr('data-branch', b.name)
-          .text(b.name);
+          .text(shown);
+        if (shown !== b.name) t.append('title').text(b.name);
       }
     }
   }
