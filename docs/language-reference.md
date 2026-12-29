@@ -718,7 +718,7 @@ highlight Barrel Aging
 - On a stacked or grouped bar, a segment stays lit when its category OR its series is named. On a `scatter`, a point stays lit when its name OR its category is named.
 - On a `treemap`, a block that `depth` collapses stays lit when a named node is inside it.
 - The keyword is lowercase on every chart type, so a category or node named `Highlight Reel` (capitalised) stays data.
-- `dim <Name>` (recede only the named elements) exists on `sankey` alone. It fades them in place at reduced opacity and keeps their colour.
+- `dim <Name>` (recede only the named elements) exists on `sankey` alone. It fades them in place at reduced opacity and keeps their colour. On every other chart type a lowercase `dim` line warns `dim is not supported on <type> yet` and draws nothing; write `Dim` with a capital D for content.
 - **Per export, without editing the file:** `dgmo chart.dgmo --highlight EMEA`, a docs code block's `highlight="EMEA"` attribute, or the AI tools' render `highlight` parameter. Each names the elements and replaces the file's own `highlight` lines (indented ones too) rather than adding to them, and `none` clears them.
 - Other chart types do not take `highlight` yet: the line warns `highlight is not supported on <type> yet` and draws nothing.
 

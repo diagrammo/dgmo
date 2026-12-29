@@ -785,7 +785,8 @@ export type RuleConstruct =
   | 'date-range-word'
   | 'duration-words'
   | 'inline-comment'
-  | 'top-level-note';
+  | 'top-level-note'
+  | 'unsupported-dim';
 
 /** The rule: one outcome per construct, on every chart type (spec §26.9). */
 export const LANGUAGE_RULE: Readonly<
@@ -858,4 +859,8 @@ export const LANGUAGE_RULE: Readonly<
   // §1.15 (#3506): a `note` in column 1, on every type whose notes sit
   // indented under the element they mark.
   'top-level-note': { code: 'E_NOTE_NOT_INDENTED', severity: 'error' },
+  // §1.11 (#3510): a lowercase `dim` line on every type but sankey. It is
+  // lifted out before the parser runs (liftUnsupportedEmphasis), so it never
+  // becomes a node, a leaf or an unexpected line.
+  'unsupported-dim': { code: 'W_DIM_UNSUPPORTED', severity: 'warning' },
 };

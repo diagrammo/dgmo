@@ -154,6 +154,16 @@ export const UNIVERSAL_DIAGNOSTICS: DiagnosticSpec[] = [
     example: 'flowchart\nhighlight Build\n(Start) -> [Build]',
   },
   {
+    code: 'W_DIM_UNSUPPORTED',
+    severity: 'warning',
+    chartType: null,
+    title: 'dim not supported',
+    message: (p) =>
+      `dim is not supported on ${String(p.chartType ?? 'this chart type')} yet`,
+    hint: 'Remove the dim line, or name what stays lit with highlight where the chart type reads it; write Dim with a capital D for content.',
+    example: 'org Crew\ndim Anne\nBlackbeard\n  Anne\n',
+  },
+  {
     code: 'W_EMPTY_METADATA_VALUE',
     severity: 'warning',
     chartType: null,

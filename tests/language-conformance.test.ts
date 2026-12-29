@@ -657,6 +657,8 @@ const PROBES: Record<
     l[0] = `${l[0]} // note`;
     return l.join('\n');
   },
+  // A `dim` line after the last content line (§1.11, #3510).
+  'unsupported-dim': (s) => `${s.trimEnd()}\ndim Fleet\n`,
 };
 
 const BARE_LINE_IS_ELEMENT =
@@ -936,6 +938,8 @@ const NOT_APPLICABLE: Record<RuleConstruct, Record<string, string>> = {
         'the type takes no `note`: the line is an ordinary line (§1.15)',
     ])
   ),
+  // §1.11 (#3510): sankey alone reads `dim`.
+  'unsupported-dim': { sankey: 'sankey reads `dim` (§1.11)' },
   'inline-comment': {
     pert: 'PERT alone reads a trailing comment, with `#` (§1.2, §13A)',
     'live-link':
@@ -1067,6 +1071,8 @@ const KNOWN_NONCONFORMING: Record<RuleConstruct, readonly string[]> = {
   'inline-comment': [],
   // #3506: every note type errors with E_NOTE_NOT_INDENTED.
   'top-level-note': [],
+  // #3510: one router-level warning on every type but sankey.
+  'unsupported-dim': [],
   // #3468: every grouping type warns on a nested or too-deep group.
   'nested-group': [],
   'group-too-deep': [],

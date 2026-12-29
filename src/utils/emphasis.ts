@@ -330,31 +330,54 @@ function firstToken(lines: readonly string[]): string {
 }
 
 /**
- * A lowercase `highlight` at the start of a line is reserved on every chart
- * type (§1.13). On a type that does not read it yet, the line is commented out
- * so it never becomes an element named "highlight …", and it warns once per
- * line. A capitalised `Highlight …` is content and stays. With no chart type,
- * or on a type in {@link HIGHLIGHT_CHART_TYPES}, the content comes back as is.
+ * The chart types whose parser reads a lowercase `dim` line (§1.11, #3510).
+ * Kept equal to the `dim` entry's `chartTypes` in `src/directives-registry.ts`
+ * by `tests/highlight-unsupported.test.ts`.
  */
-export function liftUnsupportedHighlight(
+export const DIM_CHART_TYPES: ReadonlySet<string> = new Set(['sankey']);
+
+const DIM_LINE_RE = /^dim(?:\s|$)/;
+
+/**
+ * A lowercase `highlight` or `dim` at the start of a line is reserved on every
+ * chart type (§1.11). On a type that does not read it, the line is commented
+ * out so it never becomes an element named "highlight …" or "dim …", and it
+ * warns once per line (W_HIGHLIGHT_UNSUPPORTED / W_DIM_UNSUPPORTED). A
+ * capitalised `Highlight …` or `Dim …` is content and stays. With no chart
+ * type, or on a type in {@link HIGHLIGHT_CHART_TYPES} (for `highlight`) or
+ * {@link DIM_CHART_TYPES} (for `dim`), the line comes back as is.
+ */
+export function liftUnsupportedEmphasis(
   content: string,
   chartType: string | null
 ): { content: string; diagnostics: DgmoError[] } {
   const diagnostics: DgmoError[] = [];
-  if (!chartType || HIGHLIGHT_CHART_TYPES.has(chartType))
-    return { content, diagnostics };
+  if (!chartType) return { content, diagnostics };
+  const liftHighlight = !HIGHLIGHT_CHART_TYPES.has(chartType);
+  const liftDim = !DIM_CHART_TYPES.has(chartType);
   const lines = content.split('\n');
   lines.forEach((line, i) => {
-    if (!HIGHLIGHT_LINE_RE.test(line)) return;
-    lines[i] = '//';
-    diagnostics.push(
-      makeDgmoError(
-        i + 1,
-        `highlight is not supported on ${chartType} yet`,
-        'warning',
-        'W_HIGHLIGHT_UNSUPPORTED'
-      )
-    );
+    if (liftHighlight && HIGHLIGHT_LINE_RE.test(line)) {
+      lines[i] = '//';
+      diagnostics.push(
+        makeDgmoError(
+          i + 1,
+          `highlight is not supported on ${chartType} yet`,
+          'warning',
+          'W_HIGHLIGHT_UNSUPPORTED'
+        )
+      );
+    } else if (liftDim && DIM_LINE_RE.test(line)) {
+      lines[i] = '//';
+      diagnostics.push(
+        makeDgmoError(
+          i + 1,
+          `dim is not supported on ${chartType} yet`,
+          'warning',
+          'W_DIM_UNSUPPORTED'
+        )
+      );
+    }
   });
   return diagnostics.length
     ? { content: lines.join('\n'), diagnostics }

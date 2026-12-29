@@ -1180,7 +1180,7 @@ export const DIRECTIVES_REGISTRY: readonly RegistryEntry[] = [
       'mindmap',
     ],
   },
-  { token: 'dim', category: 'directive', chartTypes: ['family', 'sankey'] },
+  { token: 'dim', category: 'directive', chartTypes: ['sankey'] },
   // ── RACI ─────────────────────────────────────────────────
   { token: 'roles', category: 'directive', chartTypes: ['raci'] },
   // ── Cycle ────────────────────────────────────────────────

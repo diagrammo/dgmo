@@ -22,7 +22,7 @@ import {
 import { applyThemeStyle, type ThemeStyle } from './palettes/theme-style';
 import {
   applyHighlightOverride,
-  liftUnsupportedHighlight,
+  liftUnsupportedEmphasis,
 } from './utils/emphasis';
 import { parseDgmoChartType } from './chart-type-detect';
 import { liftLateOptions, liftUnknownOptions } from './unknown-option';
@@ -301,8 +301,9 @@ async function renderUnchecked(
 ): ReturnType<typeof render> {
   // The file's `palette` line is lifted out before anything parses it; the
   // rest of this function only ever sees the source with that line commented.
-  // So is a `highlight` line on a type that cannot read it (#2040): commented
-  // out here, its warning carried with the palette's so every branch keeps it.
+  // So is a `highlight` or `dim` line on a type that cannot read it (#2040,
+  // #3510): commented out here, its warning carried with the palette's so
+  // every branch keeps it.
   // `$…$` math becomes plain Unicode first, so every chart type and every
   // text — labels, notes, descriptions — reads it the same (#2527).
   // U+2028 / U+2029 / lone CR first: they make line regexes backtrack (#3415).
@@ -310,7 +311,7 @@ async function renderUnchecked(
   const palette = extractPaletteDirective(
     applyHighlightOverride(math.content, options?.highlight)
   );
-  const highlight = liftUnsupportedHighlight(
+  const highlight = liftUnsupportedEmphasis(
     palette.content,
     parseDgmoChartType(palette.content)
   );

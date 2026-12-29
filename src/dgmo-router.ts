@@ -17,7 +17,7 @@ import {
   extractCanvasSizeDirective,
   resolveCanvasSize,
 } from './canvas-size-directive';
-import { liftUnsupportedHighlight } from './utils/emphasis';
+import { liftUnsupportedEmphasis } from './utils/emphasis';
 import {
   isHeaderOnly,
   liftLateOptions,
@@ -201,9 +201,10 @@ function parseDgmoUndeduped(content: string): {
     };
   }
 
-  // A lowercase `highlight` line on a type that cannot read it is lifted out
-  // here, so it warns instead of drawing an element named "highlight …".
-  const highlight = liftUnsupportedHighlight(content, chartType);
+  // A lowercase `highlight` or `dim` line on a type that cannot read it is
+  // lifted out here, so it warns instead of drawing an element named
+  // "highlight …" or "dim …" (#2040, #3510).
+  const highlight = liftUnsupportedEmphasis(content, chartType);
   // So is a misspelt header option (#3419): it warns instead of becoming a
   // node, an error or nothing.
   const options = liftUnknownOptions(highlight.content, chartType);
