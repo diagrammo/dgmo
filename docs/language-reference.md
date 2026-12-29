@@ -324,7 +324,7 @@ tag Change as ch
 - **Colour is optional**: `Added bold` keeps `bold` and gets an auto-assigned colour.
 - **Capitalise to escape**: only the lowercase words are treatments. `Bold green` is the value `Bold`; `Not bold` is the value `Not` with `bold`.
 - **Treatment after the colour hides the colour**: `Late red struck` is the value `Late red` with `struck` and an auto colour. Write `Late struck red`.
-- **Each chart declares the words it draws.** A word the chart does not draw is still peeled off the name, with a warning (never an error); the value keeps its other treatments and its colour.
+- **Each chart declares the words it draws.** A word the chart does not draw is still peeled off the name and warns `W_TAG_TREATMENT_NOT_DRAWN` (never an error); the value keeps its other treatments and its colour.
 - **Only the active group draws.** Under another group, or `active-tag none`, the elements draw plain. To open with the treatments showing, make their group active (`active-tag <Group>`).
 - **The legend entry wears the treatments**: a `bold` value's label is bold, `struck` struck, `faded` faded.
 
@@ -343,7 +343,7 @@ tag Change as ch
 | ER              | all four                | none                                            | tags sit on tables, not columns: `struck` strikes a whole dropped table |
 | state           | all four                | none                                            | deprecated state = `struck` or `faded`                                  |
 
-`bold` doubles the border width (the label too, where the chart does not already draw it bold). `struck` draws a line through the label. `dashed` draws the border dashed. On every other chart a treatment word stays part of the value's name.
+`bold` doubles the border width (the label too, where the chart does not already draw it bold). `struck` draws a line through the label. `dashed` draws the border dashed. Every other chart that reads tag groups (mindmap, cycle, PERT, sitemap, swimlane, family, treemap and the rest) draws no treatment: it peels the word off the value's name and warns `W_TAG_TREATMENT_NOT_DRAWN`, so `Old struck red` is the value `Old`. Capitalize the word (`Old Struck red`) to keep it in the name.
 
 ### 1.6 Indentation
 

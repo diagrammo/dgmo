@@ -66,6 +66,7 @@ import {
   tagAttrKey,
   validateTagGroupNames,
   validateTagValues,
+  peelUndrawnTreatments,
 } from '../utils/tag-groups';
 import type { TagGroup } from '../utils/tag-groups';
 import { OWNERSHIP_DX } from './diagnostics';
@@ -309,9 +310,15 @@ function parseOwnershipRaw(
     if (currentTagGroup && !contentStarted) {
       if (indent > 0) {
         const { text, isDefault } = stripDefaultModifier(trimmed);
-        const { label, color } = extractColor(
+        const { label: colorless, color } = extractColor(
           text,
           palette,
+          diagnostics,
+          lineNumber
+        );
+        const label = peelUndrawnTreatments(
+          colorless,
+          'ownership',
           diagnostics,
           lineNumber
         );

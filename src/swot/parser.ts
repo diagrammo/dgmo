@@ -36,6 +36,7 @@ import {
   stripDefaultModifier,
   tagAttrKey,
   validateTagGroupNames,
+  peelUndrawnTreatments,
 } from '../utils/tag-groups';
 import type { TagGroup } from '../utils/tag-groups';
 import type { Writable } from '../utils/brand';
@@ -218,9 +219,15 @@ function parseSwotRaw(content: string, palette?: PaletteColors): ParsedSwot {
     if (currentTagGroup && !contentStarted) {
       if (indent > 0) {
         const { text, isDefault } = stripDefaultModifier(trimmed);
-        const { label, color } = extractColor(
+        const { label: colorless, color } = extractColor(
           text,
           palette,
+          diagnostics,
+          lineNumber
+        );
+        const label = peelUndrawnTreatments(
+          colorless,
+          'swot',
           diagnostics,
           lineNumber
         );

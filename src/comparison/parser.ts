@@ -66,6 +66,7 @@ import {
   tagAttrKey,
   validateTagGroupNames,
   type TagGroup,
+  peelUndrawnTreatments,
 } from '../utils/tag-groups';
 import { RECOGNIZED_COLOR_NAMES } from '../colors';
 import { COMPARISON_DX } from './diagnostics';
@@ -279,9 +280,15 @@ function parseComparisonRaw(
         continue;
       }
       if (mode.kind === 'color') {
-        const { label, color } = extractColor(
+        const { label: colorless, color } = extractColor(
           trimmed,
           palette,
+          diagnostics,
+          lineNumber
+        );
+        const label = peelUndrawnTreatments(
+          colorless,
+          'comparison',
           diagnostics,
           lineNumber
         );
@@ -788,9 +795,15 @@ function parseComparisonRaw(
       lineNumber,
     };
     for (const v of match.inlineValues ?? []) {
-      const { label, color } = extractColor(
+      const { label: colorless, color } = extractColor(
         v,
         palette,
+        diagnostics,
+        lineNumber
+      );
+      const label = peelUndrawnTreatments(
+        colorless,
+        'comparison',
         diagnostics,
         lineNumber
       );

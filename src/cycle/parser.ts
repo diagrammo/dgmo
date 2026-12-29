@@ -22,6 +22,7 @@ import {
   activeTagNoMatchMessage,
   AUTO_TAG_COLOR_SENTINEL,
   tagAttrKey,
+  peelUndrawnTreatments,
 } from '../utils/tag-groups';
 import { suggest } from '../diagnostics';
 import {
@@ -150,9 +151,15 @@ export function parseCycle(
     lineNumber: number
   ): void {
     const { text, isDefault } = stripDefaultModifier(rawEntry);
-    const { label, color } = extractColor(
+    const { label: colorless, color } = extractColor(
       text,
       palette,
+      result.diagnostics,
+      lineNumber
+    );
+    const label = peelUndrawnTreatments(
+      colorless,
+      'cycle',
       result.diagnostics,
       lineNumber
     );

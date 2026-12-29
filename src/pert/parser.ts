@@ -72,6 +72,7 @@ import {
   type TagGroup,
   tagAttrKey,
   activeTagNoMatchMessage,
+  peelUndrawnTreatments,
 } from '../utils/tag-groups';
 import type { Writable } from '../utils/brand';
 import type { Duration, DurationUnit } from '../gantt/types';
@@ -827,9 +828,15 @@ export function parsePert(
         if (tagBlockMatch.inlineValues) {
           for (const raw of tagBlockMatch.inlineValues) {
             const { text, isDefault } = stripDefaultModifier(raw);
-            const { label, color } = extractColor(
+            const { label: colorless, color } = extractColor(
               text,
               parseOpts.palette,
+              diagnostics,
+              lineNumber
+            );
+            const label = peelUndrawnTreatments(
+              colorless,
+              'pert',
               diagnostics,
               lineNumber
             );
@@ -849,9 +856,15 @@ export function parsePert(
       // Indented `Value color` entry under an open tag block.
       if (currentTagGroup && indent > 0) {
         const { text, isDefault } = stripDefaultModifier(trimmed);
-        const { label, color } = extractColor(
+        const { label: colorless, color } = extractColor(
           text,
           parseOpts.palette,
+          diagnostics,
+          lineNumber
+        );
+        const label = peelUndrawnTreatments(
+          colorless,
+          'pert',
           diagnostics,
           lineNumber
         );

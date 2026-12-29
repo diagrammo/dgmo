@@ -44,6 +44,7 @@ import {
   finalizeAutoTagColors,
   AUTO_TAG_COLOR_SENTINEL,
   tagAttrKey,
+  peelUndrawnTreatments,
 } from '../utils/tag-groups';
 import {
   measureIndent,
@@ -382,9 +383,15 @@ function parseSitemapRaw(
       const indent = measureIndent(line);
       if (indent > 0) {
         const { text: cleanEntry, isDefault } = stripDefaultModifier(trimmed);
-        const { label, color } = extractColor(
+        const { label: colorless, color } = extractColor(
           cleanEntry,
           palette,
+          result.diagnostics,
+          lineNumber
+        );
+        const label = peelUndrawnTreatments(
+          colorless,
+          'sitemap',
           result.diagnostics,
           lineNumber
         );

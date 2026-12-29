@@ -241,7 +241,8 @@ function parseTreemapRaw(
           trimmed,
           palette,
           result.diagnostics,
-          lineNumber
+          lineNumber,
+          'treemap'
         );
         continue;
       }

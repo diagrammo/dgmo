@@ -225,14 +225,22 @@ function parseFamilyRaw(
           tagMatch.inlineValues,
           palette,
           diagnostics,
-          lineNum
+          lineNum,
+          'family'
         );
       }
       tagGroups.push(newGroup);
       continue;
     }
     if (currentTagGroup && indent > 0 && !sawContent) {
-      addTagEntryLine(currentTagGroup, trimmed, palette, diagnostics, lineNum);
+      addTagEntryLine(
+        currentTagGroup,
+        trimmed,
+        palette,
+        diagnostics,
+        lineNum,
+        'family'
+      );
       continue;
     }
     if (indent === 0) currentTagGroup = null;

@@ -90,13 +90,53 @@ export function peelTagTreatments(
     if (treatments.includes(t)) continue;
     if (!accepted.has(t)) {
       if (diagnostics && line !== undefined) {
-        diagnostics.push(makeDgmoError(line, reason(t), 'warning'));
+        diagnostics.push(
+          makeDgmoError(line, reason(t), 'warning', TREATMENT_NOT_DRAWN_CODE)
+        );
       }
       continue;
     }
     treatments.push(t);
   }
   return { label: rest, treatments };
+}
+
+/**
+ * The one code for a treatment word a chart does not draw (#3507, spec
+ * §1.5.1): a word a chart refuses (`dashed` in sequence) and a word on a chart
+ * that draws no treatment at all (mindmap, cycle, …) warn the same way.
+ */
+export const TREATMENT_NOT_DRAWN_CODE = 'W_TAG_TREATMENT_NOT_DRAWN';
+
+const DRAWS_NONE: ReadonlySet<TagTreatment> = new Set();
+
+/**
+ * Peel the treatment words off a tag value on a chart that draws none
+ * (#3507). Each word leaves the value's name and warns
+ * {@link TREATMENT_NOT_DRAWN_CODE}, so `Old struck red` is the value `Old`,
+ * as on every chart that draws treatments. Returns the label left.
+ */
+export function peelUndrawnTreatments(
+  label: string,
+  chart: string,
+  diagnostics: DgmoError[],
+  line: number
+): string {
+  return peelTagTreatments(
+    label,
+    DRAWS_NONE,
+    (t) => undrawnTreatmentMessage(t, chart),
+    diagnostics,
+    line
+  ).label;
+}
+
+/** The warning for a treatment word on a chart that draws no treatment. */
+export function undrawnTreatmentMessage(
+  treatment: string,
+  chart: string
+): string {
+  return `'${treatment}' is not drawn in ${chart}: ${chart} draws no tag treatments, so the word is dropped from the value's name. Capitalize it to keep it in the name.`;
 }
 
 /**
@@ -188,11 +228,18 @@ export function addInlineTagValues(
   inlineValues: readonly string[],
   palette: PaletteColors | undefined,
   diagnostics: DgmoError[],
-  lineNum: number
+  lineNum: number,
+  chart: string
 ): void {
   for (const rawVal of inlineValues) {
     const { text, isDefault } = stripDefaultModifier(rawVal);
-    const { label, color } = extractColor(text, palette, diagnostics, lineNum);
+    const { label: colorless, color } = extractColor(
+      text,
+      palette,
+      diagnostics,
+      lineNum
+    );
+    const label = peelUndrawnTreatments(colorless, chart, diagnostics, lineNum);
     group.entries.push({
       value: label,
       color: color ?? AUTO_TAG_COLOR_SENTINEL,
@@ -230,16 +277,26 @@ export function openTagGroup(
   return group;
 }
 
-/** Add one indented entry line under a tag group heading. */
+/**
+ * Add one indented entry line under a tag group heading, on a chart that
+ * draws no treatment (a treatment word is peeled and warns, #3507).
+ */
 export function addTagEntryLine(
   group: Writable<TagGroup>,
   trimmed: string,
   palette: PaletteColors | undefined,
   diagnostics: DgmoError[],
-  lineNum: number
+  lineNum: number,
+  chart: string
 ): void {
   const { text, isDefault } = stripDefaultModifier(trimmed);
-  const { label, color } = extractColor(text, palette, diagnostics, lineNum);
+  const { label: colorless, color } = extractColor(
+    text,
+    palette,
+    diagnostics,
+    lineNum
+  );
+  const label = peelUndrawnTreatments(colorless, chart, diagnostics, lineNum);
   group.entries.push({
     value: label,
     color: color ?? AUTO_TAG_COLOR_SENTINEL,

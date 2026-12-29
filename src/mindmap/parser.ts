@@ -378,7 +378,8 @@ function parseMindmapRaw(
           trimmed,
           palette,
           result.diagnostics,
-          lineNumber
+          lineNumber,
+          'mindmap'
         );
         continue;
       }

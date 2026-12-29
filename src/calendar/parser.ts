@@ -66,6 +66,7 @@ import {
   matchTagBlockHeading,
   stripDefaultModifier,
   tagAttrKey,
+  peelUndrawnTreatments,
 } from '../utils/tag-groups';
 import { dayNumber, dayToIso, daysInMonth, parts, rollingDay } from './dates';
 import { CALENDAR_DX } from './diagnostics';
@@ -320,9 +321,15 @@ function parseCalendarRaw(content: string): ParsedCalendar {
     const group = currentTagGroup!;
     // `default` means nothing here: a blank day is "Not logged" (§41.5).
     const { text: clean } = stripDefaultModifier(text);
-    const { label, color } = extractColor(
+    const { label: colorless, color } = extractColor(
       clean,
       undefined,
+      diagnostics,
+      lineNumber
+    );
+    const label = peelUndrawnTreatments(
+      colorless,
+      'calendar',
       diagnostics,
       lineNumber
     );

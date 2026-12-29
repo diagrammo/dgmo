@@ -39,6 +39,7 @@ import {
   AUTO_TAG_COLOR_SENTINEL,
   tagAttrKey,
   activeTagNoMatchMessage,
+  peelUndrawnTreatments,
 } from '../utils/tag-groups';
 import {
   measureIndent,
@@ -223,9 +224,15 @@ function parseBlockRaw(content: string, palette?: PaletteColors): ParsedBlock {
         const indent = measureIndent(line);
         if (indent > 0) {
           const { text: cleanEntry, isDefault } = stripDefaultModifier(trimmed);
-          const { label, color } = extractColor(
+          const { label: colorless, color } = extractColor(
             cleanEntry,
             palette,
+            result.diagnostics,
+            lineNumber
+          );
+          const label = peelUndrawnTreatments(
+            colorless,
+            'block',
             result.diagnostics,
             lineNumber
           );

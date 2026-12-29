@@ -36,6 +36,7 @@ import {
   DUPLICATE_BAR_CATEGORY_DX,
 } from './diagnostics';
 import { SWIMLANE_DIAGNOSTICS } from './swimlane/diagnostics';
+import { undrawnTreatmentMessage } from './utils/tag-groups';
 import { AXIS_DIAGNOSTICS } from './utils/axis-spec';
 import { NUMBER_FORMAT_DX } from './utils/number-format';
 import { TIME_AXIS_MIXED_DX } from './charts-d3/date-axis';
@@ -330,6 +331,22 @@ export const UNIVERSAL_DIAGNOSTICS: DiagnosticSpec[] = [
       'A note goes indented under the node it marks and does not name it, so this one is not drawn. Write:\nCache\n  note Warm on boot',
     hint: 'Indent `note <text>` under the node, class, table, box or row it marks, and drop the name after `note`.',
     example: 'flowchart\n[Cache]\nnote Cache Warm on boot',
+  },
+
+  // ── A treatment word the chart does not draw (§1.5.1, #3507) ──
+  {
+    code: 'W_TAG_TREATMENT_NOT_DRAWN',
+    severity: 'warning',
+    chartType: null,
+    title: 'Treatment not drawn on this chart',
+    message: (p) =>
+      undrawnTreatmentMessage(
+        String(p.treatment ?? 'struck'),
+        String(p.chart ?? 'mindmap')
+      ),
+    hint: 'Remove the word, or use a treatment the chart draws (spec §1.5.1 lists them). Capitalize it (`Struck`) to keep it in the value name.',
+    example:
+      'mindmap\ntag Status as s\n  Old struck red\n\nRoot\n  Leaf | s: Old',
   },
 
   // ── Statistics overlays on bar, line and scatter (#1954) ──

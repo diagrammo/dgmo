@@ -49,6 +49,7 @@ import {
   activeTagNoMatchMessage,
   AUTO_TAG_COLOR_SENTINEL,
   tagAttrKey,
+  peelUndrawnTreatments,
 } from '../utils/tag-groups';
 import type {
   BracketMode,
@@ -284,9 +285,15 @@ function parseBracketRaw(
     // Indented `Value color` entries under the current tag group.
     if (currentTagGroup && indent > 0) {
       const { text: cleanEntry, isDefault } = stripDefaultModifier(trimmed);
-      const { label, color } = extractColor(
+      const { label: colorless, color } = extractColor(
         cleanEntry,
         palette,
+        result.diagnostics,
+        lineNum
+      );
+      const label = peelUndrawnTreatments(
+        colorless,
+        'bracket',
         result.diagnostics,
         lineNum
       );

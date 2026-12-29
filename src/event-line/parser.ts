@@ -40,6 +40,7 @@ import {
   AUTO_TAG_COLOR_SENTINEL,
   tagAttrKey,
   activeTagNoMatchMessage,
+  peelUndrawnTreatments,
 } from '../utils/tag-groups';
 import {
   measureIndent,
@@ -291,9 +292,15 @@ function parseEventLineRaw(
     // ── Tag entries (indented `Value color` under a heading) ──
     if (currentTagGroup && !contentStarted && indent > 0) {
       const { text: cleanEntry, isDefault } = stripDefaultModifier(trimmed);
-      const { label, color } = extractColor(
+      const { label: colorless, color } = extractColor(
         cleanEntry,
         palette,
+        result.diagnostics,
+        lineNumber
+      );
+      const label = peelUndrawnTreatments(
+        colorless,
+        'event-line',
         result.diagnostics,
         lineNumber
       );

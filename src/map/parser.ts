@@ -50,6 +50,7 @@ import {
   AUTO_TAG_COLOR_SENTINEL,
   tagAttrKey,
   activeTagNoMatchMessage,
+  peelUndrawnTreatments,
 } from '../utils/tag-groups';
 import { parseInArrowLabel } from '../utils/arrows';
 import type {
@@ -658,7 +659,13 @@ function parseMapRaw(content: string, palette?: PaletteColors): ParsedMap {
     line: number
   ): void {
     const { text: clean, isDefault } = stripDefaultModifier(text);
-    const { label, color } = extractColor(clean, palette, diagnostics, line);
+    const { label: colorless, color } = extractColor(
+      clean,
+      palette,
+      diagnostics,
+      line
+    );
+    const label = peelUndrawnTreatments(colorless, 'map', diagnostics, line);
     // Bare value (no explicit color) → keep it; finalized at end of parse.
     const entries = group.entries;
     if (isDefault || entries.length === 0) group.defaultValue = label;

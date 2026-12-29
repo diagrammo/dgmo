@@ -54,6 +54,7 @@ import {
 } from '../utils/parsing';
 import {
   matchTagBlockHeading,
+  peelUndrawnTreatments,
   tagAttrKey,
   type TagEntry,
   type TagGroup,
@@ -539,7 +540,12 @@ export function parseWhiteboard(
             return;
           }
           entries.push({
-            value,
+            value: peelUndrawnTreatments(
+              value,
+              'whiteboard',
+              result.diagnostics,
+              line
+            ),
             color,
             authoredColor: color,
             lineNumber: line,

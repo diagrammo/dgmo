@@ -452,7 +452,8 @@ function parseSwimlaneRaw(
           tagMatch.inlineValues,
           palette,
           diagnostics,
-          lineNum
+          lineNum,
+          'swimlane'
         );
       }
       tagGroups.push(newGroup);
@@ -460,7 +461,14 @@ function parseSwimlaneRaw(
     }
     // Tag entries (indented under a heading, before any content).
     if (currentTagGroup && indent > 0 && !sawContent) {
-      addTagEntryLine(currentTagGroup, trimmed, palette, diagnostics, lineNum);
+      addTagEntryLine(
+        currentTagGroup,
+        trimmed,
+        palette,
+        diagnostics,
+        lineNum,
+        'swimlane'
+      );
       continue;
     }
     if (indent === 0) currentTagGroup = null;

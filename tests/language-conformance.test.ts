@@ -1526,6 +1526,53 @@ describe('fill family — honoured, or exempt and warned (§1.9)', () => {
   });
 });
 
+// ── §1.5.1 tag treatments (#3507) ── on every type that reads a tag group, a
+// treatment word either draws or warns W_TAG_TREATMENT_NOT_DRAWN; it never
+// stays silent. DRAWS_TREATMENTS is the spec's table of which words draw.
+const ALL_TREATMENTS = ['bold', 'faded', 'struck', 'dashed'] as const;
+const BFS = ['bold', 'faded', 'struck'] as const;
+const DRAWS_TREATMENTS: Record<string, readonly string[]> = {
+  sequence: BFS,
+  'boxes-and-lines': ALL_TREATMENTS,
+  infra: BFS,
+  c4: BFS,
+  kanban: ALL_TREATMENTS,
+  gantt: ALL_TREATMENTS,
+  timeline: ALL_TREATMENTS,
+  org: BFS,
+  er: ALL_TREATMENTS,
+  state: ALL_TREATMENTS,
+};
+
+describe('tag treatments — drawn, or warned (§1.5.1, #3507)', () => {
+  const W = 'warning:W_TAG_TREATMENT_NOT_DRAWN';
+  const plant = (s: string, value: string): string => {
+    const l = s.split('\n');
+    l.splice(1, 0, 'tag Probe as pz', `  ${value}`, '  New blue');
+    return l.join('\n');
+  };
+  const tagTypes = IDS.filter(
+    (id) =>
+      existsSync(join(FIXTURE_DIR, `${id}.dgmo`)) &&
+      !(id in NOT_APPLICABLE['tag-after-content'])
+  );
+  it('every type in the table reads tag groups', () => {
+    for (const id of Object.keys(DRAWS_TREATMENTS))
+      expect(tagTypes).toContain(id);
+  });
+  const cases = tagTypes.flatMap((id) =>
+    ALL_TREATMENTS.map((t) => [id, t] as const)
+  );
+  it.each(cases)('%s: `Old %s red`', (id, word) => {
+    const base = plant(fixture(id), 'Old red');
+    expect(added(fixture(id), base)).toEqual([]);
+    const drawn = (DRAWS_TREATMENTS[id] ?? []).includes(word);
+    expect(added(base, plant(fixture(id), `Old ${word} red`))).toEqual(
+      drawn ? [] : [W]
+    );
+  });
+});
+
 // ── §16.1 positive flags (#3464, decision #103) ── a data-chart flag only
 // suppresses a part drawn by default (`no-*`). Two positive flags are named
 // exceptions: org `show-sub-node-count` (decision #48) and line `values`
