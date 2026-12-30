@@ -31,6 +31,13 @@ export const PAIR_GAP = 8;
 export const ROW = 82;
 /** Center-to-center horizontal spacing of adjacent rounds. */
 export const COL_W = 220;
+/** Air between adjacent columns' boxes — the connectors run through it. */
+const COL_GAP = COL_W - BOX_W;
+/** Widest a participant box grows to fit the longest name (#3594). A name
+ *  past it is clipped with `…` and its box carries the full name. */
+export const BOX_W_MAX = 260;
+/** Font size of a participant name. */
+export const NAME_FS = 12.5;
 /** ROW for fields of MIRROR_MIN_FIELD+ — leaves ~20px between match pairs. */
 const ROW_COMPACT = (2 * BOX_H + PAIR_GAP + 20) / 2;
 /** Max width a commentary caption wraps to — a hair under the box width, so a
@@ -573,7 +580,96 @@ function roundLabel(
 // Assembly — place sides, mirror, add championship, emit
 // ============================================================
 
+/** First seed number of each competitor. */
+export function seedIndex(parsed: ParsedBracket): Map<string, number> {
+  const seedByName = new Map<string, number>();
+  for (const s of parsed.seeds)
+    if (!seedByName.has(s.name)) seedByName.set(s.name, s.seed);
+  return seedByName;
+}
+
+/** What one participant row of a match draws besides the name. */
+export interface SlotFacts {
+  readonly seed: number | null;
+  readonly score: string;
+  readonly isHome: boolean;
+  /** Drawn bold: everyone but a TBD slot and a decided loser. */
+  readonly bold: boolean;
+}
+
+/** The seed badge, score and home glyph of one participant row of `m`. */
+export function slotFacts(
+  m: LaidMatch,
+  side: 'top' | 'bot',
+  seedByName: ReadonlyMap<string, number>
+): SlotFacts {
+  const name = side === 'top' ? m.top : m.bot;
+  const topSeed = seedByName.get(m.top ?? '') ?? null;
+  const botSeed = seedByName.get(m.bot ?? '') ?? null;
+  // Home: explicit `@ Name`, else higher seed (lower number) is home.
+  let homeName = m.home;
+  if (!homeName && topSeed !== null && botSeed !== null) {
+    homeName = topSeed <= botSeed ? m.top : m.bot;
+  }
+  const parts = m.score ? m.score.split(/[-–]/).map((p) => p.trim()) : null;
+  const winScore = parts?.length === 2 ? parts[0]! : '';
+  const loseScore = parts?.length === 2 ? parts[1]! : '';
+  const isWinner = m.winner === side;
+  const isLoser = m.winner !== null && m.winner !== side;
+  return {
+    seed: seedByName.get(name ?? '') ?? null,
+    score: isWinner ? winScore : isLoser ? loseScore : '',
+    isHome: homeName !== null && homeName === name,
+    bold: name !== null && !isLoser,
+  };
+}
+
+/** Left gutter (seed badge) and right gutter (score, home glyph) of a row. */
+export function slotPads(f: Pick<SlotFacts, 'seed' | 'score' | 'isHome'>): {
+  left: number;
+  right: number;
+} {
+  const left =
+    f.seed === null
+      ? 11
+      : 9 + Math.max(12, measureText(String(f.seed), 10, { bold: true })) + 6;
+  let right = 11;
+  if (f.score) right += 20;
+  if (f.isHome) right += 16;
+  return { left, right };
+}
+
+/**
+ * One box width for the whole chart (#3594): wide enough for the widest row's
+ * name between its gutters, never under BOX_W and never over BOX_W_MAX. Every
+ * box shares it, so the columns stay one width; a chart whose names all fit
+ * today keeps BOX_W.
+ */
+export function bracketBoxWidth(
+  matches: readonly LaidMatch[],
+  seedByName: ReadonlyMap<string, number>
+): number {
+  let need = BOX_W;
+  for (const m of matches) {
+    for (const side of ['top', 'bot'] as const) {
+      const name = side === 'top' ? m.top : m.bot;
+      const f = slotFacts(m, side, seedByName);
+      const { left, right } = slotPads(f);
+      const w = measureText(name ?? 'TBD', NAME_FS, { bold: f.bold });
+      need = Math.max(need, Math.ceil(left + w + right));
+    }
+  }
+  return Math.min(BOX_W_MAX, need);
+}
+
 export function layoutBracket(parsed: ParsedBracket): BracketLayout {
+  const first = layoutAt(parsed, BOX_W);
+  const boxW = bracketBoxWidth(first.matches, seedIndex(parsed));
+  return boxW === BOX_W ? first : layoutAt(parsed, boxW);
+}
+
+function layoutAt(parsed: ParsedBracket, boxW: number): BracketLayout {
+  const colW = boxW + COL_GAP;
   const diagnostics: DgmoError[] = [...parsed.diagnostics];
   let idCounter = 0;
   const nextId = (): number => idCounter++;
@@ -700,14 +796,14 @@ export function layoutBracket(parsed: ParsedBracket): BracketLayout {
     for (const g of groups) {
       const rounds = g.built.rounds;
       for (const n of g.built.nodes) {
-        n.x = (n.round - 1) * COL_W + BOX_W / 2;
+        n.x = (n.round - 1) * colW + boxW / 2;
         n.y = n.y * rowScale + yOffset;
         allNodes.push(n);
         nodeById.set(n.id, n);
         addColLabel(n.x, roundLabel(n.round, rounds, parsed.roundNames, false));
       }
       if (g.label) {
-        pushSide(0, (rounds - 1) * COL_W + BOX_W, g.label, g.color);
+        pushSide(0, (rounds - 1) * colW + boxW, g.label, g.color);
       }
       const slotSpan = Math.max(0, ...g.built.nodes.map((n) => n.y)) + rowScale; // px already
       yOffset = slotSpan + rowScale;
@@ -727,10 +823,10 @@ export function layoutBracket(parsed: ParsedBracket): BracketLayout {
     const right = groups[1]!;
     const L = left.built.rounds;
     const R = right.built.rounds;
-    const centerX = L * COL_W + BOX_W / 2;
+    const centerX = L * colW + boxW / 2;
 
     for (const n of left.built.nodes) {
-      n.x = (n.round - 1) * COL_W + BOX_W / 2;
+      n.x = (n.round - 1) * colW + boxW / 2;
       n.y = n.y * rowScale;
       allNodes.push(n);
       nodeById.set(n.id, n);
@@ -738,7 +834,7 @@ export function layoutBracket(parsed: ParsedBracket): BracketLayout {
     }
     for (const n of right.built.nodes) {
       // Mirror: round 1 is farthest right, the final nearest center.
-      n.x = centerX + (R - n.round + 1) * COL_W;
+      n.x = centerX + (R - n.round + 1) * colW;
       n.y = n.y * rowScale;
       allNodes.push(n);
       nodeById.set(n.id, n);
@@ -746,12 +842,11 @@ export function layoutBracket(parsed: ParsedBracket): BracketLayout {
     }
 
     // Side bars span each half's columns (entry round → the side final).
-    if (left.label)
-      pushSide(0, (L - 1) * COL_W + BOX_W, left.label, left.color);
+    if (left.label) pushSide(0, (L - 1) * colW + boxW, left.label, left.color);
     if (right.label)
       pushSide(
-        centerX + COL_W - BOX_W / 2,
-        centerX + R * COL_W + BOX_W / 2,
+        centerX + colW - boxW / 2,
+        centerX + R * colW + boxW / 2,
         right.label,
         right.color
       );
@@ -867,14 +962,14 @@ export function layoutBracket(parsed: ParsedBracket): BracketLayout {
   let minY = Infinity;
   let maxY = -Infinity;
   for (const m of matches) {
-    minX = Math.min(minX, m.x - BOX_W / 2);
-    maxX = Math.max(maxX, m.x + BOX_W / 2);
+    minX = Math.min(minX, m.x - boxW / 2);
+    maxX = Math.max(maxX, m.x + boxW / 2);
     minY = Math.min(minY, m.y - half - BOX_H / 2);
     maxY = Math.max(maxY, m.y + half + BOX_H / 2);
     // Commentary extends right of (and below) the box — include it so the
     // scale-to-fit accounts for the caption instead of clipping it off-canvas.
     if (m.commentary.length) {
-      const commentX = m.x - BOX_W / 2 + 2;
+      const commentX = m.x - boxW / 2 + 2;
       maxX = Math.max(maxX, commentX + COMMENT_W);
       const wl = commentaryLineCount(m.commentary);
       maxY = Math.max(
@@ -890,7 +985,7 @@ export function layoutBracket(parsed: ParsedBracket): BracketLayout {
   }
   if (!Number.isFinite(minX)) {
     minX = 0;
-    maxX = BOX_W;
+    maxX = boxW;
     minY = 0;
     maxY = BOX_H;
   }

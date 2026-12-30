@@ -29,6 +29,7 @@ import {
 } from '../palettes/color-utils';
 import { resolveColor } from '../colors';
 import { measureText } from '../utils/text-measure';
+import { FULL_TEXT_ATTR } from '../utils/full-text';
 import { renderInlineText } from '../utils/inline-markdown';
 import {
   keepUsedTagValues,
@@ -51,7 +52,11 @@ import {
   bracketPaths,
   layoutBracket,
   wrapText,
-  BOX_W,
+  bracketBoxWidth,
+  seedIndex,
+  slotFacts,
+  slotPads,
+  NAME_FS,
   BOX_H,
   PAIR_GAP,
   COMMENT_W,
@@ -230,9 +235,9 @@ export function renderBracket(
   const exportMode = exportDims !== undefined;
 
   // ── Competitor lookups (tag color + seed) ──
-  const seedByName = new Map<string, number>();
-  for (const s of parsed.seeds)
-    if (!seedByName.has(s.name)) seedByName.set(s.name, s.seed);
+  const seedByName = seedIndex(parsed);
+  // One box width for every match: the longest name sizes it (#3594).
+  const boxW = bracketBoxWidth(layout.matches, seedByName);
   const activeTag = parsed.activeTag;
   const activeKey = activeTag ? tagAttrKey(activeTag) : null;
   const tagValueOf = (name: string | null): string | null => {
@@ -404,9 +409,9 @@ export function renderBracket(
     const c = resolveColor(col.color, palette) ?? col.color;
     root
       .append('rect')
-      .attr('x', col.x - BOX_W / 2 - 10)
+      .attr('x', col.x - boxW / 2 - 10)
       .attr('y', top)
-      .attr('width', BOX_W + 20)
+      .attr('width', boxW + 20)
       .attr('height', Math.max(0, layout.height - top))
       .attr('rx', 10)
       .attr(
@@ -473,7 +478,7 @@ export function renderBracket(
       .attr('font-weight', 'bold')
       .attr('fill', c)
       .attr('letter-spacing', 0.4)
-      .text(clip(col.label, BOX_W + 20, covered ? 14 : 15, true));
+      .text(clip(col.label, boxW + 20, covered ? 14 : 15, true));
   }
 
   // ── Hover lineage (#2425) ──
@@ -502,7 +507,8 @@ export function renderBracket(
       m.topFrom,
       m.y - HALF_SPAN,
       basePaint,
-      wireLineage(m, m.topFrom)
+      wireLineage(m, m.topFrom),
+      boxW
     );
     drawConnector(
       root,
@@ -510,7 +516,8 @@ export function renderBracket(
       m.botFrom,
       m.y + HALF_SPAN,
       basePaint,
-      wireLineage(m, m.botFrom)
+      wireLineage(m, m.botFrom),
+      boxW
     );
   }
 
@@ -521,14 +528,8 @@ export function renderBracket(
         ? paintFor(palette, isDark, sideColorByLabel.get(m.side), fillMode)
         : basePaint;
 
-    // Home: explicit `@ Name`, else higher seed (lower number) is home.
     const topSeed = seedByName.get(m.top ?? '') ?? null;
     const botSeed = seedByName.get(m.bot ?? '') ?? null;
-    let homeName = m.home;
-    if (!homeName && topSeed !== null && botSeed !== null) {
-      homeName = topSeed <= botSeed ? m.top : m.bot;
-    }
-
     const [wSeed, lSeed] =
       m.winner === 'top'
         ? [topSeed, botSeed]
@@ -538,26 +539,24 @@ export function renderBracket(
     const isUpset =
       wSeed !== null && lSeed !== null && wSeed > lSeed && !m.isChampionship;
 
-    const scoreParts = m.score
-      ? m.score.split(/[-–]/).map((p) => p.trim())
-      : null;
-    const winScore = scoreParts?.length === 2 ? scoreParts[0]! : '';
-    const loseScore = scoreParts?.length === 2 ? scoreParts[1]! : '';
     const champWinner = m.isChampionship ? layout.champion : null;
 
     const mkInfo = (side: 'top' | 'bot', name: string | null): BoxInfo => {
       const isWinner = m.winner === side;
       const isLoser = m.winner !== null && m.winner !== side;
+      // Seed, score and home come from the same facts the box width was
+      // sized from, so the name's room here is the room it was sized for.
+      const { seed, score, isHome } = slotFacts(m, side, seedByName);
       return {
         isWinner,
         isLoser,
         pending: m.pending,
         isChampion: champWinner !== null && isWinner,
-        score: isWinner ? winScore : isLoser ? loseScore : '',
-        seed: seedByName.get(name ?? '') ?? null,
+        score,
+        seed,
         tagColor: tagColorOf(name),
         tagValue: tagValueOf(name),
-        isHome: homeName !== null && homeName === name,
+        isHome,
       };
     };
 
@@ -573,6 +572,7 @@ export function renderBracket(
       m,
       activeKey,
       matchLineage.get(m.id) ?? String(m.id),
+      boxW,
       fillMode
     );
     drawBox(
@@ -587,12 +587,13 @@ export function renderBracket(
       m,
       activeKey,
       matchLineage.get(m.id) ?? String(m.id),
+      boxW,
       fillMode
     );
 
     const lin = matchLineage.get(m.id) ?? String(m.id);
-    if (isUpset) drawUpset(root, m, sidePaint, lin);
-    if (m.commentary.length) drawCommentary(root, m, palette, lin);
+    if (isUpset) drawUpset(root, m, sidePaint, lin, boxW);
+    if (m.commentary.length) drawCommentary(root, m, palette, lin, boxW);
   }
 
   // Chart frame (#1827): subtitle under the title, footer under the chart.
@@ -607,13 +608,14 @@ function drawConnector(
   from: ConnectorPoint | null,
   toCy: number,
   paint: Paint,
-  lineage: string
+  lineage: string,
+  boxW: number
 ): void {
   if (!from) return;
-  const parentLeft = m.x - BOX_W / 2;
-  const parentRight = m.x + BOX_W / 2;
+  const parentLeft = m.x - boxW / 2;
+  const parentRight = m.x + boxW / 2;
   const childIsLeft = from.x < m.x;
-  const childEdge = childIsLeft ? from.x + BOX_W / 2 : from.x - BOX_W / 2;
+  const childEdge = childIsLeft ? from.x + boxW / 2 : from.x - boxW / 2;
   const parentEdge = childIsLeft ? parentLeft : parentRight;
   const midX = (childEdge + parentEdge) / 2;
   // Undecided child (yA ≠ yB): a `]` merge — a stub from EACH contestant box to
@@ -647,9 +649,10 @@ function drawBox(
   m: LaidMatch,
   activeKey: string | null,
   lineage: string,
+  boxW: number,
   fillMode?: FillMode
 ): void {
-  const x = cx - BOX_W / 2;
+  const x = cx - boxW / 2;
   const y = cy - BOX_H / 2;
   // A tagged competitor recolors the box accent (outline + tint); otherwise the
   // side/default accent. Fill intensity still encodes win/loss.
@@ -716,7 +719,7 @@ function drawBox(
     .append('rect')
     .attr('x', x)
     .attr('y', y)
-    .attr('width', BOX_W)
+    .attr('width', boxW)
     .attr('height', BOX_H)
     .attr('rx', 6)
     .attr('fill', fill)
@@ -725,7 +728,6 @@ function drawBox(
   if (dash) rect.attr('stroke-dasharray', dash);
 
   // Left gutter: seed badge (seeded mode).
-  let leftPad = 11;
   if (info.seed !== null) {
     cell
       .append('text')
@@ -736,42 +738,38 @@ function drawBox(
       .attr('font-weight', 'bold')
       .attr('fill', gutterColor)
       .text(info.seed);
-    leftPad =
-      9 + Math.max(12, measureText(String(info.seed), 10, { bold: true })) + 6;
   }
+  const { left: leftPad, right: rightPad } = slotPads(info);
 
-  // Right gutter: home glyph then the score.
-  let rightPad = 11;
-  if (info.score) rightPad += 20;
+  // Right gutter: the score, then the home glyph left of it.
   if (info.isHome) {
-    drawHome(cell, x + BOX_W - rightPad - 6, cy, gutterColor);
-    rightPad += 16;
+    drawHome(cell, x + boxW - rightPad + 10, cy, gutterColor);
   }
 
+  const label = isTBD ? 'TBD' : name;
+  const drawn = clip(
+    label,
+    boxW - leftPad - rightPad,
+    NAME_FS,
+    weight === 'bold'
+  );
+  // A name past BOX_W_MAX is still cut; the box keeps the whole of it.
+  if (!isTBD && drawn !== label) cell.attr(FULL_TEXT_ATTR, label);
   cell
     .append('text')
     .attr('x', x + leftPad)
     .attr('y', cy + 4)
     .attr('text-anchor', 'start')
-    .attr('font-size', 12.5)
+    .attr('font-size', NAME_FS)
     .attr('font-weight', weight)
     .attr('fill', textColor)
     // A participant name is 500 when it is out of the running, 600+ otherwise.
-    .call(
-      setLabelText,
-      clip(
-        isTBD ? 'TBD' : name,
-        BOX_W - leftPad - rightPad,
-        12.5,
-        weight === 'bold'
-      ),
-      { advanceEm: 1 }
-    );
+    .call(setLabelText, drawn, { advanceEm: 1 });
 
   if (info.score) {
     cell
       .append('text')
-      .attr('x', x + BOX_W - 11)
+      .attr('x', x + boxW - 11)
       .attr('y', cy + 4)
       .attr('text-anchor', 'end')
       .attr('font-size', 12)
@@ -796,10 +794,16 @@ function drawHome(cell: GSel, hx: number, cy: number, color: string): void {
 }
 
 /** Small "UPSET" flag above the match's top box. */
-function drawUpset(g: GSel, m: LaidMatch, paint: Paint, lineage: string): void {
+function drawUpset(
+  g: GSel,
+  m: LaidMatch,
+  paint: Paint,
+  lineage: string,
+  boxW: number
+): void {
   g.append('text')
     .attr('data-lineage', lineage)
-    .attr('x', m.x + BOX_W / 2)
+    .attr('x', m.x + boxW / 2)
     .attr('y', m.y - HALF_SPAN - BOX_H / 2 - 4)
     .attr('text-anchor', 'end')
     .attr('font-size', 9)
@@ -816,9 +820,10 @@ function drawCommentary(
   g: GSel,
   m: LaidMatch,
   palette: PaletteColors,
-  lineage: string
+  lineage: string,
+  boxW: number
 ): void {
-  const x = m.x - BOX_W / 2 + 2;
+  const x = m.x - boxW / 2 + 2;
   let y = m.y + HALF_SPAN + BOX_H / 2 + 13;
   const muted = mix(palette.text, palette.bg, 45);
   const bulletW = measureText('• ', 11);
