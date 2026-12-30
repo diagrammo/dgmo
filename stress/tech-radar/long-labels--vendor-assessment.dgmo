@@ -1,0 +1,33 @@
+tech-radar Vendor and technique assessment — data and identity
+// stress: long-labels — blip names of 35–70 characters, three or four to a ring
+// known: diagrammo/diagrammo#3618
+
+rings
+  Adopt
+  Trial
+  Assess
+  Hold
+
+top-right Techniques
+  Passwordless sign-in with device-bound passkeys across every product ring: Adopt, trend: up
+  Row-level security enforced in the database, not the application ring: Trial, trend: up
+  Event-sourced audit trails with tamper-evident hash chaining ring: Assess, trend: stable
+  Shared service accounts with long-lived static credentials ring: Hold, trend: down
+
+top-left Platforms
+  Managed Postgres with point-in-time recovery and read replicas ring: Adopt, trend: stable
+  Edge key-value store with per-region consistency guarantees ring: Trial, trend: up
+  Self-hosted identity provider with SCIM provisioning and SAML ring: Assess, trend: new
+  On-premises message broker cluster maintained by a single team ring: Hold, trend: down
+
+bottom-left Tools
+  Policy-as-code engine evaluated in the deployment pipeline ring: Adopt, trend: up
+  Secrets scanner running on every commit and every pull request ring: Adopt, trend: stable
+  Dependency graph analyser with licence and provenance checks ring: Trial, trend: stable
+  Browser-based database administration console with shared logins ring: Hold, trend: down
+
+bottom-right Languages and frameworks
+  TypeScript with strict null checks and exhaustive switch rules ring: Adopt, trend: stable
+  Rust for the sync engine and the file-format parser, behind a WASM boundary ring: Trial, trend: up
+  Server components with streaming data fetching and partial prerendering ring: Assess, trend: up
+  Hand-rolled form validation duplicated in client and server ring: Hold, trend: down

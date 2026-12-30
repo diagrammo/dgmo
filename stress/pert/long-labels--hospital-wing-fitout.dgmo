@@ -1,0 +1,23 @@
+pert Hospital east wing fit-out and commissioning
+// stress: long-labels — task names of 45–80 characters across a four-column dependency chain
+// known: diagrammo/diagrammo#3619
+// known: diagrammo/diagrammo#3620
+
+Complete structural survey and asbestos clearance of the existing east wing 3 4 6
+Obtain planning approval and fire authority sign-off for the revised floor plan 4 6 10
+Install medical gas pipework and pressure-test every zone valve box 3 5 8
+Fit out operating theatres with laminar flow ceilings and ventilation plant 6 8 12
+Commission the building management system and witness the integrated test 2 3 5
+Hand over to the clinical teams and run the first supervised patient list 1 2 3
+
+Complete structural survey and asbestos clearance of the existing east wing
+  -> Obtain planning approval and fire authority sign-off for the revised floor plan
+Obtain planning approval and fire authority sign-off for the revised floor plan
+  -> Install medical gas pipework and pressure-test every zone valve box
+  -> Fit out operating theatres with laminar flow ceilings and ventilation plant
+Install medical gas pipework and pressure-test every zone valve box
+  -> Commission the building management system and witness the integrated test
+Fit out operating theatres with laminar flow ceilings and ventilation plant
+  -> Commission the building management system and witness the integrated test
+Commission the building management system and witness the integrated test
+  -> Hand over to the clinical teams and run the first supervised patient list

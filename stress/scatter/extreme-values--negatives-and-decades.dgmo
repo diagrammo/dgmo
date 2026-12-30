@@ -1,0 +1,20 @@
+scatter Experiment Results — Revenue Change vs Cost Change
+// stress: extreme-values — negative and positive values on both axes, five orders of magnitude apart, one outlier
+x-axis Cost change (USD)
+y-axis Revenue change (USD)
+
+[Cohort A] blue
+  alpha -120 -4500
+  beta -35 -900
+  gamma 8 120
+  delta 22 640
+  epsilon 60 2100
+
+[Cohort B] orange
+  zeta -8000 -250000
+  eta -1500 -41000
+  theta 300 9000
+  iota 4200 120000
+
+[Outlier] red
+  one-off contract 2500000 48000000

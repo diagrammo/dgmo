@@ -1,0 +1,20 @@
+quadrant 功能の優先順位 · Feature priorities · أولويات الميزات
+// stress: unicode — point names in Japanese, Arabic, Hindi, Korean and emoji mixed with Latin, in every quadrant
+// known: diagrammo/diagrammo#3617
+
+x-labels 低コスト · Low effort, 高コスト · High effort
+y-labels 低影響 · Low impact, 高影響 · High impact
+
+top-left クイックウィン · Quick wins
+top-right 大型プロジェクト · Major projects
+bottom-left 補完 · Fill-ins
+bottom-right 避ける · Avoid
+
+ダークモード 0.18 0.82
+وضع القراءة من اليمين إلى اليسار 0.30 0.70
+आरेख साझा करें 0.72 0.80
+실시간 협업 편집 0.85 0.65
+🎨 Theme gallery 0.15 0.22
+📤 Export to PDF 内訳付き 0.35 0.30
+ショートカットキー一覧 0.78 0.18
+مزامنة غير متصلة بالإنترنت 0.65 0.30
