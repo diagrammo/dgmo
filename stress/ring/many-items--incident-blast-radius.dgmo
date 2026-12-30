@@ -1,7 +1,6 @@
 ring Blast radius of a bad deploy
 
 // stress: many-items — all 15 layers, each with a one-line description
-// known: diagrammo/diagrammo#3607
 
 A single request purple
   The one call that hit the broken code path.

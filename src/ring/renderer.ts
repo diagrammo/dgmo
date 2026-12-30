@@ -20,7 +20,6 @@ import {
 import { resolveColor } from '../colors';
 import { renderInlineText } from '../utils/inline-markdown';
 import {
-  CHAR_WIDTH_RATIO,
   labelOneLine,
   measureText,
   splitLabelBreaks,
@@ -702,10 +701,11 @@ function renderSideDescriptions(args: SideDescArgs): void {
   } = args;
 
   // Wrap each layer's description independently, then divide vertical space.
-  const charsPerLine = Math.max(
-    8,
-    Math.floor(textWidth / (descFont * CHAR_WIDTH_RATIO))
-  );
+  // Wrap to the real pixel width: the shared wrapper takes a pixel limit and
+  // a glyph-accurate measurer, so a sentence that fits the column stays on one
+  // line however the average-width estimate would have split it (#3607).
+  const wrapLimit = Math.max(40, textWidth);
+  const measureDesc = (s: string): number => measureText(s, descFont);
   const labelRowH = Math.round(descFont * 1.3);
   const gutter = Math.max(8, Math.round(descFont * 0.6));
   const availableH = bottomY - topY;
@@ -723,20 +723,24 @@ function renderSideDescriptions(args: SideDescArgs): void {
   );
   const computeStack = (
     cap: number
-  ): { wraps: WrappedDescLine[][]; blockHeights: number[]; totalH: number } => {
-    const wraps = layers.map((l) =>
-      truncateWithEllipsis(
-        wrapDescriptionLines(l.description.slice(), charsPerLine),
-        cap
-      )
+  ): {
+    wraps: WrappedDescLine[][];
+    cut: boolean[];
+    blockHeights: number[];
+    totalH: number;
+  } => {
+    const full = layers.map((l) =>
+      wrapDescriptionLines(l.description.slice(), wrapLimit, measureDesc)
     );
+    const wraps = full.map((lines) => truncateWithEllipsis(lines, cap));
+    const cut = full.map((lines) => lines.length > cap);
     const blockHeights = wraps.map(
       (lines, i) => titleRowH[i]! + lines.length * descLineHeight
     );
     const totalH =
       blockHeights.reduce((s, h) => s + h, 0) +
       gutter * Math.max(0, layers.length - 1);
-    return { wraps, blockHeights, totalH };
+    return { wraps, cut, blockHeights, totalH };
   };
 
   let stack = computeStack(DESC_LINE_CAP);
@@ -747,7 +751,7 @@ function renderSideDescriptions(args: SideDescArgs): void {
   ) {
     stack = computeStack(cap);
   }
-  const { wraps, blockHeights, totalH } = stack;
+  const { wraps, cut, blockHeights, totalH } = stack;
   let cursorY = topY + Math.max(0, (availableH - totalH) / 2);
 
   for (let i = 0; i < layers.length; i++) {
@@ -816,6 +820,13 @@ function renderSideDescriptions(args: SideDescArgs): void {
         .attr('font-family', FONT_FAMILY)
         .attr('font-size', descFont);
       renderInlineText(textEl, line.text, palette, descFont);
+      // A cut description keeps its whole text on the last drawn line.
+      if (cut[i] && line === lines[lines.length - 1]) {
+        textEl.attr(
+          'data-full-text',
+          labelOneLine(layer.description.join(' '))
+        );
+      }
       lineY += descLineHeight;
     }
 

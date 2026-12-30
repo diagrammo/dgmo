@@ -1,5 +1,7 @@
 import { describe, it, expect, beforeAll, vi } from 'vitest';
 import { JSDOM } from 'jsdom';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { parseRing } from '../src/ring/parser';
 import { renderRing } from '../src/ring/renderer';
 import { getPalette } from '../src/palettes';
@@ -525,5 +527,59 @@ describe('ring — long labels (#2461)', () => {
     const svg = container.querySelector('svg')!;
     expect(svg.querySelector('polyline.ring-label-leader')).toBeNull();
     expect(svg.querySelector('text.ring-centre-label')).toBeNull();
+  });
+});
+
+// ============================================================
+// Descriptions wrap by measured width, not a character estimate (#3607)
+// ============================================================
+
+describe('ring — descriptions wrap by measured width (#3607)', () => {
+  const fixturePath = resolve(
+    __dirname,
+    '../stress/ring/many-items--incident-blast-radius.dgmo'
+  );
+
+  function descLines(svg: SVGSVGElement): SVGTextElement[] {
+    return Array.from(
+      svg.querySelectorAll<SVGTextElement>(
+        'g.ring-desc text:not([font-weight="bold"])'
+      )
+    ).filter((t) => (t.textContent ?? '') !== '•');
+  }
+
+  it('15 one-sentence descriptions that fit the column are none of them cut', () => {
+    const parsed = parseRing(readFileSync(fixturePath, 'utf8'));
+    expect(parsed.layers).toHaveLength(15);
+    const container = makeContainer(1200, 800);
+    renderRing(container, parsed, nordLight, false);
+    const svg = container.querySelector('svg')!;
+    const lines = descLines(svg);
+    expect(lines).toHaveLength(15);
+    for (const t of lines) expect(t.textContent).not.toContain('…');
+    for (const [i, l] of parsed.layers.entries()) {
+      expect(lines[i]!.textContent).toBe(l.description.join(' '));
+      expect(lines[i]!.hasAttribute('data-full-text')).toBe(false);
+    }
+  });
+
+  it('descriptions too long for the capped stack end in … and keeps its whole sentence', () => {
+    const long =
+      'Every request that a customer, a partner or an internal tool sends through the shared gateway while the rollout is still in progress in any region.';
+    expect(long.length).toBeGreaterThanOrEqual(120);
+    const src = parseRing(readFileSync(fixturePath, 'utf8'));
+    const text = [
+      'ring Blast radius',
+      '',
+      ...src.layers.map((l) => `${l.label}\n  ${long}`),
+    ].join('\n');
+    const container = makeContainer(1200, 800);
+    renderRing(container, parseRing(text), nordLight, false);
+    const lines = descLines(container.querySelector('svg')!);
+    expect(lines).toHaveLength(15);
+    for (const t of lines) {
+      expect(t.textContent!.endsWith('…')).toBe(true);
+      expect(t.getAttribute('data-full-text')).toBe(long);
+    }
   });
 });
