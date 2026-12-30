@@ -1,6 +1,5 @@
 waterfall Operating Margin Walk, Q3 Budget to Q3 Actual ($ thousands)
 // stress: many-items — 26 steps in one bridge, with long step names on a narrow plot
-// known: diagrammo/diagrammo#3601
 
 Budgeted operating income 4200 total
 Enterprise seat expansion +620

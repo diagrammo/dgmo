@@ -1,0 +1,3 @@
+### Fixed
+
+- A waterfall with many steps no longer cuts every step name to a few characters with `…`. Names under vertical bars now wrap over more lines, up to 18% of the chart's height, and when they still do not fit, the chart turns horizontal, with the names down the left. A 26-step quarterly bridge draws every name whole, so "Cloud hosting, compute" and "Cloud hosting, storage and egress" no longer read the same. A name too long even for the left column is still cut, and its row carries the full name in `data-full-text`. A waterfall whose names already fit draws exactly as before. (diagrammo/diagrammo#3601)

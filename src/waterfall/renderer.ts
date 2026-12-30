@@ -19,6 +19,7 @@ import { applyChartFrame, placeFrameTitle } from '../utils/chart-frame';
 import { initFramedChart } from '../utils/framed-chart';
 import type { D3ExportDimensions } from '../utils/d3-types';
 import { fitLabel } from '../utils/fit-label';
+import { FULL_TEXT_ATTR } from '../utils/full-text';
 import {
   isWordUnit,
   makeNumberFormatter,
@@ -39,6 +40,12 @@ const NAME_LINE_PX = Math.round(TICK_FONT * 1.2);
 const NAME_MAX_LINES = 2;
 /** Most of the width the step names may take beside horizontal bars. */
 const NAME_COLUMN_SHARE = 0.35;
+/**
+ * Most of the canvas height the step names may take under vertical bars when
+ * they need more than NAME_MAX_LINES lines (#3601). Past it the chart flips
+ * horizontal, as a bar chart's long names do (#1422).
+ */
+const NAME_BAND_SHARE = 0.18;
 const CONNECTOR_DASH = '3 3';
 const MINUS = '−';
 
@@ -95,7 +102,7 @@ export function renderWaterfall(
   const gridColor = mix(palette.textMuted, bg, 18);
   const zeroColor = mix(palette.textMuted, bg, 55);
   const connectorColor = palette.textMuted;
-  const horizontal = parsed.horizontal;
+  let horizontal = parsed.horizontal;
   const fillMode = fillModeFromOptions(parsed.options);
 
   const levels = rows.flatMap((r) => [r.from, r.to]);
@@ -139,18 +146,40 @@ export function renderWaterfall(
   let val: ReturnType<typeof valueAxis>;
   let plot: { left: number; top: number; right: number; bottom: number };
   const keys = rows.map((_, i) => String(i));
-  let names: string[][];
+  let names: string[][] = [];
+  let cut: boolean[] = [];
+
+  // A vertical chart's names get one column each. They wrap to two lines, then
+  // to as many as NAME_BAND_SHARE of the height holds; a name that still does
+  // not fit flips the chart horizontal, where each name has the left column —
+  // unless the rows would then stand closer than one line of text, when the
+  // chart stays vertical and the names that do not fit are cut.
+  const horizontalBottom = height - PAD - NAME_GAP - titleH;
+  const rowPitch = (horizontalBottom - top) / Math.max(1, rows.length);
+  const tickW = Math.max(
+    ...ticks.map((t) => measureText(tickText(t), TICK_FONT))
+  );
+  const verticalLeft = PAD + titleH + tickW + TICK_GAP;
+  if (!horizontal) {
+    const step = (width - PAD - verticalLeft) / Math.max(1, rows.length);
+    const fitAll = (maxLines: number) =>
+      rows.map((r) => fitLabel(r.label, TICK_FONT, step * 0.95, maxLines));
+    let fitted = fitAll(NAME_MAX_LINES);
+    if (fitted.some((f) => f.truncated)) {
+      const bandLines = Math.floor((height * NAME_BAND_SHARE) / NAME_LINE_PX);
+      if (bandLines > NAME_MAX_LINES) fitted = fitAll(bandLines);
+    }
+    if (fitted.some((f) => f.truncated) && rowPitch >= NAME_LINE_PX)
+      horizontal = true;
+    else {
+      names = fitted.map((f) => f.lines);
+      cut = fitted.map((f) => f.truncated);
+    }
+  }
 
   if (!horizontal) {
-    const tickW = Math.max(
-      ...ticks.map((t) => measureText(tickText(t), TICK_FONT))
-    );
-    const left = PAD + titleH + tickW + TICK_GAP;
+    const left = verticalLeft;
     const right = width - PAD;
-    const step = (right - left) / Math.max(1, rows.length);
-    names = rows.map(
-      (r) => fitLabel(r.label, TICK_FONT, step * 0.95, NAME_MAX_LINES).lines
-    );
     const nameLines = Math.max(1, ...names.map((n) => n.length));
     const bottom = height - PAD - NAME_GAP - (nameLines - 1) * NAME_LINE_PX;
     // Room over the tallest bar (and under the lowest) for its value label.
@@ -161,11 +190,16 @@ export function renderWaterfall(
     cat = scaleBand<string>().domain(keys).range([left, right]).padding(0.3);
     val = valueAxis([plotBottom, plotTop]);
   } else {
-    names = rows.map(
-      (r) =>
-        fitLabel(r.label, TICK_FONT, width * NAME_COLUMN_SHARE, NAME_MAX_LINES)
-          .lines
+    // No more lines than a row's pitch holds, so names never stack (#3601).
+    const lines = Math.max(
+      1,
+      Math.min(NAME_MAX_LINES, Math.floor(rowPitch / NAME_LINE_PX))
     );
+    const fitted = rows.map((r) =>
+      fitLabel(r.label, TICK_FONT, width * NAME_COLUMN_SHARE, lines)
+    );
+    names = fitted.map((f) => f.lines);
+    cut = fitted.map((f) => f.truncated);
     const nameW = Math.max(
       ...names.flat().map((l) => measureText(l, TICK_FONT))
     );
@@ -173,7 +207,7 @@ export function renderWaterfall(
     // Value labels stand past each bar's end, so the axis stops short of them.
     const right = width - PAD - (parsed.values ? valueW + VALUE_GAP : 0);
     const leftReserve = parsed.values && lo < 0 ? valueW + VALUE_GAP : 0;
-    const bottom = height - PAD - NAME_GAP - titleH;
+    const bottom = horizontalBottom;
     plot = { left: left + leftReserve, top, right, bottom };
     cat = scaleBand<string>().domain(keys).range([top, bottom]).padding(0.3);
     val = valueAxis([left + leftReserve, right]);
@@ -246,6 +280,8 @@ export function renderWaterfall(
       .append('g')
       .attr('class', `waterfall-row waterfall-${row.kind}`)
       .attr('data-line-number', row.lineNumber);
+    // A name cut short keeps the whole of it for the hover (#3601).
+    if (cut[i]) item.attr(FULL_TEXT_ATTR, row.label);
     const click = clickable(row.lineNumber);
     if (click) item.style('cursor', 'pointer').on('click', click);
 
