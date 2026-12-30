@@ -56,7 +56,7 @@ import {
   wrapTextToWidth,
   splitLabelBreaks,
 } from '../utils/text-measure';
-import { setLabelText } from '../utils/label-lines';
+import { LABEL_LINE_ADVANCE_EM, setLabelText } from '../utils/label-lines';
 import {
   TITLE_FONT_SIZE,
   TITLE_FONT_WEIGHT,
@@ -2209,9 +2209,37 @@ function drawTextbookCard(g: AnySel, a: TextbookCardArgs): void {
   const pinReserve = a.pinned ? sPIW + NAME_PIN_GAP : 0;
   const availTextW = Math.max(0, w - 2 * NAME_PAD_X - pinReserve);
   // Both drawCell branches below render the name at 'bold'.
-  const displayName = splitLabelBreaks(a.name)
-    .map((l) => truncateText(l, sNFS, availTextW, { bold: true }))
-    .join('\\n');
+  // An author-broken name (`\n`) keeps one cut line per piece, as ever. Any
+  // other name wraps to the lines the name band has — the milestone pill's
+  // rule: `…` only on the last visible line, and only when more remains.
+  const nameBreaks = splitLabelBreaks(a.name);
+  let displayName: string;
+  if (nameBreaks.length > 1) {
+    displayName = nameBreaks
+      .map((l) => truncateText(l, sNFS, availTextW, { bold: true }))
+      .join('\\n');
+  } else {
+    const maxNameLines = Math.max(
+      1,
+      Math.floor(midRowH / (sNFS * LABEL_LINE_ADVANCE_EM))
+    );
+    const wrapped = wrapTextToWidth(a.name, sNFS, availTextW, {
+      hardBreak: true,
+      bold: true,
+    });
+    const shown = wrapped.slice(0, maxNameLines);
+    if (wrapped.length > maxNameLines && shown.length > 0) {
+      // Force the trailing ellipsis on the last visible line, fitted to the
+      // text area (the milestone pill's own rule).
+      const last = shown[shown.length - 1]!;
+      const withEllipsis = `${last}…`;
+      shown[shown.length - 1] =
+        measureText(withEllipsis, sNFS, { bold: true }) <= availTextW
+          ? withEllipsis
+          : truncateText(last, sNFS, availTextW, { bold: true });
+    }
+    displayName = shown.join('\\n');
+  }
   const nameColor = a.midBandLabelColor ?? a.labelColor;
   if (a.pinned) {
     drawAnchorPin(g, x + NAME_PAD_X, midCenterY, nameColor, sPIW, sPIH);
