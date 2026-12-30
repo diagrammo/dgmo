@@ -1,0 +1,72 @@
+goal Q4 Company Scorecard
+
+// stress: many-items — a 16-row bullet chart, the size of a real quarterly scorecard
+
+bands
+  0% Behind
+  70% On track
+  100% Done
+
+[New paying accounts]
+actual 412
+target 500
+
+[Monthly recurring revenue ($k)]
+actual 188
+target 220
+
+[Net revenue retention (%)]
+actual 104
+target 110
+
+[Gross margin (%)]
+actual 71
+target 75
+
+[Median first-response time (min)]
+actual 38
+target 30
+
+[Support tickets closed per agent]
+actual 142
+target 150
+
+[Weekly active editors (k)]
+actual 23.4
+target 25
+
+[Diagrams shared this quarter (k)]
+actual 61
+target 80
+
+[Time to first diagram (s)]
+actual 94
+target 60
+
+[Uptime (%)]
+actual 99.93
+target 99.95
+
+[P95 save latency (ms)]
+actual 640
+target 500
+
+[Open critical bugs]
+actual 4
+target 10
+
+[Releases shipped]
+actual 11
+target 12
+
+[Docs pages reviewed]
+actual 118
+target 120
+
+[Engineers hired]
+actual 3
+target 5
+
+[Annual plan share (%)]
+actual 38
+target 40

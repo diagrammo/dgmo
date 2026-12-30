@@ -1,0 +1,74 @@
+family The Okafor-Lindqvist Family
+
+// stress: many-items — five generations, 42 people, unions with up to five children
+
+Emeka Okafor b: 1921, d: 1994, sex: m, occupation: Teacher
+Ngozi Eze b: 1925, d: 2003, sex: f, occupation: Midwife
+Emeka Okafor + Ngozi Eze m: 1946
+  Chidi Okafor b: 1947, sex: m, occupation: Surveyor
+  Adaeze Okafor b: 1949, sex: f, occupation: Pharmacist
+  Obinna Okafor b: 1952, d: 2011, sex: m, occupation: Driver
+  Ifeoma Okafor b: 1955, sex: f, occupation: Nurse
+  Nkem Okafor b: 1958, sex: f, occupation: Seamstress
+
+Gunnar Lindqvist b: 1930, d: 2009, sex: m, occupation: Carpenter
+Astrid Holm b: 1934, d: 2019, sex: f, occupation: Librarian
+
+Chidi Okafor + Margit Lindqvist m: 1974
+  Tobenna Okafor b: 1975, sex: m, occupation: Engineer
+  Amara Okafor b: 1977, sex: f, occupation: Architect
+  Kelechi Okafor b: 1980, sex: m, occupation: Chef
+
+Margit Lindqvist b: 1951, sex: f, occupation: Translator
+Gunnar Lindqvist + Astrid Holm m: 1950
+  Margit Lindqvist
+  Per Lindqvist b: 1953, sex: m, occupation: Fisherman
+  Karin Lindqvist b: 1957, sex: f, occupation: Dentist
+
+Adaeze Okafor + Femi Balogun m: 1972
+  Yetunde Balogun b: 1973, sex: f, occupation: Judge
+  Segun Balogun b: 1976, sex: m, occupation: Pilot
+  Bisi Balogun b: 1979, sex: f, occupation: Journalist
+  Dayo Balogun b: 1983, sex: m, occupation: Musician
+
+Femi Balogun b: 1946, sex: m, occupation: Accountant
+
+Ifeoma Okafor + Lars Berg m: 1981
+  Sofia Berg b: 1982, sex: f, occupation: Biologist
+  Erik Berg b: 1985, sex: m, occupation: Programmer
+
+Lars Berg b: 1953, sex: m, occupation: Ferry captain
+
+Per Lindqvist + Ingrid Nyström m: 1979
+  Johan Lindqvist b: 1980, sex: m, occupation: Paramedic
+  Elin Lindqvist b: 1982, sex: f, occupation: Teacher
+  Mats Lindqvist b: 1986, sex: m, occupation: Electrician
+
+Ingrid Nyström b: 1955, sex: f, occupation: Baker
+
+Tobenna Okafor + Hanna Aaltonen m: 2005
+  Lukas Okafor b: 2006, sex: m
+  Ada Okafor b: 2008, sex: f
+  Noor Okafor b: 2011, sex: f
+  Mika Okafor b: 2014, sex: m
+
+Hanna Aaltonen b: 1977, sex: f, occupation: Veterinarian
+
+Yetunde Balogun + Rui Costa m: 2002
+  Tomé Costa b: 2003, sex: m
+  Inês Costa b: 2006, sex: f
+
+Rui Costa b: 1971, sex: m, occupation: Surgeon
+
+Sofia Berg + Daniel Ivanov m: 2010
+  Mila Ivanov b: 2011, sex: f
+  Oskar Ivanov b: 2013, sex: m
+  Teodor Ivanov b: 2016, sex: m
+
+Daniel Ivanov b: 1981, sex: m, occupation: Cellist
+
+Johan Lindqvist + Maja Strand m: 2008
+  Alma Lindqvist b: 2009, sex: f
+  Viggo Lindqvist b: 2012, sex: m
+
+Maja Strand b: 1982, sex: f, occupation: Cartographer

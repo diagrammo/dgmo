@@ -1,0 +1,35 @@
+ring Blast radius of a bad deploy
+
+// stress: many-items — all 15 layers, each with a one-line description
+// known: diagrammo/diagrammo#3607
+
+A single request purple
+  The one call that hit the broken code path.
+One user session blue
+  Everything that user did until they reloaded.
+One browser tab green
+  Local state, autosave drafts and the recovery snapshot.
+One workspace orange
+  Everyone editing the same shared diagram at once.
+One space cyan
+  All diagrams in the space, including embeds and live links.
+One account red
+  Billing, sign-in addresses and API keys for the owner.
+One availability zone yellow
+  Workers and the database replicas in that zone.
+One region purple
+  Every Worker route served from the same Cloudflare region.
+One build of the app blue
+  Everyone on the same desktop or web release.
+One client version floor green
+  Old builds that the Worker still accepts.
+One mail provider orange
+  Sign-in links, invites and access-granted mail.
+One payment provider cyan
+  Checkout, renewals and the webhook that confirms them.
+One DNS zone red
+  Every hostname under the product domain.
+One registrar yellow
+  The domain itself and its renewal date.
+Everyone who trusts the brand purple
+  Customers, press and the people who link to the docs.
