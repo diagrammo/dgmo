@@ -396,8 +396,17 @@ export function countSplineCrossings(
   return total;
 }
 
+/**
+ * Calls of the two geometry tests the search's cost grows with: point-to-segment
+ * distance in the overlap scan, and point-in-box in the pierce scan. Read and
+ * reset only by `tests/boxes-and-lines-search-growth.test.ts`, which asserts
+ * how fast they grow with the diagram (#3526). Not re-exported by any barrel.
+ */
+export const geometryCallCounts = { pointSegDist: 0, pierceInside: 0 };
+
 // squared distance from point p to segment a–b
 function pointSegDist2(p: Pt, a: Pt, b: Pt): number {
+  geometryCallCounts.pointSegDist++;
   const dx = b.x - a.x,
     dy = b.y - a.y;
   const len2 = dx * dx + dy * dy;
@@ -424,9 +433,89 @@ function nearPoly(p: Pt, poly: FlatPoly, dist: number): boolean {
     return false;
   const d2 = dist * dist,
     pts = poly.pts;
-  for (let i = 1; i < pts.length; i++)
-    if (pointSegDist2(p, pts[i - 1]!, pts[i]!) < d2) return true;
+  if (pts.length <= SEG_GRID_MIN_PTS) {
+    for (let i = 1; i < pts.length; i++)
+      if (pointSegDist2(p, pts[i - 1]!, pts[i]!) < d2) return true;
+    return false;
+  }
+  // Only the segments in a cell within `dist` of p can be within `dist` of it:
+  // the nearest point of such a segment lies in one of those cells (#3526).
+  const g = segGrid(poly);
+  const tick = ++g.tick;
+  const cx0 = Math.floor((p.x - dist) / SEG_CELL),
+    cx1 = Math.floor((p.x + dist) / SEG_CELL),
+    cy0 = Math.floor((p.y - dist) / SEG_CELL),
+    cy1 = Math.floor((p.y + dist) / SEG_CELL);
+  for (let cx = cx0; cx <= cx1; cx++)
+    for (let cy = cy0; cy <= cy1; cy++) {
+      const segs = g.cells.get(cx * SEG_KEY + cy);
+      if (!segs) continue;
+      for (const i of segs) {
+        if (g.seen[i] === tick) continue;
+        g.seen[i] = tick;
+        if (pointSegDist2(p, pts[i - 1]!, pts[i]!) < d2) return true;
+      }
+    }
   return false;
+}
+
+// A uniform grid over one flattened polyline's segments, so the overlap scan
+// tests a point against the segments near it, not every segment of every other
+// edge: that scan made the search grow near the cube of the diagram (#3526).
+const SEG_CELL = 32;
+// Cell key = cx * SEG_KEY + cy; unique while |cy| < SEG_KEY / 2 (y within
+// ±33M px, far past any canvas).
+const SEG_KEY = 2 ** 21;
+// A polyline this short is cheaper to scan than to index.
+const SEG_GRID_MIN_PTS = 8;
+type SegGrid = {
+  /** Cell key → indices i of the segments pts[i-1]–pts[i] passing through it. */
+  cells: Map<number, number[]>;
+  /** Per segment, the query that last tested it — one test per query. */
+  seen: Int32Array;
+  tick: number;
+};
+const SEG_GRIDS = new WeakMap<FlatPoly, SegGrid>();
+function segGrid(poly: FlatPoly): SegGrid {
+  const hit = SEG_GRIDS.get(poly);
+  if (hit) return hit;
+  const cells = new Map<number, number[]>();
+  const pts = poly.pts;
+  const add = (x0: number, y0: number, x1: number, y1: number, i: number) => {
+    const ax = Math.floor(Math.min(x0, x1) / SEG_CELL),
+      bx = Math.floor(Math.max(x0, x1) / SEG_CELL),
+      ay = Math.floor(Math.min(y0, y1) / SEG_CELL),
+      by = Math.floor(Math.max(y0, y1) / SEG_CELL);
+    for (let cx = ax; cx <= bx; cx++)
+      for (let cy = ay; cy <= by; cy++) {
+        const k = cx * SEG_KEY + cy;
+        const list = cells.get(k);
+        if (!list) cells.set(k, [i]);
+        else if (list[list.length - 1] !== i) list.push(i);
+      }
+  };
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1]!,
+      b = pts[i]!;
+    // Cut a long segment into pieces under half a cell, each indexed by its
+    // own box, so a long diagonal does not claim its whole bounding box.
+    const n = Math.max(
+      1,
+      Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / (SEG_CELL / 2))
+    );
+    let px = a.x,
+      py = a.y;
+    for (let k = 1; k <= n; k++) {
+      const qx = k === n ? b.x : a.x + ((b.x - a.x) * k) / n,
+        qy = k === n ? b.y : a.y + ((b.y - a.y) * k) / n;
+      add(px, py, qx, qy, i);
+      px = qx;
+      py = qy;
+    }
+  }
+  const g: SegGrid = { cells, seen: new Int32Array(pts.length), tick: 0 };
+  SEG_GRIDS.set(poly, g);
+  return g;
 }
 type Rect = { x: number; y: number; w: number; h: number };
 // distance from point p to an axis-aligned rectangle (0 if inside)
@@ -555,6 +644,8 @@ export interface NodePierce {
  *  counts points inside a box sees a straight line through it — the
  *  flattened spline holds only the two ends of an `L` segment (#2062). */
 const PIERCE_STEP = 4;
+/** Grid cell the pierce scan files node boxes under (#3526). */
+const PIERCE_CELL = 64;
 function densify(pts: readonly Pt[]): Pt[] {
   const out: Pt[] = [];
   for (let i = 0; i < pts.length; i++) {
@@ -591,25 +682,63 @@ export function detectEdgeNodePierces(
         w: g.width,
         h: g.height,
       });
-  const inside = (p: Pt, r: Rect): boolean =>
-    Math.abs(p.x - r.x) < r.w / 2 - inset &&
-    Math.abs(p.y - r.y) < r.h / 2 - inset;
+  const inside = (p: Pt, r: Rect): boolean => {
+    geometryCallCounts.pierceInside++;
+    return (
+      Math.abs(p.x - r.x) < r.w / 2 - inset &&
+      Math.abs(p.y - r.y) < r.h / 2 - inset
+    );
+  };
+  // Each box's inset interior, filed under every grid cell it covers, so a
+  // point is tested against the boxes in its own cell rather than every box —
+  // every point against every box made this scan grow with the cube of the
+  // diagram (#3526). A box whose interior is empty can hold no point.
+  const cells = new Map<number, number[]>();
+  rects.forEach((r, ri) => {
+    const hw = r.w / 2 - inset,
+      hh = r.h / 2 - inset;
+    if (hw <= 0 || hh <= 0) return;
+    const ax = Math.floor((r.x - hw) / PIERCE_CELL),
+      bx = Math.floor((r.x + hw) / PIERCE_CELL),
+      ay = Math.floor((r.y - hh) / PIERCE_CELL),
+      by = Math.floor((r.y + hh) / PIERCE_CELL);
+    for (let cx = ax; cx <= bx; cx++)
+      for (let cy = ay; cy <= by; cy++) {
+        const k = cx * SEG_KEY + cy;
+        const list = cells.get(k);
+        if (list) list.push(ri);
+        else cells.set(k, [ri]);
+      }
+  });
   const out: NodePierce[] = [];
   const polys = flatPolys(layout);
   layout.edges.forEach((e, idx) => {
     if (e.points.length < 2) return;
-    const poly = densify(polys[idx]!.pts);
-    for (const r of rects) {
-      if (
-        r.key === e.source ||
-        r.key === e.target ||
-        '__group_' + r.key === e.source ||
-        '__group_' + r.key === e.target
-      )
-        continue;
-      const hits = poly.filter((p) => inside(p, r));
+    const own = (r: Rect & { key: string }): boolean =>
+      r.key === e.source ||
+      r.key === e.target ||
+      '__group_' + r.key === e.source ||
+      '__group_' + r.key === e.target;
+    // Hits per box, each in the edge's own point order.
+    const hitsBy = new Map<number, Pt[]>();
+    for (const p of densify(polys[idx]!.pts)) {
+      const list = cells.get(
+        Math.floor(p.x / PIERCE_CELL) * SEG_KEY + Math.floor(p.y / PIERCE_CELL)
+      );
+      if (!list) continue;
+      for (const ri of list) {
+        const r = rects[ri]!;
+        if (own(r) || !inside(p, r)) continue;
+        const hits = hitsBy.get(ri);
+        if (hits) hits.push(p);
+        else hitsBy.set(ri, [p]);
+      }
+    }
+    // Reported in box order, as a scan of every box would.
+    for (const ri of [...hitsBy.keys()].sort((a, b) => a - b)) {
+      const hits = hitsBy.get(ri)!;
       if (hits.length >= minPts)
-        out.push({ edgeIdx: idx, node: r.key, pts: hits });
+        out.push({ edgeIdx: idx, node: rects[ri]!.key, pts: hits });
     }
   });
   return out;

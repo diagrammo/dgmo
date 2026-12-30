@@ -1312,6 +1312,68 @@ function withCoastRings(
   width: number,
   height: number
 ): MapLayoutCoastlineStyle {
+  // Everything the trace reads, as one string: the canvas, the style, each
+  // region's path and whether it is a lake (the only use of its id), and each
+  // inset's box and neighbour land. Region `rings` are a parse of `d`, so `d`
+  // stands for them. A layout whose coast this matches — an edit to labels,
+  // points or colours under the same projection and viewport — reuses the
+  // rings instead of tracing them again (#3526).
+  const regionKey = (rs: readonly MapLayoutRegion[]): string =>
+    rs.map((r) => (r.id === 'lake' ? 'L' : 'R') + r.d).join('\u0000');
+  const key = [
+    width,
+    height,
+    JSON.stringify(style),
+    regionKey(regions),
+    JSON.stringify(
+      insets.map((b) => [b.x, b.y, b.w, b.h, b.points, b.contextLand?.d])
+    ),
+    regionKey(insetRegions),
+  ].join('\u0001');
+  let traced = COAST_RING_CACHE.get(key);
+  if (traced) {
+    // Most recently used last, so the oldest is the one dropped.
+    COAST_RING_CACHE.delete(key);
+  } else {
+    traced = traceCoastPaths(
+      style,
+      regions,
+      insets,
+      insetRegions,
+      width,
+      height
+    );
+    if (COAST_RING_CACHE.size >= COAST_RING_CACHE_MAX)
+      COAST_RING_CACHE.delete(COAST_RING_CACHE.keys().next().value!);
+  }
+  COAST_RING_CACHE.set(key, traced);
+  const { mainPaths, insetPaths } = traced;
+  return {
+    ...style,
+    lines: style.lines.map((l, k) => ({
+      ...l,
+      path: mainPaths[k]!,
+      insetPath: insetPaths[k]!,
+    })),
+  };
+}
+
+/** Traced coast rings by everything the trace reads (`withCoastRings`), the
+ *  most recently used last. A few entries cover a document of several maps. */
+const COAST_RING_CACHE = new Map<
+  string,
+  { mainPaths: readonly string[]; insetPaths: readonly string[] }
+>();
+const COAST_RING_CACHE_MAX = 4;
+
+function traceCoastPaths(
+  style: CoastStyleDraft,
+  regions: readonly MapLayoutRegion[],
+  insets: readonly MapLayoutInset[],
+  insetRegions: readonly MapLayoutRegion[],
+  width: number,
+  height: number
+): { mainPaths: string[]; insetPaths: string[] } {
   const minDim = Math.min(width, height);
   const cell = Math.max(
     COAST_FIELD_CELL * minDim,
@@ -1368,14 +1430,7 @@ function withCoastRings(
       traced.forEach((d, k) => d && insetPaths[k]!.push(d));
     }
   }
-  return {
-    ...style,
-    lines: style.lines.map((l, k) => ({
-      ...l,
-      path: mainPaths[k]!,
-      insetPath: insetPaths[k]!.join(''),
-    })),
-  };
+  return { mainPaths, insetPaths: insetPaths.map((ps) => ps.join('')) };
 }
 
 /** True when an `albers-usa` map should fall back to a geographic conic for this
