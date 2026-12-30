@@ -20,10 +20,11 @@ import {
   truncateText,
   wrapTextToWidth,
 } from '../utils/text-measure';
-import { appendTextLines, labelLineCount } from '../utils/label-lines';
+import { appendTextLines } from '../utils/label-lines';
 import type {
   ParsedTechRadar,
   QuadrantPosition,
+  TechRadarBlip,
   TechRadarRenderOptions,
 } from './types';
 import {
@@ -65,6 +66,8 @@ const LISTING_HEADER_FONT_SIZE = 13;
 const LISTING_TOP_MARGIN = 24;
 const LISTING_COL_GAP = 16;
 const LISTING_LINE_HEIGHT = 24;
+/** Most lines one blip-legend entry takes before its name ends in `…`. */
+const LISTING_MAX_ENTRY_LINES = 3;
 
 // ============================================================
 // SVG Init (local, matches d3.ts pattern)
@@ -165,7 +168,12 @@ export function renderTechRadar(
   const sListingBlipR = ctx.structural(LISTING_BLIP_R);
 
   const listingHeight = showListing
-    ? estimateListingHeight(parsed, sListingLineHeight, sListingTopMargin)
+    ? estimateListingHeight(parsed, sListingLineHeight, sListingTopMargin, {
+        totalWidth: width,
+        colGap: sListingColGap,
+        blipR: sListingBlipR,
+        fontSize: sListingFontSize,
+      })
     : 0;
 
   const radarHeight = Math.max(
@@ -709,6 +717,49 @@ export function renderTechRadar(
 
 const LISTING_BLIP_R = 11;
 
+/** Width of one legend column: the canvas less a gap before, between and after. */
+function listingColumnWidth(
+  totalWidth: number,
+  colCount: number,
+  colGap: number
+): number {
+  return (totalWidth - colGap * (colCount + 1)) / colCount;
+}
+
+/** Width left for an entry's text once the blip circle and its gap are taken. */
+function listingTextWidth(colWidth: number, blipR: number): number {
+  return colWidth - blipR * 2 - 8;
+}
+
+/**
+ * The lines of one legend entry: its name wrapped to `maxWidth`, then ` (ring)`
+ * on the last line (the ring is the part the entry exists to give, so it is
+ * never the part dropped). An author's `\n` still breaks. An entry that needs
+ * more than `LISTING_MAX_ENTRY_LINES` ends its third line with `…`, and only
+ * then; one that fits a line is drawn exactly as before.
+ */
+function listingEntryLines(
+  blip: TechRadarBlip,
+  fontSize: number,
+  maxWidth: number
+): string[] {
+  const ring = ` (${blip.ring})`;
+  const pieces = splitLabelBreaks(blip.name);
+  pieces[pieces.length - 1] += ring;
+  const lines = pieces
+    .flatMap((piece) => wrapTextToWidth(piece, fontSize, maxWidth))
+    .map((line) => truncateText(line, fontSize, maxWidth));
+  if (lines.length <= LISTING_MAX_ENTRY_LINES) return lines;
+
+  const kept = lines.slice(0, LISTING_MAX_ENTRY_LINES - 1);
+  const rest = lines.slice(LISTING_MAX_ENTRY_LINES - 1).join(' ');
+  const name = rest.endsWith(ring) ? rest.slice(0, -ring.length) : rest;
+  return [
+    ...kept,
+    truncateText(name, fontSize, maxWidth - measureText(ring, fontSize)) + ring,
+  ];
+}
+
 function renderBlipListing(
   svg: d3Selection.Selection<SVGSVGElement, unknown, null, undefined>,
   parsed: ParsedTechRadar,
@@ -726,7 +777,7 @@ function renderBlipListing(
   const colCount = parsed.quadrants.length;
   if (colCount === 0) return;
 
-  const colWidth = (totalWidth - sListingColGap * (colCount + 1)) / colCount;
+  const colWidth = listingColumnWidth(totalWidth, colCount, sListingColGap);
 
   // Sort quadrants in POSITION_ORDER
   const sortedQuadrants = [...parsed.quadrants].sort(
@@ -820,13 +871,12 @@ function renderBlipListing(
         .attr('font-weight', 'bold')
         .text(blip.globalNumber);
 
-      // Blip name + ring — truncated to fit column width
+      // Blip name + ring — wrapped to the column width, ring kept on the last line
       const textX = colX + sListingBlipR * 2 + 6;
-      const availableWidth = colWidth - sListingBlipR * 2 - 8;
-      const nameLines = splitLabelBreaks(blip.name);
-      nameLines[nameLines.length - 1] += ` (${blip.ring})`;
-      const labelLines = nameLines.map((l) =>
-        truncateText(l, sListingFontSize, availableWidth)
+      const labelLines = listingEntryLines(
+        blip,
+        sListingFontSize,
+        listingTextWidth(colWidth, sListingBlipR)
       );
 
       appendTextLines(
@@ -991,13 +1041,30 @@ function buildArcSlicePath(
 
 function estimateListingHeight(
   parsed: ParsedTechRadar,
-  lineHeight = LISTING_LINE_HEIGHT,
-  topMargin = LISTING_TOP_MARGIN
+  lineHeight: number,
+  topMargin: number,
+  column: {
+    totalWidth: number;
+    colGap: number;
+    blipR: number;
+    fontSize: number;
+  }
 ): number {
+  const textWidth = listingTextWidth(
+    listingColumnWidth(
+      column.totalWidth,
+      parsed.quadrants.length,
+      column.colGap
+    ),
+    column.blipR
+  );
   const maxBlipsInQuadrant = Math.max(
     0,
     ...parsed.quadrants.map((q) =>
-      q.blips.reduce((n, b) => n + labelLineCount(b.name), 0)
+      q.blips.reduce(
+        (n, b) => n + listingEntryLines(b, column.fontSize, textWidth).length,
+        0
+      )
     )
   );
   return lineHeight * (maxBlipsInQuadrant + 1) + lineHeight + topMargin;
@@ -1006,8 +1073,6 @@ function estimateListingHeight(
 // ============================================================
 // Rich Blip Popover (B&L-style node card)
 // ============================================================
-
-import type { TechRadarBlip } from './types';
 
 function createBlipPopover(
   container: HTMLElement,
