@@ -106,7 +106,7 @@ export const GENERATORS_C: Record<string, Generator> = {
       const rings = ['Adopt', 'Trial', 'Assess', 'Hold'];
       const trends = ['new', 'up', 'down', 'stable'];
       quads.forEach(([name, pos], q) => {
-        lines.push(`${name} quadrant: ${pos}`);
+        lines.push(`${pos} ${name}`);
         for (const i of range(n)) {
           if (i % 4 !== q) continue;
           lines.push(
