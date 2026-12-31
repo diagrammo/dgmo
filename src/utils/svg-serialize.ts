@@ -45,6 +45,7 @@
  * deserves.
  */
 import { LEGEND_PILL_TOGGLE_CLASS } from './legend-constants';
+import { rememberLiveSvg } from './live-svg';
 
 const BARE_AMPERSAND = /&(?![a-zA-Z][a-zA-Z0-9]*;|#\d+;|#[xX][0-9a-fA-F]+;)/g;
 
@@ -167,7 +168,10 @@ export function serializeSvg(svgEl: Element): string {
     for (const attr of LEGEND_PILL_BUTTON_ATTRS) el.removeAttribute(attr);
   }
   // HTML serialization writes U+00A0 as &nbsp;, which is not an XML entity (#2293).
-  return roundMagnitudeAttrs(
+  const svg = roundMagnitudeAttrs(
     escapeAttributeMarkupChars(svgEl.outerHTML.replaceAll('&nbsp;', '&#160;'))
   );
+  // The hover pass reads this tree rather than parsing the string back (#3525).
+  rememberLiveSvg(svg, svgEl);
+  return svg;
 }

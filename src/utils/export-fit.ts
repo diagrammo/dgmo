@@ -36,6 +36,7 @@
 //     narrower), the floor content-sized charts already observe.
 
 import { MIN_CANVAS_WIDTH } from './fit-canvas';
+import { carryLiveSvg } from './live-svg';
 import { readViewBox } from './svg-embed';
 import { measureText } from './text-measure';
 
@@ -1160,6 +1161,14 @@ export function fitSvgToContent(
   svg: string,
   opts: FitSvgToContentOptions = {}
 ): string {
+  const fitted = fitFrame(svg, opts);
+  // Only the root tag and the canvas rect's geometry change, so the tree the
+  // renderer serialized still answers the hover pass (#3525).
+  carryLiveSvg(svg, fitted);
+  return fitted;
+}
+
+function fitFrame(svg: string, opts: FitSvgToContentOptions): string {
   const rootMatch = /<svg\b(?:[^>"']|"[^"]*"|'[^']*')*>/.exec(svg);
   if (!rootMatch) return svg;
   const root = rootMatch[0];

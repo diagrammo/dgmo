@@ -25,6 +25,7 @@
 // there is no opacity double-up. `render({ bakeHover: false })` opts out.
 // ============================================================
 
+import { takeLiveSvg } from './live-svg';
 import { tagAttrKey } from './tag-groups';
 
 /** How a chart's cross-highlight rules are shaped. `self` = self-emphasis only
@@ -993,10 +994,11 @@ export interface InjectHoverOptions {
 }
 
 /**
- * Scan a rendered SVG string for the distinct group values / endpoint ids the
- * spec needs. Uses a throwaway DOM parse (read-only — the returned string is
- * never re-serialized, so no attribute reordering / entity churn). Requires a
- * `document`; returns an empty derived set when none is available.
+ * Scan a rendered SVG for the distinct group values / endpoint ids the spec
+ * needs. Reads the live tree the string was serialized from when the render
+ * still holds it, else a throwaway DOM parse (read-only either way — the
+ * returned string is never re-serialized, so no attribute reordering / entity
+ * churn). The parse requires a `document`; with none, the derived set is empty.
  */
 /**
  * Resolve the `data-tag-<slug>` attr for the ONE active tag group: from the
@@ -1067,11 +1069,25 @@ function distinctAttrValues(
   return [...seen];
 }
 
-function deriveFromSvg(svg: string, spec: HoverSpec): HoverDerived {
-  if (typeof document === 'undefined') return {};
+/**
+ * The `<svg>` root to read marks from: the live tree `svg` was serialized
+ * from when the render still holds it (#3525), else a throwaway parse of the
+ * string — a host's own SVG, or one edited after serialization.
+ */
+function hoverRoot(svg: string): Element | null {
+  return takeLiveSvg(svg) ?? parseSvgRoot(svg);
+}
+
+/** A throwaway parse of `svg`; null with no `document` or no `<svg>`. */
+function parseSvgRoot(svg: string): Element | null {
+  if (typeof document === 'undefined') return null;
   const holder = document.createElement('div');
   holder.innerHTML = svg;
-  const root = holder.querySelector('svg');
+  return holder.querySelector('svg');
+}
+
+function deriveFromSvg(svg: string, spec: HoverSpec): HoverDerived {
+  const root = hoverRoot(svg);
   if (!root) return {};
 
   // A tag-group legend pairs against the active group's attr, which for these
