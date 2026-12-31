@@ -1,0 +1,31 @@
+family The Nakamura-Haddad-Sharma Family
+
+// stress: unicode — Japanese, Arabic, Devanagari and Korean names and occupations in one tree, with an emoji nickname
+// known: diagrammo/diagrammo#3650
+
+中村 健一 b: 1938, d: 2015, sex: m, occupation: 大工
+佐藤 花子 b: 1941, sex: f, occupation: 教師
+中村 健一 + 佐藤 花子 m: 1963
+  中村 浩 b: 1965, sex: m, occupation: 技術者
+  中村 美咲 b: 1968, sex: f, occupation: 医師
+
+محمد الحداد b: 1960, sex: m, occupation: مهندس معماري
+ليلى الحداد b: 1963, sex: f, occupation: طبيبة أطفال
+محمد الحداد + ليلى الحداد m: 1988
+  سارة الحداد b: 1990, sex: f, occupation: صحفية
+  عمر الحداد b: 1993, sex: m, occupation: مبرمج
+
+राजेश शर्मा b: 1962, sex: m, occupation: अध्यापक
+प्रिया शर्मा b: 1966, sex: f, occupation: वकील
+राजेश शर्मा + प्रिया शर्मा m: 1990
+  अनन्या शर्मा b: 1992, sex: f, occupation: डिज़ाइनर
+  आर्यन शर्मा b: 1996, sex: m, occupation: छात्र
+
+
+中村 浩 + 김 지민 m: 1991
+  中村 ユナ b: 1993, sex: f, occupation: 学生 🎓
+  中村 ミン b: 1996, sex: m, occupation: 料理人 🍜
+김 지민 b: 1967, sex: f, occupation: 번역가
+
+سارة الحداد + आर्यन शर्मा m: 2019
+  Zara Haddad-Sharma b: 2021, sex: f, occupation: Toddler

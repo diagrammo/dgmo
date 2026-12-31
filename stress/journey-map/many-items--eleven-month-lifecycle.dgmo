@@ -1,0 +1,46 @@
+journey-map Eleven months with a diagramming tool, from first visit to renewal
+// stress: many-items — eight phases of three steps each (24 steps), more columns than the gallery shows
+
+persona Team Lead color: blue
+  Manages six people and owns the budget
+
+[Discover]
+  Hears about the product from a colleague score: 4, emotion: Curious
+  Reads the pricing page score: 3, emotion: Cautious
+  Watches the three-minute demo score: 4, emotion: Interested
+
+[Sign up]
+  Creates an account with a work email score: 3, emotion: Neutral
+  Confirms the email address score: 2, emotion: Impatient
+  Picks a plan score: 3, emotion: Hesitant
+
+[First diagram]
+  Opens a blank file and sees the editor score: 4, emotion: Curious
+  Types a first line and nothing draws score: 2, emotion: Confused
+  Finds the example gallery score: 4, emotion: Relieved
+
+[Share]
+  Exports a PNG for a slide score: 5, emotion: Pleased
+  Copies a live link into chat score: 5, emotion: Excited
+  A teammate cannot open the link score: 2, emotion: Annoyed
+
+[Invite the team]
+  Creates a shared space score: 4, emotion: Hopeful
+  Invites five colleagues by email score: 3, emotion: Neutral
+  Two invitations bounce score: 1, emotion: Frustrated
+
+[Daily use]
+  Edits a diagram during a meeting score: 4, emotion: Focused
+  Hits the file limit on the free plan score: 2, emotion: Annoyed
+  Reads the upgrade page score: 3, emotion: Cautious
+
+[Upgrade]
+  Enters card details score: 2, emotion: Anxious
+  Receives the invoice by email score: 3, emotion: Neutral
+  Assigns seats to the team score: 5, emotion: Satisfied
+
+[Renewal]
+  Gets a reminder two weeks before score: 3, emotion: Neutral
+  Checks how many diagrams the team made score: 4, emotion: Curious
+  Renews for another year score: 5, emotion: Satisfied
+
