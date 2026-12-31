@@ -5639,13 +5639,23 @@ block Business Model Canvas
 
 ### Notes
 
-`- note` lines indented under a block **alone on its line** are drawn inside the box, as bullets under its label; the box grows to hold them. Notes under a row of several blocks warn and are left out — no one box owns them.
+`- note` lines indented under a block **alone on its line** are drawn inside the box, as bullets under its label; the box grows to hold them.
 
 ```
 [Frontend]
   - React and Vite
   - Served from the edge
 ```
+
+Under a row of several blocks, a note names its box with the label the row already uses: `[Label] - note`. Each box gets its notes in source order, so every box of a canvas can carry its own.
+
+```
+[Key Partners] rows: 2, span: 2 [Key Activities] span: 2 [Value Propositions] rows: 2, span: 2
+  [Key Partners] - Suppliers
+  [Value Propositions] - Works offline
+```
+
+A bare `- note` under such a row warns and is left out, since no one box owns it. A label that is not in the row, or is in it twice, warns and its note is left out. The `[Label] - note` form is read only as an indented line under a row of several blocks; at row level it is a block, and under a lone block it starts that block's sub-grid.
 
 ### Node Metadata
 

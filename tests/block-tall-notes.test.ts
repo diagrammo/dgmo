@@ -183,7 +183,7 @@ describe('block — - note lines', () => {
     const w = r.diagnostics.filter((d) => d.severity === 'warning');
     expect(w).toHaveLength(1);
     expect(w[0]!.line).toBe(3);
-    expect(w[0]!.message).toContain('a block alone on its line');
+    expect(w[0]!.message).toContain('[Label] - note');
     expect(nodes(r.top).every((n) => n.notes === undefined)).toBe(true);
   });
 
@@ -224,5 +224,126 @@ describe('block — - note lines', () => {
       expect(y).toBeGreaterThan(top);
       expect(y).toBeLessThan(bottom);
     }
+  });
+});
+
+describe('block — [Label] - note lines under a row of several boxes', () => {
+  const ROW = [
+    'block Canvas',
+    '[Key Partners] [Key Activities] [Value Propositions]',
+    '  [Key Partners] - Suppliers',
+    '  [Value Propositions] - Fast setup',
+    '  [Key Partners] - Resellers',
+  ].join('\n');
+
+  it('gives each note to the box its label names, in source order', () => {
+    const r = parseBlock(ROW);
+    expect(r.error).toBeNull();
+    expect(r.diagnostics).toEqual([]);
+    expect(node(r.top, 'Key Partners').notes).toEqual([
+      'Suppliers',
+      'Resellers',
+    ]);
+    expect(node(r.top, 'Value Propositions').notes).toEqual(['Fast setup']);
+    expect(node(r.top, 'Key Activities').notes).toBeUndefined();
+    expect(r.top.rows).toHaveLength(1);
+  });
+
+  it('draws each named note inside its own box', () => {
+    const { items } = layoutBlock(parseBlock(ROW).top);
+    expect(item(items, 'Key Partners').noteLines).toEqual([
+      ['Suppliers'],
+      ['Resellers'],
+    ]);
+    expect(item(items, 'Value Propositions').noteLines).toEqual([
+      ['Fast setup'],
+    ]);
+    expect(item(items, 'Key Activities').noteLines).toBeUndefined();
+    const container = document.createElement('div');
+    Object.defineProperty(container, 'clientWidth', { value: 900 });
+    Object.defineProperty(container, 'clientHeight', { value: 600 });
+    renderBlock(container, parseBlock(ROW), getPalette('nord').light, false);
+    const groups = [...container.querySelectorAll('.block-notes')];
+    expect(groups).toHaveLength(2);
+    const byBox = groups.map((g) => {
+      const rect = g.parentElement!.querySelector('rect')!;
+      const left = Number(rect.getAttribute('x'));
+      const right = left + Number(rect.getAttribute('width'));
+      const texts = [...g.querySelectorAll('text')];
+      for (const t of texts) {
+        const x = Number(t.getAttribute('x'));
+        expect(x).toBeGreaterThan(left);
+        expect(x).toBeLessThan(right);
+      }
+      return texts.map((t) => t.textContent).filter((t) => t !== '•');
+    });
+    expect(byBox).toEqual([['Suppliers', 'Resellers'], ['Fast setup']]);
+  });
+
+  it('warns on a label not in the row, and keeps the other notes', () => {
+    const r = parseBlock(
+      'block\n[Key Partners] [Channels]\n  [Key Partner] - Suppliers\n  [Channels] - Web'
+    );
+    expect(r.error).toBeNull();
+    const w = r.diagnostics.filter((d) => d.severity === 'warning');
+    expect(w).toHaveLength(1);
+    expect(w[0]!.line).toBe(3);
+    expect(w[0]!.message).toContain('not in this row');
+    expect(w[0]!.message).toContain("Did you mean 'Key Partners'?");
+    expect(node(r.top, 'Key Partners').notes).toBeUndefined();
+    expect(node(r.top, 'Channels').notes).toEqual(['Web']);
+  });
+
+  it('warns on a label that is in the row twice, and gives it to neither', () => {
+    const r = parseBlock('block\n[A] [A] [B]\n  [A] - which one');
+    expect(r.error).toBeNull();
+    const w = r.diagnostics.filter((d) => d.severity === 'warning');
+    expect(w).toHaveLength(1);
+    expect(w[0]!.line).toBe(3);
+    expect(w[0]!.message).toContain('2 times');
+    expect(nodes(r.top).every((n) => n.notes === undefined)).toBe(true);
+  });
+
+  it('mixes with bare - notes, warning only on the bare ones', () => {
+    const r = parseBlock('block\n[A] [B]\n  - lost\n  [B] - kept');
+    const w = r.diagnostics.filter((d) => d.severity === 'warning');
+    expect(w.map((d) => d.line)).toEqual([3]);
+    expect(node(r.top, 'B').notes).toEqual(['kept']);
+  });
+
+  it('leaves the form alone at row level and under a lone box', () => {
+    // At row level the same text is a row of one box, as before.
+    const top = parseBlock('block\n[A] [B]\n[A] - x');
+    expect(top.top.rows).toHaveLength(2);
+    expect(nodes(top.top).every((n) => n.notes === undefined)).toBe(true);
+    // Under a lone box it is that box's sub-grid, as before.
+    const lone = parseBlock('block\n[Outer]\n  [Inner] - x');
+    expect(node(lone.top, 'Outer').grid).toBeDefined();
+    expect(node(lone.top, 'Outer').notes).toBeUndefined();
+  });
+
+  it('fills every box of the canvas with its notes, tall boxes included', () => {
+    const src = [
+      CANVAS.split('\n')[0],
+      CANVAS.split('\n')[1],
+      '  [Key Partners] - Suppliers',
+      '  [Customer Segments] - Small teams',
+      CANVAS.split('\n')[2],
+      '  [Channels] - Web',
+      CANVAS.split('\n')[3],
+      '  [Revenue Streams] - Subscriptions',
+    ].join('\n');
+    const r = parseBlock(src);
+    expect(r.diagnostics).toEqual([]);
+    expect(node(r.top, 'Key Partners').notes).toEqual(['Suppliers']);
+    expect(node(r.top, 'Customer Segments').notes).toEqual(['Small teams']);
+    expect(node(r.top, 'Channels').notes).toEqual(['Web']);
+    expect(node(r.top, 'Revenue Streams').notes).toEqual(['Subscriptions']);
+    expect(node(r.top, 'Key Partners').rows).toBe(2);
+    const { items } = layoutBlock(r.top);
+    const all = items.filter((i) => i.type === 'leaf');
+    for (let a = 0; a < all.length; a++)
+      for (let b = a + 1; b < all.length; b++)
+        expect(overlap(all[a]!, all[b]!)).toBe(false);
   });
 });

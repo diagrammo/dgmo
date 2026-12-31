@@ -11,7 +11,9 @@
 // fill, a lone block fills the width, and an over-long span clamps to the count.
 // A `rows: N` block covers N rows; the rows below place their cells in the
 // first free columns, so they flow around it (#2841). A block alone on its line
-// whose indented body is `- note` lines carries those notes instead of a grid.
+// whose indented body is `- note` lines carries those notes instead of a grid;
+// under a row of several blocks, `[Label] - note` lines give a note to the box
+// they name.
 
 import type { DgmoError } from '../diagnostics';
 import type { PaletteColors } from '../palettes';
@@ -66,6 +68,9 @@ type ContentLine = { indent: number; trimmed: string; lineNumber: number };
 
 /** A `- note` line in a block's indented body; the match is the marker. */
 const NOTE_RE = /^-(?:\s+|$)/;
+
+/** A note under a row of several blocks, naming its box: `[Label] - note`. */
+const LABELED_NOTE_RE = /^\[([^\]]*)\]\s*-(?:\s+(.*)|$)/;
 
 /**
  * Place a grid's cells, CSS-grid style: each row fills left to right, and a
@@ -366,24 +371,49 @@ function parseBlockRaw(content: string, palette?: PaletteColors): ParsedBlock {
           } else {
             only.grid = parseGrid(contentLines[idx]!.indent);
           }
-        } else if (
-          cells.length > 1 &&
-          idx < contentLines.length &&
-          contentLines[idx]!.indent > base &&
-          NOTE_RE.test(contentLines[idx]!.trimmed)
-        ) {
-          // Notes under a row of several blocks have no one block to go in.
+        } else if (cells.length > 1) {
+          // Under a row of several blocks a note names its box:
+          // `[Key Partners] - Suppliers`. A bare `- note` has no one box to go
+          // in, and a label that is not in the row, or is in it twice, warns.
+          const isNoteLine = (t: string): boolean =>
+            NOTE_RE.test(t) || LABELED_NOTE_RE.test(t);
           while (
             idx < contentLines.length &&
             contentLines[idx]!.indent > base &&
-            NOTE_RE.test(contentLines[idx]!.trimmed)
+            isNoteLine(contentLines[idx]!.trimmed)
           ) {
             const ln2 = contentLines[idx]!;
-            pushWarning(
-              ln2.lineNumber,
-              `Note "${ln2.trimmed}" is under a row of ${cells.length} blocks — notes go under a block alone on its line; ignored`
-            );
             idx++;
+            const m = ln2.trimmed.match(LABELED_NOTE_RE);
+            if (!m) {
+              pushWarning(
+                ln2.lineNumber,
+                `Note "${ln2.trimmed}" is under a row of ${cells.length} blocks — name its box, as in "[Label] - note"; ignored`
+              );
+              continue;
+            }
+            const label = m[1]!.trim();
+            const text = (m[2] ?? '').trim();
+            const rowBlocks = cells.filter(isBlockNode);
+            const owners = rowBlocks.filter((c) => c.label === label);
+            if (owners.length === 0) {
+              let msg = `Note "${ln2.trimmed}" names [${label}], which is not in this row; ignored`;
+              const hint = suggest(
+                label,
+                rowBlocks.map((c) => c.label)
+              );
+              if (hint) msg += `. ${hint}`;
+              pushWarning(ln2.lineNumber, msg);
+              continue;
+            }
+            if (owners.length > 1) {
+              pushWarning(
+                ln2.lineNumber,
+                `Note "${ln2.trimmed}" names [${label}], which is in this row ${owners.length} times; ignored`
+              );
+              continue;
+            }
+            if (text) (owners[0]!.notes ??= []).push(text);
           }
         }
         if (cells.length > 0) grid.rows.push(cells);

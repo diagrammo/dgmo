@@ -14,7 +14,8 @@ import type { ChartFrame } from '../utils/chart-frame-parse';
 // the boxes-and-lines group idiom — and a group's tag cascades to its
 // children. A `rows: N` block is TALL: it covers N rows, and the rows below
 // flow their cells around it, CSS-grid style (#2841). `- note` lines indented
-// under a block alone on its line are drawn as text inside the box.
+// under a block alone on its line, or `[Label] - note` lines under a row of
+// several, are drawn as text inside the box.
 // See the block § of docs/dgmo-language-spec.md for the canonical grammar.
 
 /** A single block. Becomes a container when `grid` is present. */
@@ -27,7 +28,8 @@ export interface BlockNode {
   rows: number;
   /** First column the block occupies (0-based), set by the placement pass. */
   col: number;
-  /** `- note` lines from the block's indented body, drawn inside the box. */
+  /** `- note` lines from the block's indented body, or `[Label] - note` lines
+   *  under its row that name it, drawn inside the box. */
   notes?: string[];
   /** Authored `collapsed` flag — container starts folded (collapse-bar). */
   collapsed: boolean;
