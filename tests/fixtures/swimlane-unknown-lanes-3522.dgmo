@@ -1,0 +1,146 @@
+swimlane BPMN process
+
+pool Customer
+  ~> Claim received
+
+pool Insurer
+  lane Claims Agent blue
+    (Claim received) message -> Check policy
+    Check policy type: service, store: Policy DB
+      -> <Amount over 5k?>
+    <Amount over 5k?>
+      -yes-> Adjuster review
+      -no-> Auto approve
+    Auto approve type: service, note: Under 5k, no person reviews the claim
+      -> <> as merge
+
+  lane Adjuster orange
+    Adjuster review type: user
+      -> [[Inspect property]]
+      // boundary event:
+      // fires if review
+      // takes 5 days
+      (5 days) timer -> Escalate
+    [[Inspect property]] -> merge
+    Escalate type: user -> (Escalated)
+
+  lane Finance green
+    merge -> <+> as split
+    split
+      -> Notify customer
+      -> Pay claim
+    Notify customer type: send
+      -> <+> as join
+      ~> Customer
+    Pay claim type: service -> join
+    join -> (Paid)
+
+
+
+pool CustomerZ
+  ~> Claim received
+
+pool Insurer
+  Claims AgentZ blue
+    (Claim receivedZ) message -> Check policyZ
+    Check policyZ type: service, store: Policy DB
+      -> <Amount over 5k?>
+    <Amount over 5k?>
+      -yes-> Adjuster review
+      -no-> Auto approveZ
+    Auto approveZ type: service, note: Under 5k, no person reviews the claim
+      -> <> as mergeZ
+
+  lane AdjusterZ orange
+    Adjuster reviewZ type: user
+      -> [[Inspect propertyZ]]
+    // boundary event:
+      // fires if review
+      // takes 5 days
+      (5 days) timer -> EscalateZ
+    [[Inspect property]] -> merge
+    EscalateZ type: user -> (EscalatedZ)
+
+  lane FinanceZ green
+    mergeZ -> <+> as splitZ
+    splitZ
+      -> Notify customer
+      -> Pay claimZ
+    Notify customerZ type: send
+      -> <+> as joinZ
+      ~> CustomerZ
+    Pay claimZ type: service -> joinZ
+    joinZ -> (PaidZ)
+
+
+pool Customer
+  ~> Claim received
+
+pool Insurer
+  lane Claims Agent blue
+    (Claim received) message -> Check policy
+    Check policy type: service, store: Policy DB
+      -> <Amount over 5k?>
+    <Amount over 5k?>
+      -yes-> Adjuster review
+      -no-> Auto approve
+    Auto approve type: service, note: Under 5k, no person reviews the claim
+      -> <> as merge
+
+  lane Adjuster orange
+    Adjuster review type: user
+      -> [[Inspect property]]
+      // boundary event:
+      // fires if review
+      // takes 5 days
+      (5 days) timer -> Escalate
+    [[Inspect property]] -> merge
+    Escalate type: user -> (Escalated)
+
+  lane Finance green
+    merge -> <+> as split
+    split
+      -> Notify customer
+      -> Pay claim
+    Notify customer type: send
+      -> <+> as join
+      ~> Customer
+    Pay claim type: service -> join
+    join -> (Paid)
+
+
+
+pool CustomerY
+  ~> Claim received
+
+pool Insurer
+  Claims AgentY blue
+    (Claim receivedY) message -> Check policyY
+    Check policyY type: service, store: Policy DB
+      -> <Amount over 5k?>
+    <Amount over 5k?>
+      -yes-> Adjuster review
+      -no-> Auto approveY
+    Auto approveY type: service, note: Under 5k, no person reviews the claim
+      -> <> as mergeY
+
+  lane AdjusterY orange
+    Adjuster reviewY type: user
+      -> [[Inspect propertyY]]
+    // boundary event:
+      // fires if review
+      // takes 5 days
+      (5 days) timer -> EscalateY
+    [[Inspect property]] -> merge
+    EscalateY type: user -> (EscalatedY)
+
+  lane FinanceY green
+    mergeY -> <+> as splitY
+    splitY
+      -> Notify customer
+      -> Pay claimY
+    Notify customerY type: send
+      -> <+> as joinY
+      ~> CustomerY
+    Pay claimY type: service -> joinY
+    joinY -> (PaidY)

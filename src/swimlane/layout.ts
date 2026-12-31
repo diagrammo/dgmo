@@ -26,6 +26,7 @@ import {
   type Seg,
   type Dir,
   type RouteGoal,
+  type SearchBudget,
 } from './route';
 import type {
   ParsedSwimlane,
@@ -69,6 +70,11 @@ const STORE_W = 40;
 const STORE_H = 32;
 const DATA_W = 28;
 const DATA_H = 36;
+// Box and segment checks every route search of one layout may spend between
+// them (#3522). Past it, an edge keeps the best route found so far, or its
+// cheap one. The busiest fixture spends about 5M; an input whose nodes sit
+// outside any lane spent 315M, about 30 s, before this bound.
+const ROUTE_BUDGET = 60_000_000;
 
 interface Pt {
   x: number;
@@ -755,9 +761,14 @@ export function layoutSwimlane(parsed: ParsedSwimlane): SwimlaneLayoutResult {
   }
   /** Every line drawn so far; later routes keep off them where they can. */
   const occupied: Seg[] = [];
-  const routeHints = (): typeof hints & { avoid: Seg[] } => ({
+  const budget: SearchBudget = { left: ROUTE_BUDGET };
+  const routeHints = (): typeof hints & {
+    avoid: Seg[];
+    budget: SearchBudget;
+  } => ({
     ...hints,
     avoid: occupied,
+    budget,
   });
   const portsOf = (id: string): Port[] => {
     const b = boxOf(id);
@@ -792,32 +803,46 @@ export function layoutSwimlane(parsed: ParsedSwimlane): SwimlaneLayoutResult {
     if ((dx === 0) === (dy === 0)) return null;
     return { at: a, out: { dx, dy } };
   };
+  /**
+   * Route hints plus a ceiling: a search whose cost passes the best route held
+   * so far stops, since what it found could not replace that route (#3522).
+   */
+  const hintsUnder = (
+    best: readonly Pt[] | null
+  ): ReturnType<typeof routeHints> & { ceiling: number } => ({
+    ...routeHints(),
+    ceiling: best ? cost(best) : Infinity,
+  });
   const routeBetween = (
     sid: string,
     tid: string,
     prefer: { s?: Port | null; t?: Port | null }
   ): Pt[] | null => {
-    if (prefer.s && prefer.t) {
+    let best: Pt[] | null = null;
+    // The preferred pair is also the loop's first pair; search it once.
+    const both = prefer.s && prefer.t ? { s: prefer.s, t: prefer.t } : null;
+    if (both) {
       const r = routeAround(
-        prefer.s.at,
-        prefer.s.out,
-        { kind: 'port', at: prefer.t.at, out: prefer.t.out },
+        both.s.at,
+        both.s.out,
+        { kind: 'port', at: both.t.at, out: both.t.out },
         obstacles,
         routeHints()
       );
       if (r && overlapLength(r, occupied) === 0) return r;
+      best = r;
     }
-    let best: Pt[] | null = null;
     const sPorts = prefer.s ? [prefer.s, ...portsOf(sid)] : portsOf(sid);
     const tPorts = prefer.t ? [prefer.t, ...portsOf(tid)] : portsOf(tid);
     for (const sp of sPorts)
       for (const tp of tPorts) {
+        if (sp === both?.s && tp === both.t) continue;
         const r = routeAround(
           sp.at,
           sp.out,
           { kind: 'port', at: tp.at, out: tp.out },
           obstacles,
-          routeHints()
+          hintsUnder(best)
         );
         if (r && (!best || cost(r) < cost(best))) best = r;
       }
@@ -1115,7 +1140,7 @@ export function layoutSwimlane(parsed: ParsedSwimlane): SwimlaneLayoutResult {
               sp.out,
               { kind: 'port', at: tp.at, out: tp.out },
               obstacles,
-              routeHints()
+              hintsUnder(pts)
             )
           );
       pts ??= routeBetween(sNode.id, tNode.id, {
@@ -1132,7 +1157,7 @@ export function layoutSwimlane(parsed: ParsedSwimlane): SwimlaneLayoutResult {
         out: crossOut(-down),
       };
       for (const sp of nodePorts(sNode, down))
-        consider(routeAround(sp.at, sp.out, goal, obstacles, routeHints()));
+        consider(routeAround(sp.at, sp.out, goal, obstacles, hintsUnder(pts)));
     } else if (sPool && tNode) {
       for (const tp of nodePorts(tNode, -down))
         consider(
@@ -1141,7 +1166,7 @@ export function layoutSwimlane(parsed: ParsedSwimlane): SwimlaneLayoutResult {
             crossOut(down),
             { kind: 'port', at: tp.at, out: tp.out },
             obstacles,
-            routeHints()
+            hintsUnder(pts)
           )
         );
     } else if (sPool && tPool) {

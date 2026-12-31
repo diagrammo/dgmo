@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { render, validate } from '../src/index';
 import { computeQuadrantPointLabels } from '../src/label-layout';
@@ -94,4 +96,33 @@ describe('quadrant: a 25-digit plain number (#3522)', () => {
       expect(placed[1]!.y).toBe(alone[0]!.y);
     }
   }, 20_000);
+});
+
+// Slice 2: the bpmn example's body copied with its names renamed and some
+// lane headers lost, so nodes sit outside any lane. Every rerouted edge ran
+// up to 26 full grid searches; this input took 96 s before the router's
+// search budget, the filed one past 250 s.
+describe('swimlane: nodes outside a lane (#3522)', () => {
+  const src = readFileSync(
+    join(__dirname, 'fixtures/swimlane-unknown-lanes-3522.dgmo'),
+    'utf8'
+  );
+
+  it('is an error on each node outside a lane', async () => {
+    const r = await validate(src);
+    const lines = r.diagnostics
+      .filter((d) => d.code === 'E_SWIMLANE_UNKNOWN_LANE')
+      .map((d) => d.line);
+    expect(lines).toEqual([44, 46, 48, 51, 117, 119, 121, 124]);
+  }, 30_000);
+
+  it('renders instead of hanging', async () => {
+    const out = await render(src);
+    expect(out.svg).toContain('<svg');
+  }, 30_000);
+
+  it('draws the partial diagram instead of hanging', async () => {
+    const out = await render(src, { onError: 'silent' });
+    expect(out.svg).toContain('<svg');
+  }, 30_000);
 });

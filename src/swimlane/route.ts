@@ -48,6 +48,15 @@ export type RouteGoal =
 /** A drawn segment another route should not run along. */
 export type Seg = readonly [Pt, Pt];
 
+/**
+ * Work left for every search of one layout, counted in box and segment
+ * checks. A search that runs it out returns null, so the caller keeps the
+ * route it already has (#3522).
+ */
+export interface SearchBudget {
+  left: number;
+}
+
 /** Two parallel runs closer than this read as one line. */
 const NEAR = 4;
 /** Cost per unit of length run along an existing line (vs 1 for clear). */
@@ -98,6 +107,8 @@ const CLEAR = 10;
 export const PORT_STUB = 14;
 const BEND_COST = 36;
 const EPS = 0.5;
+/** Float room between a search cost and the `routeCost` of the same route. */
+const CEILING_SLACK = 1e-6;
 
 /** True when segment a→b enters the interior of `box` (touching is fine). */
 export function segmentHitsBox(a: Pt, b: Pt, box: Box, pad = 0): boolean {
@@ -232,8 +243,22 @@ export function routeAround(
     ys?: readonly number[];
     /** Lines already drawn: running along one costs OVERLAP_COST per unit. */
     avoid?: readonly Seg[];
+    /**
+     * Give up (null) once the search cost passes this. The caller passes the
+     * cost of the best route it already holds, scored as length + 36 per bend
+     * + OVERLAP_COST per unit of overlap: a route's search cost is never more
+     * than that score, and states pop in cost order, so a route found under
+     * the ceiling is the one an unbounded search finds, and one above it
+     * could not beat the route held (#3522).
+     */
+    ceiling?: number;
+    /** Shared by every search of a layout; see SearchBudget. */
+    budget?: SearchBudget;
   } = {}
 ): Pt[] | null {
+  const ceiling = extra.ceiling ?? Infinity;
+  const budget = extra.budget;
+  if (budget && budget.left <= 0) return null;
   const avoid = extra.avoid ?? [];
   const s0: Pt = {
     x: start.x + startOut.dx * PORT_STUB,
@@ -304,6 +329,10 @@ export function routeAround(
   const W = xs.length;
   const H = ys.length;
   const idx = (xi: number, yi: number): number => yi * W + xi;
+  if (budget) {
+    budget.left -= W * H * boxes.length;
+    if (budget.left <= 0) return null;
+  }
   const free = new Uint8Array(W * H);
   for (let yi = 0; yi < H; yi++)
     for (let xi = 0; xi < W; xi++)
@@ -346,9 +375,16 @@ export function routeAround(
   dist[startState] = 0;
   heap.push(0, startState);
   let found = -1;
+  // Each pop tries up to three steps, each checked against every box and line.
+  const popCost = 3 * (boxes.length + avoid.length);
   while (heap.size > 0) {
     const [d, st] = heap.pop();
     if (d > dist[st]!) continue;
+    if (d > ceiling + CEILING_SLACK) break;
+    if (budget) {
+      budget.left -= popCost;
+      if (budget.left <= 0) return null;
+    }
     const node = st >> 2;
     const di = st & 3;
     const xi = node % W;
