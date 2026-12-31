@@ -1,0 +1,8 @@
+ring Where the backup key is trusted
+
+// stress: few-items — the minimum two layers, one-line descriptions
+
+The restore job purple
+  The only process that reads the key.
+The backup vault blue
+  Holds the encrypted copy, never the key.

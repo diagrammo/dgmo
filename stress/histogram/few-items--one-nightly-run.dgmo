@@ -1,0 +1,9 @@
+histogram Nightly backup duration, one run
+// stress: few-items — a single data point
+// known: diagrammo/diagrammo#3662
+x-axis Minutes
+y-axis Runs
+mean
+median
+
+47

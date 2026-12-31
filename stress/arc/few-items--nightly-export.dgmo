@@ -1,0 +1,4 @@
+arc Nightly payroll export
+// stress: few-items — one edge between two nodes, no groups
+
+Payroll database -> Bank SFTP gateway 1
