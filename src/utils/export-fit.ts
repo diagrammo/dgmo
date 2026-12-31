@@ -450,17 +450,32 @@ function arcExtent(
   }
 }
 
+// Each attribute and style-property reader is compiled once per name, not
+// once per read (#3525): a gantt measure read ~45 per output element. The
+// names are literals at every call site, so the caches stay small. No `g`
+// flag, so a shared regex carries no lastIndex between reads.
+const ATTR_RE = new Map<string, RegExp>();
+const STYLE_RE = new Map<string, RegExp>();
+
 function attrOf(attrs: string, name: string): string | null {
-  const m = new RegExp(`(?:^|\\s)${name}\\s*=\\s*("([^"]*)"|'([^']*)')`).exec(
-    attrs
-  );
+  let re = ATTR_RE.get(name);
+  if (!re) {
+    re = new RegExp(`(?:^|\\s)${name}\\s*=\\s*("([^"]*)"|'([^']*)')`);
+    ATTR_RE.set(name, re);
+  }
+  const m = re.exec(attrs);
   return m ? (m[2] ?? m[3] ?? '') : null;
 }
 
 function styleOf(attrs: string, prop: string): string | null {
   const style = attrOf(attrs, 'style');
   if (!style) return null;
-  const m = new RegExp(`(?:^|;)\\s*${prop}\\s*:\\s*([^;]+)`, 'i').exec(style);
+  let re = STYLE_RE.get(prop);
+  if (!re) {
+    re = new RegExp(`(?:^|;)\\s*${prop}\\s*:\\s*([^;]+)`, 'i');
+    STYLE_RE.set(prop, re);
+  }
+  const m = re.exec(style);
   return m ? m[1]!.trim() : null;
 }
 

@@ -76,11 +76,35 @@ function tokenize(expr: string): Token[] {
   return tokens;
 }
 
+// A function chart evaluates each expression at every sample, twice (the
+// overflow check, then the renderer), so an expression is lexed once and its
+// tokens reused (#3525). `null` records an expression that does not lex. The
+// cache is bounded: an editor re-renders on every keystroke, each a new string.
+const TOKEN_CACHE_MAX = 64;
+const TOKEN_CACHE = new Map<string, readonly Token[] | null>();
+
+function tokensOf(expr: string): readonly Token[] | null {
+  const hit = TOKEN_CACHE.get(expr);
+  if (hit !== undefined) return hit;
+  let tokens: readonly Token[] | null;
+  try {
+    tokens = tokenize(expr);
+  } catch {
+    tokens = null;
+  }
+  if (TOKEN_CACHE.size >= TOKEN_CACHE_MAX) {
+    const oldest = TOKEN_CACHE.keys().next().value;
+    if (oldest !== undefined) TOKEN_CACHE.delete(oldest);
+  }
+  TOKEN_CACHE.set(expr, tokens);
+  return tokens;
+}
+
 // Recursive-descent parser/evaluator over the token stream.
 class Parser {
   private pos = 0;
   constructor(
-    private tokens: Token[],
+    private readonly tokens: readonly Token[],
     private x: number
   ) {}
 
@@ -193,8 +217,10 @@ export function evaluateExpression(expr: string, x: number): number {
  * NaN, so the overflow check (#2437) can tell it from a domain gap.
  */
 export function evaluateExpressionRaw(expr: string, x: number): number {
+  const tokens = tokensOf(expr);
+  if (!tokens) return NaN;
   try {
-    const result = new Parser(tokenize(expr), x).evaluate();
+    const result = new Parser(tokens, x).evaluate();
     return typeof result === 'number' ? result : NaN;
   } catch {
     return NaN;
