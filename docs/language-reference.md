@@ -4327,7 +4327,7 @@ navigation 88
 
 <!-- TIPS start -->
 
-**Styling tips:** Set `order appearance` and list links so the busiest pairs sit next to each other — heavy connections then read as short arcs hugging the axis instead of long sweeps (otherwise placement is automatic and row order is ignored). Add `layout chord` for the circular ("chord") layout when relationships are genuinely reciprocal and many-to-many; leave it off (linear default) for hub-and-spoke or mostly one-directional flows.
+**Styling tips:** Set `order appearance` and list links so the busiest pairs sit next to each other — heavy connections then read as short arcs hugging the axis instead of long sweeps (otherwise placement is automatic and row order is ignored). Add `chord` for the circular ("chord") layout when relationships are genuinely reciprocal and many-to-many; leave it off (linear default) for hub-and-spoke or mostly one-directional flows.
 
 <!-- TIPS end -->
 
@@ -6941,7 +6941,7 @@ The title row has the title on the left and, on the right, the legend and under 
 
 <!-- TIPS start -->
 
-**Styling tips:** Open with a total that has a number, write each change as it happened, and close with a bare `total` so the chart adds it up. Use `direction down` on a cost bridge, where a rise is bad news.
+**Styling tips:** Open with a total that has a number, write each change as it happened, and close with a bare `total` so the chart adds it up. Use `lower-better` on a cost bridge, where a rise is bad news.
 
 <!-- TIPS end -->
 
