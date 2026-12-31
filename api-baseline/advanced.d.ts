@@ -7983,7 +7983,8 @@ interface BlockNode {
     rows: number;
     /** First column the block occupies (0-based), set by the placement pass. */
     col: number;
-    /** `- note` lines from the block's indented body, drawn inside the box. */
+    /** `- note` lines from the block's indented body, or `[Label] - note` lines
+     *  under its row that name it, drawn inside the box. */
     notes?: string[];
     /** Authored `collapsed` flag — container starts folded (collapse-bar). */
     collapsed: boolean;
