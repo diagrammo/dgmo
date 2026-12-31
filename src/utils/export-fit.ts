@@ -470,7 +470,7 @@ function attrOf(attrs: string, name: string): string | null {
 /**
  * One element's attributes and inline style, as the measurer reads them
  * (#3525: before, each of ~45 reads per element re-scanned the attribute
- * text). Values read as the serialised SVG spells them, so a measurement
+ * text). Values read as the serialized SVG spells them, so a measurement
  * taken from the live DOM matches one taken from its `outerHTML`.
  */
 interface ElementAttrs {
@@ -527,7 +527,7 @@ function textAttrs(text: string): ElementAttrs {
   );
 }
 
-// What jsdom's serialiser escapes, so a live read sees what `outerHTML` had.
+// What jsdom's serializer escapes, so a live read sees what `outerHTML` had.
 const ATTR_ESCAPES: Record<string, string> = {
   '&': '&amp;',
   '"': '&quot;',
@@ -1065,7 +1065,7 @@ export function measureSvgContent(svg: string): ContentMeasurement {
   return walk.result();
 }
 
-/** A live text run as its serialised, then decoded, form reads. */
+/** A live text run as its serialized, then decoded, form reads. */
 function decodeLiveText(raw: string): string {
   return decodeText(raw.replace(/[&<>\u00a0]/g, (c) => TEXT_ESCAPES[c]!));
 }
@@ -1073,8 +1073,8 @@ function decodeLiveText(raw: string): string {
 /**
  * Measure what a live SVG element draws, as `measureSvgContent` would measure
  * its `outerHTML` with every element in `hidden` (and all inside it) taken
- * out — without serialising it (#3525). The frame measures the drawing this
- * way twice per render, where each time used to serialise and re-scan the
+ * out — without serializing it (#3525). The frame measures the drawing this
+ * way twice per render, where each time used to serialize and re-scan the
  * whole SVG.
  */
 export function measureSvgNode(

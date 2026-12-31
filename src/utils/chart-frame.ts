@@ -283,7 +283,7 @@ const FRAME_PART_SELECTOR = [
 export function drawingEdges(node: SVGSVGElement, vb: Box): FrameEdges {
   const canvas = canvasEdges(vb.x, vb.width);
   // Measured on the live tree, the canvas and the frame parts left out: no
-  // serialising the SVG to text and back (#3525).
+  // serializing the SVG to text and back (#3525).
   const hidden = new Set<Element>();
   for (const c of Array.from(node.children))
     if (isCanvasRect(c, vb)) hidden.add(c);
