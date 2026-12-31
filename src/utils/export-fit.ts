@@ -8,7 +8,8 @@
 // EXPORT_FIT_PAD, then repaints the opaque background rect at the new bounds
 // so a PNG stays a solid rectangle.
 //
-// THE TRUST RULE. The measurer is a string walker, so it may only shrink the
+// THE TRUST RULE. The measurer walks tags (as text, or as the live tree; the
+// two read alike, #3525), not a layout engine, so it may only shrink the
 // frame when it can prove it saw every drawn element:
 //   - it composes every `transform` (translate / scale / rotate / matrix /
 //     skew) down the element tree, so `transform`-positioned groups and words
@@ -450,12 +451,11 @@ function arcExtent(
   }
 }
 
-// Each attribute and style-property reader is compiled once per name, not
-// once per read (#3525): a gantt measure read ~45 per output element. The
-// names are literals at every call site, so the caches stay small. No `g`
-// flag, so a shared regex carries no lastIndex between reads.
+// Each attribute reader is compiled once per name, not once per read (#3525).
+// No `g` flag, so a shared regex carries no lastIndex between reads. The
+// measurer itself reads an element's attributes through `ElementAttrs`,
+// parsed once per element; `attrOf` serves the root-tag reads.
 const ATTR_RE = new Map<string, RegExp>();
-const STYLE_RE = new Map<string, RegExp>();
 
 function attrOf(attrs: string, name: string): string | null {
   let re = ATTR_RE.get(name);
@@ -467,21 +467,101 @@ function attrOf(attrs: string, name: string): string | null {
   return m ? (m[2] ?? m[3] ?? '') : null;
 }
 
-function styleOf(attrs: string, prop: string): string | null {
-  const style = attrOf(attrs, 'style');
-  if (!style) return null;
-  let re = STYLE_RE.get(prop);
-  if (!re) {
-    re = new RegExp(`(?:^|;)\\s*${prop}\\s*:\\s*([^;]+)`, 'i');
-    STYLE_RE.set(prop, re);
+/**
+ * One element's attributes and inline style, as the measurer reads them
+ * (#3525: before, each of ~45 reads per element re-scanned the attribute
+ * text). Values read as the serialised SVG spells them, so a measurement
+ * taken from the live DOM matches one taken from its `outerHTML`.
+ */
+interface ElementAttrs {
+  attr(name: string): string | null;
+  /** The `style` attribute's `prop`, matched case-insensitively. */
+  style(prop: string): string | null;
+  /** The attribute text names a marker (`marker-start`, `-mid`, `-end`). */
+  marker(): boolean;
+}
+
+const MARKER_RE = /marker-(?:start|mid|end)/;
+
+/**
+ * An inline style's properties, keyed lowercase: the first declaration of a
+ * name with a non-empty value wins, its value trimmed.
+ */
+function styleProps(style: string): Map<string, string> {
+  const props = new Map<string, string>();
+  for (const decl of style.split(';')) {
+    const colon = decl.indexOf(':');
+    if (colon < 0) continue;
+    const raw = decl.slice(colon + 1);
+    if (raw === '') continue;
+    const key = decl.slice(0, colon).trim().toLowerCase();
+    if (!props.has(key)) props.set(key, raw.trim());
   }
-  const m = re.exec(style);
-  return m ? m[1]!.trim() : null;
+  return props;
+}
+
+function elementAttrs(
+  attr: (name: string) => string | null,
+  marker: () => boolean
+): ElementAttrs {
+  let style: Map<string, string> | undefined;
+  return {
+    attr,
+    style(prop) {
+      style ??= styleProps(attr('style') ?? '');
+      return style.get(prop) ?? null;
+    },
+    marker,
+  };
+}
+
+/** Attributes from a tag's attribute text, parsed in one pass. */
+function textAttrs(text: string): ElementAttrs {
+  const values = new Map<string, string>();
+  for (const m of text.matchAll(/([^\s=]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) {
+    if (!values.has(m[1]!)) values.set(m[1]!, m[2] ?? m[3] ?? '');
+  }
+  return elementAttrs(
+    (name) => values.get(name) ?? null,
+    () => MARKER_RE.test(text)
+  );
+}
+
+// What jsdom's serialiser escapes, so a live read sees what `outerHTML` had.
+const ATTR_ESCAPES: Record<string, string> = {
+  '&': '&amp;',
+  '"': '&quot;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '\u00a0': '&nbsp;',
+};
+const TEXT_ESCAPES: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '\u00a0': '&nbsp;',
+};
+
+/** Attributes of a live element. */
+function liveAttrs(el: Element): ElementAttrs {
+  return elementAttrs(
+    (name) => {
+      const v = el.getAttribute(name);
+      // Only the style is split on `;`, which an escape introduces.
+      return v !== null && name === 'style'
+        ? v.replace(/[&"<>\u00a0]/g, (c) => ATTR_ESCAPES[c]!)
+        : v;
+    },
+    () =>
+      Array.from(el.attributes).some(
+        (a) => MARKER_RE.test(a.name) || MARKER_RE.test(a.value)
+      )
+  );
 }
 
 /** A presentation property: inline style beats the attribute. */
-function prop(attrs: string, name: string): string | null {
-  return styleOf(attrs, name) ?? attrOf(attrs, name);
+function prop(a: ElementAttrs, name: string): string | null {
+  return a.style(name) ?? a.attr(name);
 }
 
 function lengthOf(
@@ -561,7 +641,7 @@ function zero(v: string | null): boolean {
  * transparent, or no visible fill (a line never has one) and no visible
  * stroke. Only the element's own fill counts; an inherited stroke counts.
  */
-function paintsNothing(attrs: string, frame: Frame): boolean {
+function paintsNothing(attrs: ElementAttrs, frame: Frame): boolean {
   if (zero(prop(attrs, 'opacity'))) return true;
   const fill = prop(attrs, 'fill');
   const noFill =
@@ -583,8 +663,14 @@ function paintsNothing(attrs: string, frame: Frame): boolean {
  * counts.
  */
 function cssCanSetPaint(svg: string): boolean {
-  for (const m of svg.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/g)) {
-    let css = m[1]!;
+  return stylesCanSetPaint(
+    Array.from(svg.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/g), (m) => m[1]!)
+  );
+}
+
+function stylesCanSetPaint(sheets: Iterable<string>): boolean {
+  for (const sheet of sheets) {
+    let css = sheet;
     for (;;) {
       const at = css.search(/@media\s*\(\s*hover\s*:\s*hover\s*\)\s*\{/);
       if (at < 0) break;
@@ -614,12 +700,26 @@ function decodeText(raw: string): string {
     .replace(/\s+/g, ' ');
 }
 
+/** The measurer, fed one tag or text run at a time, in document order. */
+interface ContentWalk {
+  open(rawName: string, attrs: ElementAttrs, selfClose: boolean): void;
+  close(rawName: string): void;
+  chars(raw: string): void;
+  result(): ContentMeasurement;
+}
+
 /**
- * Measure what an SVG draws, in root user space, composing every transform.
- * `complete` is false when something drawn could not be placed.
+ * Measure what the tags fed to it draw, in root user space. `pathsById` holds
+ * the paths a `<textPath>` may reference, wherever they are defined; the
+ * invisible-shape skip is only trusted when `trustNoPaint` says no stylesheet
+ * can repaint a shape. `decode` turns a text run into the characters drawn.
  */
-export function measureSvgContent(svg: string): ContentMeasurement {
-  const canvas = readViewBox(svg);
+function contentWalk(
+  canvas: { width: number; height: number } | null,
+  pathsById: ReadonlyMap<string, string>,
+  trustNoPaint: boolean,
+  decode: (raw: string) => string
+): ContentWalk {
   const cw = canvas?.width ?? 0;
   const ch = canvas?.height ?? 0;
   const out: Box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
@@ -642,18 +742,6 @@ export function measureSvgContent(svg: string): ContentMeasurement {
         if (ty > out.y1) out.y1 = ty;
       }
   };
-
-  // Paths a <textPath> may reference, wherever they are defined.
-  const pathsById = new Map<string, string>();
-  for (const m of svg.matchAll(/<path\b([^>]*)>/g)) {
-    const id = attrOf(m[1]!, 'id');
-    const d = attrOf(m[1]!, 'd');
-    if (id && d) pathsById.set(id, d);
-  }
-
-  // A stylesheet could repaint a shape its attributes say is invisible, so
-  // the invisible-shape skip is only trusted when none can.
-  const trustNoPaint = !cssCanSetPaint(svg);
 
   const stack: Frame[] = [];
   let text: TextState | null = null;
@@ -684,17 +772,12 @@ export function measureSvgContent(svg: string): ContentMeasurement {
     text.pieces = [];
   };
 
-  const tagRe =
-    /<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>|<[?!][^>]*>|<(\/?)([A-Za-z][\w:.-]*)((?:[^>"']|"[^"]*"|'[^']*')*?)(\/?)>|([^<]+)/g;
-
-  for (const t of svg.matchAll(tagRe)) {
-    const [, close, rawName, attrs = '', selfClose, chars] = t;
-    const parent = stack[stack.length - 1];
-
-    if (chars !== undefined) {
-      if (!text || !parent || parent.skip) continue;
-      const s = decodeText(chars);
-      if (s.trim() === '') continue;
+  return {
+    chars(raw) {
+      const parent = stack[stack.length - 1];
+      if (!text || !parent || parent.skip) return;
+      const s = decode(raw);
+      if (s.trim() === '') return;
       const fs = parent.fontSize;
       let w = measureText(s, fs, { bold: parent.bold }) * TEXT_WIDTH_SAFETY;
       if (parent.mono) w = Math.max(w, s.length * fs * 0.62);
@@ -706,12 +789,10 @@ export function measureSvgContent(svg: string): ContentMeasurement {
         baseline: parent.baseline,
       });
       text.curX += w;
-      continue;
-    }
-    if (rawName === undefined) continue; // comment, CDATA, declaration
+    },
 
-    const name = rawName.toLowerCase();
-    if (close) {
+    close(rawName) {
+      const name = rawName.toLowerCase();
       // Pop to the matching open tag.
       for (let k = stack.length - 1; k >= 0; k--) {
         if (stack[k]!.tag === name) {
@@ -723,224 +804,327 @@ export function measureSvgContent(svg: string): ContentMeasurement {
         flushChunk();
         text = null;
       }
-      continue;
-    }
+    },
 
-    // ---- open tag ----
-    const isRoot = stack.length === 0;
-    const base: Frame = parent ?? {
-      tag: '',
-      m: IDENTITY,
-      fontSize: DEFAULT_FONT_SIZE,
-      anchor: 'start',
-      baseline: '',
-      bold: false,
-      mono: false,
-      strokeW: 1,
-      stroke: null,
-      skip: false,
-    };
-    const skip = base.skip || NON_RENDERING.has(name);
-    let m = base.m;
-    if (!skip) {
-      if (/(?:^|[;\s"])transform\s*:/i.test(attrOf(attrs, 'style') ?? '')) {
-        complete = false;
+    open(rawName, attrs, selfClose) {
+      const name = rawName.toLowerCase();
+      const parent = stack[stack.length - 1];
+      // ---- open tag ----
+      const isRoot = stack.length === 0;
+      const base: Frame = parent ?? {
+        tag: '',
+        m: IDENTITY,
+        fontSize: DEFAULT_FONT_SIZE,
+        anchor: 'start',
+        baseline: '',
+        bold: false,
+        mono: false,
+        strokeW: 1,
+        stroke: null,
+        skip: false,
+      };
+      const skip = base.skip || NON_RENDERING.has(name);
+      let m = base.m;
+      if (!skip) {
+        if (/(?:^|[;\s"])transform\s*:/i.test(attrs.attr('style') ?? '')) {
+          complete = false;
+        }
+        const tr = attrs.attr('transform');
+        if (tr !== null && !isRoot) {
+          const local = parseTransform(tr);
+          if (local === null) complete = false;
+          else m = multiply(m, local);
+        }
       }
-      const tr = attrOf(attrs, 'transform');
-      if (tr !== null && !isRoot) {
-        const local = parseTransform(tr);
-        if (local === null) complete = false;
-        else m = multiply(m, local);
+      const fsRaw = prop(attrs, 'font-size');
+      let fontSize = base.fontSize;
+      if (fsRaw !== null) {
+        const v = lengthOf(fsRaw, base.fontSize, base.fontSize);
+        fontSize = v !== null && v > 0 ? v : base.fontSize * 2;
       }
-    }
-    const fsRaw = prop(attrs, 'font-size');
-    let fontSize = base.fontSize;
-    if (fsRaw !== null) {
-      const v = lengthOf(fsRaw, base.fontSize, base.fontSize);
-      fontSize = v !== null && v > 0 ? v : base.fontSize * 2;
-    }
-    const weight = prop(attrs, 'font-weight');
-    const family = prop(attrs, 'font-family');
-    const sw = lengthOf(prop(attrs, 'stroke-width'), 1, fontSize);
-    const frame: Frame = {
-      tag: name,
-      m,
-      fontSize,
-      anchor: prop(attrs, 'text-anchor') ?? base.anchor,
-      baseline:
-        prop(attrs, 'dominant-baseline') ??
-        prop(attrs, 'alignment-baseline') ??
-        base.baseline,
-      bold: weight !== null ? /bold|bolder|[6-9]00/.test(weight) : base.bold,
-      mono: family !== null ? /mono|courier/i.test(family) : base.mono,
-      strokeW: sw !== null && sw >= 0 ? sw : base.strokeW,
-      stroke: prop(attrs, 'stroke') ?? base.stroke,
-      skip,
-    };
+      const weight = prop(attrs, 'font-weight');
+      const family = prop(attrs, 'font-family');
+      const sw = lengthOf(prop(attrs, 'stroke-width'), 1, fontSize);
+      const frame: Frame = {
+        tag: name,
+        m,
+        fontSize,
+        anchor: prop(attrs, 'text-anchor') ?? base.anchor,
+        baseline:
+          prop(attrs, 'dominant-baseline') ??
+          prop(attrs, 'alignment-baseline') ??
+          base.baseline,
+        bold: weight !== null ? /bold|bolder|[6-9]00/.test(weight) : base.bold,
+        mono: family !== null ? /mono|courier/i.test(family) : base.mono,
+        strokeW: sw !== null && sw >= 0 ? sw : base.strokeW,
+        stroke: prop(attrs, 'stroke') ?? base.stroke,
+        skip,
+      };
 
-    if (
-      trustNoPaint &&
-      !skip &&
-      !isRoot &&
-      SHAPES.has(name) &&
-      paintsNothing(attrs, frame)
-    ) {
-      // A hit area or a clipped overlay with no paint (venn's region
-      // overlays, legend hit rects) draws nothing, so it bounds nothing.
-    } else if (!skip && !isRoot) {
-      const num = (k: string, basis: number) =>
-        lengthOf(attrOf(attrs, k), basis, fontSize);
-      const inflate =
-        frame.strokeW / 2 +
-        (/marker-(?:start|mid|end)/.test(attrs) ? MARKER_ALLOWANCE : 0);
-      switch (name) {
-        case 'rect':
-        case 'image':
-        case 'foreignobject':
-        case 'svg': {
-          const cls = attrOf(attrs, 'class') ?? '';
-          if (name === 'rect' && /\bdgmo-canvas-bg\b/.test(cls)) break;
-          const x = num('x', cw) ?? 0;
-          const y = num('y', ch) ?? 0;
-          const w = num('width', cw);
-          const h = num('height', ch);
-          if (w === null || h === null) {
-            if (name !== 'rect') complete = false;
+      if (
+        trustNoPaint &&
+        !skip &&
+        !isRoot &&
+        SHAPES.has(name) &&
+        paintsNothing(attrs, frame)
+      ) {
+        // A hit area or a clipped overlay with no paint (venn's region
+        // overlays, legend hit rects) draws nothing, so it bounds nothing.
+      } else if (!skip && !isRoot) {
+        const num = (k: string, basis: number) =>
+          lengthOf(attrs.attr(k), basis, fontSize);
+        const inflate =
+          frame.strokeW / 2 + (attrs.marker() ? MARKER_ALLOWANCE : 0);
+        switch (name) {
+          case 'rect':
+          case 'image':
+          case 'foreignobject':
+          case 'svg': {
+            const cls = attrs.attr('class') ?? '';
+            if (name === 'rect' && /\bdgmo-canvas-bg\b/.test(cls)) break;
+            const x = num('x', cw) ?? 0;
+            const y = num('y', ch) ?? 0;
+            const w = num('width', cw);
+            const h = num('height', ch);
+            if (w === null || h === null) {
+              if (name !== 'rect') complete = false;
+              break;
+            }
+            addBox(m, { x0: x, y0: y, x1: x + w, y1: y + h }, inflate);
+            // A nested viewport's children are drawn inside it.
+            if (name === 'svg') frame.skip = true;
             break;
           }
-          addBox(m, { x0: x, y0: y, x1: x + w, y1: y + h }, inflate);
-          // A nested viewport's children are drawn inside it.
-          if (name === 'svg') frame.skip = true;
-          break;
-        }
-        case 'circle':
-        case 'ellipse': {
-          const cx = num('cx', cw) ?? 0;
-          const cy = num('cy', ch) ?? 0;
-          const rx = name === 'circle' ? num('r', cw) : num('rx', cw);
-          const ry = name === 'circle' ? rx : num('ry', ch);
-          if (rx === null || ry === null) break;
-          addBox(
-            m,
-            { x0: cx - rx, y0: cy - ry, x1: cx + rx, y1: cy + ry },
-            inflate
-          );
-          break;
-        }
-        case 'line': {
-          const x1 = num('x1', cw) ?? 0;
-          const y1 = num('y1', ch) ?? 0;
-          const x2 = num('x2', cw) ?? 0;
-          const y2 = num('y2', ch) ?? 0;
-          addBox(
-            m,
-            {
-              x0: Math.min(x1, x2),
-              y0: Math.min(y1, y2),
-              x1: Math.max(x1, x2),
-              y1: Math.max(y1, y2),
-            },
-            inflate
-          );
-          break;
-        }
-        case 'polygon':
-        case 'polyline': {
-          const p = nums(attrOf(attrs, 'points') ?? '');
-          if (p.length < 2) break;
-          const b: Box = {
-            x0: Infinity,
-            y0: Infinity,
-            x1: -Infinity,
-            y1: -Infinity,
-          };
-          for (let k = 0; k + 1 < p.length; k += 2) {
-            b.x0 = Math.min(b.x0, p[k]!);
-            b.x1 = Math.max(b.x1, p[k]!);
-            b.y0 = Math.min(b.y0, p[k + 1]!);
-            b.y1 = Math.max(b.y1, p[k + 1]!);
+          case 'circle':
+          case 'ellipse': {
+            const cx = num('cx', cw) ?? 0;
+            const cy = num('cy', ch) ?? 0;
+            const rx = name === 'circle' ? num('r', cw) : num('rx', cw);
+            const ry = name === 'circle' ? rx : num('ry', ch);
+            if (rx === null || ry === null) break;
+            addBox(
+              m,
+              { x0: cx - rx, y0: cy - ry, x1: cx + rx, y1: cy + ry },
+              inflate
+            );
+            break;
           }
-          addBox(m, b, inflate);
-          break;
-        }
-        case 'path': {
-          const d = attrOf(attrs, 'd');
-          if (!d || d.trim() === '' || d.trim().toLowerCase() === 'none') break;
-          const b = pathBox(d);
-          if (b === null) complete = false;
-          else addBox(m, b, inflate);
-          break;
-        }
-        case 'use':
-          complete = false;
-          break;
-        case 'text': {
-          flushChunk();
-          const x = firstLength(attrOf(attrs, 'x'), cw, fontSize) ?? 0;
-          const y = firstLength(attrOf(attrs, 'y'), ch, fontSize) ?? 0;
-          const dx = firstLength(attrOf(attrs, 'dx'), cw, fontSize) ?? 0;
-          const dy = firstLength(attrOf(attrs, 'dy'), ch, fontSize) ?? 0;
-          text = {
-            m,
-            curX: x + dx,
-            curY: y + dy,
-            chunkX: x + dx,
-            chunkAnchor: frame.anchor,
-            pieces: [],
-          };
-          break;
-        }
-        case 'tspan': {
-          if (!text) break;
-          const x = firstLength(attrOf(attrs, 'x'), cw, fontSize);
-          const y = firstLength(attrOf(attrs, 'y'), ch, fontSize);
-          const dx = firstLength(attrOf(attrs, 'dx'), cw, fontSize) ?? 0;
-          const dy = firstLength(attrOf(attrs, 'dy'), ch, fontSize) ?? 0;
-          if (x !== null || y !== null) {
-            // An absolute position starts a new text chunk.
+          case 'line': {
+            const x1 = num('x1', cw) ?? 0;
+            const y1 = num('y1', ch) ?? 0;
+            const x2 = num('x2', cw) ?? 0;
+            const y2 = num('y2', ch) ?? 0;
+            addBox(
+              m,
+              {
+                x0: Math.min(x1, x2),
+                y0: Math.min(y1, y2),
+                x1: Math.max(x1, x2),
+                y1: Math.max(y1, y2),
+              },
+              inflate
+            );
+            break;
+          }
+          case 'polygon':
+          case 'polyline': {
+            const p = nums(attrs.attr('points') ?? '');
+            if (p.length < 2) break;
+            const b: Box = {
+              x0: Infinity,
+              y0: Infinity,
+              x1: -Infinity,
+              y1: -Infinity,
+            };
+            for (let k = 0; k + 1 < p.length; k += 2) {
+              b.x0 = Math.min(b.x0, p[k]!);
+              b.x1 = Math.max(b.x1, p[k]!);
+              b.y0 = Math.min(b.y0, p[k + 1]!);
+              b.y1 = Math.max(b.y1, p[k + 1]!);
+            }
+            addBox(m, b, inflate);
+            break;
+          }
+          case 'path': {
+            const d = attrs.attr('d');
+            if (!d || d.trim() === '' || d.trim().toLowerCase() === 'none')
+              break;
+            const b = pathBox(d);
+            if (b === null) complete = false;
+            else addBox(m, b, inflate);
+            break;
+          }
+          case 'use':
+            complete = false;
+            break;
+          case 'text': {
             flushChunk();
-            if (x !== null) text.curX = x;
-            if (y !== null) text.curY = y;
-            text.curX += dx;
-            text.curY += dy;
-            text.chunkX = text.curX;
-            text.chunkAnchor = frame.anchor;
-          } else {
-            text.curX += dx;
-            text.curY += dy;
+            const x = firstLength(attrs.attr('x'), cw, fontSize) ?? 0;
+            const y = firstLength(attrs.attr('y'), ch, fontSize) ?? 0;
+            const dx = firstLength(attrs.attr('dx'), cw, fontSize) ?? 0;
+            const dy = firstLength(attrs.attr('dy'), ch, fontSize) ?? 0;
+            text = {
+              m,
+              curX: x + dx,
+              curY: y + dy,
+              chunkX: x + dx,
+              chunkAnchor: frame.anchor,
+              pieces: [],
+            };
+            break;
           }
-          break;
+          case 'tspan': {
+            if (!text) break;
+            const x = firstLength(attrs.attr('x'), cw, fontSize);
+            const y = firstLength(attrs.attr('y'), ch, fontSize);
+            const dx = firstLength(attrs.attr('dx'), cw, fontSize) ?? 0;
+            const dy = firstLength(attrs.attr('dy'), ch, fontSize) ?? 0;
+            if (x !== null || y !== null) {
+              // An absolute position starts a new text chunk.
+              flushChunk();
+              if (x !== null) text.curX = x;
+              if (y !== null) text.curY = y;
+              text.curX += dx;
+              text.curY += dy;
+              text.chunkX = text.curX;
+              text.chunkAnchor = frame.anchor;
+            } else {
+              text.curX += dx;
+              text.curY += dy;
+            }
+            break;
+          }
+          case 'textpath': {
+            if (!text) break;
+            // The glyphs ride the referenced path: measure that path, grown by
+            // a line of text, and keep the words out of the x/y bookkeeping.
+            const href = (
+              attrs.attr('href') ??
+              attrs.attr('xlink:href') ??
+              ''
+            ).replace(/^#/, '');
+            const d = pathsById.get(href);
+            const b = d ? pathBox(d) : null;
+            if (b === null) complete = false;
+            else addBox(text.m, b, fontSize * 1.3);
+            frame.skip = true;
+            break;
+          }
+          default:
+            break;
         }
-        case 'textpath': {
-          if (!text) break;
-          // The glyphs ride the referenced path: measure that path, grown by
-          // a line of text, and keep the words out of the x/y bookkeeping.
-          const href = (
-            attrOf(attrs, 'href') ??
-            attrOf(attrs, 'xlink:href') ??
-            ''
-          ).replace(/^#/, '');
-          const d = pathsById.get(href);
-          const b = d ? pathBox(d) : null;
-          if (b === null) complete = false;
-          else addBox(text.m, b, fontSize * 1.3);
-          frame.skip = true;
-          break;
-        }
-        default:
-          break;
       }
-    }
 
-    if (!selfClose) stack.push(frame);
-    else if (name === 'text') {
-      flushChunk();
-      text = null;
-    }
+      if (!selfClose) stack.push(frame);
+      else if (name === 'text') {
+        flushChunk();
+        text = null;
+      }
+    },
+
+    result() {
+      const box = out.x0 <= out.x1 && out.y0 <= out.y1 ? out : null;
+      return { box, complete };
+    },
+  };
+}
+
+/**
+ * Measure what an SVG draws, in root user space, composing every transform.
+ * `complete` is false when something drawn could not be placed.
+ */
+export function measureSvgContent(svg: string): ContentMeasurement {
+  // Paths a <textPath> may reference, wherever they are defined.
+  const pathsById = new Map<string, string>();
+  for (const m of svg.matchAll(/<path\b([^>]*)>/g)) {
+    const attrs = textAttrs(m[1]!);
+    const id = attrs.attr('id');
+    const d = attrs.attr('d');
+    if (id && d) pathsById.set(id, d);
+  }
+  // A stylesheet could repaint a shape its attributes say is invisible, so
+  // the invisible-shape skip is only trusted when none can.
+  const walk = contentWalk(
+    readViewBox(svg),
+    pathsById,
+    !cssCanSetPaint(svg),
+    decodeText
+  );
+
+  const tagRe =
+    /<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>|<[?!][^>]*>|<(\/?)([A-Za-z][\w:.-]*)((?:[^>"']|"[^"]*"|'[^']*')*?)(\/?)>|([^<]+)/g;
+
+  for (const t of svg.matchAll(tagRe)) {
+    const [, close, rawName, attrs = '', selfClose, chars] = t;
+    if (chars !== undefined) walk.chars(chars);
+    else if (rawName === undefined)
+      continue; // comment, CDATA, declaration
+    else if (close) walk.close(rawName);
+    else walk.open(rawName, textAttrs(attrs), !!selfClose);
+  }
+  return walk.result();
+}
+
+/** A live text run as its serialised, then decoded, form reads. */
+function decodeLiveText(raw: string): string {
+  return decodeText(raw.replace(/[&<>\u00a0]/g, (c) => TEXT_ESCAPES[c]!));
+}
+
+/**
+ * Measure what a live SVG element draws, as `measureSvgContent` would measure
+ * its `outerHTML` with every element in `hidden` (and all inside it) taken
+ * out — without serialising it (#3525). The frame measures the drawing this
+ * way twice per render, where each time used to serialise and re-scan the
+ * whole SVG.
+ */
+export function measureSvgNode(
+  root: Element,
+  hidden: ReadonlySet<Element> = new Set()
+): ContentMeasurement {
+  // Every element drawn or defined, in document order.
+  const shown: Element[] = [];
+  const pending: Element[] = [root];
+  while (pending.length > 0) {
+    const el = pending.pop()!;
+    shown.push(el);
+    for (let c = el.lastElementChild; c; c = c.previousElementSibling)
+      if (!hidden.has(c)) pending.push(c);
   }
 
-  const box = out.x0 <= out.x1 && out.y0 <= out.y1 ? out : null;
-  return { box, complete };
+  const pathsById = new Map<string, string>();
+  const sheets: string[] = [];
+  let viewBox: string | null = null;
+  for (const el of shown) {
+    if (el.localName === 'path') {
+      const id = el.getAttribute('id');
+      const d = el.getAttribute('d');
+      if (id && d) pathsById.set(id, d);
+    } else if (el.localName === 'style') {
+      sheets.push(
+        (el.textContent ?? '').replace(/[&<>\u00a0]/g, (c) => TEXT_ESCAPES[c]!)
+      );
+    } else if (viewBox === null && el.localName === 'svg') {
+      viewBox = el.getAttribute('viewBox');
+    }
+  }
+  const walk = contentWalk(
+    viewBox === null ? null : readViewBox(`<svg viewBox="${viewBox}">`),
+    pathsById,
+    !stylesCanSetPaint(sheets),
+    decodeLiveText
+  );
+
+  const visit = (el: Element) => {
+    walk.open(el.localName, liveAttrs(el), false);
+    for (const c of Array.from(el.childNodes)) {
+      if (c.nodeType === 1) {
+        if (!hidden.has(c as Element)) visit(c as Element);
+      } else if (c.nodeType === 3) walk.chars((c as Text).data);
+    }
+    walk.close(el.localName);
+  };
+  visit(root);
+  return walk.result();
 }
 
 export interface FitSvgToContentOptions {

@@ -27,7 +27,7 @@ import { FONT_FAMILY } from '../fonts';
 import type { PaletteColors } from '../palettes';
 import {
   IDENTITY,
-  measureSvgContent,
+  measureSvgNode,
   multiply,
   parseTransform,
   type Matrix,
@@ -282,21 +282,14 @@ const FRAME_PART_SELECTOR = [
  */
 export function drawingEdges(node: SVGSVGElement, vb: Box): FrameEdges {
   const canvas = canvasEdges(vb.x, vb.width);
-  const doc = node.ownerDocument;
-  const removed: { el: Element; ph: Comment }[] = [];
-  const hide = (el: Element) => {
-    if (!el.parentNode || !node.contains(el)) return;
-    const ph = doc.createComment('frame');
-    el.parentNode.replaceChild(ph, el);
-    removed.push({ el, ph });
-  };
-  for (const c of Array.from(node.children)) if (isCanvasRect(c, vb)) hide(c);
-  // A hidden ancestor hides its descendants; `hide` skips those.
+  // Measured on the live tree, the canvas and the frame parts left out: no
+  // serialising the SVG to text and back (#3525).
+  const hidden = new Set<Element>();
+  for (const c of Array.from(node.children))
+    if (isCanvasRect(c, vb)) hidden.add(c);
   for (const el of Array.from(node.querySelectorAll(FRAME_PART_SELECTOR)))
-    hide(el);
-  const measured = measureSvgContent(node.outerHTML);
-  for (const { el, ph } of removed.reverse())
-    ph.parentNode?.replaceChild(el, ph);
+    hidden.add(el);
+  const measured = measureSvgNode(node, hidden);
   const box = measured.complete ? measured.box : null;
   if (!box || !(box.x1 > box.x0)) return canvas;
   return {
@@ -869,13 +862,7 @@ export function growChartFrame(
   const backgrounds = Array.from(node.children).filter((c) =>
     isCanvasRect(c, vb)
   );
-  const placeholders = backgrounds.map((bg) => {
-    const ph = doc.createComment('bg');
-    node.replaceChild(ph, bg);
-    return ph;
-  });
-  const measured = measureSvgContent(node.outerHTML);
-  placeholders.forEach((ph, i) => node.replaceChild(backgrounds[i]!, ph));
+  const measured = measureSvgNode(node, new Set(backgrounds));
   const vbBottom = vb.y + vb.height;
   const drawnBottom =
     measured.complete && measured.box
