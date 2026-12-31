@@ -1,7 +1,7 @@
 map Smuggler's Run
 
 poi Havana size: 90
-poi Kingston size: 120
+poi Kingston JM size: 120
 
 route Havana
-  ~run the blockade~> Kingston
+  ~run the blockade~> Kingston JM

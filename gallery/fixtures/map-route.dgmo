@@ -2,6 +2,6 @@ map Caribbean Cruise
 
 route Miami
   ~weigh anchor~> Havana
-  ~> Kingston
+  ~> Kingston JM
   ~> Santo Domingo
   ~> Miami
