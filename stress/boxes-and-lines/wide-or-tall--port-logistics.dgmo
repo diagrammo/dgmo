@@ -1,7 +1,7 @@
 boxes-and-lines Port Logistics
 // stress: wide-or-tall — back edges that arc over the top row toward the title (#2117)
 
-direction LR
+direction-lr
 
 Harbormaster
   -assign-> DockA

@@ -1,6 +1,5 @@
 bar Plunder by ship and season
-facet
-columns 3
+facet 3
 x-axis Season
 y-axis Chests
 
