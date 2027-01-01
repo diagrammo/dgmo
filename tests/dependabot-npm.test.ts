@@ -164,4 +164,27 @@ describe('lockfile-age.py', () => {
     expect(r.out).toContain('2 new resolved versions, 0 under 3 days');
     expect(r.status).toBe(0);
   });
+
+  it('holds a lookalike -dgmo name and skips exactly the six wrappers', () => {
+    const lookalikes = check(
+      ['evil-dgmo@1.0.0', 'x-dgmo@1.0.0', 'dgmo@1.0.0'],
+      {}
+    );
+    expect(lookalikes.out).toContain('3 new resolved versions, 3 under 3 days');
+    expect(lookalikes.status).toBe(1);
+    const ours = check(
+      [
+        'remark-dgmo@1.0.0',
+        'astro-dgmo@1.0.0',
+        'docusaurus-plugin-dgmo@1.0.0',
+        'fumadocs-dgmo@1.0.0',
+        'nextra-dgmo@1.0.0',
+        'vitepress-dgmo@1.0.0',
+        '@diagrammo/x@1.0.0',
+      ],
+      {}
+    );
+    expect(ours.out).toContain('7 new resolved versions, 0 under 3 days');
+    expect(ours.status).toBe(0);
+  });
 });
