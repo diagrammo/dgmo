@@ -1013,40 +1013,13 @@ function parseCalendarRaw(content: string): ParsedCalendar {
     });
   }
 
-  // ── Merge marks by day ─────────────────────────────────────
-  const byDay = new Map<DayNumber, Writable<CalendarDay>>();
-  for (const m of marks) {
-    for (let day = m.first; day <= m.last; day++) {
-      let d = byDay.get(day);
-      if (!d) {
-        d = {
-          day,
-          date: dayToIso(day),
-          numbers: {},
-          tags: {},
-          lineNumber: m.lineNumber,
-        };
-        byDay.set(day, d);
-      }
-      const numbers = d.numbers as Record<string, number>;
-      const tags = d.tags as Record<string, string>;
-      for (const [k, v] of Object.entries(m.numbers))
-        numbers[k] = (numbers[k] ?? 0) + v;
-      for (const [k, v] of Object.entries(m.tags)) {
-        if (ownValue(tags, k) !== undefined)
-          report(CALENDAR_DX.DUPLICATE_TAG_DAY, m.lineNumber, {
-            date: dayToIso(day),
-          });
-        tags[k] = v;
-      }
-    }
-  }
-
   // ── The span from the dates given, when nothing else set it ──
-  const sorted = [...byDay.values()].sort((a, b) => a.day - b.day);
+  // Read from each mark's ends, never its days: a mark's range is clamped
+  // to the span BEFORE it is merged day by day (#3664), so a range of
+  // millennia costs one diagnostic, not one CalendarDay per day.
   if (start === null || end === null) {
     const all = [
-      ...sorted.map((d) => d.day),
+      ...marks.flatMap((m) => [m.first, m.last]),
       ...rawEvents.flatMap((e) => [e.start, e.end]),
     ];
     if (all.length === 0) {
@@ -1073,8 +1046,60 @@ function parseCalendarRaw(content: string): ParsedCalendar {
     end = cappedEnd;
   }
 
+  // ── Merge marks by day, inside the span only ───────────────
+  const keepFrom: DayNumber = start;
+  const keepTo: DayNumber = end;
+  const isoRange = (a: DayNumber, b: DayNumber) =>
+    a === b ? dayToIso(a) : `${dayToIso(a)} -> ${dayToIso(b)}`;
+  const byDay = new Map<DayNumber, Writable<CalendarDay>>();
+  for (const m of marks) {
+    const lo = Math.max(m.first, keepFrom);
+    const hi = Math.min(m.last, keepTo);
+    if (lo > hi) {
+      report(CALENDAR_DX.OUTSIDE_SPAN, m.lineNumber, {
+        date: isoRange(m.first, m.last),
+      });
+      continue;
+    }
+    if (m.first < lo || m.last > hi) {
+      // One diagnostic for the mark, naming the days it loses.
+      const lost = [
+        ...(m.first < lo ? [isoRange(m.first, lo - 1)] : []),
+        ...(m.last > hi ? [isoRange(hi + 1, m.last)] : []),
+      ];
+      report(CALENDAR_DX.OUTSIDE_SPAN, m.lineNumber, {
+        date: lost.join(' and '),
+      });
+    }
+    for (let day = lo; day <= hi; day++) {
+      let d = byDay.get(day);
+      if (!d) {
+        d = {
+          day,
+          date: dayToIso(day),
+          numbers: {},
+          tags: {},
+          lineNumber: m.lineNumber,
+        };
+        byDay.set(day, d);
+      }
+      const numbers = d.numbers as Record<string, number>;
+      const tags = d.tags as Record<string, string>;
+      for (const [k, v] of Object.entries(m.numbers))
+        numbers[k] = (numbers[k] ?? 0) + v;
+      for (const [k, v] of Object.entries(m.tags)) {
+        if (ownValue(tags, k) !== undefined)
+          report(CALENDAR_DX.DUPLICATE_TAG_DAY, m.lineNumber, {
+            date: dayToIso(day),
+          });
+        tags[k] = v;
+      }
+    }
+  }
+
   const days: CalendarDay[] = [];
-  for (const d of sorted) {
+  for (const d of [...byDay.values()].sort((a, b) => a.day - b.day)) {
+    // Safety net: the merge above only ever writes days inside the span.
     if (d.day < start || d.day > end) {
       report(CALENDAR_DX.OUTSIDE_SPAN, d.lineNumber, { date: d.date });
       continue;
