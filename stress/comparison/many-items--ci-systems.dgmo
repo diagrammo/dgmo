@@ -1,0 +1,135 @@
+comparison Choosing a CI system for the platform team
+subtitle Nine options scored on twelve criteria
+// stress: many-items — nine options against twelve criteria, a grid far larger than the gallery shows
+criteria
+  Monorepo support
+  Build speed
+  Caching
+  Self-hosted runners
+  Secrets handling
+  Matrix builds
+  Approvals and gates
+  Log search
+  Pricing clarity
+  Ecosystem of plugins
+  Migration effort
+  Support response
+
+GitHub Actions
+  highlight
+  Monorepo support: full
+  Build speed: quarter
+  Caching: three-quarter
+  Self-hosted runners: none
+  Secrets handling: half
+  Matrix builds: full
+  Approvals and gates: quarter
+  Log search: three-quarter
+  Pricing clarity: none
+  Ecosystem of plugins: half
+  Migration effort: full
+  Support response: quarter
+GitLab CI
+  Monorepo support: half
+  Build speed: three-quarter
+  Caching: full
+  Self-hosted runners: none
+  Secrets handling: none
+  Matrix builds: quarter
+  Approvals and gates: half
+  Log search: three-quarter
+  Pricing clarity: three-quarter
+  Ecosystem of plugins: full
+  Migration effort: none
+  Support response: quarter
+CircleCI
+  Monorepo support: none
+  Build speed: none
+  Caching: full
+  Self-hosted runners: full
+  Secrets handling: three-quarter
+  Matrix builds: three-quarter
+  Approvals and gates: half
+  Log search: half
+  Pricing clarity: quarter
+  Ecosystem of plugins: quarter
+  Migration effort: none
+  Support response: none
+Buildkite
+  Monorepo support: three-quarter
+  Build speed: half
+  Caching: none
+  Self-hosted runners: three-quarter
+  Secrets handling: quarter
+  Matrix builds: none
+  Approvals and gates: three-quarter
+  Log search: quarter
+  Pricing clarity: full
+  Ecosystem of plugins: three-quarter
+  Migration effort: quarter
+  Support response: full
+Jenkins
+  Monorepo support: quarter
+  Build speed: three-quarter
+  Caching: none
+  Self-hosted runners: half
+  Secrets handling: full
+  Matrix builds: quarter
+  Approvals and gates: three-quarter
+  Log search: none
+  Pricing clarity: half
+  Ecosystem of plugins: full
+  Migration effort: quarter
+  Support response: three-quarter
+Azure Pipelines
+  Monorepo support: full
+  Build speed: none
+  Caching: quarter
+  Self-hosted runners: half
+  Secrets handling: half
+  Matrix builds: three-quarter
+  Approvals and gates: full
+  Log search: none
+  Pricing clarity: none
+  Ecosystem of plugins: quarter
+  Migration effort: half
+  Support response: three-quarter
+Bitbucket Pipelines
+  Monorepo support: half
+  Build speed: half
+  Caching: quarter
+  Self-hosted runners: quarter
+  Secrets handling: none
+  Matrix builds: none
+  Approvals and gates: full
+  Log search: full
+  Pricing clarity: three-quarter
+  Ecosystem of plugins: three-quarter
+  Migration effort: half
+  Support response: half
+TeamCity
+  Monorepo support: none
+  Build speed: full
+  Caching: half
+  Self-hosted runners: none
+  Secrets handling: three-quarter
+  Matrix builds: half
+  Approvals and gates: none
+  Log search: three-quarter
+  Pricing clarity: quarter
+  Ecosystem of plugins: none
+  Migration effort: three-quarter
+  Support response: quarter
+Drone
+  Monorepo support: three-quarter
+  Build speed: none
+  Caching: half
+  Self-hosted runners: full
+  Secrets handling: quarter
+  Matrix builds: three-quarter
+  Approvals and gates: none
+  Log search: half
+  Pricing clarity: full
+  Ecosystem of plugins: quarter
+  Migration effort: three-quarter
+  Support response: none

@@ -1,0 +1,13 @@
+timeline Eleven years of a payments product, as the architecture review told it
+// stress: long-labels — bar and event labels of 50–90 characters on ranges from a week to three years
+// known: diagrammo/diagrammo#3741
+2015-03 -> 2015-09 Prototype the card-on-file checkout for the first three pilot merchants
+2015-10 -> 2016-06 Private beta with forty merchants, manual reconciliation every Friday afternoon
+2016-07 -> 2018-02 General availability in the United States with a single acquiring bank behind it
+2018-03 -> 2018-05 Rebuild settlement after the March double-charge incident that affected 2,100 customers
+2018-06 -> 2020-12 Expand to Canada, the United Kingdom and the euro area with local acquirers in each
+2020-04 -> 2020-04 Emergency capacity work when e-commerce volume tripled in the first fortnight of lockdown
+2021-01 -> 2022-08 Replace the nightly batch ledger with an event-sourced ledger that posts in real time
+2022-09 -> 2023-03 Strong customer authentication rollout across every European payment method we support
+2023-04 -> 2025-06 Consolidate five acquirer integrations behind one routing service and retire the old gateway
+2025-07 -> 2026-01 Migrate the last legacy merchants off the 2016 API before its announced end-of-life date

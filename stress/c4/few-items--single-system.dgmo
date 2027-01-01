@@ -1,0 +1,9 @@
+c4 Badge printer at a conference registration desk
+// stress: few-items — one person, one system with no containers, and a single relationship
+
+Registration desk volunteer is a person
+  description: Scans an attendee's ticket QR code and hands over the printed badge
+  -Scans the ticket and prints the badge using-> Badge Printer Kiosk
+
+Badge Printer Kiosk is a system
+  description: A laptop and a thermal printer on the desk, running the check-in app offline

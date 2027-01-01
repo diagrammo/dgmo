@@ -1,0 +1,55 @@
+sitemap Northwind Help Center
+// stress: deep-nesting — a help centre seven levels deep, pages under pages under pages
+direction-tb
+
+tag Audience
+  Everyone green
+  Admins blue
+  Developers purple
+
+Help Center
+  Audience: Everyone
+  Getting started
+    Audience: Everyone
+    Create an account
+      Audience: Everyone
+      Verify your email
+        Audience: Everyone
+    Invite your team
+      Audience: Admins
+      Roles and permissions
+        Audience: Admins
+        Custom roles
+          Audience: Admins
+          Restrict a role to one project
+            Audience: Admins
+            Audit who can see a restricted project
+              Audience: Admins
+              Export the audit log to CSV
+                Audience: Admins
+  Billing
+    Audience: Admins
+    Plans and pricing
+      Audience: Admins
+      Change your plan
+        Audience: Admins
+        Downgrade with an active annual contract
+          Audience: Admins
+    Invoices and receipts
+      Audience: Admins
+  API and integrations
+    Audience: Developers
+    Authentication
+      Audience: Developers
+      Personal access tokens
+        Audience: Developers
+        Scopes
+          Audience: Developers
+          Rotate a token without downtime
+            Audience: Developers
+            Webhook signatures after rotation
+              Audience: Developers
+    Webhooks
+      Audience: Developers
+      Retry policy
+        Audience: Developers

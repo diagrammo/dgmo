@@ -1,0 +1,12 @@
+infra Office wiki on a single VM
+// stress: few-items — one edge feeding one service, no groups, no tags, no fan-out
+
+edge
+  rps: 40
+  -> WikiServer
+
+WikiServer
+  description: MediaWiki, SQLite and nginx on one 2 vCPU VM
+  instances: 1
+  max-rps: 120
+  latency-ms: 180
