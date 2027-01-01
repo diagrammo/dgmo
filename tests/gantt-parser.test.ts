@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { parseGantt } from '../src/gantt/parser';
 import { calculateSchedule } from '../src/gantt/calculator';
 import { getPalette } from '../src/palettes';
@@ -1801,6 +1801,27 @@ describe('gantt parser', () => {
       if (task.kind === 'task') {
         expect(task.explicitStart).toBe('2026-03-15');
       }
+    });
+
+    describe('with the clock in another year', () => {
+      afterEach(() => {
+        vi.useRealTimers();
+      });
+
+      it('bare task start: takes its year from start-date, not the calendar', () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date('2027-06-01'));
+        const result = parseGantt(
+          'gantt\nstart-date 2026-01-01\nDesign Review start: 3/15',
+          palette
+        );
+        expect(result.error).toBeNull();
+        const task = result.nodes[0];
+        expect(task.kind).toBe('task');
+        if (task.kind === 'task') {
+          expect(task.explicitStart).toBe('2026-03-15');
+        }
+      });
     });
 
     it('directives are position-independent (year may follow the date)', () => {

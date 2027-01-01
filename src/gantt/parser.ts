@@ -178,15 +178,15 @@ interface BlockEntry {
 /**
  * First explicit-year date found anywhere in the document — the anchor for bare
  * month-days (§ BL-121 prescan-anchor). Strips a leading directive/keyword and
- * an optional range arrow so the date after `start`/`marker`/`holiday`/`era`/
- * `<date> ->` is seen. Returns the signed year, or null when none carries a year.
+ * an optional range arrow so the date after `start-date`/`start`/`marker`/
+ * `holiday`/`era`/`<date> ->` is seen. Returns the signed year, or null when none carries a year.
  */
 function prescanGanttYear(lines: string[], order: DateOrder): number | null {
   for (const raw of lines) {
     let cand = raw.trim();
     if (!cand) continue;
     cand = cand.replace(
-      /^(?:start|marker|holiday|era|sprint-start|now-marker)\s+/,
+      /^(?:start-date|start|marker|holiday|era|sprint-start|now-marker)\s+/,
       ''
     );
     cand = cand.replace(/^(?:->|–>)\s*/, '');
