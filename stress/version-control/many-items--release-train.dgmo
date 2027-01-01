@@ -1,0 +1,100 @@
+version-control Mobile release train, Q1
+// stress: many-items — twelve branches and 70 commits, a release branch every fortnight
+// known: diagrammo/diagrammo#3704
+
+main
+  Scaffold the app shell
+  Add the login screen
+  Add the account list
+
+release/1.0 from main
+  Bump version to 1.0.0-rc1
+  Fix crash on cold start without network
+
+feature/offline-cache from main
+  Add an on-disk cache for the account list
+  Invalidate the cache on logout
+  Cache the last twenty transactions
+  Add a cache size setting
+
+feature/biometric-login from main
+  Add the Face ID prompt
+  Fall back to the passcode after three failures
+  Store the refresh token in the keychain
+
+main
+  merge feature/offline-cache
+  merge feature/biometric-login
+
+release/1.0
+  merge main tag: v1.0.0
+
+feature/transfers from main
+  Add the transfer form
+  Validate IBANs on the device
+  Show the fee before confirmation
+  Add a recent payees list
+  Handle a timeout from the payments API
+
+hotfix/1.0.1-session-expiry from release/1.0
+  Refresh the session before it expires in the background
+  Log the user out when the refresh is rejected
+
+release/1.0
+  merge hotfix/1.0.1-session-expiry tag: v1.0.1
+
+main
+  merge hotfix/1.0.1-session-expiry
+  merge feature/transfers
+
+feature/push-notifications from main
+  Register the device token
+  Add the notification settings screen
+  Deep link a payment notification to its transaction
+  Group notifications by account
+
+feature/dark-mode from main
+  Add the dark palette
+  Fix unreadable chart labels on the dark palette
+  Follow the system setting
+
+release/1.1 from main
+  Bump version to 1.1.0-rc1
+  Update the store screenshots
+
+main
+  merge feature/dark-mode
+  merge feature/push-notifications
+
+release/1.1
+  merge main
+  Fix the payee list ordering on Android
+  merge main tag: v1.1.0
+
+feature/budgets from main
+  Add the budget model
+  Add the monthly budget screen
+  Warn at 80 percent of a budget
+  Export budgets as CSV
+
+hotfix/1.1.1-fee-rounding from release/1.1
+  Round the displayed fee half up, as the bank does
+
+release/1.1
+  merge hotfix/1.1.1-fee-rounding tag: v1.1.1
+
+main
+  merge hotfix/1.1.1-fee-rounding
+  merge feature/budgets
+
+release/1.2 from main
+  Bump version to 1.2.0-rc1
+  Freeze the string catalogue for translation
+  Fix the budget bar at zero spend
+
+main
+  Remove the offline cache size setting
+
+release/1.2
+  merge main
+  merge main tag: v1.2.0

@@ -1,0 +1,12 @@
+pestle Pop-up bakery, Lisbon, 2027
+// stress: few-items — two factors in total, four of the six lanes empty
+view: grid
+
+political
+  - The city council has not yet said whether street stalls near the river need a new licence  impact: medium, likely: medium, when: 1-3y
+economic
+  + Tourist numbers on the riverfront are back above their 2019 level  impact: high, likely: high, when: now, trend: up
+social
+technological
+legal
+environmental

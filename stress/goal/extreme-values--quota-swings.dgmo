@@ -1,0 +1,33 @@
+goal Regional sales quota, Q4
+
+// stress: extreme-values — actuals of zero and of 3.4 times the target, and targets from 12 to 60 million
+// known: diagrammo/diagrammo#3703
+
+bands
+  0% Behind
+  70% On track
+  100% Done
+
+[Nordics — new logos]
+actual 0
+target 12
+
+[DACH — new logos]
+actual 41
+target 12
+
+[Enterprise pipeline ($)]
+actual 48200000
+target 60000000
+
+[Partner referrals ($)]
+actual 3100
+target 2400000
+
+[Support backlog (tickets)]
+actual 1
+target 1
+
+[APAC revenue ($)]
+actual 1840000
+target 540000
