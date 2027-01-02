@@ -80,6 +80,30 @@ const LABELED_NOTE_RE = /^\[([^\]]*)\]\s*-(?:\s+(.*)|$)/;
  * over-wide row always has. Sets each cell's `col`; returns the widest row's
  * end column and the rows a tall block starts in or covers.
  */
+/**
+ * Most columns a grid has and most a block spans (#3666). `columns N` and
+ * `span: N` clamp to it at parse time: placement walks every column a span
+ * covers, so an uncapped author number cost seconds of CPU and then a
+ * RangeError. The value matches the layout's widest column, in pixels
+ * (`MAX_COL`, layout.ts), only by coincidence: this one counts columns.
+ */
+const MAX_GRID_COLUMNS = 250;
+
+/** Clamp a `columns N` / `span: N` value, warning once when it is cut. */
+function capColumns(
+  value: number,
+  directive: string,
+  line: number,
+  pushWarning: (line: number, message: string, code?: string) => void
+): number {
+  if (value <= MAX_GRID_COLUMNS) return value;
+  pushWarning(
+    line,
+    `${directive} ${value} is over the limit of ${MAX_GRID_COLUMNS} columns — using ${MAX_GRID_COLUMNS}`
+  );
+  return MAX_GRID_COLUMNS;
+}
+
 function placeCells(
   grid: BlockGrid,
   cols: number
@@ -259,7 +283,12 @@ function parseBlockRaw(content: string, palette?: PaletteColors): ParsedBlock {
       if (measureIndent(line) === 0) {
         const headerCols = trimmed.match(/^columns\s+(\d+)\s*$/);
         if (headerCols) {
-          topCols = parseInt(headerCols[1]!, 10);
+          topCols = capColumns(
+            parseInt(headerCols[1]!, 10),
+            '`columns`',
+            lineNumber,
+            pushWarning
+          );
           continue;
         }
         if (/^no-legend\s*$/.test(trimmed)) {
@@ -331,7 +360,12 @@ function parseBlockRaw(content: string, palette?: PaletteColors): ParsedBlock {
 
       const colsMatch = ln.trimmed.match(/^columns\s+(\d+)\s*$/);
       if (colsMatch) {
-        grid.cols = parseInt(colsMatch[1]!, 10);
+        grid.cols = capColumns(
+          parseInt(colsMatch[1]!, 10),
+          '`columns`',
+          ln.lineNumber,
+          pushWarning
+        );
         idx++;
         continue;
       }
@@ -603,7 +637,10 @@ function parseRow(
       const node: BlockNode = {
         id: `block-node-${nextId()}`,
         label,
-        span: span ?? 1,
+        span:
+          span === undefined
+            ? 1
+            : capColumns(span, '`span:`', lineNumber, pushWarning),
         rows: rows ?? 1,
         col: 0,
         collapsed,
