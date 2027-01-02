@@ -73,14 +73,6 @@ const NOTE_RE = /^-(?:\s+|$)/;
 const LABELED_NOTE_RE = /^\[([^\]]*)\]\s*-(?:\s+(.*)|$)/;
 
 /**
- * Place a grid's cells, CSS-grid style: each row fills left to right, and a
- * cell takes the first columns at or after the previous cell's end that no
- * tall (`rows: N`) block above still covers and that fit inside `cols`. A cell
- * that fits nowhere inside goes after the last one, past the edge, as an
- * over-wide row always has. Sets each cell's `col`; returns the widest row's
- * end column and the rows a tall block starts in or covers.
- */
-/**
  * Most columns a grid has and most a block spans (#3666). `columns N` and
  * `span: N` clamp to it at parse time: placement walks every column a span
  * covers, so an uncapped author number cost seconds of CPU and then a
@@ -104,6 +96,14 @@ function capColumns(
   return MAX_GRID_COLUMNS;
 }
 
+/**
+ * Place a grid's cells, CSS-grid style: each row fills left to right, and a
+ * cell takes the first columns at or after the previous cell's end that no
+ * tall (`rows: N`) block above still covers and that fit inside `cols`. A cell
+ * that fits nowhere inside goes after the last one, past the edge, as an
+ * over-wide row always has. Sets each cell's `col`; returns the widest row's
+ * end column and the rows a tall block starts in or covers.
+ */
 function placeCells(
   grid: BlockGrid,
   cols: number
