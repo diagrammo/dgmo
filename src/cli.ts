@@ -5,6 +5,7 @@ import {
   mkdirSync,
   readdirSync,
   globSync,
+  lstatSync,
   readFileSync,
   rmSync,
   statSync,
@@ -2045,8 +2046,28 @@ async function renderOne(
   } else if (format === 'svg' && opts.output) {
     svg = await embedFonts(svg, bundledFaces());
   }
+  // Every file a render writes goes through here. A destination that is a
+  // symbolic link is refused, never written through: `dgmo foo.dgmo` in a
+  // cloned repo writes ./foo.png, and a committed `foo.png -> <a file of the
+  // user's>` replaced that file with PNG bytes (diagrammo/diagrammo#3668). A
+  // missing file is created and a regular one overwritten, as before.
+  const writeOutput = (outputPath: string, data: string | Uint8Array) => {
+    let isLink = false;
+    try {
+      isLink = lstatSync(outputPath).isSymbolicLink();
+    } catch {
+      // Nothing there yet: the write creates it.
+    }
+    if (isLink) {
+      exitWithJsonError(
+        `Error: refusing to write through a symlink: ${outputPath}`
+      );
+    }
+    if (typeof data === 'string') writeFileSync(outputPath, data, 'utf-8');
+    else writeFileSync(outputPath, data);
+  };
   const writeRaster = (outputPath: string) =>
-    writeFileSync(
+    writeOutput(
       outputPath,
       format === 'pdf'
         ? svgToPdf(svg, paletteColors.bg, pngScale)
@@ -2056,7 +2077,7 @@ async function renderOne(
   if (batch) {
     const outputPath = resolve(opts.output ?? '');
     if (format === 'svg') {
-      writeFileSync(outputPath, svg, 'utf-8');
+      writeOutput(outputPath, svg);
     } else {
       writeRaster(outputPath);
     }
@@ -2068,13 +2089,13 @@ async function renderOne(
     if (opts.output) {
       outputPath = resolve(opts.output);
       if (format === 'svg') {
-        writeFileSync(outputPath, svg, 'utf-8');
+        writeOutput(outputPath, svg);
       } else {
         writeRaster(outputPath);
       }
     } else if (inputBasename) {
       outputPath = resolve(`${inputBasename}.png`);
-      writeFileSync(outputPath, svgToPng(svg, pngBg, pngScale));
+      writeOutput(outputPath, svgToPng(svg, pngBg, pngScale));
     }
     process.stdout.write(
       JSON.stringify(
@@ -2092,7 +2113,7 @@ async function renderOne(
     // Explicit output path
     const outputPath = resolve(opts.output);
     if (format === 'svg') {
-      writeFileSync(outputPath, svg, 'utf-8');
+      writeOutput(outputPath, svg);
     } else {
       writeRaster(outputPath);
     }
@@ -2100,7 +2121,7 @@ async function renderOne(
   } else if (inputBasename) {
     // File input, no -o → write <basename>.png in cwd
     const outputPath = resolve(`${inputBasename}.png`);
-    writeFileSync(outputPath, svgToPng(svg, pngBg, pngScale));
+    writeOutput(outputPath, svgToPng(svg, pngBg, pngScale));
     console.error(`Wrote ${outputPath}`);
   } else if (format === 'svg') {
     // Stdin input, no -o, --format svg → write the SVG to stdout
