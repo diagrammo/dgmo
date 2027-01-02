@@ -1013,6 +1013,9 @@ function setupTimeline(
       latestEndDateStr = marker.date;
     }
   }
+  // No finite domain, nothing to place on an axis (#3667): the parser drops a
+  // duration that ends past the calendar, so this only guards what slips by.
+  if (!Number.isFinite(minDate) || !Number.isFinite(maxDate)) return null;
   const datePadding = (maxDate - minDate) * 0.05 || 0.5;
 
   // `no-legend` (#48) also collapses the band reserved for the legend.

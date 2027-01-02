@@ -270,6 +270,26 @@ function splitDateParts(input: string): DateParts {
 
 // ── Duration date arithmetic ─────────────────────────────────
 
+/** Roughly how many years one of each duration unit is. */
+const DURATION_UNIT_YEARS: Record<TimelineDurationUnit, number> = {
+  d: 1 / 365,
+  bd: 1 / 260,
+  w: 7 / 365,
+  m: 1 / 12,
+  q: 1 / 4,
+  y: 1,
+  h: 1 / 8760,
+  min: 1 / 525600,
+  s: 1 / 31536000,
+};
+
+/**
+ * A JS date spans about ±275,000 years from 1970, so no duration longer than
+ * the whole of it ends on a date. Refused before the arithmetic, so an amount
+ * like `99999999999bd` never walks its weeks (#3667).
+ */
+const MAX_DURATION_YEARS = 600000;
+
 export function addDurationToDate(
   startDate: string,
   amount: number,
@@ -544,13 +564,15 @@ export function parseTimelineEventLine(
 
   // Handle duration: metadata key overrides positional
   let duration: { amount: number; unit: TimelineDurationUnit } | null = null;
+  let durationText = '';
 
   if (metadata['duration']) {
     const durStr = metadata['duration'];
     const uncertainMatch = durStr.match(/^(.+)\?$/);
     const cleanDur = uncertainMatch ? uncertainMatch[1]! : durStr;
     if (uncertainMatch) uncertain = true;
-    duration = parseTimelineDuration(cleanDur.trim());
+    durationText = cleanDur.trim();
+    duration = parseTimelineDuration(durationText);
     const words = /^(\S+)\s+(\S+)$/.exec(cleanDur.trim());
     const fix = words
       ? durationWordsFix(words[1]!, words[2]!, TIMELINE_DURATION_UNITS)
@@ -580,13 +602,27 @@ export function parseTimelineEventLine(
     );
   }
 
-  // Compute endDate from duration if no explicit end date
+  // Compute endDate from duration if no explicit end date. A duration that
+  // carries the end past the calendar (#3667) is dropped with a warning and
+  // the event keeps its start date: its end is `NaN-NaN-NaN`, which no axis
+  // can draw.
   if (!endDate && duration) {
-    endDate = addDurationToDate(
-      prefix.startDate,
-      duration.amount,
-      duration.unit
-    );
+    const end =
+      Math.abs(duration.amount) * DURATION_UNIT_YEARS[duration.unit] <=
+      MAX_DURATION_YEARS
+        ? addDurationToDate(prefix.startDate, duration.amount, duration.unit)
+        : null;
+    if (end !== null && Number.isFinite(parseTimelineDate(end))) {
+      endDate = end;
+    } else {
+      diagnostics.push(
+        makeDgmoError(
+          lineNumber,
+          `Duration '${durationText}' is too large: the event would end past the last date a timeline can draw. The event keeps its start date only.`,
+          'warning'
+        )
+      );
+    }
   }
 
   // Re-append trailing color to label if present

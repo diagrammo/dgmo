@@ -198,6 +198,15 @@ function timeTicks(
   converters: TickConverters | undefined,
   datedHours: boolean
 ): { pos: number; label: string }[] {
+  // A domain with no finite, ordered ends has no ticks: a NaN or reversed
+  // span would pick the seconds branch and walk forever (#3667).
+  if (
+    !Number.isFinite(domainMin) ||
+    !Number.isFinite(domainMax) ||
+    domainMax < domainMin
+  ) {
+    return [];
+  }
   const { toFractionalYear, fromFractionalYear } =
     converters ?? APPROXIMATE_CONVERTERS;
   // The default formula is evaluated directly, so the timeline's ticks are
@@ -251,7 +260,8 @@ function timeTicks(
     for (let y = minYear; y <= maxYear + 1; y++) {
       for (let m = 1; m <= 12; m++) {
         const val = dayValue(y, m - 1, 1);
-        if (val > domainMax) break;
+        // `!(<=)`, not `>`: a NaN tick value ends the loop too (#3667).
+        if (!(val <= domainMax)) break;
         if (val >= domainMin) {
           // m is 1..12, so MONTH_ABBR[m-1] is always defined.
           const abbr = MONTH_ABBR[m - 1]!;
@@ -282,7 +292,8 @@ function timeTicks(
 
     while (true) {
       const val = toFractionalYear(startDate);
-      if (val > domainMax) break;
+      // `!(<=)`, not `>`: a NaN tick value ends the loop too (#3667).
+      if (!(val <= domainMax)) break;
       if (val >= domainMin) {
         const hh = String(startDate.getHours()).padStart(2, '0');
         const mm = String(startDate.getMinutes()).padStart(2, '0');
@@ -315,7 +326,8 @@ function timeTicks(
 
     while (true) {
       const val = toFractionalYear(startDate);
-      if (val > domainMax) break;
+      // `!(<=)`, not `>`: a NaN tick value ends the loop too (#3667).
+      if (!(val <= domainMax)) break;
       if (val >= domainMin) {
         const hh = String(startDate.getHours()).padStart(2, '0');
         const mm = String(startDate.getMinutes()).padStart(2, '0');
@@ -347,7 +359,8 @@ function timeTicks(
 
     while (true) {
       const val = toFractionalYear(startDate);
-      if (val > domainMax) break;
+      // `!(<=)`, not `>`: a NaN tick value ends the loop too (#3667).
+      if (!(val <= domainMax)) break;
       if (val >= domainMin) {
         const hh = String(startDate.getHours()).padStart(2, '0');
         const mm = String(startDate.getMinutes()).padStart(2, '0');
@@ -395,7 +408,8 @@ function timeTicks(
       const m0 = day.getMonth();
       const d = day.getDate();
       const val = dayValue(y, m0, d);
-      if (val > domainMax) break;
+      // `!(<=)`, not `>`: a NaN tick value ends the loop too (#3667).
+      if (!(val <= domainMax)) break;
       if (val >= domainMin) {
         ticks.push({
           pos: scale(val),
