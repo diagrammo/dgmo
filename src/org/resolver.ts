@@ -40,11 +40,29 @@ export interface ResolveImportsResult {
   importSourceMap: (ImportSource | null)[];
 }
 
+/** Shared across every level of one `resolveOrgImports` call. */
+interface ExpansionBudget {
+  /** `readFileFn` calls made so far. */
+  reads: number;
+  /** Body lines emitted so far, each counted once, in the file it came from. */
+  lines: number;
+  /** Set once a ceiling is hit; every later import is skipped silently. */
+  exhausted: boolean;
+}
+
 // ============================================================
 // Constants
 // ============================================================
 
 const MAX_DEPTH = 10;
+/**
+ * Ceilings on one `resolveOrgImports` call as a whole (#3665). Depth and the
+ * ancestor-chain cycle check bound a single chain, not the fan-out: ten tiny
+ * files each importing the next four times splice ~4^9 copies of the leaf and
+ * exhaust 512 MB. Past either ceiling no further import is expanded.
+ */
+const MAX_IMPORT_READS = 1000;
+const MAX_IMPORT_LINES = 100_000;
 /** Indented `import <file>.dgmo` — splices that file's subtree in at this point. */
 const IMPORT_RE = /^(\s+)import\s+(.+\.dgmo)\s*$/i;
 /** Column-0 `import <file>.dgmo` — pulls that file's tag groups into the header. */
@@ -243,6 +261,7 @@ export async function resolveOrgImports(
   readFileFn: ReadFileFn
 ): Promise<ResolveImportsResult> {
   const diagnostics: DgmoError[] = [];
+  const budget: ExpansionBudget = { reads: 0, lines: 0, exhausted: false };
   const result = await resolveFile(
     content,
     filePath,
@@ -250,7 +269,8 @@ export async function resolveOrgImports(
     diagnostics,
     new Set([filePath]),
     0,
-    null
+    null,
+    budget
   );
   return {
     content: result.content,
@@ -291,6 +311,39 @@ function pushDiag(
   });
 }
 
+/**
+ * Takes one file read from the call's budget, or reports the ceiling that
+ * stops it. The first import refused names the limit; later ones are skipped
+ * without a diagnostic each, since past that point every import is refused.
+ */
+function takeRead(
+  budget: ExpansionBudget,
+  diagnostics: DgmoError[],
+  origin: ImportOrigin | null,
+  line: number,
+  importRelPath: string
+): boolean {
+  if (budget.exhausted) return false;
+  let limit: string | null = null;
+  if (budget.reads >= MAX_IMPORT_READS) {
+    limit = `read budget (${MAX_IMPORT_READS} file reads)`;
+  } else if (budget.lines >= MAX_IMPORT_LINES) {
+    limit = `line budget (${MAX_IMPORT_LINES} lines)`;
+  }
+  if (limit !== null) {
+    budget.exhausted = true;
+    pushDiag(
+      diagnostics,
+      origin,
+      line,
+      `Import ${limit} exhausted at ${importRelPath}: no further imports were expanded`
+    );
+    return false;
+  }
+  budget.reads++;
+  return true;
+}
+
 async function resolveFile(
   content: string,
   filePath: string,
@@ -298,7 +351,8 @@ async function resolveFile(
   diagnostics: DgmoError[],
   ancestorChain: Set<string>,
   depth: number,
-  origin: ImportOrigin | null
+  origin: ImportOrigin | null,
+  budget: ExpansionBudget
 ): Promise<{
   content: string;
   lineMap: (number | null)[];
@@ -374,7 +428,10 @@ async function resolveFile(
 
   // ---- Step 2: Resolve the header import ----
   let headerImportGroups: TagGroupBlock[] = [];
-  if (headerImportPath) {
+  if (
+    headerImportPath &&
+    takeRead(budget, diagnostics, origin, headerImportLine, headerImportPath)
+  ) {
     const absPath = resolvePath(filePath, headerImportPath);
     try {
       const importedContent = await readFileFn(absPath);
@@ -439,6 +496,7 @@ async function resolveFile(
         originalLine: lineNumber,
         importSource: null,
       });
+      budget.lines++;
       continue;
     }
 
@@ -473,6 +531,9 @@ async function resolveFile(
     }
 
     // Read imported file
+    if (!takeRead(budget, diagnostics, origin, lineNumber, importRelPath)) {
+      continue;
+    }
     let importedContent: string;
     try {
       importedContent = await readFileFn(importAbsPath);
@@ -499,7 +560,8 @@ async function resolveFile(
       {
         displayPath: importRelPath,
         line: origin === null ? lineNumber : origin.line,
-      }
+      },
+      budget
     );
 
     // Strip header, extract tag groups from resolved content

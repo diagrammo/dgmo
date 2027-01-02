@@ -1026,4 +1026,87 @@ Paul Zimny t:SVP
       expect(result.content).not.toContain('team.dgmo');
     });
   });
+
+  // ----------------------------------------------------------
+  // Total-expansion budget (#3665)
+  // ----------------------------------------------------------
+  describe('expansion budget', () => {
+    function countingReader(files: Record<string, string>): {
+      read: ReadFileFn;
+      calls: () => number;
+    } {
+      let n = 0;
+      const inner = mockReader(files);
+      return {
+        read: (path) => {
+          n++;
+          return inner(path);
+        },
+        calls: () => n,
+      };
+    }
+
+    it('stops a fan-out of four imports per file at 1,000 reads', async () => {
+      const files: Record<string, string> = {};
+      for (let i = 0; i < 9; i++) {
+        files[`/proj/f${i}.dgmo`] = [
+          'chart: org',
+          'Root',
+          ...Array.from({ length: 4 }, () => `  import f${i + 1}.dgmo`),
+        ].join('\n');
+      }
+      files['/proj/f9.dgmo'] = 'chart: org\nLeaf';
+      const { read, calls } = countingReader(files);
+
+      const result = await resolveOrgImports(
+        files['/proj/f0.dgmo']!,
+        '/proj/f0.dgmo',
+        read
+      );
+
+      expect(calls()).toBeLessThanOrEqual(1000);
+      const budgetDiags = result.diagnostics.filter((d) =>
+        d.message.includes('read budget (1000 file reads)')
+      );
+      expect(budgetDiags).toHaveLength(1);
+      expect(result.content).toContain('Leaf');
+    });
+
+    it('stops expanding once 100,000 lines have been emitted', async () => {
+      const leaf = [
+        'chart: org',
+        ...Array.from({ length: 500 }, (_, i) => `Person${i}`),
+      ].join('\n');
+      const top = [
+        'chart: org',
+        'Root',
+        ...Array.from({ length: 300 }, () => '  import leaf.dgmo'),
+      ].join('\n');
+      const { read, calls } = countingReader({ '/proj/leaf.dgmo': leaf });
+
+      const result = await resolveOrgImports(top, '/proj/top.dgmo', read);
+
+      expect(calls()).toBe(200);
+      expect(
+        result.diagnostics.filter((d) =>
+          d.message.includes('line budget (100000 lines)')
+        )
+      ).toHaveLength(1);
+    });
+
+    it('resolves a three-file diagram, each imported once, unchanged', async () => {
+      const top = 'org Company\n\nCEO\n  import vp.dgmo';
+      const reader = mockReader({
+        '/proj/vp.dgmo': 'org\n\nVP\n  import team.dgmo',
+        '/proj/team.dgmo': 'org\n\nLead\n  Dev',
+      });
+
+      const result = await resolveOrgImports(top, '/proj/top.dgmo', reader);
+
+      expect(result.diagnostics).toEqual([]);
+      expect(result.content).toBe(
+        'org Company\n\nCEO\n  VP\n    Lead\n      Dev'
+      );
+    });
+  });
 });
