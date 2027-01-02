@@ -419,7 +419,9 @@ function parsePestleRaw(
 
     if (currentFactor && indent > factorIndent) {
       if (noteIndent === null || indent <= noteIndent) {
-        currentFactor.notes = [...currentFactor.notes, trimmed];
+        // Appended in place: a spread copies the whole list per line, so n
+        // notes cost n² copies (#3710). The array is this parser's own `[]`.
+        currentFactor.notes.push(trimmed);
         currentFactor.endLineNumber = lineNumber;
         noteIndent = indent;
       } else {
@@ -431,7 +433,7 @@ function parsePestleRaw(
     currentFactor = parseFactor(trimmed, lineNumber, currentSection);
     factorIndent = indent;
     noteIndent = null;
-    currentSection.factors = [...currentSection.factors, currentFactor];
+    currentSection.factors.push(currentFactor);
   }
 
   result.sections = SECTION_DEFAULTS.flatMap((d) => {

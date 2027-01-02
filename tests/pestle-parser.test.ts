@@ -7,6 +7,7 @@ import {
   topFactors,
 } from '../src/pestle/rank';
 import type { PestleSectionKey } from '../src/pestle/types';
+import { measureGrowth } from './perf-helpers';
 
 const codes = (src: string): (string | undefined)[] =>
   parsePestle(src).diagnostics.map((d) => d.code);
@@ -295,5 +296,48 @@ economic
       forWeight: 3 + 4,
       againstWeight: 9,
     });
+  });
+});
+
+// Each factor and note used to be appended by spreading the whole list, so n
+// lines cost n² copies (#3710). Work is compared across two sizes, never
+// against a clock.
+describe('parsePestle on a long section (#3710)', () => {
+  const factors = (n: number) =>
+    'pestle\npolitical\n' +
+    Array.from({ length: n }, (_, i) => `  factor ${i}`).join('\n');
+  const notes = (n: number) =>
+    'pestle\npolitical\n  factor\n' +
+    Array.from({ length: n }, (_, i) => `    note ${i}`).join('\n');
+
+  it('keeps every factor and every note', () => {
+    expect(parsePestle(factors(500)).sections[0]?.factors).toHaveLength(500);
+    expect(parsePestle(notes(500)).sections[0]?.factors[0]?.notes).toHaveLength(
+      500
+    );
+  });
+
+  it('costs about linearly in the number of factors in one section', () => {
+    const exponent = measureGrowth({
+      small: 4000,
+      large: 16000,
+      prepare: factors,
+      run: parsePestle,
+      limit: 1.5,
+      minMs: 20,
+    });
+    expect(exponent).toBeLessThan(1.5);
+  });
+
+  it('costs about linearly in the number of notes under one factor', () => {
+    const exponent = measureGrowth({
+      small: 4000,
+      large: 16000,
+      prepare: notes,
+      run: parsePestle,
+      limit: 1.5,
+      minMs: 20,
+    });
+    expect(exponent).toBeLessThan(1.5);
   });
 });
